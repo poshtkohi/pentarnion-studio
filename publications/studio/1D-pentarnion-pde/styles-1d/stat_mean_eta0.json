@@ -1,0 +1,78 @@
+{
+  "format": "PentarnionPlotTemplate",
+  "version": 1,
+  "style": {
+    "hold": true,
+    "legend_visible": true,
+    "legend_box": false,
+    "context_visible": false,
+    "equal": false,
+    "line_width": 1.35,
+    "font_size": 10,
+    "line_style": "solid",
+    "font_family": "sans",
+    "legend_location": "outside",
+    "colors": [
+      [
+        0.1,
+        0.31,
+        0.58
+      ],
+      [
+        0.72,
+        0.27,
+        0.09
+      ],
+      [
+        0.04,
+        0.43,
+        0.32
+      ],
+      [
+        0.49,
+        0.24,
+        0.54
+      ],
+      [
+        0.0,
+        0.49,
+        0.6
+      ]
+    ],
+    "legend_labels": [
+      "Scalar",
+      "$i$",
+      "$j$",
+      "$k$",
+      "$\\ell$"
+    ],
+    "limits": [
+      [
+        80,
+        120
+      ],
+      [
+        -1,
+        1
+      ],
+      null
+    ],
+    "color_limits": null,
+    "grid_visible": false,
+    "legend_font_size": 14
+  },
+  "labels": [
+    "Spatial mean | η = 0 | B(pp)",
+    "t(s)",
+    "Mean coefficient",
+    "",
+    ""
+  ],
+  "latex": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}

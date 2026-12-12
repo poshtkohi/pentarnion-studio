@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "name": "Quaternion ODE benchmarks",
+  "language_version": "0.2",
+  "algebra": { "id": "A_gamma_v1", "gamma": 1 },
+  "sources": [
+    "01-cubic-trigonometric.p",
+    "02-cubic-elliptic.p",
+    "03-quaternion-sine.p"
+  ]
+}

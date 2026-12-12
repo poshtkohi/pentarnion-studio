@@ -1,0 +1,23 @@
+{
+  "format": "PentarnionPlotTemplate",
+  "version": 1,
+  "style": {
+    "hold": false,
+    "legend_visible": false,
+    "legend_box": false,
+    "context_visible": false,
+    "equal": false,
+    "grid_visible": false,
+    "line_width": 1.35,
+    "font_size": 11,
+    "line_style": "solid",
+    "font_family": "serif",
+    "legend_location": "outside",
+    "colors": [[0.10, 0.12, 0.16]],
+    "legend_labels": [],
+    "limits": [null, null, null],
+    "color_limits": [-1, 1]
+  },
+  "labels": ["", "", "", "", ""],
+  "latex": [false, false, false, false, false]
+}

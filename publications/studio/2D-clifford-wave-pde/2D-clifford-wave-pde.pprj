@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "language_version": "0.2",
+  "name": "2D Clifford Maxwell–Kerr Waves",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "2D-clifford-wave-pde.p"
+  ]
+}

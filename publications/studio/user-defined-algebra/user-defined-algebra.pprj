@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "name": "user-defined-algebra",
+  "language_version": "0.2",
+  "algebra": { "id": "A_gamma_v1", "gamma": 1 },
+  "sources": ["ordered-equations.p"]
+}

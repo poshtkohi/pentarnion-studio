@@ -1,0 +1,48 @@
+{
+  "format": "PentarnionPlotTemplate",
+  "version": 1,
+  "style": {
+    "hold": false,
+    "legend_visible": false,
+    "legend_box": false,
+    "context_visible": false,
+    "equal": false,
+    "line_width": 1.35,
+    "font_size": 10,
+    "line_style": "solid",
+    "font_family": "sans",
+    "legend_location": "northeast",
+    "colors": [],
+    "legend_labels": [],
+    "limits": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        120
+      ],
+      null
+    ],
+    "color_limits": [
+      -4.5,
+      1.5
+    ],
+    "grid_visible": false
+  },
+  "labels": [
+    "$j$ component | $\\eta=1$ | (Bp)p",
+    "Space, s",
+    "t(s)",
+    "",
+    ""
+  ],
+  "latex": [
+    true,
+    false,
+    false,
+    false,
+    false
+  ]
+}
