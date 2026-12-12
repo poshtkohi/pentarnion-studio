@@ -1,8 +1,8 @@
 # Pentarnion Studio
 
-Pentarnion Studio is an open-source scientific programming environment for symbolic
-and numerical computation with quaternions, pentarnions, octonions, Clifford algebras
-and user-defined algebras. It combines a typed language, a command window, a script
+Pentarnion Studio — Open-source scientific computing with symbolic mathematics and native numerical solvers, where quaternions, pentarnions, octonions, Clifford algebras and user-defined algebras are first-class objects.
+
+It combines a typed language, a command window, a script
 editor, native numerical modules and dockable scientific figures.
 
 [![Pentarnion Studio showing its script editor, component time series, trajectory plots and optional Copilot](docs/images/pentarnion-studio-preview.png)](docs/images/pentarnion-studio-preview.png)
