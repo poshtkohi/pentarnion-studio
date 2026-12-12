@@ -11,7 +11,7 @@ Verified with Pentarnion Studio 0.2, Windows Release, executable SHA-256 `FBB00A
 
 ## Model and discretization
 
-The periodic square has side length $L=1\,\mathrm{m}$. Cartesian cells store area means of the two electric displacement coefficients $d_1,d_2$ of $D\in\mathrm{Cl}(3,0)$ and the normalized perpendicular magnetic field $h=ZH_3/A$. The electric field is scaled by $A=10^8\,\mathrm{V/m}$, and $\tau=v_0t/L$ with $v_0=1.99861638666547\times10^8\,\mathrm{m/s}$. The Kerr relation is $D=E+\rho(EE)E$, and the normal flux for $J=e_1e_2$ is $(h(nJ),\langle E(nJ)\rangle_0)$.
+The periodic square has side length $L=1\thinspace\mathrm{m}$. Cartesian cells store area means of the two electric displacement coefficients $d_1,d_2$ of $D\in\mathrm{Cl}(3,0)$ and the normalized perpendicular magnetic field $h=ZH_3/A$. The electric field is scaled by $A=10^8\thinspace\mathrm{V/m}$, and $\tau=v_0t/L$ with $v_0=1.99861638666547\times10^8\thinspace\mathrm{m/s}$. The Kerr relation is $D=E+\rho(EE)E$, and the normal flux for $J=e_1e_2$ is $(h(nJ),\langle E(nJ)\rangle_0)$.
 
 The script uses a single unsplit finite-volume update for the two dimensions. The C++ solver builds a shared Rusanov flux for each periodic face, applies limited linear reconstruction and uses SSPRK2 time stepping. The maximum step satisfies $\Delta\tau(1/\Delta x+1/\Delta y)\leq 0.4$. The script calls the native overload as follows.
 
@@ -41,7 +41,7 @@ The CSV contains 33 rows. Case 1 is the standing wave at the two comparison time
 | Diagonal Kerr at end | $u_1$ | 1.2056 × 10⁻² / 4.8962 × 10⁻² | 4.7860 × 10⁻³ / 3.4051 × 10⁻² | 1.6192 × 10⁻³ / 2.1383 × 10⁻² | 1.333 / 1.564 | 0.524 / 0.671 |
 | Diagonal Kerr at end | $u_2$ | 1.2056 × 10⁻² / 4.8962 × 10⁻² | 4.7860 × 10⁻³ / 3.4051 × 10⁻² | 1.6192 × 10⁻³ / 2.1383 × 10⁻² | 1.333 / 1.564 | 0.524 / 0.671 |
 
-The maximum absolute drift in a conserved spatial integral was $1.2334\times10^{-17}$. The maximum inactive Clifford coefficient was 0. The largest combined CFL was 0.4. For the diagonal Kerr case, crossing occurs at normalized time 0.278. The comparison ends at 0.222, 80% of that time ($1.1118\times10^{-9}\,\mathrm{s}$).
+The maximum absolute drift in a conserved spatial integral was $1.2334\times10^{-17}$. The maximum inactive Clifford coefficient was 0. The largest combined CFL was 0.4. For the diagonal Kerr case, crossing occurs at normalized time 0.278. The comparison ends at 0.222, 80% of that time ($1.1118\times10^{-9}\thinspace\mathrm{s}$).
 
 | Benchmark | Time (s) | 128² steps | 32² divergence mean / max | 128² divergence mean / max |
 |---|---:|---:|---:|---:|
@@ -53,4 +53,4 @@ The script checks the four signs of the Cartesian normal flux, exact uniform-sta
 
 ## Paper caption
 
-**Linear planar Clifford standing wave at $\tau=T/8$ ($t=4.4225\times10^{-10}\,\mathrm{s}$).** (a) Analytical cell averages and (b) the Studio finite-volume solution on a periodic $128\times128$ grid. Arrows show the normalized in-plane electric field $(u_1,u_2)$ at the same scale. (c) Pointwise Euclidean error of the electric field recovered from cell averages, shown in units of $10^{-4}$, with maximum normalized error $6.1598\times10^{-4}$. (d) The numerical magnetic field from panel (b), shown as a 3D surface with $h=ZH_3/A$ as height. Panels (a), (b), and (d) use the same magnetic colour scale $[-1,1]$.
+**Linear planar Clifford standing wave at $\tau=T/8$ ($t=4.4225\times10^{-10}\thinspace\mathrm{s}$).** (a) Analytical cell averages and (b) the Studio finite-volume solution on a periodic $128\times128$ grid. Arrows show the normalized in-plane electric field $(u_1,u_2)$ at the same scale. (c) Pointwise Euclidean error of the electric field recovered from cell averages, shown in units of $10^{-4}$, with maximum normalized error $6.1598\times10^{-4}$. (d) The numerical magnetic field from panel (b), shown as a 3D surface with $h=ZH_3/A$ as height. Panels (a), (b), and (d) use the same magnetic colour scale $[-1,1]$.

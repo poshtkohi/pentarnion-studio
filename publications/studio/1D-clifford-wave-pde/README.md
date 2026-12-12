@@ -13,7 +13,7 @@ A periodic Maxwell–Kerr wave in the built-in Clifford algebra $\mathrm{Cl}(3,0
 
 ## Model and numerical check
 
-The periodic domain has length $L=1\,\mathrm{m}$ and the initial electric amplitude is $A=10^8\,\mathrm{V/m}$. In normalized coordinates $x=s/L$ and $\tau=v_0t/L$, the scalar equations on the active polarization are
+The periodic domain has length $L=1\thinspace\mathrm{m}$ and the initial electric amplitude is $A=10^8\thinspace\mathrm{V/m}$. In normalized coordinates $x=s/L$ and $\tau=v_0t/L$, the scalar equations on the active polarization are
 
 ```math
 \partial_\tau d + \partial_x h = 0,\qquad
@@ -21,11 +21,11 @@ The periodic domain has length $L=1\,\mathrm{m}$ and the initial electric amplit
 d=u+\rho u^3.
 ```
 
-Here $u=E_1/A$ and $h=ZH_2/A$, with $Z$ the linear impedance and $v_0$ the linear wave speed. The native callback evaluates the flux in Clifford algebra with $D=d\,e_1$, $H=h\,e_2$, $J=e_1e_2$ and the constitutive relation $D=E+\rho((EE)E)$. The initial electric profile is $u(x,0)=\sin(2\pi x)$. The initial magnetic profile selects the right-going wave.
+Here $u=E_1/A$ and $h=ZH_2/A$, with $Z$ the linear impedance and $v_0$ the linear wave speed. The native callback evaluates the flux in Clifford algebra with $D=d\thinspace e_1$, $H=h\thinspace e_2$, $J=e_1e_2$ and the constitutive relation $D=E+\rho((EE)E)$. The initial electric profile is $u(x,0)=\sin(2\pi x)$. The initial magnetic profile selects the right-going wave.
 
 Both cases use the second-order Rusanov solver in `pdeflux` with CFL target $0.4$. The independent reference traces characteristics with normalized speed $1/\sqrt{1+3\rho u^2}$ and uses Gauss–Legendre quadrature to average $d$ and $h$ over each cell. The electric profile is reconstructed from the averaged $d$ for both solutions. The script also checks periodic conservation and the inactive Clifford coefficients.
 
-Set `nonlinear_rho` to choose a nonnegative Kerr coefficient. It defaults to $0.5$. The script limits the common final time to the requested $\tau=0.75$ or 80% of the first characteristic-crossing time, whichever comes first. This keeps the reference in its smooth regime. The checked-in run ends at approximately $1.57\,\mathrm{ns}$.
+Set `nonlinear_rho` to choose a nonnegative Kerr coefficient. It defaults to $0.5$. The script limits the common final time to the requested $\tau=0.75$ or 80% of the first characteristic-crossing time, whichever comes first. This keeps the reference in its smooth regime. The checked-in run ends at approximately $1.57\thinspace\mathrm{ns}$.
 
 ## Reference results
 

@@ -4,7 +4,7 @@ Compare two bracketings of a quadratic reaction term in a five-component Pentarn
 
 <a href="figures/2D-w-snapshots.png"><img src="figures/2D-w-snapshots.png" width="760" alt="Heatmaps of the scalar field w at 40, 80 and 120 seconds. The upper row has persistent spatial structure, while the lower row is nearly uniform at each time."></a>
 
-*Scalar component $w$ at 40, 80 and 120 s. The upper row uses $B(pp)$ and the lower row uses $(Bp)p$. The panels share one colour scale.*
+Scalar component $w$ at 40, 80 and 120 s. The upper row uses $B(pp)$ and the lower row uses $(Bp)p$. The panels share one colour scale.
 
 ## Run in Studio
 
@@ -17,21 +17,16 @@ The script contains the model, validation, diagnostics and exports. The JSON sty
 ## Model and numerical settings
 
 ```math
-\begin{aligned}
-\partial_t p &= \nu\left(\partial_{s_1}^2 p + \partial_{s_2}^2 p\right)
-  + Ap + (1-\eta)B(pp) + \eta(Bp)p, \\
-p &= w + xi + yj + zk + u\ell.
-\end{aligned}
+\partial_t p = \nu\left(\partial_{s_1}^2 p + \partial_{s_2}^2 p\right)
+  + Ap + (1-\eta)B(pp) + \eta(Bp)p.
 ```
 
-The spatial coordinates are $s_1$ and $s_2$. The five field components are $w$, $x$, $y$, $z$ and $u$. The run with $\eta=0$ uses $B(pp)$ and the run with $\eta=1$ uses $(Bp)p$. Both use periodic boundaries and the same coefficients and initial field.
+The spatial coordinates are $s_1$ and $s_2$, and the field is $p=w+xi+yj+zk+u\ell$. The run with $\eta=0$ uses $B(pp)$ and the run with $\eta=1$ uses $(Bp)p$. Both use periodic boundaries and the same coefficients and initial field.
 
 ```math
-\begin{aligned}
-A &= -\tfrac12-2i+\tfrac12j-k-\tfrac12\ell, \\
-B &= 1+2j-\tfrac12\ell, \\
-p_{\mathrm{base}} &= \tfrac12(1-i-j+k-\ell).
-\end{aligned}
+A=-\tfrac12-2i+\tfrac12j-k-\tfrac12\ell,\qquad
+B=1+2j-\tfrac12\ell,\qquad
+p_{\mathrm{base}}=\tfrac12(1-i-j+k-\ell).
 ```
 
 With $\theta_1=2\pi s_1/20$ and $\theta_2=2\pi s_2/20$, the initial field is
@@ -93,7 +88,7 @@ With `write_mp4 = true` (the default), a compatible build writes ten clips direc
 | $z$ | [MP4](movies/2D-eta0-z.mp4) | [MP4](movies/2D-eta1-z.mp4) |
 | $u$ | [MP4](movies/2D-eta0-u.mp4) | [MP4](movies/2D-eta1-u.mp4) |
 
-Each clip contains 121 frames from 0 to 120 s at 12 fps and 960 × 640 pixels, giving about 10.1 s of playback. Frame height shows the instantaneous field component over the $s_1$–$s_2$ plane. The exporter holds the scale fixed within each clip. Use the static figures for comparisons that need matched scales.
+Each clip contains 121 frames from 0 to 120 s at 12 fps and 960 × 640 pixels, giving about 10.1 s of playback. Frame height shows the instantaneous field component over the $(s_1,s_2)$ plane. The exporter holds the scale fixed within each clip. Use the static figures for comparisons that need matched scales.
 
 Labelled clips require a build that supports the title, font and axis options of `exportvideo`, plus a working MP4 encoder. Studio reports when MP4 is unavailable and completes the static outputs. Set `write_mp4 = false` near the top of the experiment settings for a figures-only run.
 

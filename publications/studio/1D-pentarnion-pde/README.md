@@ -4,7 +4,7 @@ This experiment compares two bracketings of the same quadratic reaction on a per
 
 <a href="figures/1D-component_scalar.png"><img src="figures/1D-component_scalar.png" width="760" alt="Scalar coefficient comparison showing space–time maps, late-time signals at four positions, and three spatial profiles for each bracketing"></a>
 
-*Scalar coefficient $w$. The upper row uses $B(pp)$ and the lower row uses $(Bp)p$. Select the figure for the full-resolution PNG.*
+Scalar coefficient $w$. The upper row uses $B(pp)$ and the lower row uses $(Bp)p$. Select the figure for the full-resolution PNG.
 
 ## Run the project
 
@@ -38,7 +38,7 @@ The field has five real coefficients, $p(s,t)=w+xi+yj+zk+u\ell$, with position $
 | Output cadence | Every 0.05 model-time units, including both endpoints, for 2,401 saved times |
 | Work per case | 24,000 RK4 steps and 12,288,000 nodal reaction evaluations |
 
-The initial field perturbs the scalar, $j$ and $\ell$ coefficients of the same uniform state with three small Fourier harmonics. A label such as “$i$ component” means the real coefficient of $i$. Closed curves display the sample at $s=0$ again at $s=20$. The statistics use the 128 distinct nodes.
+The initial field perturbs the scalar, $j$ and $\ell$ coefficients of the same uniform state with three small Fourier harmonics. The “i component” label refers to the real coefficient of $i$. Closed curves display the sample at $s=0$ again at $s=20$. The statistics use the 128 distinct nodes.
 
 ## Figures
 
