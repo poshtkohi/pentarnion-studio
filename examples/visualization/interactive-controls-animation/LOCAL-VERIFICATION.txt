@@ -1,0 +1,61 @@
+INTERACTIVE CONTROLS AND ANIMATION LOCAL VERIFICATION
+
+Local Windows desktop
+  build/windows-release/bin/pentarnion-studio.exe
+  build/windows-release/bin/modules/penta_interactive_controls_animation.dll
+
+Runnable example project
+  examples/visualization/interactive-controls-animation/project.pprj
+  octonion-controls.p and octonion-controls.pw
+  wave-movie.p and wave-movie.pw
+  DESKTOP-SMOKE.txt lists five manual desktop checks.
+
+Build commands
+Run from the Studio checkout with the repository's Windows tools on PATH.
+The following lists use PowerShell syntax for line continuations.
+
+$env:PATH="$PWD/third-party/windows-deps/ucrt64/bin;C:/msys64/ucrt64/bin;"+$env:PATH
+cmake --preset windows-release -DPENTA_BUILD_INTERACTIVE_CONTROLS_ANIMATION=ON
+cmake --build build/windows-release --parallel 7 --target `
+  pentarnion-studio penta-run penta-check penta_interactive_toolbox_tests `
+  penta_interactive_controls_tests penta_interactive_movie_decode `
+  penta_field_animation_tests penta_field_animation_widget_tests `
+  penta_help_desktop_tests penta_assistant_ui_tests penta_worksheet_tests
+$env:QT_QPA_PLATFORM='offscreen'
+ctest --test-dir build/windows-release --output-on-failure `
+  -R 'interactive_(toolbox|controls)|field_animation|help_desktop|assistant_ui|symbolic_worksheet_gui'
+
+Use a separate directory for an OFF test tree. This verification used the
+windows-toolbox-off directory under the Codex staging workspace. Set $off to
+that build directory or choose a fresh absolute path to repeat the build.
+
+$off = Join-Path $PWD 'build/windows-toolbox-off'
+cmake --preset windows-release -B $off -DPENTA_BUILD_IDE=OFF `
+  -DPENTA_BUILD_INTERACTIVE_CONTROLS_ANIMATION=OFF -DPENTA_BUILD_LEAN=OFF `
+  -DPENTA_ML_PROFILE=OFF -DPENTA_BUILD_PETSC=OFF
+cmake --build $off --parallel 6 --target `
+  penta-run penta_interactive_toolbox_tests penta_field_animation_tests
+ctest --test-dir $off --output-on-failure `
+  -R 'interactive_toolbox_module|field_animation'
+
+Windows results
+  Enabled profile passed nine CTest entries. Coverage includes lazy module
+  discovery and incompatible ABI rejection, typed binding and callback
+  validation, pending settings restoration, action ordering while another
+  worksheet runs, Help lookup and local Copilot retrieval, and preview
+  seeking without modifying the source figure.
+  The paired files checked and executed headlessly. Export from the wave
+  partners produced byte-identical 24-frame AVI. A separate decoder compared
+  three AVI RGB frames to matching PNGs and checked the frame index and
+  odd-width row padding. Other tests exercised cancellation and no-clobber.
+  Disabled profile passed the module inventory and legacy animation tests.
+  The bundled PDE example exported its 11-frame AVI in the disabled profile.
+
+Current capability
+  uicapabilities() reports AVI and PNG in this native Windows build.
+  MP4 reports false. The desktop player can play, pause, scrub and export.
+  Export captures rendered plot content, including arranged subplots and
+  cameras. Temporary desktop overlays such as data tips are outside that
+  rendered content. Timeline seconds describe display time.
+  GUI verification used Qt offscreen tests. The manual checklist covers
+  the real desktop pass. Linux was outside this Windows verification.

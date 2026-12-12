@@ -117,7 +117,7 @@ limits are in docs/VALIDATION.md. The GUI now permits explicitly undocked figure
 
 NATIVE ODE / SUBPLOT EXTENSION (26 October 2026): ODE_GUIDE.txt and language.txt
 L23-L26 are current; F28-F31 supersede earlier ODE/native/curve exclusions.
-First-paper demo: examples/paper1-bracketing/project.pprj. General native scripts,
+First-paper demo: examples/published-studies/paper1-bracketing/project.pprj. General native scripts,
 PDEs, parameter sensitivities and parallel scientific execution remain deferred.
 
 ARKODE / SVG EXTENSION (26 October 2026)

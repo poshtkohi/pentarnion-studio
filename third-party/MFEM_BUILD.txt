@@ -47,7 +47,7 @@ adapter support petscsolve KSP GMRES/CG and petscroot SNES with cached native
 residuals/compiler-generated Jacobians. Shell CSR actions use Studio's shared
 CPU grants; AIJ/ILU and PETSc bookkeeping remain sequential. Original residuals
 are checked before success; no interpreted solver callback is substituted.
-See specs/petsc_v0_2.txt, examples/native-petsc/, third-party/petsc-sdk/README.txt
+See specs/petsc_v0_2.txt, examples/pdes-and-finite-elements/native-petsc/, third-party/petsc-sdk/README.txt
 and third-party/build-petsc-linux.sh.
 Windows and Linux native probes have executed; the latest coherent full build,
 numerical/graphics/relocation acceptance remains subject to final coordinator

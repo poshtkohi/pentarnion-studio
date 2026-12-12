@@ -3,13 +3,13 @@ PENTARNION STUDIO — CATEGORIES 1 TO 4
 
 OPEN AND RUN THE EXAMPLES
 In Studio choose File > Open Project and open the project.pprj in one of:
-  examples/language-foundations  Language: callbacks, named/default options, multiple
+  examples/core-programming/language-foundations  Language: callbacks, named/default options, multiple
                       outputs, imports, complex values and native functions.
-  examples/array-shapes  Arrays: reshape, diagonal/grid construction, masks,
+  examples/core-programming/array-shapes  Arrays: reshape, diagonal/grid construction, masks,
                       find, dot and norms; two simple plots.
-  examples/numerical-calculus  Calculus: interpolation, integration, finite differences,
+  examples/symbolic-calculus-and-series/numerical-calculus  Calculus: interpolation, integration, finite differences,
                       spatial operators, ODE Hermite evaluation and four plots.
-  examples/parallel-vectors  Parallel: real_vectors.p and pentarnion_vectors.p,
+  examples/parallel-computing/parallel-vectors  Parallel: real_vectors.p and pentarnion_vectors.p,
                       timing, AXPY, reductions and actual worker reports.
 Select a .p source and Run File. Studio saves it before execution. Category 4
 has two scripts: run each separately. Every category has README.txt with
