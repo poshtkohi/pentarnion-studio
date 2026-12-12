@@ -48,6 +48,7 @@ class FieldRenderTests final:public QObject {
     Q_OBJECT
 private slots:
     void nativeLanguageGeometryRetainsMeshAndRejectsInvalidIndices();
+    void structuredWireframeRetainsGridEdgesAndHeightColours();
     void nativeColorMappedFieldsAndSubplotsExport();
     void geometryExampleWithoutFieldsRendersAndExportsBothSubplots();
     void optionalMeshFieldsKeepDataTipsAndValidationAccurate();
@@ -70,12 +71,56 @@ void FieldRenderTests::nativeLanguageGeometryRetainsMeshAndRejectsInvalidIndices
     invalid=*plot;invalid.mesh->scalars[0]=std::numeric_limits<double>::infinity();manager.apply({invalid});QCOMPARE(errors.size(),5);QVERIFY(manager.figureState(1)->mesh->scalars==before->mesh->scalars);
 }
 
+void FieldRenderTests::structuredWireframeRetainsGridEdgesAndHeightColours(){
+    const auto result=runtime::execute(R"PENTA(
+matrix Z=[1,2,3;-1,-2,-3];
+figure(1); subplot(1,3,1); mesh(Z);
+subplot(1,3,2); mesh([10,20,30],[-4;6],Z);
+subplot(1,3,3); mesh([10,20,30;11,21,31],[-4,-3,-2;6,7,8],Z);
+)PENTA");
+    QVERIFY2(result.ok(),qPrintable(diagnostics(result)));
+    FigureManager manager(nullptr,false);
+    QSignalSpy errors(&manager,&FigureManager::error);
+    manager.apply(result.figureActions);
+    QCOMPARE(errors.size(),0);
+    const auto figure=manager.figureState(1);
+    QVERIFY(figure);
+    QCOMPARE(figure->subplots.size(),std::size_t(3));
+    const std::vector<std::array<std::uint32_t,2>> edges{{0,1},{1,2},{0,3},{3,4},{1,4},{4,5},{2,5}};
+    const std::vector<double> heights{1,2,3,-1,-2,-3};
+    for(const auto& panel:figure->subplots){
+        QCOMPARE(panel.dimensions,3);
+        QVERIFY(panel.mesh);
+        QVERIFY(panel.mesh->triangles.empty());
+        QCOMPARE(panel.mesh->segments,edges);
+        QCOMPARE(panel.mesh->scalars,heights);
+    }
+    const std::array<double,3> implicitCorner{3,2,-3};
+    const std::array<double,3> vectorCorner{30,6,-3};
+    const std::array<double,3> matrixCorner{31,8,-3};
+    QCOMPARE(figure->subplots[0].mesh->points.back(),implicitCorner);
+    QCOMPARE(figure->subplots[1].mesh->points.back(),vectorCorner);
+    QCOMPARE(figure->subplots[2].mesh->points.back(),matrixCorner);
+
+    for(const char* invalid:{"mesh([1,2]);","mesh([1,2],[1,2],[0,1,2;3,4,5]);",
+                              "mesh([1,2],[1,2;1,2],[0,1;2,3]);"}){
+        const auto rejected=runtime::execute(invalid);
+        QVERIFY(!rejected.ok());
+        QVERIFY(diagnostics(rejected).contains(QStringLiteral("R2110")));
+        QVERIFY(rejected.figureActions.empty());
+    }
+    runtime::InterpreterSession session;
+    QVERIFY(session.submit("matrix mesh=[1,2]; matrix grid=[3,4];").ok());
+    const auto retained=session.submit("assert(mesh(2)==2 && grid(1)==3); clear mesh grid;");
+    QVERIFY2(retained.ok(),qPrintable(diagnostics(retained)));
+}
+
 void FieldRenderTests::nativeColorMappedFieldsAndSubplotsExport() {
     QSKIP("Historical native/GPU visual acceptance is disabled; use the bounded offscreen raster presentation and depth suites.");
 }
 
 void FieldRenderTests::geometryExampleWithoutFieldsRendersAndExportsBothSubplots(){
-    const auto path=QFINDTESTDATA("../../examples/real-geometry/primitives-and-intersections.p");QVERIFY(!path.isEmpty());
+    const auto path=QFINDTESTDATA("../../examples/geometry-and-physical-models/real-geometry/primitives-and-intersections.p");QVERIFY(!path.isEmpty());
     QFile file(path);QVERIFY(file.open(QIODevice::ReadOnly));const auto bytes=file.readAll();
     const auto result=runtime::execute(std::string_view(bytes.constData(),static_cast<std::size_t>(bytes.size())));
     QVERIFY2(result.ok(),qPrintable(diagnostics(result)));

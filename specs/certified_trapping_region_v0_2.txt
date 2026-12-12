@@ -1,0 +1,49 @@
+Certified trapping rectangles, language 0.2
+
+    sympoly("certify_trapping_region", F, X,
+        options(lower=L, upper=U, bits=128, max_cells=512, max_depth=16))
+
+F is a scalar or a column of exact real rational right-hand sides. X is an
+equally sized list of distinct declared real state coordinates, with dimension
+1 through 4. Supply matching closed exact rational lower and upper columns,
+with strictly increasing endpoints along every coordinate. All non-state
+coefficients must be exact constants. This feature uses the optional FLINT
+Arb adapter. Supported rational expressions use exact rational coefficients
+and integer powers from -32 through 32.
+
+The checker first covers the closed rectangle and verifies that all source
+denominators exclude zero. Cancelled original denominators retain their
+source guards. Positive and nonnegative source guards must be strictly
+positive for a certificate. It then checks that F_i is strictly positive
+on every lower face X_i=L_i and strictly negative on every upper face
+X_i=U_i. Arb encloses field values with outward rounding, and exact rational
+midpoint subdivisions preserve coverage. The same visit budget applies to
+the interior and all faces. Limits are 32..1024 bits, 1..4096 visited cells
+and 0..24 levels per cover.
+
+The outcome strictly_inward proves forward invariance. A rational field is
+smooth on a neighborhood of the regular compact rectangle. Strict inward
+derivatives at each active boundary coordinate preclude a first exit.
+Bounded solutions continue for all forward time inside the box. This is
+the strict rectangular instance of the tangent-cone condition for forward
+invariance. See Nagumo (1942), https://doi.org/10.11429/ppmsj1919.24.0_551
+
+The outcome outward_witness identifies a verified exact boundary coordinate
+where the sign is strictly outward and the whole-box domain is certified.
+A solution initialized at that witness exits at positive infinitesimal time.
+face_unresolved means at least one face sign remains unproved or tangent.
+domain_unresolved means whole-box source regularity was not established.
+Tangencies are not evidence that a solution exits. Forward invariance alone
+does not establish convergence, equilibrium uniqueness or an attraction rate.
+
+Inspect domain_status, visited_cells, certified_faces, outward_faces and
+face_report. The JSON face_report lists each state and face, cell counts
+and its status. A certified face supplies a positive signed_lower_bound
+encoded as exact dyadic mantissa and exponent2. Outward and tangency
+witnesses give exact rational state coordinates and a signed-speed
+dyadic enclosure. Full details are also available in the standard data
+field. The sign convention is positive for inward motion on either face.
+
+The example pair in examples/validated-dynamics/certified-trapping-region checks adaptive
+coverage for a coupled nonlinear field, an outward witness and a cancelled
+source pole.

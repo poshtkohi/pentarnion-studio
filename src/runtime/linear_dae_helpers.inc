@@ -25,7 +25,11 @@
         }
     }
     std::vector<double> daeCoordinates(const Value& value,SourceSpan span){
-        if(const auto* tensor=std::get_if<TensorValue>(&value))return (*tensor)->values;
+        if(const auto* tensor=std::get_if<TensorValue>(&value)) {
+            if(language::precisionScalarType((*tensor)->entryType))
+                fail("R2402","The DAE solver requires explicitly packed binary64 tensor coordinates.",span);
+            return (*tensor)->values;
+        }
         if(const auto* e=std::get_if<UniversalElement>(&value))return e->coefficients();
         if(const auto* z=std::get_if<std::complex<double>>(&value))return {z->real(),z->imag()};
         if(const auto* array=std::get_if<UniversalMatrix>(&value))return (*array)->values;

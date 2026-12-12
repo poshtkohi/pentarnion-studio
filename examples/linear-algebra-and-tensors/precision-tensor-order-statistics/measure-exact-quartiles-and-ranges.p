@@ -1,0 +1,17 @@
+bigint origin=bigint("1267650600228229401496703205376");
+tensor<bigint,4,2> trials=tensor((origin+3,origin,origin+9,origin+1,-3,2,-1,5),[4,2],"bigint");
+tensor<rational,2> quartile=tensor_quantile(trials,rational("1/4"),1);
+tensor<rational,2> median=tensor_reduce(trials,"median",1);
+tensor<bigint,2> spread=tensor_reduce(trials,"range",1);
+tensor<bigint,2> maxima=tensor_reduce(trials,"max",1);
+assert(quartile(1)==origin+rational("3/4") && quartile(2)==rational("-3/2"));
+assert(median(1)==origin+2 && median(2)==rational("1/2"));
+assert(spread(1)==9 && spread(2)==8 && maxima(2)==5);
+tensor<rational,2> upper=tensor_quantile(trials,1,1);
+assert(upper(1)==maxima(1) && upper(2)==5);
+tensor<rational,4,2> half=trials./2;
+tensor<rational,4,2> combined=half+trials;
+assert(combined(1,1)*2==3*(origin+3));
+assert(trials==half.*2);
+mathdisplay(quartile(1)-origin);
+mathdisplay(quartile(2));

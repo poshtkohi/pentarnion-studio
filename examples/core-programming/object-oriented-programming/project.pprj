@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "Object-oriented programming",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "value-classes.p",
+    "polymorphic-models.p",
+    "operator-overloading.p"
+  ]
+}

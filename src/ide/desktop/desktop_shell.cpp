@@ -53,6 +53,11 @@ DesktopShell::DesktopShell(QMainWindow* window,QSettings* settings)
     toolstrip_->toggleRibbonAction()->setEnabled(false);
     installStudioPaneHover(window);
 }
+void DesktopShell::addSharedHeaderRow(QWidget* widget) {
+    Q_ASSERT(widget);
+    header_->layout()->addWidget(widget);
+}
+
 DesktopShell::~DesktopShell() {
     // The menu header is owned by QMainWindow and can outlive this controller.
     // Its plain callbacks must not retain a destroyed shell during teardown.
@@ -123,7 +128,10 @@ void DesktopShell::restorePreferences(bool restoreDockState) {
         toolstrip_->setDisplayMode(display==0?Toolstrip::RibbonDisplay::Expanded:Toolstrip::RibbonDisplay::TabsOnly);
         const QString name=settings_->value(QStringLiteral("interface/pageName")).toString();
         int page=settings_->value(QStringLiteral("interface/page"),0).toInt();
-        if(!name.isEmpty())for(int i=0;i<toolstrip_->tabBar()->count();++i)if(toolstrip_->tabBar()->tabText(i)==name){page=i;break;}
+        if (name == QStringLiteral("Data") && !pages_.contains(name))
+            page = 0; // The former Data page lives on Home.
+        else if (!name.isEmpty())
+            page = pages_.value(name, page);
         toolstrip_->setCurrentPage(std::clamp(page,0,std::max(0,toolstrip_->tabBar()->count()-1)));
         const auto mode=settings_->value(QStringLiteral("interface/mode"),QStringLiteral("classic")).toString();
         setRibbonMode(mode==QStringLiteral("ribbon")||mode==QStringLiteral("toolstrip"),false);

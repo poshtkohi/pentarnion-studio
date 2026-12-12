@@ -34,7 +34,8 @@ python packaging/build-components.py prepare --out C:/penta-build/components
 python packaging/build-components.py bridge --out C:/penta-build/components --compiler C:/msys64/ucrt64/bin/g++.exe
 python packaging/build-components.py python --out C:/penta-build/components --compiler C:/msys64/ucrt64/bin/g++.exe --python-dev C:/Python312/python.exe --cython-wheel C:/downloads/cython-3.1.8-cp312-cp312-win_amd64.whl
 python packaging/build-components.py matlab --out C:/penta-build/components --compiler C:/msys64/ucrt64/bin/g++.exe --matlab-sdk "C:/Program Files/MATLAB/R2020a"
-python packaging/build-components.py sdk --out C:/penta-build/components
+cmake --build C:/penta-build/studio --target penta_native_controls
+python packaging/build-components.py sdk --out C:/penta-build/components --native-controls-build C:/penta-build/studio
 ```
 
 The bridge command builds and runs fresh numerical parity executables, one
@@ -43,19 +44,21 @@ MATLAB or a desktop graphics session. For a complete distribution SDK both
 optional export components are currently required; an ordinary Studio build
 needs neither. New component builds require their own acceptance validation.
 
-Configure the application with `-DPENTA_DISTRIBUTION_BUILD=ON`, then build using
-the same dependency settings as the normal Windows build. Supply the generated
-SDK through the launcher's app-local runtime layout. The runtime SDK manifest
-records the actual component hashes. Do not reuse a manifest from another build.
+Configure `C:/penta-build/studio` with `-DPENTA_DISTRIBUTION_BUILD=ON` and the
+normal Windows dependency settings before building the controls target. Build
+the remaining application targets in the same directory. The launcher's
+app-local runtime uses the generated SDK, whose manifest records the bridge,
+controls, and export component hashes.
 
 ## Build the installer
 
-The first public research preview uses `repackage_public.py` to retain the exact
-previously validated Windows numerical executable/SDK bytes while replacing
-licences, public documentation, source, examples and package metadata. This is
-transparent repackaging, not a claim that hosted CI produced a fresh host build.
-Its base input is the immutable validated release directory containing `payload/`,
-its original installer and the matching validation/audit receipts.
+The stable scientific Windows package can use `repackage_public.py` to retain
+the validated host, scientific modules, SDK, and toolchain bytes. The recipe
+rebuilds the installer with public licence notices, the hash-verified 1.0 Word
+and PDF manuals, offline HTML and Markdown, the reviewed source, and examples.
+It validates the base installer hash and audit
+against its release identity and checks the two installed acceptance receipts
+from the same fixture.
 
 Use a **clean extraction of the exact release source ZIP** for `--source`; the
 script checks both file inventory and byte identities against that ZIP. Choose
@@ -64,20 +67,20 @@ Use short Windows staging paths so third-party developer SDK filenames remain
 within filesystem/tool limits; no global long-path policy change is needed:
 
 ```powershell
-python packaging/repackage_public.py --base-release C:/validated-preview --source C:/extracted-release-source --source-archive C:/downloads/Pentarnion-Studio-Source.zip --source-revision COMMIT_SHA --out C:/new-public-release --inno C:/tools/innosetup/ISCC.exe
+python packaging/repackage_public.py --base-release C:/validated-release --lifecycle-receipt C:/validation/installer-lifecycle.json --workflows-receipt C:/validation/installed-acceptance.json --source C:/extracted-release-source --source-archive C:/downloads/Pentarnion-Studio-Source.zip --source-revision COMMIT_SHA --out C:/new-public-release --inno C:/tools/innosetup/ISCC.exe
 ```
 
 `build_public_manuals.py` creates the local HTML/Markdown guides from the public
-authoring text. All styling and formula text are offline. Earlier private-reference
-DOCX/PDF manuals are excluded. The new package retains matching third-party
-corresponding sources/relink materials and records its own hashes and acceptance.
+authoring text. All styling and formula text are offline. The package retains
+matching third-party corresponding sources and relink materials. Installer
+acceptance applies to its specific installer hash.
 After a GUI export, use the installed notice helper before redistributing runtime
 files; see `docs/REDISTRIBUTION.md`.
 
 For a **fresh host/SDK rebuild**, use the ordinary source and component builders
 above, then the original lower-level staging path described below. That path
-expects separately generated, reviewed DOCX/PDF manuals under its documented
-names; those outputs are not supplied by the offline HTML builder.
+expects separately generated, public-reviewed DOCX/PDF editions named
+`Pentarnion-Studio-Quick-Start` and `Pentarnion Studio Programming Fundamentals`.
 
 `build_release.py --help` lists every explicit input. Prepare a new source archive
 using `tools/source-archive.py`, the built application `bin`, deployed vendor DLLs,

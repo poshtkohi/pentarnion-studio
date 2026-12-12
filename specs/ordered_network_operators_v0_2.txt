@@ -21,6 +21,6 @@ Existing real-weight/diagonal paths and the original V1 module interface remain.
 
 Results record edge grouping and complete state widths. networkcoeff selects a
 one-based local real coordinate; projection does not discard unplotted coordinates.
-Examples: examples/ordered-algebra-networks/project.pprj.
+Examples: examples/graphs-and-networks/ordered-algebra-networks/project.pprj.
 Acceptance includes independent exact left/right quaternion rotations, BDF native
 Jv/factor execution, bitwise serial/parallel agreement and distinct octonion groups.

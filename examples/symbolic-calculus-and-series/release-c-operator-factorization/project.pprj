@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact differential-operator factors and closure",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "factor-and-close-operators.p",
+    "factor-and-close-operators.pw"
+  ]
+}

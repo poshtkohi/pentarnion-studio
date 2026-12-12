@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "check-five-smooth-coordinate-errors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use an independently derived half-order monomial forcing to verify a coupled, nonassociative manufactured trajectory and compare two grids."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\n\n% The five manufactured exponents are 3, 4, 5, 6 and 7.\n% The exact forcing uses D^(1/2)(t^n)=Gamma(n+1)/Gamma(n+1/2)*t^(n-1/2).\nnative function pentarnion coupled_source(real t, pentarnion p) {\n    real t2=t*t;\n    real t3=t2*t;\n    real t4=t3*t;\n    real t5=t4*t;\n    real t6=t5*t;\n    real t7=t6*t;\n    real g3=16.0/(5.0*sqrt(3.14159265358979323846));\n    real g4=g3*8.0/7.0;\n    real g5=g4*10.0/9.0;\n    real g6=g5*12.0/11.0;\n    real g7=g6*14.0/13.0;\n    pentarnion p_star=0.125+0.5*t3+(-0.2+0.9*t4)*i+(0.3-0.5*t5)*j\n        +(0.05+1.2*t6)*k+(-0.07+1.1*t7)*ell;\n    pentarnion force=sqrt(t)*(0.5*g3*t2+(0.9*g4*t3)*i-(0.5*g5*t4)*j\n        +(1.2*g6*t5)*k+(1.1*g7*t6)*ell);\n    return force+0.02*(((i*p)*p)-i*(p*p)-((i*p_star)*p_star)+i*(p_star*p_star));\n}\npentarnion p_initial=0.125-0.2*i+0.3*j+0.05*k-0.07*ell;\nrecord coarse=fdesolve(@coupled_source,p_initial,options(alpha=\"1/2\",t0=0,t1=1,\n    steps=64,method=\"pi_trapezoid\"));\nrecord fine=fdesolve(@coupled_source,p_initial,options(alpha=\"1/2\",t0=0,t1=1,\n    steps=128,method=\"pi_trapezoid\"));\nassert(coarse.completed==1 && fine.completed==1);\nmatrix reference_final=[0.625,0.7,-0.2,1.25,1.03];\nmatrix coarse_error=coarse.values(end,:)-reference_final;\nmatrix fine_error=fine.values(end,:)-reference_final;\nassert(norm(fine_error)<0.001);\nassert(norm(fine_error)<0.4*norm(coarse_error));\ndisplay(\"Coarse and fine terminal errors in the five ordered basis coordinates\");\ndisplay(coarse_error,fine_error);\n\nmatrix clock=fine.t;\nmatrix exact_scalar=0.125+0.5*clock.^3;\nfigure(1);\nsubplot(2,1,1);\nplot(clock,fine.values(:,1));hold(\"on\");plot(clock,exact_scalar);hold(\"off\");\ntitle(\"Scalar coordinate and manufactured reference\");\nsubplot(2,1,2);\nplot(fine.values(:,2),fine.values(:,3));\ntitle(\"Phase projection onto the i and j coordinates\");"
+    }
+  ]
+}

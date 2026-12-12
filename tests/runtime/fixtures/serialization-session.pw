@@ -1,0 +1,27 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "serialization-session",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "declare-state",
+      "kind": "code",
+      "source": "class Observation { private real reading; constructor(real t) : reading(t) {} public real value() { return this.reading; } }\nObservation saved = Observation(3.25);\nstring archive = serialize.to_json(saved);"
+    },
+    {
+      "id": "restore-state",
+      "kind": "code",
+      "source": "Observation loaded = serialize.from_json(archive, Observation(0.0));\nassert(loaded.value() == 3.25);\nrecord bytes = serialize.to_binary(loaded);"
+    },
+    {
+      "id": "check-state",
+      "kind": "code",
+      "source": "Observation restored = serialize.from_binary(bytes, Observation(0.0));\nassert(restored.value() == 3.25);\ndisplay(\"Worksheet round-trip passed\");"
+    }
+  ]
+}

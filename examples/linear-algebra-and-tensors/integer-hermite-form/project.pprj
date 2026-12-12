@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "name": "Integer lattice basis and Hermite normal form",
+  "language_version": "0.2",
+  "algebra": {"id": "A_gamma_v1", "gamma": 1},
+  "sources": ["integer-hermite-form.p", "integer-hermite-form.pw"]
+}

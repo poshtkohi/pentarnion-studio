@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Reversible exact nondimensionalization of a polynomial ODE",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-ode-nondimensionalization.p",
+    "exact-ode-nondimensionalization.pw"
+  ]
+}

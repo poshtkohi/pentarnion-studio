@@ -19,6 +19,7 @@
 namespace penta {
 namespace {
 constexpr std::size_t maximumQueuedBytes=256U*1024U*1024U;
+constexpr int resizeIntervalMs=16;
 // Accessed only by the GUI thread. Hidden/deleted canvases release their image.
 std::size_t cachedDisplayBytes=0;
 struct Work {
@@ -142,7 +143,7 @@ RasterPlotCanvas::RasterPlotCanvas(QWidget* parent):QWidget(parent){
     static std::atomic<std::uint64_t> next{1};owner_=next.fetch_add(1);
     setAttribute(Qt::WA_OpaquePaintEvent);setFocusPolicy(Qt::StrongFocus);setMouseTracking(true);
     setProperty("pentaRasterCanvas",true);
-    timer_=new QTimer(this);timer_->setSingleShot(true);timer_->setInterval(0);
+    timer_=new QTimer(this);timer_->setSingleShot(true);timer_->setTimerType(Qt::PreciseTimer);
     connect(timer_,&QTimer::timeout,this,[this]{capture();});
 }
 RasterPlotCanvas::~RasterPlotCanvas(){closing_=true;timer_->stop();if(cancelled_)cancelled_->store(true);if(service)service->cancel(owner_);provider_={};cachedDisplayBytes-=static_cast<std::size_t>(front_.sizeInBytes());}
@@ -151,11 +152,28 @@ QSize RasterPlotCanvas::pixelSize()const{const double dpr=devicePixelRatioF();re
 bool RasterPlotCanvas::frameCurrent()const{return !front_.isNull()&&committed_==generation_&&committedSize_==pixelSize()&&qFuzzyCompare(committedDpr_,devicePixelRatioF());}
 void RasterPlotCanvas::requestScene(bool resizeOnly){
     if(closing_||!provider_)return;
-    ++generation_;if(cancelled_)cancelled_->store(true);pending_=false;
-    timer_->start(resizeOnly?80:0);update();
+    if(resizeOnly){
+        scheduleResizeCapture();
+    }else{
+        ++generation_;
+        if(cancelled_)cancelled_->store(true);
+        pending_=false;
+        timer_->start(0);
+    }
+    update();
 }
+
+void RasterPlotCanvas::scheduleResizeCapture(){
+    // A changing size keeps the last submitted render useful as an interim frame.
+    // An armed timer uses the size at capture, so each drag event needn't reset it.
+    if(pending_||timer_->isActive()||!isVisible()||frameCurrent())return;
+    const auto elapsed=lastCapture_.isValid()?lastCapture_.elapsed():resizeIntervalMs;
+    timer_->start(static_cast<int>(std::max<qint64>(0,resizeIntervalMs-elapsed)));
+}
+
 void RasterPlotCanvas::capture(){
-    if(closing_||!provider_||!isVisible())return;
+    if(closing_||!provider_||!isVisible()||pending_)return;
+    lastCapture_.start();
     const auto pixels=pixelSize();const double dpr=devicePixelRatioF();
     if(pixels.width()<2||pixels.height()<2||pixels.width()>16000||pixels.height()>16000||qint64(pixels.width())*pixels.height()>16000000){error_=QStringLiteral("Plot dimensions exceed the display budget.");pending_=false;update();return;}
     RasterPlotTask task;
@@ -169,20 +187,39 @@ void RasterPlotCanvas::capture(){
         pending_=false;error_=QStringLiteral("The queued figure scenes exceed the 256 MiB display budget.");update();}
 }
 void RasterPlotCanvas::accept(std::uint64_t generation,QSize pixels,double dpr,QImage image,QString error){
-    if(closing_||generation!=generation_||pixels!=pixelSize()||!qFuzzyCompare(dpr,devicePixelRatioF()))return;
-    pending_=false;error_=std::move(error);
+    if(closing_||generation!=generation_)return;
+    pending_=false;
+    const bool currentSize=pixels==pixelSize()&&qFuzzyCompare(dpr,devicePixelRatioF());
+    if(!currentSize&&frameCurrent())return;
+    if(currentSize)error_=std::move(error);
     if(!image.isNull()){
         const auto oldBytes=static_cast<std::size_t>(front_.sizeInBytes());
         const auto newBytes=static_cast<std::size_t>(image.sizeInBytes());
-        if(newBytes>maximumQueuedBytes-(cachedDisplayBytes-oldBytes))error_=tr("Visible figure images exceed the 256 MiB display cache budget.");
-        else{cachedDisplayBytes=cachedDisplayBytes-oldBytes+newBytes;image.setDevicePixelRatio(dpr);front_=std::move(image);committed_=generation;committedSize_=pixels;committedDpr_=dpr;}
+        if(newBytes<=maximumQueuedBytes-(cachedDisplayBytes-oldBytes)){
+            cachedDisplayBytes=cachedDisplayBytes-oldBytes+newBytes;
+            image.setDevicePixelRatio(dpr);
+            front_=std::move(image);
+            committed_=generation;
+            committedSize_=pixels;
+            committedDpr_=dpr;
+        }else if(currentSize){
+            error_=tr("Visible figure images exceed the 256 MiB display cache budget.");
+        }
     }
+    if(!currentSize)scheduleResizeCapture();
     setProperty("pentaRenderError",error_);
-    update();emit frameReady();
+    update();
+    if(currentSize)emit frameReady();
 }
 void RasterPlotCanvas::paintEvent(QPaintEvent*){
     QPainter painter(this);painter.fillRect(rect(),Qt::white);
-    if(!front_.isNull())painter.drawImage(rect(),front_);
+    if(!front_.isNull()){
+        const auto frameSize=front_.deviceIndependentSize();
+        const auto dpr=devicePixelRatioF();
+        const auto left=std::round((width()-frameSize.width())*dpr/2)/dpr;
+        const auto top=std::round((height()-frameSize.height())*dpr/2)/dpr;
+        painter.drawImage(QPointF(left,top),front_);
+    }
     else{painter.setPen(QColor(90,90,90));painter.drawText(rect().adjusted(12,12,-12,-12),Qt::AlignCenter|Qt::TextWordWrap,error_.isEmpty()?tr("Rendering figure…"):error_);}
     if(!front_.isNull()&&!error_.isEmpty()){
         const QRect area=rect().adjusted(8,8,-8,-8);
@@ -194,6 +231,7 @@ void RasterPlotCanvas::paintEvent(QPaintEvent*){
 void RasterPlotCanvas::resizeEvent(QResizeEvent* event){QWidget::resizeEvent(event);requestScene(true);}
 void RasterPlotCanvas::showEvent(QShowEvent* event){QWidget::showEvent(event);if(!frameCurrent())requestScene(true);}
 void RasterPlotCanvas::hideEvent(QHideEvent* event){
+    ++generation_;
     timer_->stop();if(cancelled_)cancelled_->store(true);if(service)service->cancel(owner_);
     pending_=false;cachedDisplayBytes-=static_cast<std::size_t>(front_.sizeInBytes());front_={};committedSize_={};QWidget::hideEvent(event);
 }
@@ -205,11 +243,13 @@ bool RasterPlotCanvas::event(QEvent* event){
     if(displayChanged)requestScene(true);
     return QWidget::event(event);
 }
-QImage RasterPlotCanvas::grabFramebuffer(){
+QImage RasterPlotCanvas::grabFramebuffer(QSize exportPixels){
     if(!provider_)return {};
-    if(frameCurrent())return front_;
+    const auto displayPixels=pixelSize();
+    if(!exportPixels.isValid())exportPixels=displayPixels;
+    if(exportPixels==displayPixels&&frameCurrent())return front_;
     try{
-        auto task=provider_(pixelSize(),devicePixelRatioF());if(!task.paint)return {};
+        auto task=provider_(exportPixels,devicePixelRatioF());if(!task.paint)return {};
         QImage result=task.paint();if(!result.isNull())result.setDevicePixelRatio(devicePixelRatioF());return result;
     }catch(const std::exception& error){error_=QString::fromUtf8(error.what());}
     catch(...){error_=tr("Cannot export the figure image.");}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "quadratic-gaussian-shapley-effects",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check exact-moment Shapley effects for square and cross terms under correlated Gaussian inputs."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% For Y=X1^2 and correlation .5, X2 has a nonzero Shapley effect through dependence.\nmatrix input_cov=[1,.5;.5,1];\nmatrix response_square=[1,0;0,0];\nrecord centered_effects=shapley_gaussian_quadratic([0;0],input_cov,[0;0],response_square);\nassert(abs(centered_effects.response_variance-2)<1e-12);\nassert(abs(centered_effects.effects(2)-1.0/32)<1e-12);\nrecord shifted_effects=shapley_gaussian_quadratic([1;-.25],input_cov,[0;0],response_square);\nassert(abs(shifted_effects.response_variance-6)<1e-12);\nassert(abs(shifted_effects.variance_contributions(2)-9.0/16)<1e-12);\n\n% For Y=(X1+X2)^2 and unequal correlated inputs, the effects differ.\nrecord interaction_effects=shapley_gaussian_quadratic([0;0],[4,1;1,1],[0;0],[1,1;1,1]);\nassert(abs(interaction_effects.response_variance-98)<1e-12);\nassert(abs(interaction_effects.effects(1)-1153.0/1568)<1e-12);\nassert(abs(interaction_effects.effects(2)-415.0/1568)<1e-12);\ndisplay(\"Effects for the centered and shifted square\",centered_effects.effects,shifted_effects.effects);\ndisplay(\"Effects for unequal correlated inputs with a quadratic interaction\",interaction_effects.effects);"
+    }
+  ]
+}

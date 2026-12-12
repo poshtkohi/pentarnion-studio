@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-triangular-stokes-matrices",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certified triangular Stokes matrices at irregular poles"
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A real and an imaginary exponential-mode difference contribute on different rays.\nsymbolic_matrix modes=symexactmatrix(\"[1,0;0,1;0,0]\");\nsymbolic_matrix forcing=symexactmatrix(\"[2,-1;0,1]\");\nsymbolic_matrix real_ray=symexactmatrix(\"[1,0]\");\nsymbolic_matrix diagonal_ray=symexactmatrix(\"[1,1]\");\nrecord jump=symadvanced(\"irregular_stokes_connection\",modes,forcing,options(split=2,direction=real_ray));\nassert(jump.outcome==\"enclosed\" && jump.active_entries==1 && jump.matrix_order==3);\nassert(symzero(jump.jump_real(1,3)-1)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",jump.value(3,3)-symexact(\"6283/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",jump.value(3,4)-symexact(\"6284/1000\")))==\"true\");\n\n% At pole rank two, the ray 1+i maps to the positive imaginary ray.\nrecord rank_two=symadvanced(\"irregular_stokes_connection\",modes,forcing,\n    options(split=2,direction=diagonal_ray,pole_rank=2));\nassert(rank_two.outcome==\"enclosed\" && rank_two.active_entries==1 && rank_two.pole_rank==2);\nassert(symzero(rank_two.jump_imaginary(2,3)-1)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",rank_two.value(6,1)+symexact(\"6284/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",rank_two.value(6,2)+symexact(\"6283/1000\")))==\"true\");\n\nrecord inverse_jump=symadvanced(\"irregular_stokes_connection\",modes,forcing,\n    options(split=2,direction=real_ray,orientation=-1));\nassert(symzero(inverse_jump.jump_real(1,3)+1)==\"proved\");\n\n% N(s)=s-1 cancels the real Borel pole.\nsymbolic_matrix removable=symexactmatrix(\"[-1,1;0,0]\");\nrecord identity_jump=symadvanced(\"irregular_stokes_connection\",modes,removable,\n    options(split=2,direction=real_ray));\nassert(identity_jump.active_entries==0 && identity_jump.outcome==\"enclosed\");\ndisplay(jump.text);\ndisplay(rank_two.text);\n"
+    }
+  ]
+}

@@ -73,7 +73,23 @@ void quaternionArithmetic(){
         "matrix L=algebra_leftop(a);matrix R=rightop(a);assert(norm(L*target_column-transpose(algebra_coefficients(a*target)))<1e-12);"
         "assert(norm(R*target_column-transpose(algebra_coefficients(target*a)))<1e-12);");
     valid("algebra H=builtin_algebra(\"quaternion\");element x=0.3+0.4*H.i;assert(algebra_norm(exp(x)-exp(0.3)*(cos(0.4)+sin(0.4)*H.i))<1e-12);assert(algebra_norm(sin(x)*sin(x)+cos(x)*cos(x)-H.one)<1e-11);assert(algebra_norm(cosh(x)*cosh(x)-sinh(x)*sinh(x)-H.one)<1e-11);");
-    valid("algebra D=builtin_algebra(\"dual\");element x=0.3+0.4*D.eps;assert(algebra_norm(exp(x)-(exp(0.3)+0.4*exp(0.3)*D.eps))<1e-12);assert(algebra_norm(sin(x)-(sin(0.3)+0.4*cos(0.3)*D.eps))<1e-12);");
+    valid("algebra D=builtin_algebra(\"dual\");element x=0.3+0.4*D.eps;assert(algebra_norm(exp(x)-(exp(0.3)+0.4*exp(0.3)*D.eps))<1e-12);");
+    invalid("algebra D=builtin_algebra(\"dual\");element x=0.3+0.4*D.eps;display(sin(x));");
+    valid("algebra H=builtin_algebra(\"quaternion\");element<H> q=0.2+0.1*H.i-0.2*H.j+0.1*H.k;"
+        "assert(algebra_norm(atan(tan(q))-q)<1e-12);matrix A=[q,2*q];"
+        "matrix B=tanh(A);assert(algebra_norm(atanh(B(1,1))-q)<1e-12);");
+    valid("algebra C=builtin_algebra(\"complex\");element<C> x=element(C,-4,0);assert(algebra_norm(sqrt(x)-2*C.i)<1e-12);"
+        "matrix M=abs([3*C.one+4*C.i]);assert(M(1,1)==5);");
+    for (const auto* source : {
+            "algebra D=builtin_algebra(\"dual\");display(sin(D.eps));",
+            "algebra S=builtin_algebra(\"sedenion\");display(cosh([S.e1]));"}) {
+        const auto analysis=language::analyse(source);
+        expect(!analysis.ok() && std::any_of(analysis.diagnostics.begin(),analysis.diagnostics.end(),
+            [](const auto& diagnostic){return diagnostic.message.find("not supported for")!=std::string::npos;}),
+            "unsupported elementary function names the algebra");
+    }
+    invalid("algebra H=builtin_algebra(\"quaternion\");display(sqrt(H.i));");
+    rejectedAtRun("algebra H=builtin_algebra(\"quaternion\");element<H> q=2;display(asin(q));");
     invalid("algebra L=builtin_algebra(\"lie_so3\");display(exp(L.x));");
     invalid("algebra H=builtin_algebra(\"quaternion\");element bad=H.unknown;");
     invalid("algebra H=builtin_algebra(\"quaternion\");display(coeff(H.i,4));");
@@ -82,6 +98,65 @@ void quaternionArithmetic(){
     rejectedAtRun("algebra H=builtin_algebra(\"quaternion\");element bad=element(H,[1,2]);");
     rejectedAtRun("algebra H=builtin_algebra(\"quaternion\");integer index=4;display(coeff(H.i,index));");
     rejectedAtRun("algebra H=builtin_algebra(\"quaternion\");display(algebra_solveleft(H.i,H.j,options(unrecognized=1)));");
+}
+void trigonometricFamilies(){
+    const std::string setup=R"(
+use_algebra("A_gamma", gamma=0.625);
+algebra H=builtin_algebra("quaternion");
+algebra O=builtin_algebra("octonion");
+element<H> h_unit=(H.i+2*H.j-2*H.k)/3;
+element<O> o_unit=(O.e2+2*O.e5-2*O.e7)/3;
+pentarnion p_unit=(i+2*j-2*ell)/3;
+algebra C=builtin_algebra("complex");
+complex z=complex(0.25,0.5);
+element<C> c=0.25+0.5*C.i;
+element<H> q=0.25+0.5*h_unit;
+element<O> o=0.25+0.5*o_unit;
+pentarnion p=0.25+0.5*p_unit;
+matrix input=[o,conj(o);2*o,o];
+)";
+    for(const std::string name:{"sin","cos","tan","sec","csc","cot","asin","acos","atan","asec","acsc","acot",
+                              "sinh","cosh","tanh","sech","csch","coth","asinh","acosh","atanh","asech","acsch","acoth"}){
+        const auto source=setup+
+            "complex expected="+name+"(z);real a=realpart(expected);real b=imagpart(expected);"
+            "element<C> c_value="+name+"(c);assert(algebra_norm(c_value-(a+b*C.i))<1e-11);"
+            "element<H> h_value="+name+"(q);assert(algebra_norm(h_value-(a+b*h_unit))<1e-11);"
+            "element<O> o_value="+name+"(o);assert(algebra_norm(o_value-(a+b*o_unit))<1e-11);"
+            "pentarnion p_value="+name+"(p);assert(norm2(p_value-(a+b*p_unit))<1e-22);"
+            "assert(algebra_info(o_value).hash==algebra_info(O).hash);"
+            "matrix output="+name+"(input);assert(size(output,1)==2);assert(size(output,2)==2);"
+            "assert(algebra_norm(output(1,1)-o_value)<1e-11);"
+            "assert(algebra_norm(output(1,2)-conj(o_value))<1e-11);"
+            "assert(algebra_norm(output(2,1)-"+name+"(2*o))<1e-11);";
+        const auto result=runtime::execute(source);
+        diagnostics(result);
+        expect(result.ok(),"complex, quaternion, octonion and Pentarnion scalar slices and octonion matrix entries: "+name);
+    }
+
+    const std::string declarations="algebra O=builtin_algebra(\"octonion\");element<O> x=0.2+0.1*O.e2-0.3*O.e7;";
+    runtime::InterpreterSession worksheet;
+    auto result=worksheet.runCell(declarations);
+    diagnostics(result);expect(result.ok(),"worksheet retains a typed octonion declaration");
+    result=worksheet.runCell("element<O> y=atanh(tanh(x));assert(algebra_norm(y-x)<1e-12);");
+    diagnostics(result);expect(result.ok(),"worksheet applies octonion elementary functions across execution groups");
+
+    runtime::InterpreterSession console;
+    result=console.submit(declarations);
+    diagnostics(result);expect(result.ok(),"Command Window retains a typed octonion declaration");
+    result=console.submit("assert(algebra_norm(atan(tan(x))-x)<1e-12);");
+    diagnostics(result);expect(result.ok(),"Command Window applies octonion elementary functions across submissions");
+
+    const auto rejection=[&](const std::string& expression,const std::string& expected){
+        const auto run=runtime::execute(declarations+"display("+expression+");");
+        expect(run.analysis.ok()&&!run.ok()&&std::any_of(run.runtimeDiagnostics.begin(),run.runtimeDiagnostics.end(),
+            [&](const auto& diagnostic){return diagnostic.message.find(expected)!=std::string::npos;}),
+            "octonion elementary domain diagnostic for "+expression);
+    };
+    rejection("acos(2*O.one)","direction");
+    rejection("csch(0*O.one)","poles");
+    rejection("cot([x,0*O.one])","poles");
+    invalid(declarations+"display(atan2(x,x));");
+    invalid(declarations+"display(log(x));");
 }
 void nonassociativeAndDegenerate(){
     valid("algebra O=builtin_algebra(\"octonion\");element a=O.e1; element b=O.e3; element c=O.e4;"
@@ -140,9 +215,34 @@ void persistenceAndOdes(const std::filesystem::path& directory){
     valid("ode complex_rotation(t,complex z;real omega){z'=omega*(complex(0,1)*z);}"
         "solution s=odesolve(complex_rotation,z=complex(1),omega=2.0,t0=0,t1=0.5,sample_step=0.1,rtol=1e-10,atol=1e-12,jacobian=\"analytic\");"
         "complex final=s.z(end);assert(abs(final-complex(cos(1),sin(1)))<1e-8);assert(abs(coeff(s.z,1)(end)-sin(1))<1e-8);",analysis,execution);
+    valid("algebra O=builtin_algebra(\"octonion\");element<O> x=0.25+0.1*O.e2-0.3*O.e7;"
+        "native function element<O> compiled_slice(element<O> x){return sin(x)+tanh(x);}"
+        "assert(algebra_norm(compiled_slice(x)-(sin(x)+tanh(x)))<1e-12);",analysis,execution);
+    valid(R"PENTA(
+        algebra Hamilton = builtin_algebra("quaternion");
+        element<Hamilton> q = 1 + i + j + k;
+        element<Hamilton> left = i*j;
+        element<Hamilton> right = j*i;
+        element<Hamilton> grouped = (i+j)*k;
+        pentarnion legacy = i+j+k+ell;
+        assert(q==1+Hamilton.i+Hamilton.j+Hamilton.k);
+        assert(left==Hamilton.k && right==-Hamilton.k);
+        assert(grouped==Hamilton.i-Hamilton.j);
+        assert(coeff(legacy,4)==1);
+        native function element<Hamilton> native_initialiser(real scale) {
+            element<Hamilton> local = (scale+i)*(j+k);
+            return local;
+        }
+        element<Hamilton> interpreted = (2+i)*(j+k);
+        assert(native_initialiser(2)==interpreted);
+        native function element<Hamilton> quaternion_sine(element<Hamilton> value) {
+            return sin(value);
+        }
+        assert(algebra_norm(quaternion_sine(q)-sin(q))<1e-13);
+    )PENTA",analysis,execution);
     const std::string genericOde=
         "algebra H=builtin_algebra(\"quaternion\");element omega=0.2+0.3*H.k;"
-        "ode generic_rotation(t,element<H> q;element<H> omega){q'=omega*q;}"
+        "native ode generic_rotation(t,element<H> q;element<H> omega){q'=omega*q;}"
         "solution s=odesolve(generic_rotation,q=H.one,omega=omega,t0=0,t1=0.5,sample_step=0.1,rtol=1e-10,atol=1e-12,jacobian=\"analytic\",sensitivities=\"parameters\");"
         "element expected=exp(0.1)*(cos(0.15)+sin(0.15)*H.k);assert(algebra_norm(s.q(end)-expected)<1e-8);"
         "matrix S0=odesens(s,1);matrix S3=odesens(s,4);assert(size(S0,2)==4);"
@@ -170,6 +270,19 @@ void importsAndBudgets(const std::filesystem::path& directory){
     valid("algebra M=import_algebra(\"matrices.json\");element<M> identity=1;assert(identity==M.E11+M.E22);"
         "assert(2+M.E12==2*M.E11+M.E12+2*M.E22);assert(M.E12*M.E21==M.E11);"
         "assert(M.E21*M.E12==M.E22);record info=algebra_info(M);assert(!info.has_metric);assert(!info.has_conjugation);",analysis,execution);
+    valid(R"(
+        algebra M=import_algebra("matrices.json");
+        algebra H=builtin_algebra("quaternion");
+        assert(algebra_info(M).dimension==algebra_info(H).dimension);
+        assert(algebra_info(M).hash!=algebra_info(H).hash);
+        matrix<M,3,1> table=[M.E12;M.E12;M.E12];
+        matrix<H,3,1> quaternions=[H.i;H.i;H.i];
+        parfor(n=1:3,options(workers=2,grain=2)) {
+            table(n)=n*(M.E12*M.E21);
+            quaternions(n)=n*(H.i*H.j);
+        }
+        assert(table(3)==3*M.E11 && quaternions(3)==3*H.k);
+    )",analysis,execution);
     invalid("algebra M=import_algebra(\"matrices.json\");display(norm2(M.E11));",analysis);
     invalid("algebra M=import_algebra(\"matrices.json\");display(conj(M.E11));",analysis);
     invalid("algebra M=import_algebra(\"matrices.json\");display(scalar(M.E11));",analysis);
@@ -218,7 +331,7 @@ void importsAndBudgets(const std::filesystem::path& directory){
 }
 void examples(const std::filesystem::path& directory){
 #ifdef PENTA_SOURCE_DIR
-    const auto sourceDirectory=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/native-algebras";
+    const auto sourceDirectory=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/algebra-and-identities/native-algebras";
     language::AnalysisOptions analysis;analysis.sourceDirectory=sourceDirectory;
     runtime::ExecutionOptions execution;execution.dataDirectory=directory;execution.odeCacheDirectory=directory/".penta-cache/odes";
     for(const auto* filename:{"quaternion-rotations-and-products.p","complex-and-real-algebras.p","octonion-bracketing.p","sedenion-zero-divisors.p","dual-numbers-and-rigid-motion.p","clifford-and-split-algebras.p","associative-lie-and-jordan-presets.p","import-custom-multiplication-table.p","native-quaternion-jacobians-and-odes.p","import-csv-and-excel-products.p","prepare-csv-xlsx-tables.p","whole-element-calculus.p","algebra-vector-projections.p","quaternion-roots-maps-and-fitting.p"}){
@@ -232,7 +345,7 @@ void examples(const std::filesystem::path& directory){
 }
 int main(){
     const auto directory=std::filesystem::temp_directory_path()/("penta-universal-language-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    try{std::filesystem::create_directories(directory);builtinFamilies();quaternionArithmetic();nonassociativeAndDegenerate();schemaAndScope();importsAndBudgets(directory);persistenceAndOdes(directory);examples(directory);}
+    try{std::filesystem::create_directories(directory);builtinFamilies();quaternionArithmetic();trigonometricFamilies();nonassociativeAndDegenerate();schemaAndScope();importsAndBudgets(directory);persistenceAndOdes(directory);examples(directory);}
     catch(const std::exception& error){++failures;std::cerr<<"Unexpected exception: "<<error.what()<<'\n';}
     std::error_code ignored;std::filesystem::remove_all(directory,ignored);
     std::cout<<checks<<" universal algebra language checks, "<<failures<<" failures\n";return failures?1:0;

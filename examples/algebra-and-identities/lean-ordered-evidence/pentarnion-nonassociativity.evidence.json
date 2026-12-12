@@ -1,0 +1,111 @@
+{
+  "algebra": "A_gamma_v1",
+  "basis": [
+    "1",
+    "i",
+    "j",
+    "k",
+    "ell"
+  ],
+  "claim_id": "7752153c2787f5725e46997d31aaeaefb702f6388a5c09ed27afa1ae3e4a5485",
+  "degree": 3,
+  "exact": {
+    "basis_tuples": 1,
+    "reason": "One exact nonzero ordered basis substitution disproves the universal equality.",
+    "residual": [
+      [
+        "0",
+        "0"
+      ],
+      [
+        "1",
+        "0"
+      ],
+      [
+        "0",
+        "0"
+      ],
+      [
+        "1/2",
+        "0"
+      ],
+      [
+        "-1/2",
+        "0"
+      ]
+    ],
+    "status": "disproved",
+    "witness": [
+      2,
+      3,
+      3
+    ],
+    "work": 65
+  },
+  "field": "Q(sqrt(2))",
+  "format": "StudioOrderedIdentity",
+  "gamma": 1,
+  "nodes": [
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 1,
+      "op": "mul",
+      "right": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 3,
+      "op": "mul",
+      "right": 4
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 7,
+      "op": "mul",
+      "right": 8
+    },
+    {
+      "left": 6,
+      "op": "mul",
+      "right": 9
+    }
+  ],
+  "table_id": "Studio/A_gamma_v1/gamma=1/1ijkell/v1",
+  "terms": [
+    {
+      "coefficient": "1",
+      "root": 5
+    },
+    {
+      "coefficient": "-1",
+      "root": 10
+    }
+  ],
+  "variables": [
+    "x",
+    "y",
+    "z"
+  ],
+  "version": 1
+}

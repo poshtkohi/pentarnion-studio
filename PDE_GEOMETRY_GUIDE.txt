@@ -1,5 +1,5 @@
 PDE AND GEOMETRY QUICK START
-Open examples/pdes-and-geometry/project.pprj. Run main.p for real FD/P1FE heat tests.
+Open examples/pdes-and-finite-elements/pdes-and-geometry/project.pprj. Run main.p for real FD/P1FE heat tests.
 Run geometry.p for colour fields/surfaces/contours/3D sphere. Run paper_pde_eta0.p
 or paper_pde_eta1.p for the attached Pentarnion report. Choose one endpoint per run;
 changing eta reuses the same compiled reaction body. Large runs may take time.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "periodic-lyapunov-exclusion",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exclude periodic orbits with weak polynomial damping\n\nUse exact energy balances and derivatives of the zero-drift constraints to exclude nonstationary periodic orbits. The second proof includes the faces of a closed box."
+    },
+    {
+      "id": "proof",
+      "kind": "code",
+      "source": "syms x y z real;\n\n% Damped nonlinear oscillator coupled to an independently damped coordinate.\nsymbolic_matrix field=[y;-x-x^3-y;-(1+x^2)*z];\nsymbolic energy=x^2/2+x^4/4+y^2/2+z^2/2;\nrecord all_space=sympoly(\"exclude_periodic_lyapunov\",field,[x;y;z],options(observable=energy));\nassert(all_space.orbit_excluded==1 && all_space.sign_certificate_verified==1);\nassert(all_space.zero_set_stationarity_verified==1 && all_space.prolongation_rounds>=1);\nmathdisplay(all_space.value);\n\n% The damping term vanishes on the two faces x = +/-1.\nsymbolic_matrix boxed_field=[y;-x-(1-x^2)*y;-z];\nrecord box=sympoly(\"exclude_periodic_lyapunov\",boxed_field,[x;y;z],\n    options(observable=(x^2+y^2+z^2)/2,lower=symexactmatrix(\"[-1;-2;-2]\"),upper=symexactmatrix(\"[1;2;2]\"),\n            squares=[1,1,y;1,0,z],max_rounds=6));\nassert(box.orbit_excluded==1);\ndisplay(box.outcome);\n"
+    }
+  ]
+}

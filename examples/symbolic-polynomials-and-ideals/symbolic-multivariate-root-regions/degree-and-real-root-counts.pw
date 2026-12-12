@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "symbolic-multivariate-root-regions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Classify polynomial root counts as two real parameters vary. Check degree drops, a repeated root and a source pole at exact parameter points."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms u v real;\n\n% The leading coefficient and discriminant can change on different loci.\nsymbolic_matrix coefficients=[u;v;0;1];\nrecord family=sympoly(\"cubic_root_partition\",coefficients,[u;v]);\nassert(family.parameter_count==2 && family.cell_count>=4 && family.sample_checks>=4);\ndisplay(family.text);\nmathdisplay(family.value);\nmathdisplay(family.rational_samples);\n\nrecord three=sympoly(\"cubic_root_partition\",coefficients,[u;v],options(rhs=symexactmatrix(\"[1;-3]\")));\nrecord repeated=sympoly(\"cubic_root_partition\",coefficients,[u;v],options(rhs=symexactmatrix(\"[2;-3]\")));\nrecord drop=sympoly(\"cubic_root_partition\",coefficients,[u;v],options(rhs=symexactmatrix(\"[0;-1]\")));\nsymbolic_matrix three_roots=three.value;\nsymbolic_matrix double_root=repeated.value;\nsymbolic_matrix quadratic=drop.value;\nassert(evalf(three_roots(1,2))==3 && evalf(double_root(1,4))==2);\nassert(evalf(quadratic(1,1))==2 && evalf(quadratic(1,2))==2);\n\n% A rational slice of the parameters certifies the irrational boundary.\nrecord boundary=sympoly(\"quadratic_root_partition\",[1;0;u^2-2],[u;v]);\nassert(boundary.cell_count==3 && boundary.feasibility_complete==1);\nmathdisplay(boundary.value);\n\n% The original coefficient is undefined on u=v even after cancellation.\nrecord pole=sympoly(\"quadratic_root_partition\",[(u-v)/(u-v);0;1],[u;v],\n    options(rhs=symexactmatrix(\"[2;2]\")));\nsymbolic_matrix excluded=pole.value;\nassert(evalf(excluded(1,5))==0 && pole.sample_checks==0);"
+    }
+  ]
+}

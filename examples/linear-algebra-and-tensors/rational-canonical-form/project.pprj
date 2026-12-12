@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rational canonical form and invariant factors",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "rational-canonical-form.p",
+    "rational-canonical-form.pw"
+  ]
+}

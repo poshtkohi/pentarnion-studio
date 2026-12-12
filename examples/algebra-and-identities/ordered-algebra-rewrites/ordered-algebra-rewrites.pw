@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "ordered-algebra-rewrites",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "purpose",
+      "kind": "narrative",
+      "source": "Inspect a structural rewrite of a Pentarnion product. Parentheses and operand order participate in matching. An explicit transformation records what changed without asserting that the two forms are equal. The example also demonstrates an exact predicate and an algebra-property guard."
+    },
+    {
+      "id": "experiment",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\nsyms x y z real;\npentarnion a=1+x*i;\npentarnion b=1+y*j;\npentarnion c=1+z*k;\nleft=(a*b)*c;\nright=a*(b*c);\nrecord regroup=symrule(\"($u*$v)*$w\",\"$u*($v*$w)\",options(name=\"regroup\"));\nrecord edited=symrewrite(left,regroup);\nassert(edited.steps==1 && edited.status==\"rewritten\");\nassert(edited.verification==\"unchecked\");\nrecord unchanged=symrewrite(right,regroup);\nassert(unchanged.steps==0 && unchanged.status==\"unchanged\");\nassert(symoriginal(right)==symoriginal(edited.value));\ncomponents=symcomponents(edited.value-right);\nassert(symzero(components(1))==\"proved\" && symzero(components(2))==\"proved\");\nassert(symzero(components(3))==\"proved\" && symzero(components(4))==\"proved\");\nassert(symzero(components(5))==\"proved\");\ndisplay(\"Before: \",edited.before);\ndisplay(\"After: \",edited.after);\ndisplay(\"History: \",edited.history);\n\nrecord positive=sympredicate(\"gt\",x,0);\nrecord guarded=symrule(\"($u*$v)*$w\",\"$u*($v*$w)\",options(name=\"positive_x\",when=positive));\nrecord waiting=symrewrite(left,guarded);\nrecord allowed=symrewrite(left,guarded,options(bindings=options(x=\"1/3\")));\nrecord excluded=symrewrite(left,guarded,options(bindings=options(x=\"-1/3\")));\nassert(waiting.status==\"guard_unresolved\" && waiting.blocked_rule==1);\nassert(allowed.steps==1 && excluded.steps==0);\ndisplay(\"Guard evidence: \",allowed.guards);\n\nalgebra H=builtin_algebra(\"quaternion\");\nelement<H> q;\nordered_quaternion=(q*H.i)*H.j;\nrecord associative=symrule(\"($u*$v)*$w\",\"$u*($v*$w)\",options(name=\"associative\",requires=\"associative\"));\nrecord quaternion_result=symrewrite(ordered_quaternion,associative);\nassert(quaternion_result.steps==1);\nassert(symoriginal(quaternion_result.value)==symoriginal(q*(H.i*H.j)));\nmathdisplay(symcomponents(quaternion_result.value));"
+    }
+  ]
+}

@@ -69,16 +69,28 @@
     <Unit filename="src/algebra/algebra_context.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/algebra/complex_error_functions.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/algebra/elementary.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/algebra/elementary.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/algebra/elementary_capabilities.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/algebra/pentarnion.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/algebra/pentarnion.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/algebra/quadratic_trigonometric.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/algebra/scalar_elementary.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/algebra/universal.cpp">
@@ -138,6 +150,9 @@
     <Unit filename="src/dae/structural_dae.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/discovery/adaptive_parameter_rows.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/discovery/basin_candidates.hpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -148,6 +163,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/discovery/failure_reason.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/discovery/parameter_design.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/discovery/verification.cpp">
@@ -255,7 +273,22 @@
     <Unit filename="src/fem/fem_system_wrapper.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/fem/fem_tetra_adaptive_wrapper.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/fem/fem_tetra_wrapper.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/fem/fem_time_wrapper.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/fem/fem_volume_wrapper.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/fem/volume_cell_conversion.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/fem/volume_cell_conversion.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/fitting/fit_module.cpp">
@@ -378,6 +411,9 @@
     <Unit filename="src/ide/command_window.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/ide/compact_scrollbar.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/ide/desktop/about_dialog.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -406,6 +442,12 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/desktop/figure_group_host.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/desktop/location_bar.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/desktop/location_bar.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/desktop/pane_hover.cpp">
@@ -454,6 +496,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/document.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/editor_font.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/editor_widget.cpp">
@@ -505,6 +550,12 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/map_explorer.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/math_results_view.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/math_results_view.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ide/math_text_renderer.cpp">
@@ -603,10 +654,76 @@
     <Unit filename="src/ide/workbook/workbook_document.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/ide/worksheet_editor.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_editor.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_equation_edit.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_equation_edit.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_format.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_format.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_graphical_integration.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_integration.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_math_format.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_math_grid.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_math_input.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_math_input.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_symbol_panel.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ide/worksheet_symbol_panel.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/discrete_bayes.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/discrete_bayes.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/gaussian_bayes.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/gaussian_bayes.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/hamiltonian_bayes.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/hierarchical_hmc.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/inference/inference_module.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/inference/inference_module.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/metropolis_bayes.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/metropolis_bayes.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/inference/noise_models.hpp">
@@ -619,6 +736,12 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/inference/structural_identifiability.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/threshold_passage.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/inference/threshold_passage.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/inference/uncertainty.cpp">
@@ -669,6 +792,9 @@
     <Unit filename="src/language/discovery_workflow_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/language/discrete_bayes_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/language/evolution_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
@@ -699,6 +825,9 @@
     <Unit filename="src/language/fem_time_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/language/fem_volume_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/language/field_query_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
@@ -711,10 +840,16 @@
     <Unit filename="src/language/foundation_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/language/fractional_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/language/frontend.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/frontend.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/geometric_ito_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/geometry_frontend.inc">
@@ -747,6 +882,12 @@
     <Unit filename="src/language/iteration_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/language/ito_refinement_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/ito_system_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/language/language_version.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -763,6 +904,12 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/linear_dae_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/linear_delay_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/linear_ito_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/maps_frontend.inc">
@@ -784,6 +931,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/network_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/nonlinear_delay_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/optimization_frontend.inc">
@@ -808,6 +958,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/petsc_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/precision_contraction.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/provenance_frontend.inc">
@@ -840,10 +993,22 @@
     <Unit filename="src/language/structural_dae_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/language/symbolic_predicate_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/symbolic_workflow_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/language/tensor_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/third_derivative_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/threshold_passage_frontend.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/language/trajectory_word_fit_frontend.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/language/uncertainty_frontend.inc">
@@ -988,6 +1153,54 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/modules/fem_system_module.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_adaptive_api.h">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_adaptive_kernel.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_adaptive_layout.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_api.h">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_certified_api.h">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_certified_kernel.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_certified_layout.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_certified_rt0.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_darcy_api.h">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_darcy_kernel.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_darcy_layout.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_kernel.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_tetra_layout.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_volume_api.h">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_volume_kernel.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/fem_volume_layout.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/modules/fit_api.h">
@@ -1254,6 +1467,717 @@
     <Unit filename="src/modules/structural_dae_module.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/modules/symbolic_affine_connection.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_flow.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_linear_orbits.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_restriction.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_sdp.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_affine_sdp_line.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebra_property_family.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebra_tensor.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_compositum.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_field.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_field.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_system_cases.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_table.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_algebraic_tensor_field.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_associative_deformation.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_assumption_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_assumptions.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_automatic_newton_series.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_automatic_orbit_window.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_auxiliary_trajectory.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_basis_dimensions.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_bivariate_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_certified_delay_events.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_certified_history_delay.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_certified_linear_flow.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_certified_nonlinear_flow.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_charts.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_charts.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_complex_enclosure.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_complex_matrix_function.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_complex_spectrum.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_conic_certificate_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_coordinate_spaces.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_core.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_core.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_coupled_differential_characteristic.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_coupled_stokes.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_curve_geometry.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_analytic_lift.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_contact_chart.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_decomposition.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_implicit_rate_chart.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_implicit_state_contact.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_jet_graph.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_rational_jet_graph.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_singular_rate_chart.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dae_singular_strata.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_delay_contact_jets.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_diagonal_lyapunov_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_characteristic.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_closure.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_decomposition.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_elimination.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_flow_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_identifiability.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_jet_fiber.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_jet_ring.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_differential_operator.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dimension_scales.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dimensionless_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_directional_compactification.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_directional_escape.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_double_hopf.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_dynamics_sos_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_exact_matrix.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_exact_matrix_source.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_exponential_improper_quadrature.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_extension_ideal.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_extension_polynomial_ring.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_exterior_operator_factor.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_finite_shapley.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_flint.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_flint.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_flow_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_focus_bifurcation.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_forms.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_forms.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_free_rate_characteristic.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_algebraic_exterior.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_algebraic_rank_one.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_exterior_factor.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_monodromy.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_rank_one_factor.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_singular_connection.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_fuchsian_transport.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_gauss_series.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_gaussian_polynomial_shapley.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_gaussian_rational.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_generalized_hopf.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_generic_primary.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_generic_principal_fibre.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_generic_reduced_fibre.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_geodesic_field.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_global_radial_orbits.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_global_radial_variable.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_hermite_form.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_holonomic_variations.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_hypergeometric_series.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ideal_decomposition.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ideal_syzygies.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_implicit_input_law.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_improper_quadrature.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_integer_matrix.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_auto.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_polynomial.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_primitive.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_riccati.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_stokes.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_irregular_strict_upper.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_isomorphism.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ito_transform.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_lie_symmetry.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_linear_lyapunov.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_matrix_equations.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_metric_geometry.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_metric_transport.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_elimination.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_ideal.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_matrix.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_primary.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_primary_coupled.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_modular_primary_product.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_monic_laurent_tower.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_monic_toric_tower.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_boundary.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_complex.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_complex_linear.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_complex_ode.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_eigen.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_fractional_ode.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_gmres.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_least_squares.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_linear.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_linear_factors.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_lu.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_matrix_exp.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_matrix_functions.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_ode.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_qr.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_radau.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_sparse_cg.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_mp_svd.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_multilinear_words.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_multivariate_root_regions.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_neutral_delay_bounds.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_neutral_delay_grazing.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_newton_existing_field.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_nondimensional_ode.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_observable_ode.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ode_taylor.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_operator_factorization.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ordered_multiplication_solve.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_parameter_matrix_cases.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_parametric_prime_cover.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_periodic_curve.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_periodic_discovery.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_periodic_exclusion.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_periodic_lyapunov.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_periodic_orbit.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_planar_darboux.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_planar_hopf_certificate.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_planar_multipliers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_poincare_derivatives.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_poisson_structure.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_poisson_synthesis.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_connections.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_delay_witness.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_density_shapley.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_factorization.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_graph_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_multiplication_family.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomial_order.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomials.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_polynomials.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_positive_ideal.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision_tensor_covariance.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision_tensor_matmul.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision_tensor_order.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision_tensor_symmetry.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_precision_tensor_variance.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_predicates.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_propagated_delay_flow.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quadratic_basis.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quadratic_etale_isomorphism.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quadratic_field.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quadratic_root_partition.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quantified_plane.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quantifier_projection.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_quartic_sos.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_ramified_series.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_ansatz_matching.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_approximation.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_box_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_canonical.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_connection.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_field.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_operator.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_scale_boxes.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_unital_isomorphism.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_rational_variations.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_regional_lyapunov.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_regional_orbit_probes.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_regional_orbits.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_regular_chains.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_scalar_root.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_separable_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_separated_monic_ideal.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_series_recurrence.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_shape_position.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_shape_primary_decomposition.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_signed_isomorphism.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_smith_form.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_sparse_finite_primary.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_spatial_orbit_discovery.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_spatial_orbit_search.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_special_function_enclosure.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_split_monogenic_isomorphism.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_state_space.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_strict_convex_qp.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_structure.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_structure.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_student_t_shapley.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_subspace_closure.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_surface_geometry.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_trajectory_identifiability.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_trapping_region.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_trivariate_feasibility.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_univariate_primary.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_validated_quadrature.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_variational_jets.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_verified_groebner.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_weighted_improper_quadrature.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_word_dependencies.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_workflow_module.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/modules/symbolic_zero_dimensional_radical.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/modules/units_api.h">
       <Option compile="0" link="0" />
     </Unit>
@@ -1344,10 +2268,43 @@
     <Unit filename="src/ode/code_generator.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/ode/extended_delay.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/fractional.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/fractional.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/geometric_ito.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/ode/hybrid_ode.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ode/hybrid_ode.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/ito_drift_conversion.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/ito_refinement.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/ito_system.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/linear_delay.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/linear_delay.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/linear_ito.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/ode/linear_ito.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/ode/native_cache.cpp">
@@ -1378,6 +2335,15 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/orbits/bifurcation.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/orbits/boundary_collocation.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/orbits/boundary_value.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/orbits/boundary_value.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/orbits/continuation_refinement.cpp">
@@ -1488,10 +2454,16 @@
     <Unit filename="src/runtime/advanced_ode_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/advanced_symbolic_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/animation_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/bifurcation_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/boundary_value_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/cas_helpers.inc">
@@ -1539,6 +2511,9 @@
     <Unit filename="src/runtime/developer_tools_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/discovery_adaptive_rows.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/discovery_export_extensions.inc">
       <Option compile="0" link="0" />
     </Unit>
@@ -1549,6 +2524,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/discovery_workflow_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/discrete_bayes_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/equation_units_helpers.inc">
@@ -1593,7 +2571,13 @@
     <Unit filename="src/runtime/fem_system_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/fem_tetra_input.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/fem_time_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/fem_volume_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/field_query_helpers.inc">
@@ -1609,6 +2593,24 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/foundation_value.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/fractional_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/fractional_model_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/galerkin_reduction.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/galerkin_reduction.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/gaussian_bayes_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/geometric_ito_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/geometry_helpers.inc">
@@ -1656,7 +2658,19 @@
     <Unit filename="src/runtime/iteration_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/ito_refinement_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/ito_system_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/lazy_module.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/linalg_balanced_truncation.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/linalg_galerkin.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/linalg_helpers.inc">
@@ -1668,7 +2682,19 @@
     <Unit filename="src/runtime/linalg_module_loader.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/linalg_pde_krylov.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/linalg_pod.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/linear_dae_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/linear_delay_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/linear_ito_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/maps_helpers.inc">
@@ -1693,6 +2719,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/mesh_query_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/metropolis_bayes_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/model_dae_summary_helpers.inc">
@@ -1720,6 +2749,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/network_operators.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/nonlinear_delay_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/numeric_helpers.inc">
@@ -1752,6 +2784,12 @@
     <Unit filename="src/runtime/pde_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/pde_krylov.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/pde_krylov.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/pde_spatial_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
@@ -1765,6 +2803,18 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/plot_style.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/precision_scalar_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/precision_tensor_linear.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/precision_tensor_matmul_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/precision_tensor_runtime.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/provenance_helpers.inc">
@@ -1806,6 +2856,36 @@
     <Unit filename="src/runtime/structural_dae_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/runtime/symbolic_data.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_mp_boundary_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_mp_fractional_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_mp_ode_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_predicate_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_rewrite_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_workflow_calls.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_workflow_runtime.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_workflow_source.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/symbolic_workflow_value.inc">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/runtime/tensor_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
@@ -1816,6 +2896,21 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/thread_budget.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/threshold_passage_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/trajectory_design_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/trajectory_word_fit.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/trajectory_word_fit.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/trajectory_word_fit_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/uncertainty_helpers.inc">
@@ -1834,6 +2929,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/video_helpers.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/runtime/volume_cell_conversion_helpers.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/runtime/workspace_callback_helpers.inc">
@@ -1869,16 +2967,25 @@
     <Unit filename="src/sensitivity/solver_summary_dae.inc">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/symbolic/advanced_operations.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/symbolic/cas_module.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/symbolic/cas_module.hpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="src/symbolic/ordered_rewrite.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="src/symbolic/pent_symbolic.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/symbolic/pent_symbolic.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="src/symbolic/predicate_contract.hpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="src/units/quantity_module.cpp">
@@ -2004,6 +3111,9 @@
     <Unit filename="tests/ide/research_spatial_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/ide/worksheet_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/language/frontend_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -2026,6 +3136,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/project/project_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/adaptive_parameter_rows_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/advanced_linalg_tests.cpp">
@@ -2100,6 +3213,9 @@
     <Unit filename="tests/runtime/discovery_workflow_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/discrete_bayes_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/evolution_budget_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -2113,6 +3229,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/experiment_bundle_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/extended_delay_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/fake_numeric_module.cpp">
@@ -2142,10 +3261,22 @@
     <Unit filename="tests/runtime/fem_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/fem_tetra_adaptive_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/fem_tetra_certified_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/fem_tetra_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/fem_time_kernel_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/fem_time_language_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/fem_volume_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/field_animation_tests.cpp">
@@ -2172,7 +3303,19 @@
     <Unit filename="tests/runtime/foundation_parallel_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/fractional_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/frontier_examples_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/galerkin_reduction_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/gaussian_bayes_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/geometric_ito_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/geometry_extra_tests.cpp">
@@ -2188,6 +3331,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/graph_view_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/hamiltonian_bayes_tests.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/histogram_plot_tests.cpp">
@@ -2214,6 +3360,9 @@
     <Unit filename="tests/runtime/iteration_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/ito_refinement_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/language_tools_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -2224,6 +3373,12 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/linear_dae_language_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/linear_delay_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/linear_ito_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/manifold_forms_kernel_tests.cpp">
@@ -2254,6 +3409,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/mesh_query_language_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/metropolis_bayes_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/model_sensitivity_tests.cpp">
@@ -2310,6 +3468,9 @@
     <Unit filename="tests/runtime/pde_grid_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/pde_krylov_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/pde_parallel_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -2341,6 +3502,45 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/quantity_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_acb_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_auto_stokes_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_coupled_jets_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_coupled_stokes_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_irregular_stokes_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_polynomial_stokes_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_primitive_riccati_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_riccati_connection_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_singular_connection_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_c_strict_upper_stokes_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_d_double_hopf_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_d_field_certificates_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/release_d_focus_bifurcation_tests.inc">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/research_archive_language_tests.cpp">
@@ -2391,6 +3591,144 @@
     <Unit filename="tests/runtime/structural_dae_language_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
+    <Unit filename="tests/runtime/symbolic_advanced_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_algebra_tensor_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_algebraic_field_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_algebraic_table_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_assumption_feasibility_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_certified_delay_events_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_charts_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_complex_enclosure_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_complex_matrix_function_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_core_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_directional_compactification_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_flint_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_forms_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_gauss_series_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_hermite_form_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_improper_integral_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_isomorphism_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_metric_geometry_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_modular_matrix_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_boundary_arc_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_boundary_tests.inc">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_eigen_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_fractional_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_linear_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_ode_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_qr_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_mp_svd_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_neutral_delay_bounds_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_nonlinear_flow_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_ordered_rewrite_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_periodic_curve_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_periodic_discovery_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_periodic_orbit_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_polynomials_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_precision_tensor_matmul_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_quadratic_basis_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_quadratic_field_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_quadratic_root_partition_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_rational_canonical_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_scalar_root_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_signed_isomorphism_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_smith_form_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_spatial_orbit_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_structure_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_trapping_region_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/symbolic_workflow_language_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
     <Unit filename="tests/runtime/tensor_solver_language_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
@@ -2398,6 +3736,15 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/third_reference.hpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/threshold_passage_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/trajectory_word_fit_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/runtime/typed_symbolic_language_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/typed_tensor_language_tests.cpp">
@@ -2428,6 +3775,9 @@
       <Option compile="0" link="0" />
     </Unit>
     <Unit filename="tests/runtime/verification_tests.cpp">
+      <Option compile="0" link="0" />
+    </Unit>
+    <Unit filename="tests/tools/linux_package_tests.cpp">
       <Option compile="0" link="0" />
     </Unit>
     <Extensions />

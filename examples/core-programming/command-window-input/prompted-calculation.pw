@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Run the code group and enter replies in the Command Window. Try 1/2 and then 0.5 to see the numeric prompt retry. Enter trial A for the text label. Press Ctrl+C to cancel a waiting run."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "0bbc5b125fda014b7de389a9db3b48ef74d5c84c12a2fbb8c1b0227f82b7cf58",
+        "status": "completed"
+      },
+      "id": "calculation",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"69262493c0e5d731fdd05742c2ee140c6533a4dd5944135f08f940dd933dbab6\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Sample label ii\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Squared amplitude 400\",\"views\":[]}],\"version\":1}",
+      "source": "real amplitude = input(\"Enter an amplitude: \");\nstring label = input(\"Enter a label: \", \"s\");\nreal squaredAmplitude = amplitude * amplitude;\ndisplay(\"Sample label\", label);\ndisplay(\"Squared amplitude\", squaredAmplitude);\n"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "command-window-input",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "calculation",
+    "cursor_offset": 221,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

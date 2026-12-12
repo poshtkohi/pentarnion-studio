@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "balanced-linear-system-reduction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Balance and reduce a two-state linear system. Compare Hankel singular values and steady-state transfer error with the exact benchmark."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Compare a balanced order-one reduction with the original real LTI model.\nmatrix A=[-1,-4;0,-5];\nmatrix B=[1,1;0,1];\nmatrix C=[1,-1;0,1];\nrecord reduced=balanced_truncation(A,B,C,1);\nassert(reduced.verification==\"numerical_residual_checked\");\nassert(reduced.reduced_spectral_abscissa<0);\nassert(abs(reduced.hankel_values(1)-0.5)<1e-12);\nassert(abs(reduced.hankel_values(2)-0.1)<1e-12);\nassert(abs(reduced.error_bound_estimate-0.2)<1e-12);\nmatrix dc_original=-C*linsolve(A,B);\nmatrix dc_reduced=-reduced.C*linsolve(reduced.A,reduced.B);\nassert(abs(norm(dc_original-dc_reduced,\"fro\")-0.2)<1e-12);\ndisplay(\"Hankel singular values: \",reduced.hankel_values);\ndisplay(\"Classical tail estimate: \",reduced.error_bound_estimate);"
+    }
+  ]
+}

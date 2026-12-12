@@ -8,9 +8,8 @@
 class QDockWidget;
 
 namespace penta::desktop {
-// GTG-style ownership boundary: scientific/editor panes live in the working
-// host, and the optional Copilot is the outer window's independent right column.
-// This is ordinary raster QWidget layout; it never renders or executes source.
+// Editor and Figures share a splitter inside the workspace. The working host
+// owns Project and Command, and the outer window owns the Copilot column.
 class StudioWorkspaceLayout final:public QObject {
     Q_OBJECT
 public:
@@ -36,8 +35,9 @@ public:
     void ensureSeparatedLayout();
 private:
     struct Pane {QPointer<QDockWidget> dock;Qt::DockWidgetArea defaultArea;};
+    QMainWindow* workingPaneHost(const QDockWidget*)const;
     void placeWorkingPane(QDockWidget*,Qt::DockWidgetArea);
-    QPointer<QMainWindow> outer_,working_;
+    QPointer<QMainWindow> outer_,working_,editorHost_;
     QPointer<QWidget> source_;
     QPointer<QDockWidget> copilot_;
     QList<Pane> panes_;

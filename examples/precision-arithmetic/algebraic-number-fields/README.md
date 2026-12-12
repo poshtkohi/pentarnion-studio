@@ -1,0 +1,9 @@
+# Exact algebraic number fields
+
+Open the project and run `cubic-number-field.p` or run all groups in `cubic-number-field.pw`. This example needs the optional symbolic workflow built with FLINT.
+
+`sympoly("algebraic_field", input, a, options(modulus=coefficients))` models the quotient field of the rational polynomial ring by an irreducible modulus. Pass the rational coefficients as a column in ascending powers, beginning with the constant. Studio normalizes the leading coefficient to 1 and uses FLINT's integer-polynomial factorization to verify irreducibility over the rationals. Degrees 2 through 12 are supported, with at most 256 bits per coefficient after clearing denominators. The result gives one coefficient row per input entry, in the basis `1, a, ..., a^(degree-1)`.
+
+The generator is formal by default. For a real embedding, add exact rational `lower` and `upper` options. Studio verifies that the open interval contains one root by Sturm's theorem. Specify fractional limits as exact strings such as `"3/2"` or use `symexact("3/2")`. A real embedding is required for ordered comparisons involving the generator. The field arithmetic supports rational constants, addition, multiplication, division and bounded integer powers of expressions in the generator.
+
+`sympoly("algebraic_matrix", A, a, options(modulus=coefficients[,rhs=b]))` uses the same field and supports matrices up to 16 rows by 16 columns. Read the reduced row echelon form from `.value` and the exact row and column spaces, nullspaces, row transforms, and optional right-hand-side solution or inconsistency witness from the named fields. Expressions using the generator retain their meaning when used with the same field descriptor. Exact arithmetic never substitutes a floating-point approximation for the generator.

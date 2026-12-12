@@ -21,6 +21,7 @@
 #include <QMap>
 #include <QNetworkAccessManager>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPixmap>
 #include <QPushButton>
 #include <QSettings>
@@ -57,12 +58,16 @@ class AssistantUiTests final:public QObject {
 private slots:
     void dormantConstructionDoesNotShareOrConnect();
     void offlineHelpIndexesActualSectionsAndExamples();
+    void worksheetContextAndResultOnlyShareAfterConfirmation();
     void validationPreservesSourceAndRejectsNewImports();
     void originalImportChangesInvalidateValidation();
     void sourceAndContextRevisionsAreExplicit();
     void providerRequestsAreBoundedOfflineFixtures();
+    void anthropicRequestUsesOfficialMessagesEndpoint();
+    void anthropicStreamKeepsTextUsageAndFailureBoundaries();
     void defaultAndStoredConversationFramingStayDistinct();
     void credentialPreferencesNeverStorePlaintextKeys();
+    void claudeSettingsKeepLocalHistoryAndSeparateCredentials();
     void panelRecognizesPentarnionCodeAndInvalidatesOldProposals();
     void explicitReviewValidatesBeforeApplyAndRejectsStaleSource();
     void unchangedReviewAppliesOnlyAfterExplicitAction();
@@ -73,6 +78,7 @@ private slots:
     void assistantProseHidesInternalReferencesAndKeepsFriendlySources();
     void streamingReferencesNeverExposePartialIdentifiers();
     void referencePresentationPreservesUserMessagesCodeAndMath();
+    void copilotReleasesPastTranscriptDocuments();
     void configuringAndNewChatRestoreWelcomeWithoutSharing();
 };
 void AssistantUiTests::dormantConstructionDoesNotShareOrConnect(){
@@ -91,6 +97,69 @@ void AssistantUiTests::offlineHelpIndexesActualSectionsAndExamples(){
     const auto matches=HelpDialog::searchReferences(QStringLiteral("SPECIAL_SENTINEL_FUNCTION"));QVERIFY(!matches.isEmpty());QVERIFY(matches.first().reference.text.contains(QStringLiteral("Sentinel syntax")));QVERIFY(matches.first().reference.location.startsWith(QStringLiteral("language.txt:")));
     bool example=false;for(const auto& ref:references)if(ref.title==QStringLiteral("Example: examples/demo/demo.p"))example=true;QVERIFY(example);
     std::atomic_bool cancelled{true};QVERIFY(loadDocumentationReferences(temporary.path(),&cancelled).isEmpty());installDocumentationReferences({});
+}
+void AssistantUiTests::worksheetContextAndResultOnlyShareAfterConfirmation(){
+    auto current=snapshot();
+    current.worksheetGroup=true;
+    current.path=QStringLiteral("C:/local/experiment.pw");
+    current.gamma=0.25;
+    current.text=QStringLiteral("M = symode(F,symcomponents(p),t);\nprivate_unselected_statement;");
+    current.selection=QStringLiteral("symode(F,symcomponents(p),t)");
+    QMainWindow host;int applies=0;
+    AssistantController controller(&host,[&]{return current;},[&](const auto&,const auto&,QString*){++applies;return true;},{},false);
+    controller.setWorksheetContext(true);
+    auto* panel=controller.panel();
+    auto* source=panel->findChild<QComboBox*>(QStringLiteral("copilotContext"));
+    QVERIFY(source);QCOMPARE(source->itemText(2),QStringLiteral("Current worksheet group"));
+    auto* prompt=panel->findChild<QPlainTextEdit*>(QStringLiteral("copilotPrompt"));QVERIFY(prompt);
+    prompt->setPlainText(QStringLiteral("Why did these coefficients vanish?"));
+    auto* previewButton=panel->findChild<QToolButton*>(QStringLiteral("copilotPreviewContext"));QVERIFY(previewButton);
+    previewButton->click();
+    auto* preview=host.findChild<QPlainTextEdit*>(QStringLiteral("copilotOutgoingContext"));QVERIFY(preview);
+    QVERIFY(!preview->toPlainText().contains(QStringLiteral("private_unselected_statement")));
+    preview->parentWidget()->close();
+    QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+
+    source->setCurrentIndex(1);
+    const auto question=prompt->toPlainText();
+    QVERIFY(QMetaObject::invokeMethod(panel,"sendRequested",Qt::DirectConnection,Q_ARG(QString,question)));
+    auto* confirmation=host.findChild<QDialog*>(QStringLiteral("copilotContextPreviewDialog"));QVERIFY(confirmation);
+    preview=confirmation->findChild<QPlainTextEdit*>(QStringLiteral("copilotOutgoingContext"));QVERIFY(preview);
+    const auto selected=preview->toPlainText();
+    QVERIFY(selected.contains(current.selection));
+    QVERIFY(!selected.contains(QStringLiteral("private_unselected_statement")));
+    QVERIFY(selected.contains(QStringLiteral("Gamma 0.25")));
+    QVERIFY(selected.contains(QStringLiteral("Symbolic Computing")));
+    QVERIFY(!host.findChild<CloudCopilotClient*>());
+    confirmation->reject();
+    QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+
+    source->setCurrentIndex(2);
+    QVERIFY(QMetaObject::invokeMethod(panel,"sendRequested",Qt::DirectConnection,Q_ARG(QString,question)));
+    confirmation=host.findChild<QDialog*>(QStringLiteral("copilotContextPreviewDialog"));QVERIFY(confirmation);
+    preview=confirmation->findChild<QPlainTextEdit*>(QStringLiteral("copilotOutgoingContext"));QVERIFY(preview);
+    QVERIFY(preview->toPlainText().contains(QStringLiteral("private_unselected_statement")));
+    QVERIFY(!host.findChild<CloudCopilotClient*>());
+    confirmation->reject();
+    QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+
+    controller.explainWorksheetResult(current.path,QStringLiteral("mathdisplay(symjacobian(M));"),
+        current.algebraId,current.gamma,current.languageVersion,QStringLiteral("selected worksheet result"),
+        QStringLiteral("\\frac{\\mathrm{d}p}{\\mathrm{d}t}"),QStringLiteral("use_algebra(\"A_gamma\",gamma=.25);"));
+    confirmation=host.findChild<QDialog*>(QStringLiteral("copilotContextPreviewDialog"));QVERIFY(confirmation);
+    preview=confirmation->findChild<QPlainTextEdit*>(QStringLiteral("copilotOutgoingContext"));QVERIFY(preview);
+    const auto result=preview->toPlainText();
+    QVERIFY(result.contains(QStringLiteral("selected worksheet result")));
+    QVERIFY(result.contains(QStringLiteral("\\frac{\\mathrm{d}p}{\\mathrm{d}t}")));
+    QVERIFY(result.contains(QStringLiteral("mathdisplay(symjacobian(M))")));
+    QVERIFY(result.contains(QStringLiteral("use_algebra(\"A_gamma\",gamma=.25);")));
+    QVERIFY(!result.contains(QStringLiteral("private_unselected_statement")));
+    auto* send=confirmation->findChild<QPushButton*>(QStringLiteral("copilotConfirmContextSend"));
+    QVERIFY(send&&!send->isEnabled());
+    QVERIFY(!host.findChild<CloudCopilotClient*>());
+    confirmation->reject();
+    controller.reviewSuggestion(current,QStringLiteral("display(1);"));
+    QVERIFY(!host.findChild<QDialog*>(QStringLiteral("copilotSourceReview")));QCOMPARE(applies,0);
 }
 void AssistantUiTests::validationPreservesSourceAndRejectsNewImports(){
     QTemporaryDir temporary;QVERIFY(temporary.isValid());auto original=snapshot();original.path=temporary.filePath(QStringLiteral("main.p"));original.projectRoot=temporary.path();write(original.path,original.text.toUtf8());
@@ -114,20 +183,117 @@ void AssistantUiTests::sourceAndContextRevisionsAreExplicit(){
 }
 void AssistantUiTests::providerRequestsAreBoundedOfflineFixtures(){
     CloudCopilotConfig config;config.model=QStringLiteral("test-model");config.apiKey=QByteArrayLiteral("not-a-real-key");
-    for(const auto provider:{CloudProvider::OpenAI,CloudProvider::AzureOpenAI,CloudProvider::Gemini}){
+    for(const auto provider:{CloudProvider::OpenAI,CloudProvider::AzureOpenAI,CloudProvider::Gemini,CloudProvider::Anthropic}){
         config.provider=provider;config.endpoint=provider==CloudProvider::AzureOpenAI?QUrl(QStringLiteral("https://fixture.openai.azure.com")):QUrl();
         cloud_copilot_detail::HttpRequest request;QString error;QVERIFY2(cloud_copilot_detail::buildRequest(config,QStringLiteral("test policy"),{{QStringLiteral("user"),QStringLiteral("hello")}},&request,&error),qPrintable(error));QCOMPARE(request.url.scheme(),QStringLiteral("https"));QVERIFY(!request.body.contains(config.apiKey));QVERIFY(!request.url.toString().contains(QString::fromUtf8(config.apiKey)));
     }
     config.provider=CloudProvider::AzureOpenAI;config.endpoint=QUrl(QStringLiteral("https://attacker.invalid"));QString error;QVERIFY(!validateCopilotSettings(config,&error));
     const auto safe=cloud_copilot_detail::safeProviderError(CloudProvider::OpenAI,QJsonObject{{QStringLiteral("error"),QJsonObject{{QStringLiteral("message"),QStringLiteral("secret-not-for-ui")},{QStringLiteral("code"),QStringLiteral("invalid_api_key")}}}},401);QVERIFY(!safe.contains(QStringLiteral("secret-not-for-ui")));
 }
+void AssistantUiTests::anthropicRequestUsesOfficialMessagesEndpoint(){
+    CloudCopilotConfig config;
+    config.provider=CloudProvider::Anthropic;
+    config.model=QStringLiteral("claude-fixture-model");
+    config.apiKey=QByteArrayLiteral("synthetic-anthropic-key");
+    config.maxOutputTokens=1500;
+    const QString system=QStringLiteral("Studio policy");
+    const QList<CloudChatMessage> messages={{QStringLiteral("user"),QStringLiteral("first question")},
+        {QStringLiteral("assistant"),QStringLiteral("first answer")},{QStringLiteral("user"),QStringLiteral("new question")}};
+    cloud_copilot_detail::HttpRequest request;
+    QString error;
+    QVERIFY2(cloud_copilot_detail::buildRequest(config,system,messages,&request,&error),qPrintable(error));
+    QCOMPARE(request.url,QUrl(QStringLiteral("https://api.anthropic.com/v1/messages")));
+    QCOMPARE(request.headers.value("Authorization"),QByteArrayLiteral("Bearer ")+config.apiKey);
+    QCOMPARE(request.headers.value("anthropic-version"),QByteArrayLiteral("2026-10-21"));
+    QCOMPARE(request.headers.value("Accept"),QByteArrayLiteral("text/event-stream"));
+    QVERIFY(!request.headers.contains("x-api-key"));
+    const auto body=QJsonDocument::fromJson(request.body).object();
+    QCOMPARE(body.value("model").toString(),config.model);
+    QCOMPARE(body.value("system").toString(),system);
+    QCOMPARE(body.value("max_tokens").toInt(),1500);
+    QVERIFY(body.value("stream").toBool());
+    QVERIFY(!body.contains("tools")&&!body.contains("store")&&!body.contains("previous_response_id"));
+    const auto history=body.value("messages").toArray();
+    QCOMPARE(history.size(),messages.size());
+    for(qsizetype i=0;i<messages.size();++i){
+        QCOMPARE(history[i].toObject().value("role").toString(),messages[i].role);
+        QCOMPARE(history[i].toObject().value("content").toString(),messages[i].text);
+    }
+    config.endpoint=QUrl(QStringLiteral("https://api.anthropic.com.example.invalid/v1/messages"));
+    QVERIFY(!cloud_copilot_detail::buildRequest(config,system,messages,&request,&error));
+    config.endpoint.clear();
+    config.rememberConversation=true;
+    QVERIFY(!cloud_copilot_detail::buildRequest(config,system,messages,&request,&error));
+    config.rememberConversation=false;
+    const QString oversized(270000,QLatin1Char('x'));
+    QVERIFY(!cloud_copilot_detail::buildRequest(config,system,{{QStringLiteral("user"),oversized}},&request,&error));
+}
+void AssistantUiTests::anthropicStreamKeepsTextUsageAndFailureBoundaries(){
+    using cloud_copilot_detail::StreamParser;
+    const auto start=QByteArrayLiteral("event: message_start\r\n"
+        "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\","
+        "\"content\":[],\"usage\":{\"input_tokens\":30,\"cache_read_input_tokens\":20,\"cache_creation_input_tokens\":10,\"output_tokens\":1}}}\r\n\r\n");
+    const auto textBlock=QByteArrayLiteral(
+        "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n"
+        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"internal text\"}}\n\n"
+        "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n"
+        "data: {\"type\":\"future_event\"}\n\n"
+        "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n"
+        "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"The answer is \"}}\n\n"
+        "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"\\u03b3.\"}}\n\n"
+        "data: {\"type\":\"content_block_stop\",\"index\":1}\n\n");
+    const auto terminal=QByteArrayLiteral(
+        "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":9}}\n\n"
+        "data: {\"type\":\"message_stop\"}\n\n");
+    StreamParser parser(CloudProvider::Anthropic);
+    const auto wire=start+textBlock+terminal;
+    QString answer;
+    for(qsizetype i=0;i<wire.size();i+=7)answer+=parser.feed(wire.mid(i,7));
+    QString error;
+    QVERIFY2(parser.finish(&error),qPrintable(error));
+    QCOMPARE(answer,QStringLiteral("The answer is \u03b3."));
+    const auto metadata=parser.metadata();
+    QVERIFY(metadata.responseId.isEmpty());
+    QCOMPARE(metadata.usage.inputTokens,60);
+    QCOMPARE(metadata.usage.cachedInputTokens,20);
+    QCOMPARE(metadata.usage.cacheWriteTokens,10);
+    QCOMPARE(metadata.usage.outputTokens,9);
+    QCOMPARE(metadata.usage.totalTokens,69);
+    QVERIFY(qAbs(cloudEstimatedCostUsd(metadata.usage,{true,10,1,12.5,50})-0.000895)<1e-12);
+
+    StreamParser truncated(CloudProvider::Anthropic);
+    truncated.feed(start+textBlock);
+    QVERIFY(!truncated.finish(&error));
+    QVERIFY(error.contains(QStringLiteral("completion"),Qt::CaseInsensitive));
+
+    StreamParser limited(CloudProvider::Anthropic);
+    auto limitedTerminal=terminal;
+    limitedTerminal.replace("end_turn","max_tokens");
+    limited.feed(start+textBlock+limitedTerminal);
+    QVERIFY(!limited.finish(&error));
+    QVERIFY(error.contains(QStringLiteral("output"),Qt::CaseInsensitive));
+
+    StreamParser failed(CloudProvider::Anthropic);
+    failed.feed(QByteArrayLiteral("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"private detail\"}}\n\n"));
+    QVERIFY(!failed.finish(&error));
+    QVERIFY(error.contains(QStringLiteral("overload"),Qt::CaseInsensitive));
+    QVERIFY(!error.contains(QStringLiteral("private detail")));
+
+    StreamParser toolCall(CloudProvider::Anthropic);
+    toolCall.feed(start+QByteArrayLiteral(
+        "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_fixture\",\"name\":\"fixture\",\"input\":{}}}\n\n"));
+    QVERIFY(!toolCall.finish(&error));
+    QVERIFY(error.contains(QStringLiteral("tool"),Qt::CaseInsensitive));
+}
 void AssistantUiTests::defaultAndStoredConversationFramingStayDistinct(){
     CloudCopilotConfig config;config.model=QStringLiteral("fixture-model");config.apiKey=QByteArrayLiteral("synthetic-key");
     const QList<CloudChatMessage> history={{QStringLiteral("user"),QStringLiteral("old question")},{QStringLiteral("assistant"),QStringLiteral("old answer")}};
-    for(const auto provider:{CloudProvider::OpenAI,CloudProvider::AzureOpenAI,CloudProvider::Gemini}){
+    for(const auto provider:{CloudProvider::OpenAI,CloudProvider::AzureOpenAI,CloudProvider::Gemini,CloudProvider::Anthropic}){
         config.provider=provider;config.rememberConversation=false;config.endpoint=provider==CloudProvider::AzureOpenAI?QUrl(QStringLiteral("https://fixture.openai.azure.com")):QUrl();
         const auto turn=assistant_detail::prepareTextTurn(config,history,QStringLiteral("new question"),QStringLiteral("resp_old"));QCOMPARE(turn.messages.size(),3);QVERIFY(turn.options.previousResponseId.isEmpty());QVERIFY(turn.options.initialReference.isEmpty());QVERIFY(!turn.instructions.isEmpty());
-        cloud_copilot_detail::HttpRequest request;QString error;QVERIFY2(cloud_copilot_detail::buildRequest(config,turn.instructions,turn.messages,&request,&error,turn.options),qPrintable(error));const auto body=QJsonDocument::fromJson(request.body).object();QCOMPARE(body.value(QStringLiteral("store")).toBool(true),false);QVERIFY(!body.contains(QStringLiteral("previous_response_id")));
+        cloud_copilot_detail::HttpRequest request;QString error;QVERIFY2(cloud_copilot_detail::buildRequest(config,turn.instructions,turn.messages,&request,&error,turn.options),qPrintable(error));const auto body=QJsonDocument::fromJson(request.body).object();QVERIFY(!body.contains(QStringLiteral("previous_response_id")));
+        if(provider==CloudProvider::Anthropic){QVERIFY(!body.contains(QStringLiteral("store")));QVERIFY(body.value(QStringLiteral("stream")).toBool());QCOMPARE(body.value(QStringLiteral("messages")).toArray().size(),3);continue;}
+        QCOMPARE(body.value(QStringLiteral("store")).toBool(true),false);
         if(provider==CloudProvider::Gemini){QVERIFY(body.contains(QStringLiteral("systemInstruction")));QCOMPARE(body.value(QStringLiteral("contents")).toArray().size(),3);}
         else {QVERIFY(body.value(QStringLiteral("stream")).toBool());QCOMPARE(body.value(QStringLiteral("input")).toArray().size(),3);}
     }
@@ -143,6 +309,93 @@ void AssistantUiTests::credentialPreferencesNeverStorePlaintextKeys(){
     for(const auto& key:settings.allKeys())QVERIFY(!settings.value(key).toString().contains(QString::fromUtf8(config.apiKey)));
     QVERIFY2(store.save(config,true,&error),qPrintable(error));QCOMPARE(store.load().apiKey,config.apiKey);QVERIFY(!credentials->keys.isEmpty());
     QVERIFY2(store.save(config,false,&error),qPrintable(error));QVERIFY(credentials->keys.isEmpty());
+}
+void AssistantUiTests::claudeSettingsKeepLocalHistoryAndSeparateCredentials(){
+    CloudCopilotConfig azure;
+    azure.provider=CloudProvider::AzureOpenAI;
+    azure.model=QStringLiteral("fixture-deployment");
+    azure.endpoint=QUrl(QStringLiteral("https://fixture.openai.azure.com"));
+    azure.apiKey=QByteArrayLiteral("fixture-azure-token");
+    azure.rememberConversation=true;
+
+    CopilotSettingsDialog dialog;
+    dialog.setConfiguration(azure);
+    auto* provider=dialog.findChild<QComboBox*>(QStringLiteral("copilotProvider"));
+    auto* model=dialog.findChild<QLineEdit*>(QStringLiteral("copilotModel"));
+    auto* endpoint=dialog.findChild<QLineEdit*>(QStringLiteral("copilotEndpoint"));
+    auto* key=dialog.findChild<QLineEdit*>(QStringLiteral("copilotApiKey"));
+    auto* stored=dialog.findChild<QCheckBox*>(QStringLiteral("copilotRememberConversation"));
+    QVERIFY(provider&&model&&endpoint&&key&&stored);
+    QVERIFY(!endpoint->isHidden());
+    QVERIFY(stored->isEnabled()&&stored->isChecked());
+    const int claudeIndex=provider->findData(static_cast<int>(CloudProvider::Anthropic));
+    QVERIFY(claudeIndex>=0);
+    QCOMPARE(provider->itemText(claudeIndex),QStringLiteral("Anthropic (Claude)"));
+    provider->setCurrentIndex(claudeIndex);
+    QVERIFY(endpoint->isHidden()&&endpoint->text().isEmpty());
+    QVERIFY(model->text().isEmpty()&&key->text().isEmpty());
+    QVERIFY(model->placeholderText().contains(QStringLiteral("Claude")));
+    QVERIFY(key->placeholderText().contains(QStringLiteral("workspace")));
+    QCOMPARE(key->echoMode(),QLineEdit::Password);
+    QVERIFY(!stored->isEnabled()&&!stored->isChecked());
+
+    model->setText(QStringLiteral("claude-fixture-model"));
+    key->setText(QStringLiteral("fixture-claude-api-token"));
+    const auto claude=dialog.configuration();
+    QCOMPARE(claude.provider,CloudProvider::Anthropic);
+    QVERIFY(claude.endpoint.isEmpty());
+    QVERIFY(!claude.rememberConversation);
+    QString error;
+    QVERIFY2(validateCopilotSettings(claude,&error),qPrintable(error));
+    auto invalid=claude;
+    invalid.rememberConversation=true;
+    QVERIFY(!validateCopilotSettings(invalid,&error));
+    QVERIFY(error.contains(QStringLiteral("Studio-managed")));
+
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    QSettings settings(temporary.filePath(QStringLiteral("claude.ini")),QSettings::IniFormat);
+    const auto credentials=std::make_shared<MemoryCredentials>();
+    CopilotSettingsStore store(settings,credentials);
+    QVERIFY2(store.save(azure,true,&error),qPrintable(error));
+    const auto azureId=copilotCredentialIdentity(azure);
+    QCOMPARE(credentials->keys.value(azureId),azure.apiKey);
+    const auto claudeId=copilotCredentialIdentity(claude);
+    QVERIFY(claudeId!=azureId);
+    QVERIFY2(store.save(claude,true,&error),qPrintable(error));
+    QCOMPARE(settings.value(QStringLiteral("copilot/provider")).toString(),QStringLiteral("anthropic"));
+    QVERIFY(!credentials->keys.contains(azureId));
+    QCOMPARE(credentials->keys.value(claudeId),claude.apiKey);
+    settings.setValue(QStringLiteral("copilot/rememberConversation"),true);
+    const auto loaded=store.load(&error);
+    QVERIFY2(error.isEmpty(),qPrintable(error));
+    QCOMPARE(loaded.provider,CloudProvider::Anthropic);
+    QCOMPARE(loaded.model,claude.model);
+    QCOMPARE(loaded.apiKey,claude.apiKey);
+    QVERIFY(!loaded.rememberConversation);
+    settings.sync();
+    QFile preferences(settings.fileName());
+    QVERIFY(preferences.open(QIODevice::ReadOnly));
+    const auto serialized=preferences.readAll();
+    QVERIFY(!serialized.contains(azure.apiKey));
+    QVERIFY(!serialized.contains(claude.apiKey));
+
+    const QList<CloudChatMessage> history{{QStringLiteral("user"),QStringLiteral("First question")},
+                                         {QStringLiteral("assistant"),QStringLiteral("First answer")}};
+    const auto turn=assistant_detail::prepareTextTurn(invalid,history,QStringLiteral("Next question"),QStringLiteral("resp_fixture"));
+    QVERIFY(turn.options.previousResponseId.isEmpty());
+    QVERIFY(turn.options.initialReference.isEmpty());
+    QCOMPARE(turn.messages.size(),3);
+    QCOMPARE(turn.messages.front().text,history.front().text);
+    QCOMPARE(turn.messages.back().text,QStringLiteral("Next question"));
+
+    QMainWindow host;
+    AssistantController controller(&host,[]{return snapshot();},{},{},false);
+    QVERIFY2(controller.setConfiguration(claude,&error),qPrintable(error));
+    auto* label=controller.panel()->findChild<QLabel*>(QStringLiteral("copilotConnection"));
+    QVERIFY(label);
+    QCOMPARE(label->text(),QStringLiteral("Anthropic (Claude) \u00b7 claude-fixture-model"));
+    QVERIFY(!host.findChild<CloudCopilotClient*>());
 }
 void AssistantUiTests::panelRecognizesPentarnionCodeAndInvalidatesOldProposals(){
     const auto code=QStringLiteral("use_algebra(\"A_gamma\", gamma=1);\ndisplay(1+i);\n");const auto response=QStringLiteral("```p\n")+code+QStringLiteral("```\n");QCOMPARE(CopilotPanel::extractModelSource(response),code);
@@ -279,6 +532,37 @@ void AssistantUiTests::referencePresentationPreservesUserMessagesCodeAndMath(){
     QVERIFY(QMetaObject::invokeMethod(transcript,"anchorClicked",Qt::DirectConnection,Q_ARG(QUrl,QUrl(QStringLiteral("penta-copilot:/copy/0")))));QCOMPARE(QApplication::clipboard()->text(),code);
     QVERIFY(!panel.findChild<QNetworkAccessManager*>());
 }
+void AssistantUiTests::copilotReleasesPastTranscriptDocuments(){
+    CopilotPanel panel;
+    panel.resize(540,650);
+    panel.show();
+    auto* transcript=panel.findChild<QTextBrowser*>(QStringLiteral("copilotTranscript"));
+    QVERIFY(transcript);
+
+    const auto addFormula=[&]{
+        panel.appendUser(QStringLiteral("Show an equation."));
+        panel.beginAssistant();
+        panel.appendAssistantDelta(QStringLiteral("The value is $\\frac{1}{x^2}$."));
+        panel.finishAssistant();
+    };
+    addFormula();
+    QVERIFY(transcript->toHtml().contains(QStringLiteral("penta-copilot:/math/")));
+    const QPointer<QTextDocument> beforeResize(transcript->document());
+    panel.resize(410,650);
+    QTRY_VERIFY(transcript->document()!=beforeResize.data());
+    QVERIFY(beforeResize.isNull());
+    QVERIFY(transcript->toHtml().contains(QStringLiteral("penta-copilot:/math/")));
+
+    for(int round=0;round<16;++round){
+        const QPointer<QTextDocument> previous(transcript->document());
+        panel.clearConversation();
+        QVERIFY(previous.isNull());
+        QCOMPARE(transcript->findChildren<QTextDocument*>().size(),1);
+        QVERIFY(transcript->toPlainText().isEmpty());
+        addFormula();
+    }
+}
+
 void AssistantUiTests::configuringAndNewChatRestoreWelcomeWithoutSharing(){
     QMainWindow host;int reads=0,applies=0;AssistantController controller(&host,[&]{++reads;return snapshot();},[&](const auto&,const auto&,QString*){++applies;return true;},{},false);
     auto* panel=controller.panel();auto* welcome=panel->findChild<QWidget*>(QStringLiteral("copilotWelcome"));auto* transcript=panel->findChild<QTextBrowser*>(QStringLiteral("copilotTranscript"));auto* prompt=panel->findChild<QPlainTextEdit*>(QStringLiteral("copilotPrompt"));auto* newChat=panel->findChild<QToolButton*>(QStringLiteral("copilotNewChat"));auto* review=panel->findChild<QPushButton*>(QStringLiteral("copilotReviewCode"));QVERIFY(welcome&&transcript&&prompt&&newChat&&review);

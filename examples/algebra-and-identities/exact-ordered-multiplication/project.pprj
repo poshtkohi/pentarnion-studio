@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact ordered multiplication equations",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "ordered-affine-solves.p",
+    "ordered-affine-solves.pw"
+  ]
+}

@@ -72,22 +72,76 @@ public:
 class Runner {penta::inference::Module module_;public:penta::inference::Result run(const penta_inference_request_v1& request,std::size_t threads=1){penta::inference::Options options;options.threads=threads;options.modelIdentity="test-native-linear-v1";return module_.run(request,options);}};
 #endif
 void threadBudgetPumpTests(){
+    using Clock = std::chrono::steady_clock;
+    auto& pool = penta::runtime::ThreadBudget::instance();
+    if (pool.backendThreadLimit(2) < 2) return;
     struct Job {
         const std::thread::id owner=std::this_thread::get_id();std::mutex mutex;std::condition_variable condition;
         std::atomic_size_t waiting{0},done{0},pumps{0},nested{0};bool released=false;
-        static int work(void* raw,uint64_t,uint64_t,char*,uint64_t){auto& j=*static_cast<Job*>(raw);if(std::this_thread::get_id()==j.owner){while(!j.waiting.load())std::this_thread::yield();return 0;}j.waiting.fetch_add(1);std::unique_lock lock(j.mutex);j.condition.wait(lock,[&]{return j.released;});j.done.fetch_add(1);return 0;}
+        const Clock::time_point deadline = Clock::now() + std::chrono::seconds(5);
+        static int work(void* raw,uint64_t,uint64_t,char*,uint64_t) {
+            auto& job = *static_cast<Job*>(raw);
+            if (std::this_thread::get_id() == job.owner) {
+                while (!job.waiting.load() && Clock::now() < job.deadline)
+                    std::this_thread::yield();
+                return job.waiting.load() ? PENTA_NUMERIC_OK : PENTA_NUMERIC_INTERNAL;
+            }
+            job.waiting.fetch_add(1);
+            std::unique_lock lock(job.mutex);
+            if (!job.condition.wait_until(lock, job.deadline, [&] { return job.released; }))
+                return PENTA_NUMERIC_INTERNAL;
+            job.done.fetch_add(1);
+            return PENTA_NUMERIC_OK;
+        }
         static int inlineWork(void* raw,uint64_t begin,uint64_t end,char*,uint64_t){auto& j=*static_cast<Job*>(raw);if(penta::runtime::ThreadBudget::inNumericalTask()&&penta::runtime::ThreadBudget::backendThreadLimit(8)==1)j.nested.fetch_add(end-begin);return 0;}
         void pump(){++pumps;penta::runtime::ParallelSettings settings;settings.threads=8;settings.serialThreshold=1;penta::runtime::ParallelStatistics stats;std::string error;if(penta::runtime::ThreadBudget::instance().run(37,4096,inlineWork,this,settings,{},stats,error))throw std::runtime_error(error);std::lock_guard lock(mutex);released=true;condition.notify_all();}
     };
-    auto runJob=[](){Job j;penta::runtime::ParallelSettings settings;settings.threads=4;settings.serialThreshold=1;penta::runtime::ParallelStatistics stats;std::string error;int status=0;auto& pool=penta::runtime::ThreadBudget::instance();pool.withOwnerPump([&]{j.pump();},[&]{pool.withReservation([&]{status=pool.run(8,4096,Job::work,&j,settings,{},stats,error);});});return status==0&&j.pumps>0&&j.done>0&&j.nested>=37&&stats.threadsUsed>1&&!penta::runtime::ThreadBudget::inNumericalTask();};
+    auto runJob = [&pool] {
+        Job job;
+        penta::runtime::ParallelSettings settings;
+        settings.threads = 2;
+        settings.serialThreshold = 1;
+        penta::runtime::ParallelStatistics stats;
+        std::string error;
+        int status = PENTA_NUMERIC_INTERNAL;
+        pool.withOwnerPump([&] { job.pump(); }, [&] {
+            pool.withReservation(settings.threads, {}, [&](std::size_t granted) {
+                if (granted >= 2)
+                    status = pool.run(8, 4096, Job::work, &job, settings, {}, stats, error);
+            });
+        });
+        return status == PENTA_NUMERIC_OK && job.pumps > 0 && job.done > 0 &&
+            job.nested >= 37 && stats.threadsUsed > 1 &&
+            !penta::runtime::ThreadBudget::inNumericalTask();
+    };
     require(runJob(),"owner join pump services blocked workers and nested native math inline");
-    auto a=std::async(std::launch::async,runJob),b=std::async(std::launch::async,runJob);require(a.get()&&b.get(),"simultaneous caller pumps remain owner-local under shared CPU budget");
-    auto& pool=penta::runtime::ThreadBudget::instance();bool restored=false;
+    if (pool.backendThreadLimit(4) >= 4) {
+        auto first = std::async(std::launch::async, runJob);
+        auto second = std::async(std::launch::async, runJob);
+        require(first.get() && second.get(),"simultaneous caller pumps remain owner-local under shared CPU budget");
+    }
+    bool restored=false;
     pool.withOwnerPump([&]{restored=true;},[&]{try{pool.withOwnerPump([]{throw std::runtime_error("inner");},[]{throw std::runtime_error("unwind");});}catch(const std::exception&){};});
     // Scope restoration also applies after exceptions; a later ordinary job has
     // no inherited service and retains its own state.
     require(!restored&&runJob(),"nested pump scopes unwind and later pool jobs recover");
-    struct Slow {std::thread::id owner=std::this_thread::get_id();std::atomic_size_t workers{0},finished{0};static int work(void* raw,uint64_t,uint64_t,char*,uint64_t){auto& s=*static_cast<Slow*>(raw);if(std::this_thread::get_id()==s.owner){while(!s.workers.load())std::this_thread::yield();}else{++s.workers;std::this_thread::sleep_for(std::chrono::milliseconds(5));++s.finished;}return 0;}}slow;
+    struct Slow {
+        std::thread::id owner = std::this_thread::get_id();
+        std::atomic_size_t workers{0}, finished{0};
+        const Clock::time_point deadline = Clock::now() + std::chrono::seconds(5);
+        static int work(void* raw,uint64_t,uint64_t,char*,uint64_t) {
+            auto& job = *static_cast<Slow*>(raw);
+            if (std::this_thread::get_id() == job.owner) {
+                while (!job.workers.load() && Clock::now() < job.deadline)
+                    std::this_thread::yield();
+                return job.workers.load() ? PENTA_NUMERIC_OK : PENTA_NUMERIC_INTERNAL;
+            }
+            ++job.workers;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            ++job.finished;
+            return PENTA_NUMERIC_OK;
+        }
+    } slow;
     bool failed=false;try{penta::runtime::ParallelSettings settings;settings.threads=4;settings.serialThreshold=1;penta::runtime::ParallelStatistics stats;std::string error;pool.withOwnerPump([]{throw std::runtime_error("pump failure");},[&]{pool.run(8,4096,Slow::work,&slow,settings,{},stats,error);});}catch(const std::exception& e){failed=std::string(e.what())=="pump failure";}
     require(failed&&slow.workers==slow.finished&&runJob(),"throwing pump joins every worker before propagating and releasing CPU budget");
 }

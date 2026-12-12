@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-screened-tetrahedral-fem",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify the energy-error certificate for a manufactured screened Poisson problem with nonzero boundary data."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% On the unit tetrahedron, the exact solution is 2 + x*y*z*(1-x-y-z).\n% Its boundary trace is 2. The equilibrated flux is the gradient of the bubble.\nmatrix vertices=[0,0,0;1,0,0;0,1,0;0,0,1];\nmatrix cells=[1,2,3,4];\nmatrix flux=[\n    0,1,1,1,0,0; 1,0,1,0,1,0; 1,1,0,0,0,1; 1,1,1,-2,-2,-2;\n    0,2,1,-1,0,0; 0,1,2,-1,0,0; 2,0,1,0,-1,0; 1,0,2,0,-1,0;\n    2,1,0,0,0,-1; 1,2,0,0,0,-1\n];\n% The source is built as -2*div(flux) + 3*equilibrated_state.\nmatrix state_witness=[0,0,0,2; 1,1,1,1; 2,1,1,-1; 1,2,1,-1; 1,1,2,-1];\nrecord coarse=femsolve3_certified(vertices,cells,options(\n    diffusion=2,reaction=3,dirichlet=2,equilibrated_flux=flux,equilibrated_state=state_witness,\n    tolerance=.001,max_refinements=0));\nreal reference=sqrt(2.0/15120.0+3.0/2494800.0);\nassert(coarse.has_certified_bound==1 && coarse.essential_dofs==10);\nassert(coarse.certified_energy_bound>=reference-1e-15);\nassert(abs(coarse.certified_energy_bound-reference)<1e-13);\n\nrecord refined=femsolve3_certified(vertices,cells,options(\n    diffusion=2,reaction=3,dirichlet=2,equilibrated_flux=flux,equilibrated_state=state_witness,\n    tolerance=.001,max_refinements=4,max_elements=96));\nassert(refined.has_certified_bound==1 && refined.elements>1);\nassert(refined.certified_energy_bound<coarse.certified_energy_bound);\ndisplay(\"Manufactured initial energy error\", reference);\ndisplay(\"Certified initial and refined bounds\", coarse.certified_energy_bound, refined.certified_energy_bound);\ndisplay(\"Refinement status\", refined.adaptive_status);"
+    }
+  ]
+}

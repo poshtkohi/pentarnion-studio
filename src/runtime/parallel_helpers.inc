@@ -79,12 +79,19 @@
         if(auto value=parallelReduction(expression,arguments))return value;
         if(name=="threads"){
             if(arguments.empty())return Value(static_cast<I>(parallel_.settings.threads));
-            const auto requested=integer(arguments.at(0),span);if(requested<0||requested>64)fail("R1951","threads requires 0 (automatic) or an integer from 1 to 64.",span);
+            const auto requested=integer(arguments.at(0),span);if(requested<0||requested>static_cast<I>(tasks::maximumWorkers))fail("R1951","threads requires 0 (automatic) or an integer from 1 to 256.",span);
             parallel_.settings.threads=static_cast<std::size_t>(requested);return Value(I{0});
         }
         if(name=="parallel_info"){
             const auto& info=parallel_.statistics;
-            return makeRecord({{"requested",Value(static_cast<I>(parallel_.settings.threads))},
+            const auto activity=tasks::Scheduler::instance().activity();
+            const auto& cpu=tasks::cpuCapabilities();
+            return makeRecord({{"scheduler_capacity",I(cpu.workerLimit)},{"host_processors",I(cpu.hostProcessors)},
+                {"process_affinity",I(cpu.affinityProcessors)},{"quota_workers",I(cpu.quotaWorkers)},
+                {"environment_limit",I(cpu.environmentLimit)},{"native_waiting",I(activity.waitingNative)},
+                {"scheduler_active",I(activity.active)},{"scheduler_peak",I(activity.peak)},
+                {"logical_task",I(tasks::currentTaskId())},{"request_tasks",I(taskBudget_?taskBudget_->admissions.load():0)},
+                {"requested",Value(static_cast<I>(parallel_.settings.threads))},
                 {"effective",Value(static_cast<I>(ThreadBudget::effectiveThreads(parallel_.settings.threads)))},
                 {"threads_used",Value(static_cast<I>(info.threadsUsed))},{"peak_active",Value(static_cast<I>(info.peakActiveThreads))},
                 {"last_requested",Value(static_cast<I>(info.requestedThreads))},{"last_effective",Value(static_cast<I>(info.effectiveThreads))},

@@ -28,6 +28,37 @@ bool fail(QString* error,const QString& message) {
     return false;
 }
 
+void fitWorksheetImages(QTextDocument& document,const QSizeF& body) {
+    // Keep a little room for line height and paragraph margins around an image.
+    const QSizeF limit=body-QSizeF(12,12);
+    struct Resize {
+        int position;
+        int length;
+        QTextImageFormat format;
+    };
+    std::vector<Resize> changes;
+    for(auto block=document.begin();block.isValid();block=block.next()){
+        for(auto it=block.begin();!it.atEnd();++it){
+            const auto fragment=it.fragment();
+            if(!fragment.isValid()||!fragment.charFormat().isImageFormat())continue;
+            auto image=fragment.charFormat().toImageFormat();
+            const QSizeF original(image.width(),image.height());
+            if(original.isEmpty()||(original.width()<=limit.width()&&original.height()<=limit.height()))continue;
+            const auto fitted=original.scaled(limit,Qt::KeepAspectRatio);
+            image.setWidth(fitted.width());
+            image.setHeight(fitted.height());
+            changes.push_back({fragment.position(),fragment.length(),image});
+        }
+    }
+    // Mutate after collecting the affected runs so the document iterators stay valid.
+    QTextCursor cursor(&document);
+    for(const auto& change:changes){
+        cursor.setPosition(change.position);
+        cursor.setPosition(change.position+change.length,QTextCursor::KeepAnchor);
+        cursor.setCharFormat(change.format);
+    }
+}
+
 struct PrintLayout {
     QImage metrics{1,1,QImage::Format_ARGB32_Premultiplied};
     std::unique_ptr<QTextDocument> document;
@@ -51,6 +82,7 @@ struct PrintLayout {
         const double columns=snapshot.property("sourcePrintTabColumns").toDouble();
         if(std::isfinite(columns)&&columns>0)
             option.setTabStopDistance(columns*QFontMetricsF(document->defaultFont(),&metrics).horizontalAdvance(QLatin1Char(' ')));
+        if(snapshot.property("worksheetPrint").toBool())fitWorksheetImages(*document,body);
         document->setDefaultTextOption(option);document->setPageSize(body);
         pages=std::max(1,document->pageCount());return true;
     }

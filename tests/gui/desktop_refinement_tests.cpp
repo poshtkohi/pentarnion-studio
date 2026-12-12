@@ -42,8 +42,9 @@ void DesktopRefinementTests::layoutKeepsCopilotOutsideFiguresAndCommand(){
     auto* layout=window.findChild<desktop::StudioWorkspaceLayout*>();QVERIFY(layout);
     auto* command=window.findChild<QDockWidget*>("resultsDock");auto* figures=window.findChild<QDockWidget*>("figuresDock");auto* copilot=window.findChild<QDockWidget*>("copilotDock");QVERIFY(command&&figures&&copilot);
     figures->show();copilot->show();window.resizeDocks({copilot},{280},Qt::Horizontal);QApplication::processEvents();
-    QCOMPARE(figures->parentWidget(),layout->workingHost());QCOMPARE(command->parentWidget(),layout->workingHost());QCOMPARE(copilot->parentWidget(),&window);
-    const auto original=copilot->geometry();layout->workingHost()->resizeDocks({figures},{200},Qt::Horizontal);QApplication::processEvents();
+    QCOMPARE(figures->parentWidget(),layout->hostForDock(figures));QCOMPARE(command->parentWidget(),layout->workingHost());QCOMPARE(copilot->parentWidget(),&window);
+    QVERIFY(layout->hostForDock(figures)!=layout->workingHost());
+    const auto original=copilot->geometry();layout->hostForDock(figures)->resizeDocks({figures},{200},Qt::Horizontal);QApplication::processEvents();
     QCOMPARE(copilot->geometry(),original);QVERIFY(command->mapTo(&window,QPoint(command->width(),0)).x()<copilot->x());
     QCOMPARE(window.corner(Qt::BottomRightCorner),Qt::RightDockWidgetArea);
     QVERIFY(!window.findChild<QTimer*>("parallelExecutionPulse")->isActive());

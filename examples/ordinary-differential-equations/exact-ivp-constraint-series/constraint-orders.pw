@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-ivp-constraint-series",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute exact polynomial constraint residuals along the unique formal series of a polynomial initial-value problem. A single nonzero coefficient detects incompatibility even if the initial point satisfies the constraint."
+    },
+    {
+      "id": "constraints",
+      "kind": "code",
+      "source": "% The same initial data satisfy one constraint and violate two at different orders.\nsyms x y real;\nsymbolic_matrix initial=symexactmatrix(\"[1;0]\");\nrecord test=sympoly(\"ode_taylor\",[-y;x],[x;y],\n    options(initial=initial,degree=4,constraints=[x^2+y^2-1;y^3;y^2]));\nassert(test.compatibility==\"incompatible\" && test.first_failed_constraint==3);\nassert(test.first_failure_order==2 && symzero(test.constraint_residuals(3,3)-1)==\"proved\");\nmathdisplay(test.constraint_residuals);\n\n% A truncated compatible prefix makes no claim about higher orders.\nrecord prefix=sympoly(\"ode_taylor\",[-y;x],[x;y],options(initial=initial,degree=1,constraints=y^2));\nassert(prefix.compatibility==\"compatible_through_degree\" && prefix.first_failure_order==-1);\n\n% The invariant circle's constraint vanishes through the requested higher order.\nrecord invariant=sympoly(\"ode_taylor\",[-y;x],[x;y],\n    options(initial=initial,degree=8,constraints=x^2+y^2-1));\nassert(invariant.compatibility==\"compatible_through_degree\");"
+    }
+  ]
+}

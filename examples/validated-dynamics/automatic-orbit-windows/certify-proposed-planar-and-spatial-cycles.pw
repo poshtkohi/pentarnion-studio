@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-proposed-planar-and-spatial-cycles",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Automatic orbit windows\nUse a numerical pilot to propose bounded planar and spatial search domains, then validate the periodic trajectories independently."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The attracting planar cycle has no supplied region or period window.\nsyms x y z real;\nsymbolic_matrix planar=[x*(1-x^2-y^2)/8-y;y*(1-x^2-y^2)/8+x];\nrecord cycle=sympoly(\"scan_spatial_orbits\",planar,[x;y],\n    options(seed=symexact([1;0]),horizon=8,pilot_steps=512,region_depth=0,\n    section_boxes=1,pieces=12,least_period_pieces=48,probe_radius=rational(\"1/1000000\"),probe_rk_pieces=768,probe_budget=1));\nassert(cycle.automatic_region_proposed==1 && cycle.contained_returns==1);\nassert(cycle.least_period_verified_count==1 && cycle.coverage_complete==0);\ndisplay(cycle.text);\n\n% A transverse attracting coordinate gives a spatial periodic trajectory.\nrecord spatial=sympoly(\"scan_spatial_orbits\",\n    [x*(1-x^2-y^2)/8-y;y*(1-x^2-y^2)/8+x;-z],[x;y;z],\n    options(seed=symexact([1;0;0]),horizon=8,pilot_steps=512,region_depth=0,\n    section_boxes=1,pieces=12,least_period_pieces=48,probe_radius=rational(\"1/1000000\"),probe_rk_pieces=768,probe_budget=1));\nassert(spatial.automatic_region_proposed==1 && spatial.contained_returns==1);\ndisplay(spatial.text);\n"
+    }
+  ]
+}

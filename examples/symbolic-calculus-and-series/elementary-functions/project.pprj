@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "Real, complex and algebra-valued elementary functions",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "real-complex-and-algebras.p",
+    "elementary-functions-worksheet.pw",
+    "one-element-trig.p",
+    "one-element-trig.pw"
+  ]
+}
+

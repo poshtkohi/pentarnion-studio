@@ -1,0 +1,38 @@
+{
+  "format": "Pentarnion Lean toolchain lock v1",
+  "version": "4.33.1",
+  "toolchain_revision": "819816b2e0a3bf405af45ae5c7af2491d8f5bee6",
+  "support_version": "1",
+  "archives": {
+    "Windows": {
+      "name": "lean-4.33.1-windows.tar.zst",
+      "sha256": "f63029c0e1e6daed0f4807481b6fcd8f8b77fbce6d63f205c7f9191072387a7a",
+      "bytes": 583557483,
+      "root": "lean-4.33.1-windows",
+      "lean_sha256": "af49bacfabaa1fea71332ca0feae0fa1a60912219d5902291adc79f905bffb8d"
+    },
+    "Linux": {
+      "name": "lean-4.33.1-linux.tar.zst",
+      "sha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
+      "bytes": 570405234,
+      "root": "lean-4.33.1-linux",
+      "lean_sha256": "e8baaa71855a616dc351028f3ad2200051b0671f423a1696a100e809302d5550"
+    }
+  },
+  "mathlib": {
+    "tag": "v4.33.1",
+    "repo": "https://github.com/leanprover-community/mathlib4.git",
+    "revision": "0df444a360eaa60ab8c11dca51a86af692955474",
+    "manifest_sha256": "56f0aa1ff2fe546d0356da6f12f15c1242a3a6d6199315ec9860be9c31209453",
+    "imports": [
+      "Mathlib.LinearAlgebra.Multilinear.Basis",
+      "Mathlib.LinearAlgebra.StdBasis",
+      "Mathlib.NumberTheory.Real.Irrational",
+      "Mathlib.Data.Rat.BigOperators",
+      "Mathlib.Tactic.NormNum",
+      "Mathlib.Tactic.Ring",
+      "Mathlib.Tactic.Linarith",
+      "Mathlib.Tactic.FinCases"
+    ]
+  }
+}

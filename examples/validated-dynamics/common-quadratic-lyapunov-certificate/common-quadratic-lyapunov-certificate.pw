@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "common-quadratic-lyapunov-certificate",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify a common exact Lyapunov metric on the convex hull of two linear models."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A common metric certifies every convex combination of both matrices.\nsymbolic_matrix vertices=symexactmatrix(\"[-2,1;0,-2;-1,0;1,-1]\");\nsymbolic_matrix metric=symexactmatrix(\"[1,0;0,1]\");\nrecord proof=symadvanced(\"common_linear_lyapunov\",vertices,options(metric=metric,rate=\"1/4\"));\nassert(proof.outcome==\"common_certificate_verified\" && proof.verified_vertices==2);\nassert(proof.coverage==\"convex_hull_of_supplied_vertices\");\nassert(symzero(proof.value(1,1)-1)==\"proved\");\nrecord automatic=symadvanced(\"common_linear_lyapunov\",vertices);\nassert(automatic.outcome==\"common_certificate_verified\");\nrecord too_fast=symadvanced(\"common_linear_lyapunov\",vertices,options(metric=metric,rate=1));\nassert(too_fast.outcome==\"witness_rejected\" && too_fast.failure_vertex==2);\nmathdisplay(proof.value);"
+    }
+  ]
+}

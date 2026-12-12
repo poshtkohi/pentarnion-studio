@@ -1,5 +1,6 @@
 #include "source_assistance.hpp"
 #include "editor_widget.hpp"
+#include "language/extension_manifest.hpp"
 #include "runtime/help_catalog.hpp"
 #include <QAbstractItemView>
 #include <QCompleter>
@@ -15,8 +16,14 @@
 
 namespace penta {
 namespace {
-QString typeText(language::Type type,const std::shared_ptr<const language::ValueSchema>& schema={}) {
+QString typeText(language::Type type,const std::shared_ptr<const language::ValueSchema>& schema={},std::size_t depth=0) {
+    using language::Type;
     QString out=QString::fromUtf8(language::typeName(type).data(),static_cast<int>(language::typeName(type).size()));
+    if(schema&&type==Type::TaskResource&&!schema->taskResource.empty())out=QString::fromStdString(schema->taskResource);
+    if(schema&&depth<16&&schema->elements.size()==1&&(type==Type::Future||type==Type::TaskBatch||type==Type::BackgroundJob||type==Type::TaskResource)){
+        const auto& item=schema->elements.front();
+        out+=QStringLiteral("<%1>").arg(typeText(item.type,item.schema,depth+1));
+    }
     if(schema&&schema->algebra)out+=QStringLiteral("<%1>").arg(QString::fromStdString(schema->algebra->name()));
     if(schema&&!schema->shape.empty()){QStringList dimensions;for(const auto n:schema->shape)dimensions<<QString::number(n);out+=QStringLiteral("[%1]").arg(dimensions.join(QLatin1Char('x')));}
     return out;
@@ -25,6 +32,18 @@ QString functionText(const language::FunctionDefinition& function) {
     QStringList parameters;
     for(std::size_t n=0;n<function.parameters.size();++n){const auto& p=function.parameters[n];parameters<<typeText(p.type,n<function.parameterSchemas.size()?function.parameterSchemas[n]:p.schema)+QLatin1Char(' ')+QString::fromStdString(p.name);}
     return typeText(function.result,function.resultSchema)+QLatin1Char(' ')+QString::fromStdString(function.name)+QLatin1Char('(')+parameters.join(QStringLiteral(", "))+QLatin1Char(')');
+}
+QString extensionDetails(const native_extensions::ExportBinding& binding) {
+    const auto& manifest = *binding.manifest;
+    const QString package = QString::fromStdString(manifest.id) + QLatin1Char(' ') + QString::fromStdString(manifest.release);
+    if (binding.index == manifest.exports.size())
+        return QObject::tr("Read verified package and binary identity for %1.").arg(package);
+    const auto& entry = manifest.exports[binding.index];
+    QString details = entry.summary.empty() ? QObject::tr("Studio Native Extension export.")
+                                            : QString::fromStdString(entry.summary);
+    details += QLatin1Char('\n') + QObject::tr("Package %1").arg(package);
+    if (!entry.role.empty()) details += QLatin1Char('\n') + QObject::tr("Role %1").arg(QString::fromStdString(entry.role));
+    return details;
 }
 bool contains(language::SourceSpan scope,std::size_t at) {return at>=scope.offset&&at-scope.offset<=scope.length;}
 }
@@ -36,6 +55,8 @@ SourceAssistance::SourceAssistance(EditorWidget* editor):QObject(editor),editor_
         for(const auto& name:names.split(QLatin1Char('|'),Qt::SkipEmptyParts))builtins_.push_back({name,QString::fromUtf8(entry.usage.data(),static_cast<int>(entry.usage.size())),QString::fromUtf8(entry.summary.data(),static_cast<int>(entry.summary.size()))+QLatin1Char('\n')+QString::fromUtf8(entry.details.data(),static_cast<int>(entry.details.size())),{},{},true,false});
     }
     for(const auto* word:{"if","else","for","while","break","continue","return","function","native","import","as","ode","use_algebra","true","false","end"})builtins_.push_back({QString::fromLatin1(word),QString::fromLatin1(word),tr("Language syntax; use Help for its specification."),{},{},true,false});
+    builtins_.push_back({QStringLiteral("extension"), QStringLiteral("import extension \"package.pnx.json\" as package"),
+        tr("Check and import typed Studio Native Extension exports from a local manifest."), {}, {}, true, false});
     completer_->setModel(model_);completer_->setWidget(editor_);completer_->setCaseSensitivity(Qt::CaseInsensitive);
     completer_->setCompletionMode(QCompleter::PopupCompletion);completer_->setFilterMode(Qt::MatchStartsWith);
     completer_->popup()->setObjectName(QStringLiteral("sourceCompletionPopup"));
@@ -57,7 +78,9 @@ void SourceAssistance::addSchemaMembers(const QString& prefix,const std::shared_
     for(const auto& field:schema->fields){
         const auto name=prefix+QLatin1Char('.')+QString::fromStdString(field.name);
         const auto function=field.schema?field.schema->function:nullptr;
-        items_.push_back({name,function?functionText(*function):typeText(field.type,field.schema),tr("Typed record or imported module member."),function?language::SourceSpan{function->span.offset,1}:language::SourceSpan{},scope,false,function&&function->origin&&function->origin->source,function?function->origin:nullptr});
+        const auto details = function && function->extension && function->extension->manifest
+            ? extensionDetails(*function->extension) : tr("Typed record or imported module member.");
+        items_.push_back({name,function?functionText(*function):typeText(field.type,field.schema),details,function?language::SourceSpan{function->span.offset,1}:language::SourceSpan{},scope,false,function&&function->origin&&function->origin->source,function?function->origin:nullptr});
         if(field.type==language::Type::Record||field.type==language::Type::Algebra)addSchemaMembers(name,field.schema,scope,depth+1);
     }
 }
@@ -78,6 +101,12 @@ void SourceAssistance::collectStatements(const std::vector<language::Statement>&
             collectStatements(statement.function->body,functionScope,depth+1);
         }
         if(statement.ode){for(const auto* variables:{&statement.ode->states,&statement.ode->parameters})for(const auto& p:*variables)items_.push_back({QString::fromStdString(p.name),typeText(p.type,p.schema),tr("ODE state or runtime parameter."),p.span,statement.ode->span,false,true});}
+        if((statement.kind==Kind::For||statement.kind==Kind::ParallelFor)&&!statement.body.empty()){
+            const auto first=statement.body.front().span.offset;
+            const auto last=statement.body.back().span;
+            items_.push_back({QString::fromStdString(statement.name),typeText(statement.declaredType),tr("Loop iterator."),
+                statement.nameSpan,{first,last.offset+last.length-first},false,true});
+        }
         auto collectBlock=[&](const auto& body){if(body.empty())return;const auto first=body.front().span.offset;const auto last=body.back().span;collectStatements(body,{first,last.offset+last.length-first},depth+1);};
         collectBlock(statement.body);collectBlock(statement.alternative);
     }

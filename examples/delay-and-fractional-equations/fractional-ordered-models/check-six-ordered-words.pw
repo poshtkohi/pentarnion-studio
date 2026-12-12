@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "check-six-ordered-words",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check all five expanded coordinates against the original six explicitly bracketed words. Display the Caputo equations and plot the numerical scalar coordinate."
+    },
+    {
+      "id": "model",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\n\n% Six ordered quadratic words. Multiplication is not reassociated.\node fractional_brackets(t, pentarnion p; pentarnion C) {\n    p' = (1/40)*((C*p)*p) - (1/50)*(C*(p*p))\n         + (1/60)*((p*C)*p) + (1/70)*(p*(C*p))\n         - (1/80)*((p*p)*C) + (1/90)*(p*(p*C));\n}\npentarnion start_value=1/2+i/5-j/7+k/9+ell/11;\npentarnion coefficient=i+j/3+ell/4;\nrecord problem=fdemodel(fractional_brackets,start_value,options(alpha=\"1/2\",t0=0));\nassert(problem.coordinate_count==5 && problem.operator==\"caputo\");\nmathdisplay(problem);\n\n% Independently compare the symbolic expansion with direct typed evaluation.\nmatrix rhs_at_start=symnumeric(problem.equations,options(\n    p_0=coeff(start_value,0),p_1=coeff(start_value,1),p_2=coeff(start_value,2),\n    p_3=coeff(start_value,3),p_4=coeff(start_value,4),\n    C_0=coeff(coefficient,0),C_1=coeff(coefficient,1),C_2=coeff(coefficient,2),\n    C_3=coeff(coefficient,3),C_4=coeff(coefficient,4)));\npentarnion checked_rhs=(1/40)*((coefficient*start_value)*start_value)\n    -(1/50)*(coefficient*(start_value*start_value))\n    +(1/60)*((start_value*coefficient)*start_value)\n    +(1/70)*(start_value*(coefficient*start_value))\n    -(1/80)*((start_value*start_value)*coefficient)\n    +(1/90)*(start_value*(start_value*coefficient));\nassert(norm(rhs_at_start-[coeff(checked_rhs,0);coeff(checked_rhs,1);coeff(checked_rhs,2);\n    coeff(checked_rhs,3);coeff(checked_rhs,4)])<1e-12);\n\nrecord trajectory=fdesolve(fractional_brackets,start_value,options(alpha=\"1/2\",t0=0,t1=1/2,\n    steps=32,method=\"pece\",parameters=options(C=coefficient)));\nassert(trajectory.completed==1);\nassert(norm(trajectory.rhs_values(1,:)-rhs_at_start')<1e-12);\nfigure(1);\nplot(trajectory.t,trajectory.values(:,1));\ntitle(\"Scalar coordinate of the half-order bracket model\");"
+    }
+  ]
+}

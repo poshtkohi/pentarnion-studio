@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-exponential-sensitivity",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "kind": "narrative",
+      "id": "intro",
+      "source": "Compute the matrix exponential sensitivity in a noncommuting direction and compare it with the finite nilpotent series."
+    },
+    {
+      "kind": "code",
+      "id": "run",
+      "source": "% A and E do not commute. The Fréchet derivative uses every ordered insertion of E.\nsymbolic_matrix A=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix E=symexactmatrix(\"[0,0;1,0]\");\nrecord change=mpmatrixfun(A,\"frechet_exp\",90,E);\nassert(change.outcome==\"evaluated\");\nassert(abs(evalf(vpa(change.value(1,1)-symexact(\"1/2\"),120)))<1e-86);\nassert(abs(evalf(vpa(change.value(1,2)-symexact(\"1/6\"),120)))<1e-86);\nassert(abs(evalf(vpa(change.value(2,1)-1,120)))<1e-86);\nassert(abs(evalf(vpa(change.value(2,2)-symexact(\"1/2\"),120)))<1e-86);\nmathdisplay(change.value);\n"
+    }
+  ]
+}

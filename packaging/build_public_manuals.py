@@ -6,7 +6,7 @@ directives without running examples, invoking a renderer, or starting a browser.
 from pathlib import Path
 import argparse,hashlib,html,json,re,shutil
 
-NAMES={'quick-start':'Pentarnion-Studio-Quick-Start','fundamentals':'Pentarnion-Theory-and-Programming-Language-Fundamentals'}
+NAMES={'quick-start':'Pentarnion-Studio-Quick-Start','fundamentals':'Pentarnion Studio Programming Fundamentals'}
 EQUATIONS={
     'element':'p = p₀ + p₁i + p₂j + p₃k + p₄ℓ',
     'switching':'κ = 1/√(1+γ²)     σ = γ/√(1+γ²)     h = 1/√2',
@@ -107,7 +107,7 @@ def build(source,out):
         (out/(name+'.html')).write_text(document,encoding='utf-8',newline='\n')
         (out/(name+'.md')).write_text(text,encoding='utf-8',newline='\n');counts.append({'manual':key,**count})
     shutil.copyfile(source/'assets/pentarnion-studio-256.png',out/'pentarnion-studio-256.png')
-    (out/'README.txt').write_text('PUBLIC DOCUMENTATION\n\nOpen Pentarnion-Studio-Quick-Start.html or Pentarnion-Theory-and-Programming-Language-Fundamentals.html in your browser. All content and styling are local; no external script, font or service is required. The Markdown copies are editable public authoring sources. No earlier research-preview DOCX/PDF is included. See PUBLIC-RELEASE-GUIDE.txt for licence/source/export guidance.\n',encoding='utf-8')
+    (out/'README.txt').write_text('PUBLIC DOCUMENTATION\n\nOpen Pentarnion-Studio-Quick-Start.html or Pentarnion Studio Programming Fundamentals.html in your browser. The HTML editions work offline. Editable Markdown files and a separate licence and export guide are provided.\n',encoding='utf-8')
     files=[{'name':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'bytes':p.stat().st_size} for p in sorted(out.iterdir()) if p.is_file()]
     (out/'document-manifest.json').write_text(json.dumps({'format':'Pentarnion public offline HTML/Markdown manuals','files':files,'counts':counts,'old_DOCX_or_PDF_used':False,'examples_executed':False,'browser_started':False},indent=2),encoding='utf-8')
     return counts

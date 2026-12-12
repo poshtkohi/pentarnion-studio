@@ -1,0 +1,9 @@
+# Reproducible adaptive joint parameter refinement
+
+`refinerows(points, classes, lower, upper, options(...))` proposes complete parameter vectors within finite bound vectors. Use one distinct historical row and one explicitly chosen class per candidate. Keep the model, initial condition, algebra context, and classification protocol fixed for a plan. Pending candidates use class -2 and reserve their coordinates and IDs. Unresolved completed candidates use -1 and can participate in comparisons with other observed classes.
+
+For each eligible point, Studio selects the closest unlike-class point whose midpoint was unused. Each nonfixed parameter is normalized by its bound width, and the distance is the root mean square across active coordinates. The distinct edges are ordered by distance and stable parent IDs. `minimum_distance` excludes edges at or below a chosen normalized resolution. A separate `explore` quota draws reproducible Latin-hypercube proposals keyed by `seed` and `round`.
+
+The returned `parameter_rows` go directly to the existing parallel `discover` operation. Save the input catalogue, stable IDs, options, and result to reproduce the same plan after interruption. The discovery checkpoint retains completed runs for the exact planned rows. IDs for new rows increase from the maximum supplied ID. A midpoint has two recorded parent IDs and proposal code 1. An exploration row has zero parent IDs and code 2.
+
+The examples compare finite-time numerical statuses on a parameter grid and then run an adaptive batch. Their class occurrences describe this sampling design. They do not estimate parameter volume or probabilities. Run from a writable folder because the example produces a native checkpoint, scientific archive, and PNG. For headless execution pass `--headless-figures`.

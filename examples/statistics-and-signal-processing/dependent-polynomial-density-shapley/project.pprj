@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Nonlinear sensitivity under a dependent continuous density",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "attribute-exact-and-enclosed-dependent-effects.p",
+    "attribute-exact-and-enclosed-dependent-effects.pw"
+  ]
+}

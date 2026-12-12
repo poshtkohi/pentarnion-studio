@@ -32,6 +32,8 @@ t0,t1,sample_step,rtol,atol,max_steps,max_samples,max_seconds apply per solve.
 threads inherits the session maximum;0means runtimeauto; explicit1..64isbounded.
 Native solvers use one inner slot. Results report actuallyused pool participants.
 batch_size controls joined checkpoint/progress batches; default16,max4096.
+Set report_progress=1 to report completed discovery batches in the console
+during execution. Reporting works independently of checkpoint files.
 max_runs defaults4096,hard100000; coordinates1..128; arrays obey VM limits.
 maximum_bytes defaults256MiB,hard1GiB,estimates input/result/trajectory buffers.
 max_native_operations is a shared atomic coordinate-work quota, not a FLOP count.

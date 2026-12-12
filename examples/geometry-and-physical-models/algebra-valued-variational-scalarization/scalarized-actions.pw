@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "algebra-valued-variational-scalarization",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "An algebra-valued density needs a specified real linear functional before applying a scalar variational principle. Compare two choices for a quaternion density and the effect of explicitly ordered octonion products."
+    },
+    {
+      "id": "project-and-vary",
+      "kind": "code",
+      "source": "% Apply two different real linear functionals to the same quaternion density.\nalgebra H = builtin_algebra(\"quaternion\");\nsyms q v a real;\nelement<H> J = symexact(\"1\")*H.j;\nelement<H> K = symexact(\"1\")*H.k;\nelement<H> density = ((v^2-q^2)/2)*H.one + ((v^2-4*q^2)/2)*(J*K);\nsymbolic_matrix coordinates = symcomponents(density);\nsymbolic_matrix weights = symexactmatrix(\"[1,0,0,0;0,1,0,0]\");\nsymbolic_matrix scalar_densities = weights*coordinates;\nassert(symzero(scalar_densities(1,1)-(v^2-q^2)/2)==\"proved\");\nassert(symzero(scalar_densities(2,1)-(v^2-4*q^2)/2)==\"proved\");\n\nrecord scalar_part = sympoly(\"variational_jets\",scalar_densities(1,1),[q,v,a]);\nrecord i_part = sympoly(\"variational_jets\",scalar_densities(2,1),[q,v,a]);\nassert(scalar_part.has_value==1 && i_part.has_value==1);\nassert(symzero(scalar_part.value(1)+a+q)==\"proved\");\nassert(symzero(i_part.value(1)+a+4*q)==\"proved\");\nassert(symzero(scalar_part.energy-(v^2+q^2)/2)==\"proved\");\nassert(symzero(i_part.energy-(v^2+4*q^2)/2)==\"proved\");\nassert(symzero(scalar_part.energy_identity_residual)==\"proved\");\nassert(symzero(i_part.energy_identity_residual)==\"proved\");\nmathdisplay(scalar_part.value);\nmathdisplay(i_part.value);\n\n% Projection to the e7 coordinate preserves a bracket-sensitive sign.\nalgebra O = builtin_algebra(\"octonion\");\nelement<O> E1 = symexact(\"1\")*O.e1;\nelement<O> E2 = symexact(\"1\")*O.e2;\nelement<O> E4 = symexact(\"1\")*O.e4;\nsymbolic polynomial = (v^2-q^2)/2;\nelement<O> left_density = polynomial*((E1*E2)*E4);\nelement<O> right_density = polynomial*(E1*(E2*E4));\nsymbolic_matrix pick_e7 = symexactmatrix(\"[0,0,0,0,0,0,0,1]\");\nsymbolic_matrix select_left = pick_e7*symcomponents(left_density);\nsymbolic_matrix select_right = pick_e7*symcomponents(right_density);\nassert(symzero(select_left(1,1)+polynomial)==\"proved\");\nassert(symzero(select_right(1,1)-polynomial)==\"proved\");\nrecord left_variation = sympoly(\"variational_jets\",select_left(1,1),[q,v,a]);\nrecord right_variation = sympoly(\"variational_jets\",select_right(1,1),[q,v,a]);\nassert(symzero(left_variation.value(1)-(a+q))==\"proved\");\nassert(symzero(right_variation.value(1)+(a+q))==\"proved\");\nmathdisplay(left_variation.value);\nmathdisplay(right_variation.value);"
+    }
+  ]
+}

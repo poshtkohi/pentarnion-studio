@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-ito-coordinate-transform",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Transform a two-state Itô diffusion through nonlinear and linear maps with exact covariance checks."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Two-state diffusion with two independent Brownian channels.\nsyms x y drift_coefficient real;\nsymbolic_matrix drift=symexact([0;0]);\nsymbolic_matrix diffusion_factor=[x,1;y,2];\nsymbolic_matrix coordinate_map=[x*y;x^2+y^2];\nrecord transformed=sympoly(\"ito_transform\",drift,[x;y],\n    options(diffusion=diffusion_factor,map=coordinate_map));\nassert(transformed.verification==\"exact_ito_chain_rule_checked\");\nassert(transformed.source_state_count==2 && transformed.target_state_count==2 && transformed.noise_count==2);\nassert(transformed.coefficient_coordinates==\"source_state\");\nassert(symzero(transformed.drift(1)-x*y-2)==\"proved\");\nassert(symzero(transformed.drift(2)-x^2-y^2-5)==\"proved\");\nassert(symzero(transformed.diffusion(1,1)-2*x*y)==\"proved\");\nassert(symzero(transformed.covariance(1,2)-(4*x*y*(x^2+y^2)+(y+2*x)*(2*x+4*y)))==\"proved\");\nmathdisplay(transformed.drift);\nmathdisplay(transformed.diffusion);\nmathdisplay(transformed.covariance);\n\n% A linear nonorthogonal projection has no Itô correction.\nrecord linear=sympoly(\"ito_transform\",[drift_coefficient*x;y],[x;y],\n    options(diffusion=symexact([1;2]),map=x+2*y,parameters=drift_coefficient));\nassert(symzero(linear.ito_correction(1))==\"proved\");\nassert(symzero(linear.drift(1)-drift_coefficient*x-2*y)==\"proved\");\nassert(symzero(linear.covariance(1,1)-25)==\"proved\");"
+    }
+  ]
+}

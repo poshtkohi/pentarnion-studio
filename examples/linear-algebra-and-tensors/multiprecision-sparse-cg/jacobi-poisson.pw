@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-sparse-cg",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve a sparse Dirichlet Poisson problem and resolve a 45-digit positive-definite contrast with native multiprecision conjugate gradients."
+    },
+    {
+      "id": "cg",
+      "kind": "code",
+      "source": "% Twenty-four interior points of the one-dimensional Dirichlet Poisson equation.\nmatrix row_indices=[1:24,1:23,2:24];\nmatrix column_indices=[1:24,2:24,1:23];\nmatrix coefficients=[2*ones(1,24),-ones(1,46)];\ntensor<rational,24> rhs=tensor(rational(\"1\"),[24]);\nrecord solved=mpsparsecg(row_indices,column_indices,coefficients,rhs,85,options(rtol=rational(\"1e-65\")));\nassert(solved.converged==1 && solved.nonzeros==70);\nsymbolic_matrix profile=solved.value;\nassert(abs(evalf(profile(1,1))-12)<1e-12);\nassert(abs(evalf(profile(12,1))-78)<1e-12);\nassert(evalf(solved.relative_residual_inf)<1e-65);\nmathdisplay(solved.input_residual_inf);\nmathdisplay(profile);\n\n% A 45-digit SPD contrast collapses in binary64.\nsymbolic_matrix near=symexactmatrix(\"[1+1e-45,1,1,1+1e-45]\");\nsymbolic_matrix contrast=symexactmatrix(\"[1e-45;-1e-45]\");\nrecord resolved=mpsparsecg([1,1,2,2],[1,2,1,2],near,contrast,100,options(rtol=rational(\"1e-35\")));\nassert(resolved.converged==1);\nmathdisplay(resolved.value);"
+    }
+  ]
+}

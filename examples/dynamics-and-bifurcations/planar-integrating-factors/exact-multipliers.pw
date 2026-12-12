@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "planar-integrating-factors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Derive exact polynomial integrating factors and inverse Jacobi multipliers, and obtain directly checkable first integrals when the weighted components are polynomial."
+    },
+    {
+      "id": "compute",
+      "kind": "code",
+      "source": "% Exact planar integrating factors, inverse Jacobi multipliers and first integrals.\nsyms x y real;\nF = [x;-2*y];\nrecord weighted = sympoly(\"integrating_factors\",F,[x;y],options(degree=1));\nassert(weighted.basis_count==1 && weighted.potential_count==1);\nassert(symzero(weighted.value(1)-x)==\"proved\");\nassert(symzero(weighted.potentials(1,2)-x^2*y)==\"proved\");\nmathdisplay(weighted.potentials(1,2));\n\nrecord excluded = sympoly(\"inverse_jacobi_multipliers\",F,[x;y],options(degree=1));\nassert(excluded.basis_count==0);\nassert(excluded.coverage==\"complete_for_declared_polynomial_degree\");\nrecord density = sympoly(\"inverse_jacobi_multipliers\",F,[x;y],options(degree=2));\nassert(density.basis_count==1 && density.potential_count==0);\nassert(symzero(density.value(1)-x*y)==\"proved\");\nsymbolic reciprocal = 1/density.value(1);\nmathdisplay(reciprocal);\n\nrecord removable = sympoly(\"inverse_jacobi_multipliers\",[x;0],[x;y],options(degree=1));\nassert(removable.potential_count==1);\nassert(symzero(removable.potentials(1,2)-y)==\"proved\");\nmathdisplay(removable.potentials(1,2));"
+    }
+  ]
+}

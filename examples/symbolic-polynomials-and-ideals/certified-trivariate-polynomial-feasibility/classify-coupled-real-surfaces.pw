@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-trivariate-polynomial-feasibility",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "guide",
+      "kind": "narrative",
+      "source": "Classify a coupled real polynomial region and isolate a nested radical point without a bounding box. The last section reuses the feasibility certificate in an exact parametric rank calculation. This example uses FLINT."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% Classify a fully coupled real region with no bounding box.\nsyms x y z real;\nrecord impossible=symfeasible(sympredicate(\"lt\",x^2+y^2+z^2,-1));\nassert(impossible.status==\"contradictory\");\nassert(impossible.coverage==\"complete_trivariate_real\");\n\n% Only one branch contains a positive fourth-root point.\nrecord positive=sympredicate(\"and\",sympredicate(\"eq\",x^2,2),\n    sympredicate(\"eq\",y,1),sympredicate(\"eq\",z^2,x*y),\n    sympredicate(\"gt\",x),sympredicate(\"gt\",z));\nrecord conjugate=sympredicate(\"and\",sympredicate(\"eq\",x^2,2),\n    sympredicate(\"eq\",y,1),sympredicate(\"eq\",z^2,-x*y),sympredicate(\"gt\",x));\nrecord isolated=symfeasible(sympredicate(\"or\",positive,conjugate));\nassert(isolated.status==\"feasible\" && isolated.satisfying_cells==1);\nassert(isolated.witness_kind==\"trivariate_algebraic_tuple\");\ndisplay(isolated.text);\n\n% The same certificate excludes an impossible three-parameter rank drop.\nrecord rank_cases=sympoly(\"rational_system_cases\",x^2+y^2+z^2+1,\n    [x;y;z],options(rows=1,columns=1));\nassert(rank_cases.case_count==1 && rank_cases.unresolved_feasibility_count==0);\n"
+    }
+  ]
+}

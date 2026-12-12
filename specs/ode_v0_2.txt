@@ -1,11 +1,12 @@
 L23. NATIVE ODE MODELS AND SOLUTIONS (ADDITIVE PROFILE0.2 EXTENSION)
-ode flow(t, pentarnion p; real a, pentarnion b) {
+native ode flow(t, pentarnion p; real a, pentarnion b) {
     p' = b*p-a*p;
 }
 solution s = odesolve(flow, p=p0, a=damping, b=B,
     t0=0,t1=20,sample_step=0.01,method="bdf",
     jacobian="analytic",rtol=1e-8,atol=1e-10);
 
+Both `native ode` and `ode` declare the same compiled model in language 0.2.
 Time is the first untyped identifier and has real type inside the block. Each
 state before ';' and parameter after ';' has an explicit real/pentarnion type.
 The parameter section may be omitted or empty. There must be at least one state.
@@ -79,14 +80,22 @@ its solution summary reports jacobian=not_used. The compiler still emits the sam
 RHS/Jacobian entry points. Changing method or Jacobian mode does not recompile the
 generated native model.
 
-Compile standalone C++20 model code into DLL on Windows/shared library on Linux.
-Use the configured CMake compiler directly with argument lists and cancellation/
-timeout handling, never a user-provided shell command. Both model functions have
-a narrow C ABI; Qt/Eigen/SUNDIALS do not cross the generated-model interface.
-Store generated source, atomic manifest and compiled artifact in an ignored
-.penta-cache/odes directory beside the project manifest, or beside a standalone
-source. The bare projectless console uses application-local storage. No project
-manifest rewrite is required, and cache entries are platform/toolchain specific.
+Compile checked native ODE definitions and numerical callbacks with the
+configured C++20 compiler using argument lists and cancellation/timeout
+handling. The C ABI carries scalar coordinates and metadata. Each source document
+(.p or .pw) has one active generated DLL on Windows or shared object on Linux for
+its native ODE kernels and callbacks, including event and derivative callbacks.
+All code groups of a worksheet share its library.
+
+The library, generated sources, cached object files and atomic manifest live
+in .penta-cache/odes beside the document. An untitled worksheet uses
+application-local cache storage. When one native definition changes, compile
+its new object and relink with the valid unchanged objects. An unchanged run
+reuses the active library without invoking the compiler or linker. A replacement
+is published after successful linking and ABI validation. Running calculations
+can retain an earlier generation until its final handle closes, after which the
+retired generated library can be removed. Cache entries are platform and
+toolchain specific.
 
 Fingerprint the typed ordered model, state/parameter layout, generated support
 code, algebra/backend identity, configured compiler identity and target ABI.
@@ -336,7 +345,9 @@ uniformly in 1..imax; randi(imax,n) and randi(imax,rows,columns) return real arr
 whose entries are integer-valued. imax is an Integer in 1..2^53-1.
 
 rng(seed); resets the Studio stream to a nonnegative signed 64-bit Integer seed.
-rng("default"); resets the default seed, 5489. These are Void calls, not values.
+rng("default"); resets the default seed, 5489. Both calls return Void.
+rng("shuffle") chooses a fresh positive seed and returns it as an Integer.
+Pass that returned seed to rng(seed) to reproduce the sequence.
 The stream uses mt19937_64, a 53-bit uniform conversion, Box-Muller normal samples
 and unbiased bounded integer sampling. The same seed and sequence of Studio
 calls reproduce the same stream within the same build/platform. Normal samples

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-ordered-multiplication",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve exact ordered multiplication equations in an imported rational algebra and check the affine and inconsistent cases."
+    },
+    {
+      "id": "ordered",
+      "kind": "code",
+      "source": "algebra A=import_algebra(\"ordered-product-table.json\");\nsymbolic_matrix b_coordinates=symexactmatrix(\"[0;0;1/3]\");\np=symfromcomponents(symexactmatrix(\"[0;1;0]\"),A);\nb=symfromcomponents(b_coordinates,A);\n\n% In this table u*v=v, while v*u=0. Multiplication order changes solvability.\nrecord left=symstructure(\"solve_left\",A,options(multiplier=p,rhs=b));\nassert(left.has_solution==1 && left.solve_kind==\"affine_family\" && left.nullity==1);\nx=symfromcomponents(left.value,A);\nsymbolic_matrix direct=symcomponents(p*x)-b_coordinates;\nassert(symzero(direct(1,1))==\"proved\" && symzero(direct(2,1))==\"proved\" && symzero(direct(3,1))==\"proved\");\nnull_direction=symfromcomponents(left.nullspace,A);\nsymbolic_matrix zero_direction=symcomponents(p*null_direction);\nassert(symzero(zero_direction(1,1))==\"proved\" && symzero(zero_direction(2,1))==\"proved\" && symzero(zero_direction(3,1))==\"proved\");\nmathdisplay(left.value);\nmathdisplay(left.nullspace);\n\nrecord right=symstructure(\"solve_right\",A,options(multiplier=p,rhs=b));\nassert(right.has_solution==0 && right.solve_kind==\"inconsistent\" && right.rank==1);\nassert(symzero(right.witness_pairing-rational(\"1/3\"))==\"proved\");\nmathdisplay(right.left_witness);\n\nrecord unique=symstructure(\"solve_left\",A,options(multiplier=symexactmatrix(\"[1;1;0]\"),rhs=b));\nsymbolic_matrix exact_solution=unique.value;\nassert(unique.solve_kind==\"unique\" && symzero(exact_solution(3,1)-rational(\"1/6\"))==\"proved\");\nmathdisplay(exact_solution);"
+    }
+  ]
+}

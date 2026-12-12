@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-polynomial-gaussian-shapley",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Attribute exact response variance for a cubic with a correlated proxy, then verify symmetry of a quartic interaction with independent inputs."
+    },
+    {
+      "id": "compute",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic_matrix correlated_covariance=symexactmatrix(\"[1,1/2;1/2,1]\");\nrecord cubic=sympoly(\"shapley_gaussian_polynomial\",x^3,[x;y],\n    options(covariance=correlated_covariance));\nassert(cubic.has_effects==1 && cubic.subsets_evaluated==4);\nassert(symtruth(sympredicate(\"eq\",cubic.response_variance-15))==\"true\");\nassert(symtruth(sympredicate(\"eq\",64*cubic.effects(1)-59))==\"true\");\nassert(symtruth(sympredicate(\"eq\",64*cubic.effects(2)-5))==\"true\");\nmathdisplay(cubic.effects);\n\nsymbolic_matrix independent_covariance=symexactmatrix(\"[1,0;0,1]\");\nrecord interaction=sympoly(\"shapley_gaussian_polynomial\",x^2*y^2,[x;y],\n    options(covariance=independent_covariance));\nassert(symtruth(sympredicate(\"eq\",interaction.response_variance-8))==\"true\");\nassert(symtruth(sympredicate(\"eq\",2*interaction.effects(1)-1))==\"true\");\nassert(symtruth(sympredicate(\"eq\",2*interaction.effects(2)-1))==\"true\");\nmathdisplay(interaction.variance_contributions);"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "id": "4c63ab96-058d-462f-a995-7dda4648a251",
+  "language": "0.2",
+  "settings": {"algebra": "A_gamma_v1", "gamma": 1},
+  "version": 1,
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Parallel Pentarnion coefficient search\nIntegrate the same checked Pentarnion ODE and deterministic coefficient rows as `search.p`. Each completion retains its original row number. The worksheet plots the scalar component for the first selected row that finishes, while the owner continues to consume results. The plotted interval is [0, 1]."
+    },
+    {
+      "id": "coefficients",
+      "kind": "code",
+      "source": "import \"coefficient-model.p\" as science;\ninteger rows_to_search=64;\ninteger mixed=1;\ninteger workers=2;\ncallback solve=@(integer row_id)=>science.integrate_candidate(row_id,mixed);"
+    },
+    {
+      "id": "plot-first",
+      "kind": "code",
+      "source": "parlimits(options(rows=10000,solves=10000,operations=25000000,admissions=128));\nstreamed=parmap_async(solve,1:rows_to_search,options(workers=workers,seed=637,grain=8,schedule=\"guided\",queue=16));\ninteger completed=0;\ninteger plotted=0;\nmatrix seen=zeros(rows_to_search,1);\nwhile (completed<rows_to_search) {\n    record next=parreceive(streamed);\n    assert(next.state==\"succeeded\",next.error_message);\n    record candidate=next.value;\n    assert(next.row==candidate.row && seen(candidate.row)==0);\n    seen(candidate.row)=1;\n    if (plotted==0 && candidate.row<=4) {\n        matrix trace=candidate.trajectory;\n        figure(1,\"Name\",\"First selected trajectory\");\n        plot(trace(:,1),trace(:,2));\n        title(\"Scalar component of a selected coefficient row\");\n        xlabel(\"Time\"); ylabel(\"Scalar coefficient\");\n        plotted=candidate.row;\n        display(\"Selected row, completed on arrival\",plotted,completed+1);\n    }\n    completed=completed+1;\n}\nrecord finished=parreceive(streamed);\nassert(finished.state==\"exhausted\" && plotted>0);\nparclose(streamed);\ndisplay(\"Completed rows\",completed);"
+    }
+  ]
+}

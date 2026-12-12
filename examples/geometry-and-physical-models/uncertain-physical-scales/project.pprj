@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified uncertain physical scales",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certified-scale-and-reciprocal-bounds.p",
+    "certified-scale-and-reciprocal-bounds.pw"
+  ]
+}

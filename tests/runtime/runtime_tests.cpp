@@ -40,6 +40,105 @@ double realVariable(const runtime::ExecutionResult& result,const std::string& na
     for(const auto& variable:result.variables)if(variable.name==name && variable.type=="real")return std::stod(variable.value);
     return std::numeric_limits<double>::quiet_NaN();
 }
+void consoleInputChecks() {
+    runtime::ExecutionOptions execution;
+    const std::vector<std::string> answers{"2+3", "NaN", "+-1", "1e400", "  +2.5e1 ", "  keep ; punctuation  "};
+    std::vector<std::string> prompts;
+    std::vector<bool> modes;
+    std::size_t flushes = 0;
+    execution.consoleInputProgress = [&](const runtime::ExecutionResult& progress) {
+        ++flushes;
+        expect(progress.output == std::vector<std::string>{"Before"} && progress.consoleInputShown == 0,
+               "buffered output reaches the host before the first prompt");
+    };
+    execution.consoleInput = [&](std::string_view prompt, bool text) -> std::optional<std::string> {
+        prompts.emplace_back(prompt);
+        modes.push_back(text);
+        if (prompts.size() > answers.size()) return std::nullopt;
+        return answers[prompts.size() - 1];
+    };
+    auto result = runtime::execute(R"(
+        function real ask_number(string prompt) { return input(prompt); }
+        display("Before");
+        real entered=ask_number("Number");
+        string entered_text=input("Text", "s");
+        assert(entered_text=="  keep ; punctuation  ");
+        display(entered);
+    )", {}, execution);
+    if (!result.ok()) showErrors(result);
+    expect(result.ok() && realVariable(result, "entered") == 25,
+           "input retries invalid values, accepts a signed decimal exponent, and preserves literal text");
+    expect(flushes == 1 && result.consoleInputShown == 1 &&
+           result.output == std::vector<std::string>{"Before", "25"},
+           "a host that flushes before input can skip exactly the already displayed output");
+    expect(prompts.size() == answers.size() && prompts.front() == "Number" && prompts.back() == "Text" &&
+           std::all_of(prompts.begin() + 1, prompts.end() - 1, [](const auto& prompt) {
+               return prompt.starts_with("Enter one finite real number") && prompt.ends_with("\nNumber");
+           }) && modes == std::vector<bool>{false, false, false, false, false, true},
+           "numeric retries keep the same prompt and only text mode requests literal input");
+
+    flushes = 0;
+    execution.consoleInputProgress = [&](const runtime::ExecutionResult& progress) {
+        const bool second = ++flushes == 2;
+        expect(progress.clearConsole == second && progress.consoleInputShown == 0 &&
+               progress.output == std::vector<std::string>{second ? "new" : "old"},
+               "clc resets the live offset and reaches the host before the next prompt");
+    };
+    execution.consoleInput = [](std::string_view, bool) { return std::optional<std::string>("1"); };
+    result = runtime::execute(R"(display("old"); real first=input("1"); clc; display("new"); real second=input("2");)", {}, execution);
+    expect(result.ok() && flushes == 2 && !result.clearConsole && result.consoleInputShown == 1 &&
+           result.output == std::vector<std::string>{"new"}, "clc does not repeat at execution completion");
+
+    runtime::InterpreterSession session;
+    execution.consoleInputProgress = {};
+    int replies = 0;
+    execution.consoleInput = [&](std::string_view prompt, bool text) -> std::optional<std::string> {
+        expect(text, "worksheet asks for text");
+        if (++replies == 1) return std::string(runtime::maximumConsoleInputBytes + 1, 'x');
+        expect(prompt.starts_with("Enter at most 65,536 bytes.\n"), "oversized response offers a retry");
+        return std::string{};
+    };
+    result = session.runCell(R"(string entered_caption=input("Caption", "s"); assert(entered_caption=="");)", {}, execution);
+    if (!result.ok()) showErrors(result);
+    expect(result.ok() && replies == 2, "worksheet accepts a blank text reply after an oversized line");
+
+    expect(code(runtime::execute("real value=input();"), "E1205"), "input requires a prompt");
+    expect(code(runtime::execute(R"(real value=input(42);)"), "E1204"), "input prompt must be typed string");
+    expect(code(runtime::execute(R"(string value=input("Text", "x");)"), "E1205"), "text mode must be s");
+    expect(code(runtime::execute(R"(string mode="s"; string value=input("Text", mode);)"), "E1205"),
+           "input mode is checked at compile time");
+    expect(runtime::execute("real input=3; assert(input==3);").ok(), "existing input identifiers remain valid");
+    expect(code(runtime::execute(R"(real value=input("Number");)"), "R2750"), "missing input host is diagnosed");
+
+    int forbiddenCalls = 0;
+    execution.consoleInput = [&](std::string_view, bool) -> std::optional<std::string> {
+        ++forbiddenCalls;
+        return std::nullopt;
+    };
+    result = runtime::execute(R"(
+        function real ask_worker() { return input("Worker"); }
+        request=spawn(@ask_worker);
+        real worker_result=await(request);
+    )", {}, execution);
+    expect(code(result, "R2750") && forbiddenCalls == 0, "scheduled tasks cannot prompt or cancel their host");
+    execution.uiRestoringWorksheet = true;
+    result = runtime::execute(R"(real value=input("Restore");)", {}, execution);
+    expect(code(result, "R2740") && forbiddenCalls == 0, "worksheet restore never asks for input");
+    execution.uiRestoringWorksheet = false;
+
+    result = session.submit(R"(real value=input("Number"); display("After");)", {}, execution);
+    expect(result.status == runtime::ExecutionStatus::Cancelled && code(result, "R1006") && result.output.empty(),
+           "host cancellation or end of input stops the current command");
+    execution.cancellation = std::make_shared<std::atomic_bool>(false);
+    execution.consoleInput = [&](std::string_view, bool) {
+        execution.cancellation->store(true);
+        return std::optional<std::string>("4");
+    };
+    result = session.submit(R"(real value=input("Number");)", {}, execution);
+    expect(result.status == runtime::ExecutionStatus::Cancelled && std::isnan(realVariable(result, "value")),
+           "cancellation takes precedence over a concurrent reply");
+}
+
 void timerChecks() {
     {
         runtime::detail::TimerState timer;
@@ -401,8 +500,10 @@ void figureAndFunctionChecks() {
         result = runtime::execute(source);
         expect(code(result,"R1001") && result.output.empty(), "real function domain/overflow failures are explicit");
     }
-    result = runtime::execute("display(tan(i));");
-    expect(result.status == runtime::ExecutionStatus::StaticError && code(result,"E1204"), "real-only functions do not reinterpret Pentarnion coefficients");
+    result = runtime::execute("pentarnion p=0.2+0.3*i-0.2*j;assert(norm2(atan(tan(p))-p)<1e-24);");
+    expect(result.ok(), "Pentarnion tangent follows its complex slice");
+    result = runtime::execute("display(log(i));");
+    expect(result.status == runtime::ExecutionStatus::StaticError && code(result,"E1204"), "unsupported functions report a diagnostic for Pentarnion");
     result = runtime::execute("display(cosh(pent([1000,0,0,0,0])));");
     expect(code(result,"R1001") && !result.runtimeDiagnostics.empty() && result.runtimeDiagnostics[0].span.offset == 8,
         "elementary AlgebraError retains the precise call span");
@@ -410,11 +511,31 @@ void figureAndFunctionChecks() {
 }
 int main() {
     timerChecks();
+    consoleInputChecks();
     nativeOdeIntegrationChecks();
     figureLayoutChecks();
     figureAndFunctionChecks();
     output("real x=1/2; display(x);", {"0.5"});
     output("integer x=2; x=x*3+4; display(\"x\",x);", {"x 10"});
+    output("function boolean invert(boolean setting){return !setting;}"
+        "boolean enabled=true; boolean finished=false; boolean check=2<3;"
+        "while(enabled){enabled=invert(enabled); finished=true;}"
+        "assert(!enabled && finished && check); assert(enabled==false);"
+        "integer legacy=finished; display(enabled,finished,check,legacy,true+false);"
+        "record flags=options(ready=enabled); display(flags.ready,finished&enabled,finished|enabled);",
+        {"false true true 1 1","false false true"});
+    expect(code(runtime::execute("integer state=2; boolean enabled=state;"),"R1204"),
+        "a nonlogical integer expression is rejected without coercing nonzero to true");
+    {
+        runtime::InterpreterSession session;
+        auto flag=session.submit("boolean enabled=true");
+        expect(flag.ok()&&flag.output==std::vector<std::string>{"enabled = true"},
+            "boolean declarations echo true or false in the command window");
+        flag=session.submit("enabled=false");
+        expect(flag.ok()&&std::any_of(flag.variables.begin(),flag.variables.end(),[](const auto& variable){
+            return variable.name=="enabled"&&variable.type=="boolean"&&variable.value=="false";
+        }),"command window reuse preserves typed boolean bindings");
+    }
     output("display(\"\",1); display(\"a\\nb\");", {" 1", "a\nb"});
     output("pentarnion p=1+i; p=p+j; display(p);", {"1 + i + j"});
     output("display(i*i); display(i*j);", {"-1", "0.707106781186547*k + 0.707106781186547*ell"});

@@ -1,0 +1,59 @@
+Certified embedded periodic curves, language 0.2
+
+    sympoly("certify_periodic_curve", F, X,
+        options(graph=G, radius="1", center=symexact([0;0])))
+
+F is an exact autonomous rational-coefficient polynomial field in 3 to 6
+ordered real states X. Use a column G with one exact polynomial per state
+after the first two. In three dimensions, G can be a symbolic scalar. The
+two variable names in G denote normalized circle coordinates c,s. For
+radius R > 0 and center (a,b), the proposed orbit is
+
+    (a+Rc, b+Rs, G(c,s)), where c*c+s*s=1.
+
+Omitted radius and center give the unit circle at the origin. Geometry
+must be exact rational. Substitute any free coefficients before checking.
+The optional native FLINT symbolic adapter performs the interval checks.
+
+The verifier transforms the ambient field to the circle coordinates and
+the graph differences e=w-G(c,s). It checks the time derivatives of
+c*c+s*s-1 and every e component by exact division modulo c*c+s*s-1 at
+e=0. A nonzero remainder gives invariance_disproved. Original source
+guards retained through symbolic cancellation must hold on the entire
+circle. Nonaffine graph remainders prove that the orbit lies in no affine
+plane, because the first two coordinates span the full projected circle.
+
+Four rational half-angle charts cover the circle. If its signed angular
+speed is uniformly positive or uniformly negative, the invariant curve
+has one regular trajectory with one full revolution per minimal period.
+For each accepted chart panel, Arb encloses angular width divided by the
+absolute angular speed, and sums the enclosures. The outward period
+dyadics appear in data as period_bounds. When has_binary64_period=1,
+period_lower and period_upper also have outward binary64 rounding.
+
+The optional stability check bounds the matrix measure in the infinity
+norm of the ambient transverse variational equation. Transverse
+coordinates are the radial error c*c+s*s-1 and the graph errors e. The
+angle is held fixed when differentiating their rates. Uniform negativity
+proves transverse contraction and hyperbolic attraction. Set
+time_direction="backward" to apply the contraction check in reversed
+time and certify a hyperbolic repeller. Direction and period always
+describe the original field. An inconclusive stability check leaves a
+completed existence certificate intact. Set prove_stability=0 to omit
+this check. These certificates concern a supplied embedding, and make no
+claim about trajectories or other cycles outside it.
+
+Read orbit_exists, invariance_verified, nonplanar_proved,
+transverse_certified, ambient_dimension, and proof_report. The proof report
+includes accepted chart counts and the exact dyadic transverse margin
+when available. Bounds are 32 to 1024 precision bits (default 128), 1 to
+32768 panel visits (default 8192), and at most 26 subdivisions in depth
+(default 18). A resource limit or unresolved source guard/angular sign
+leaves the corresponding validation inconclusive.
+
+The example project certified-embedded-periodic-curve proves a nonplanar
+cycle with ambient coupling and verifies the independent minimal period
+6*pi/sqrt(35). The same project verifies a shifted and scaled
+four-dimensional embedding with minimal period 2*pi. The native test
+also covers a reversed repeller, an exact invariance counterexample and
+an excluded source pole on the proposed orbit.

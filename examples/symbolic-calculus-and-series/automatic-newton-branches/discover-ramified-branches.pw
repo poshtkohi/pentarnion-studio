@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "discover-ramified-branches",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Automatic Newton–Puiseux branch discovery\nDiscover both algebraic terminal branches after a multiple leading root and verify an exact polynomial branch."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\nsyms x y g real;\nrecord positive=sympoly(\"ramified_series\",(y-x)^2-2*x^3*(1+x),[x;y],\n    options(auto_refine=1,leading=1,generator=g,branch=2,terms=5));\nassert(positive.outcome==\"verified\" && positive.branch_count==2 && positive.unresolved_count==0);\nassert(positive.valuation==2 && positive.ramification==2 && positive.field_degree==2);\nassert(symzero(positive.field_polynomial-(g^2-2))==\"proved\");\nassert(symzero(positive.value(1)-1)==\"proved\");\nassert(symzero(positive.value(2)-g)==\"proved\");\nassert(symzero(positive.value(4)-g/2)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",positive.field_isolator(1)-1))==\"true\");\nassert(symtruth(sympredicate(\"lt\",positive.field_isolator(2)-2))==\"true\");\n% Coefficients are in Q(g), where the isolator selects the positive root.\nmathdisplay(positive.field_polynomial);\nmathdisplay(positive.field_isolator);\nmathdisplay(positive.value);\n\nrecord exact=sympoly(\"ramified_series\",(y-x)^2,[x;y],options(auto_refine=1,generator=g));\nassert(exact.outcome==\"verified\" && exact.exact_branch==1 && exact.branch_count==1);\nassert(symzero(exact.value(1)-1)==\"proved\");\nrecord limited=sympoly(\"ramified_series\",(y-x)^2-x^3,[x;y],options(auto_refine=1,generator=g,max_depth=0));\nassert(limited.outcome==\"branch_unresolved\" && limited.unresolved_count==1);\n"
+    }
+  ]
+}

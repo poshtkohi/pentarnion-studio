@@ -67,7 +67,7 @@ These commands also work in scripts. Reset Workspace additionally resets context
 
 NATIVE ODE / SUBPLOT EXTENSION (26 October 2026): ODE_GUIDE.txt and language.txt
 L23-L26 are current; F28-F31 supersede earlier ODE/native/curve exclusions.
-First-paper demo: examples/paper1-bracketing/project.pprj. General native scripts,
+First-paper demo: examples/published-studies/paper1-bracketing/project.pprj. General native scripts,
 PDEs, parameter sensitivities and parallel scientific execution remain deferred.
 
 ELAPSED TIMING: tic; ... toc; prints wall-clock seconds. real elapsed=toc();

@@ -1,9 +1,14 @@
 NATIVE PENTARNION ODEs — METHODS AND FIRST-PAPER EXAMPLE
 26 October 2026
 
-Use the existing Launch Pentarnion.cmd. Open examples/paper1-bracketing/project.pprj
+Use the existing Launch Pentarnion.cmd. Open examples/published-studies/paper1-bracketing/project.pprj
 and press F5. Source is saved before Run. The first solve compiles the native RHS
-and its automatic full coordinate Jacobian; later solves reuse the model library.
+and its automatic full coordinate Jacobian. Each .p or .pw document links its
+compiled ODEs and numerical callbacks, such as solver events, into one active
+DLL on Windows or shared object on Linux. Worksheet code groups share this
+library. Editing one native definition rebuilds its object and reuses valid
+objects for unchanged definitions. An unchanged run reuses the active library.
+Generated files live in .penta-cache/odes beside a saved document.
 Windows uses the existing C:/msys64 compiler. Dependencies remain project-local.
 Linux has its own configured C++ compiler/cache; it was not tested on this host.
 
@@ -62,13 +67,14 @@ Switching either option does not trigger recompilation. The matrix is df/dy,
 distinct from future parameter-sensitivity trajectories.
 
 LANGUAGE
-ode flow(t,pentarnion p;real a) { p'=-a*p; }
+native ode flow(t,pentarnion p;real a) { p'=-a*p; }
 solution s=odesolve(flow,p=p0,a=0.1,t0=0,t1=20,method="erk",
                    jacobian="analytic",sample_step=0.01);
 plot(s.t,coeff(s.p,0));          % scalar component versus time
 plot3("i","j","k",s.p);       % connected projected trajectory
 subplot(2,2,3);                 % bottom-left panel; labels affect this panel
 
+In language 0.2, `native ode` and `ode` use the same compilation path.
 Full syntax, defaults, native subset, resource bounds and cache rules are in
 language.txt L23-L29 and specs/ode_v0_2.txt. Dense arrays are available separately
 (MATRIX_GUIDE.txt), but cannot be native ODE states or parameters. General
@@ -82,4 +88,4 @@ Integration and normal script execution are timed; see language.txt L27/F32.
 DEPENDENCIES
 CVODE and ARKODE are pinned SUNDIALS 7.9.0 components, installed under third-party.
 No global MSYS2 installation changes are required. CMake and Code::Blocks invoke
-the same Release build graph. See docs/VALIDATION.md for actual validation results.
+the same Release build graph. See HANDOFF.txt for actual validation results.

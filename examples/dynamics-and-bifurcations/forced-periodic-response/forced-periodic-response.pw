@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "forced-periodic-response",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Forced periodic response\nMatch the two endpoints over a specified forcing period, with absolute time fixing the phase. Compare the numerical orbit to its known sine response."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "% One forcing period starts at absolute time 1/4, where the exact sine response is 1.\node seasonal_response(t, real y) {\n    y'=-y+sin(6.283185307179586*t)+6.283185307179586*cos(6.283185307179586*t);\n}\nrecord driven=bvpsolve(seasonal_response,0,options(method=\"collocation\",\n    knots=[.25,.5,.75,1,1.25],left=-1,right=1,target=0,\n    defect_tolerance=0.002,tolerance=1e-10));\nassert(driven.converged==1 && driven.defect_checked==1 && driven.refinements>0);\nassert(abs(driven.t(1)-.25)<1e-12 && abs(driven.t(end)-1.25)<1e-12);\nassert(driven.boundary_residual<1e-10 && driven.defect_residual<=.002);\nassert(abs(driven.states(1)-driven.states(end))<1e-10);\nassert(abs(driven.states(1)-1)<.001);\nmatrix known=sin(6.283185307179586*driven.t);\nassert(norm(driven.states-known)<.003);\ndisplay(\"Phase-anchored periodic response, sampled defect: \",driven.defect_residual);"
+    }
+  ]
+}

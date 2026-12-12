@@ -17,11 +17,13 @@
 #include <limits>
 #include <numeric>
 #include <sstream>
+#include <string_view>
 
 namespace penta::ode {
 const char* backendIdentity() noexcept {return PENTA_ODE_SOLVER_BUILD_ID;}
-OdeError::OdeError(std::string errorCode,const std::string& message,language::SourceSpan sourceSpan)
-    :std::runtime_error(message),code(std::move(errorCode)),span(sourceSpan){}
+OdeError::OdeError(std::string errorCode,const std::string& message,language::SourceSpan sourceSpan,
+                   FailureOrigin origin)
+    :std::runtime_error(message),code(std::move(errorCode)),span(sourceSpan),origin_(origin){}
 std::size_t Solution::coordinateCount()const noexcept{return std::accumulate(stateWidths.begin(),stateWidths.end(),std::size_t{0});}
 std::size_t Solution::retainedCoordinateCount()const noexcept{return values.size()+derivatives.size()+times.size()+sensitivities.size()+eventTimes.size()+eventValues.size()+eventIndices.size()+eventDirections.size()+denseCoordinateCount;}
 namespace {
@@ -74,17 +76,26 @@ struct Resources {
     bool arkode=false;
     ~Resources(){if(integrator){if(arkode)ARKodeFree(&integrator);else CVodeFree(&integrator);}if(linear)SUNLinSolFree(linear);if(matrix)SUNMatDestroy(matrix);for(auto v:sensitivity)if(v)N_VDestroy(v);if(cost)N_VDestroy(cost);if(work)N_VDestroy(work);if(state)N_VDestroy(state);if(context)SUNContext_Free(&context);}
 };
-OdeError modelFailure(const language::OdeDefinition& definition,const std::string& message){
-    OdeError error("O1005",message,definition.span);if(definition.origin&&definition.origin->source)error.frames.push_back({definition.name,definition.origin->identity,detail::sha256(*definition.origin->source),definition.span,definition.origin->source});return error;
+FailureOrigin generatedFailureOrigin(int status) noexcept {
+    return status==nativeMathDomainStatus?FailureOrigin::MathematicalDomain:FailureOrigin::Other;
 }
-std::vector<language::DiagnosticFrame> failureFrames(const std::exception_ptr& failure){if(failure)try{std::rethrow_exception(failure);}catch(const OdeError& error){return error.frames;}catch(...){}return {};}
+OdeError modelFailure(const language::OdeDefinition& definition,const std::string& message,
+                      FailureOrigin origin){
+    OdeError error("O1005",message,definition.span,origin);if(definition.origin&&definition.origin->source)error.frames.push_back({definition.name,definition.origin->identity,detail::sha256(*definition.origin->source),definition.span,definition.origin->source});return error;
+}
 struct UserData {
-    const detail::Model* model=nullptr;const language::OdeDefinition* definition=nullptr;std::exception_ptr failure;const NativeOptions* options=nullptr;const SolveOptions* settings=nullptr;const std::vector<double>* parameters=nullptr;
+    const detail::Model* model=nullptr;const language::OdeDefinition* definition=nullptr;const NativeOptions* options=nullptr;const SolveOptions* settings=nullptr;const std::vector<double>* parameters=nullptr;
     double gamma=1,wallLimit=60;Clock::time_point start;
     std::vector<double> rhs,jacobian,parameterJacobian,massInverse;
     const RunningObjective* running=nullptr;std::vector<double> runningStateGradient,runningParameterGradient;
     bool augmented=false;std::vector<double> stateHessian;
     std::string error;bool cancelled=false,timedOut=false,evaluationFailed=false;
+    FailureOrigin evaluationOrigin=FailureOrigin::Other;
+    std::exception_ptr hostFailure;
+    int captureFailure() noexcept {
+        hostFailure=std::current_exception();
+        return -1;
+    }
     const char* solver="CVODES";
     std::size_t eventEvaluations=0,sensitivityEvaluations=0;
     bool stop() noexcept {cancelled=options->cancellation&&options->cancellation->load(std::memory_order_relaxed);timedOut=std::chrono::duration<double>(Clock::now()-start).count()>wallLimit;return cancelled||timedOut;}
@@ -97,7 +108,15 @@ struct UserData {
     int evaluate(double time,const double* y,double* f,double* J){
         if(options->chargeOperations)options->chargeOperations(model->coordinates*(J?model->coordinates+1:1));
         std::array<char,1024> message{};const int status=model->evaluate(time,gamma,y,parameters->data(),f,J,message.data(),message.size());
-        if(status){evaluationFailed=true;error=message.data();if(definition)failure=std::make_exception_ptr(modelFailure(*definition,error));return status;}applyMass(f,1);if(J)applyMass(J,model->coordinates);return 0;
+        if(status) {
+            evaluationFailed=true;
+            evaluationOrigin=generatedFailureOrigin(status);
+            error=message.data();
+            return -1;
+        }
+        applyMass(f,1);
+        if(J)applyMass(J,model->coordinates);
+        return 0;
     }
 };
 void initializeMass(UserData& d){
@@ -107,24 +126,41 @@ void initializeMass(UserData& d){
     for(std::size_t k=0;k<n;++k){std::size_t pivot=k;for(std::size_t i=k+1;i<n;++i)if(std::abs(work[i*n+k])>std::abs(work[pivot*n+k]))pivot=i;if(std::abs(work[pivot*n+k])<=scale*std::numeric_limits<double>::epsilon()*n*16)throw OdeError("O1001","Mass matrix is singular or numerically rank deficient; DAEs require a separate solver.");for(std::size_t j=0;j<n;++j){std::swap(work[k*n+j],work[pivot*n+j]);std::swap(d.massInverse[k*n+j],d.massInverse[pivot*n+j]);}const double diagonal=work[k*n+k];for(std::size_t j=0;j<n;++j){work[k*n+j]/=diagonal;d.massInverse[k*n+j]/=diagonal;}for(std::size_t i=0;i<n;++i)if(i!=k){const double a=work[i*n+k];for(std::size_t j=0;j<n;++j){work[i*n+j]-=a*work[k*n+j];d.massInverse[i*n+j]-=a*d.massInverse[k*n+j];}}}
 }
 int rhs(sunrealtype time,N_Vector y,N_Vector out,void* raw)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto* input=N_VGetArrayPointer(y);auto* output=N_VGetArrayPointer(out);const auto status=d.evaluate(time,input,output,d.augmented?d.jacobian.data():nullptr);if(status||!d.augmented)return status;const auto n=d.model->coordinates,np=d.model->parameters;if(np&&d.settings->parameterJacobian){d.settings->parameterJacobian(time,input,d.parameterJacobian.data());d.applyMass(d.parameterJacobian.data(),np);}for(std::size_t direction=0;direction<d.settings->sensitivityParameters.size();++direction){const auto parameter=d.settings->sensitivityParameters[direction];for(std::size_t row=0;row<n;++row){long double value=parameter<0?0:d.parameterJacobian[row*np+static_cast<std::size_t>(parameter)];for(std::size_t column=0;column<n;++column)value+=static_cast<long double>(d.jacobian[row*n+column])*input[n*(direction+1)+column];output[n*(direction+1)+row]=static_cast<double>(value);if(!std::isfinite(output[n*(direction+1)+row]))throw OdeError("O1005","Nonfinite ARKODE sensitivity derivative.");}}++d.sensitivityEvaluations;return 0;}catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto* input=N_VGetArrayPointer(y);auto* output=N_VGetArrayPointer(out);const auto status=d.evaluate(time,input,output,d.augmented?d.jacobian.data():nullptr);if(status||!d.augmented)return status;const auto n=d.model->coordinates,np=d.model->parameters;if(np&&d.settings->parameterJacobian){d.settings->parameterJacobian(time,input,d.parameterJacobian.data());d.applyMass(d.parameterJacobian.data(),np);}for(std::size_t direction=0;direction<d.settings->sensitivityParameters.size();++direction){const auto parameter=d.settings->sensitivityParameters[direction];for(std::size_t row=0;row<n;++row){long double value=parameter<0?0:d.parameterJacobian[row*np+static_cast<std::size_t>(parameter)];for(std::size_t column=0;column<n;++column)value+=static_cast<long double>(d.jacobian[row*n+column])*input[n*(direction+1)+column];output[n*(direction+1)+row]=static_cast<double>(value);if(!std::isfinite(output[n*(direction+1)+row]))throw OdeError("O1005","Nonfinite ARKODE sensitivity derivative.");}}++d.sensitivityEvaluations;return 0;}catch(...){return d.captureFailure();}
 }
 int jacobian(sunrealtype time,N_Vector y,N_Vector,SUNMatrix matrix,void* raw,N_Vector,N_Vector,N_Vector)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates,np=d.model->parameters;const auto* input=N_VGetArrayPointer(y);const int status=d.evaluate(time,input,d.rhs.data(),d.jacobian.data());if(status)return status;SUNMatZero(matrix);for(std::size_t r=0;r<n;++r)for(std::size_t c=0;c<n;++c)SM_ELEMENT_D(matrix,r,c)=d.jacobian[r*n+c];if(d.augmented){const auto width=n+np;d.settings->stateHessian(time,input,d.stateHessian.data());d.applyMass(d.stateHessian.data(),width*width);for(std::size_t direction=0;direction<d.settings->sensitivityParameters.size();++direction){const auto parameter=d.settings->sensitivityParameters[direction];for(std::size_t row=0;row<n;++row)for(std::size_t column=0;column<n;++column){SM_ELEMENT_D(matrix,n*(direction+1)+row,n*(direction+1)+column)=d.jacobian[row*n+column];long double value=parameter<0?0:d.stateHessian[(row*width+column)*width+n+static_cast<std::size_t>(parameter)];for(std::size_t k=0;k<n;++k)value+=static_cast<long double>(d.stateHessian[(row*width+column)*width+k])*input[n*(direction+1)+k];const auto entry=static_cast<double>(value);if(!std::isfinite(entry))throw OdeError("O1005","Nonfinite analytic augmented ESDIRK Jacobian.");SM_ELEMENT_D(matrix,n*(direction+1)+row,column)=entry;}}}return 0;}catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates,np=d.model->parameters;const auto* input=N_VGetArrayPointer(y);const int status=d.evaluate(time,input,d.rhs.data(),d.jacobian.data());if(status)return status;SUNMatZero(matrix);for(std::size_t r=0;r<n;++r)for(std::size_t c=0;c<n;++c)SM_ELEMENT_D(matrix,r,c)=d.jacobian[r*n+c];if(d.augmented){const auto width=n+np;d.settings->stateHessian(time,input,d.stateHessian.data());d.applyMass(d.stateHessian.data(),width*width);for(std::size_t direction=0;direction<d.settings->sensitivityParameters.size();++direction){const auto parameter=d.settings->sensitivityParameters[direction];for(std::size_t row=0;row<n;++row)for(std::size_t column=0;column<n;++column){SM_ELEMENT_D(matrix,n*(direction+1)+row,n*(direction+1)+column)=d.jacobian[row*n+column];long double value=parameter<0?0:d.stateHessian[(row*width+column)*width+n+static_cast<std::size_t>(parameter)];for(std::size_t k=0;k<n;++k)value+=static_cast<long double>(d.stateHessian[(row*width+column)*width+k])*input[n*(direction+1)+k];const auto entry=static_cast<double>(value);if(!std::isfinite(entry))throw OdeError("O1005","Nonfinite analytic augmented ESDIRK Jacobian.");SM_ELEMENT_D(matrix,n*(direction+1)+row,column)=entry;}}}return 0;}catch(...){return d.captureFailure();}
 }
 int events(sunrealtype time,N_Vector y,sunrealtype* gout,void* raw)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{d.settings->eventFunction(time,N_VGetArrayPointer(y),gout);++d.eventEvaluations;for(std::size_t i=0;i<d.settings->eventCount;++i)if(!std::isfinite(gout[i]))throw OdeError("O1005","Native event callback produced a nonfinite value.");return 0;}catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{d.settings->eventFunction(time,N_VGetArrayPointer(y),gout);++d.eventEvaluations;for(std::size_t i=0;i<d.settings->eventCount;++i)if(!std::isfinite(gout[i]))throw OdeError("O1005","Native event callback produced a nonfinite value.");return 0;}catch(...){return d.captureFailure();}
 }
 int sensitivityRhs(int ns,sunrealtype time,N_Vector y,N_Vector,N_Vector* s,N_Vector* out,void* raw,N_Vector,N_Vector)noexcept{
     auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates,np=d.model->parameters;const int status=d.evaluate(time,N_VGetArrayPointer(y),d.rhs.data(),d.jacobian.data());if(status)return status;
         if(d.settings->parameterJacobian&&np){d.settings->parameterJacobian(time,N_VGetArrayPointer(y),d.parameterJacobian.data());d.applyMass(d.parameterJacobian.data(),np);}++d.sensitivityEvaluations;
         for(int direction=0;direction<ns;++direction){const int parameter=d.settings->sensitivityParameters[static_cast<std::size_t>(direction)];const auto* input=N_VGetArrayPointer(s[direction]);auto* output=N_VGetArrayPointer(out[direction]);for(std::size_t row=0;row<n;++row){double value=parameter<0?0:d.parameterJacobian[row*np+static_cast<std::size_t>(parameter)];for(std::size_t k=0;k<n;++k)value+=d.jacobian[row*n+k]*input[k];if(!std::isfinite(value))throw OdeError("O1005","Native sensitivity derivative is nonfinite.");output[row]=value;}}
         return 0;
-    }catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    }catch(...){return d.captureFailure();}
 }
 void sundialsError(int,const char*,const char*,const char* message,SUNErrCode,void* raw,SUNContext)noexcept{auto& d=*static_cast<UserData*>(raw);try{if(d.error.empty())d.error=message?std::string(message).substr(0,2048):"SUNDIALS integration error.";}catch(...) {}}
-void require(int status,const char* operation,const UserData& d){if(status<0){const char* code=d.cancelled?"O1004":d.timedOut?"O1003":d.evaluationFailed?"O1005":"O1007";OdeError error(code,std::string(d.solver)+" "+operation+" failed ("+std::to_string(status)+"). "+d.error);error.frames=failureFrames(d.failure);throw error;}}
-void checkStatus(int status,UserData& d,language::SourceSpan span){if(d.cancelled)throw OdeError("O1004","Native ODE integration cancelled.",span);if(d.timedOut)throw OdeError("O1003","Native ODE integration timed out.",span);if(status<0){OdeError error(status==(d.solver==std::string("ARKODE")?ARK_TOO_MUCH_WORK:CV_TOO_MUCH_WORK)?"O1006":d.evaluationFailed?"O1005":"O1007",std::string(d.solver)+" integration failed ("+std::to_string(status)+"). "+d.error,span);error.frames=failureFrames(d.failure);throw error;}}
+void require(int status,const char* operation,const UserData& d) {
+    if(d.hostFailure)std::rethrow_exception(d.hostFailure);
+    if(status>=0)return;
+    const auto message=std::string(d.solver)+" "+operation+" failed ("+std::to_string(status)+"). "+d.error;
+    if(d.cancelled||d.timedOut)throw OdeError(d.cancelled?"O1004":"O1003",message);
+    if(d.evaluationFailed&&d.definition)throw modelFailure(*d.definition,message,d.evaluationOrigin);
+    throw OdeError("O1007",message);
+}
+void checkStatus(int status,const UserData& d,language::SourceSpan span) {
+    if(d.hostFailure)std::rethrow_exception(d.hostFailure);
+    if(d.cancelled)throw OdeError("O1004","Native ODE integration cancelled.",span);
+    if(d.timedOut)throw OdeError("O1003","Native ODE integration timed out.",span);
+    if(status>=0)return;
+    const auto message=std::string(d.solver)+" integration failed ("+std::to_string(status)+"). "+d.error;
+    if(status==(std::string_view(d.solver)=="ARKODE"?ARK_TOO_MUCH_WORK:CV_TOO_MUCH_WORK))
+        throw OdeError("O1006",message,span);
+    if(d.evaluationFailed&&d.definition)throw modelFailure(*d.definition,message,d.evaluationOrigin);
+    throw OdeError("O1007",message,span);
+}
 void setup(Resources& r,UserData& d,const SolveOptions& o,const std::vector<double>& initial){
     const auto n=d.model->coordinates;r.arkode=o.method==Method::Erk||o.method==Method::Esdirk;const bool implicit=o.method!=Method::Erk;d.solver=r.arkode?"ARKODE":"CVODES";d.augmented=r.arkode&&!o.sensitivityParameters.empty();const auto m=n*(d.augmented?1+o.sensitivityParameters.size():1);if(d.augmented&&o.method==Method::Esdirk&&o.jacobian=="analytic")d.stateHessian.resize(n*(n+d.model->parameters)*(n+d.model->parameters));
     if(SUNContext_Create(SUN_COMM_NULL,&r.context)!=0)throw OdeError("O1007","Cannot create SUNDIALS context.");
@@ -153,7 +189,8 @@ void appendSample(Solution& out,Resources& r,UserData& d,double time,bool initia
     if(out.times.size()>=d.settings->maxSamples)throw OdeError("O1006","Terminal/output sample exceeds max_samples.");
     if(initial)std::copy(N_VGetArrayPointer(r.state),N_VGetArrayPointer(r.state)+n*(d.augmented?1+out.sensitivityCount:1),N_VGetArrayPointer(r.work));else require(r.arkode?ARKodeGetDky(r.integrator,time,0,r.work):CVodeGetDky(r.integrator,time,0,r.work),"sample interpolation",d);
     const auto* values=N_VGetArrayPointer(r.work);out.times.push_back(time);for(std::size_t k=0;k<n;++k){if(!std::isfinite(values[k]))throw OdeError("O1005","Native ODE produced nonfinite state coordinates.");out.values.push_back(values[k]);}
-    if(d.evaluate(time,values,d.rhs.data(),nullptr))throw modelFailure(*d.definition,"Cannot evaluate native endpoint slope. "+d.error);
+    if(d.evaluate(time,values,d.rhs.data(),nullptr))
+        throw modelFailure(*d.definition,"Cannot evaluate native endpoint slope. "+d.error,d.evaluationOrigin);
     for(double x:d.rhs){if(!std::isfinite(x))throw OdeError("O1005","Native endpoint slope is nonfinite.");out.derivatives.push_back(x);}++out.stats.denseRhsEvaluations;
     if(d.options->sampleObserver)try{d.options->sampleObserver(time,{values,n});}catch(...){}
     if(d.augmented){for(std::size_t k=0;k<n*out.sensitivityCount;++k){const auto value=values[n+k];if(!std::isfinite(value))throw OdeError("O1005","Nonfinite native ARKODE sensitivity.");out.sensitivities.push_back(value);}}
@@ -178,8 +215,64 @@ void finalStatistics(Solution& out,Resources& r,UserData& d){
     out.stats.steps=static_cast<std::size_t>(std::max(0L,steps));out.stats.rhsEvaluations=static_cast<std::size_t>(std::max(0L,evaluations));out.stats.jacobianEvaluations=static_cast<std::size_t>(std::max(0L,jacobians));out.stats.errorTestFailures=static_cast<std::size_t>(std::max(0L,failures));out.stats.nonlinearIterations=static_cast<std::size_t>(std::max(0L,nonlinear));out.stats.eventEvaluations=d.eventEvaluations;out.stats.sensitivityRhsEvaluations=d.sensitivityEvaluations;out.stats.elapsedSeconds=std::chrono::duration<double>(Clock::now()-d.start).count();
 }
 }
+std::string detail::canonicalNativeSource(std::string_view identity) {
+    std::string origin(identity);
+    constexpr std::string_view marker = "#cell=";
+    const auto cell = origin.rfind(marker);
+    const auto utf8Path = [](std::string_view text) {
+        return std::filesystem::path(std::u8string_view(
+            reinterpret_cast<const char8_t*>(text.data()), text.size()));
+    };
+    auto physical = utf8Path(origin);
+    std::string suffix;
+    if (cell != std::string::npos) {
+        const auto candidate = utf8Path(std::string_view(origin).substr(0, cell));
+        const auto extension = candidate.extension().generic_u8string();
+        if (extension == u8".pw" || extension == u8".PW" || extension == u8".pW" || extension == u8".Pw") {
+            physical = candidate;
+            suffix = origin.substr(cell);
+        }
+    }
+    if (physical.is_absolute()) origin = detail::canonicalProjectPath(physical) + suffix;
+    return origin;
+}
+
+std::string detail::nativeSourceSlot(const std::shared_ptr<const language::SourceOrigin>& source,
+    std::string_view member) {
+    if (!source || source->identity.empty()) return {};
+    const auto origin = canonicalNativeSource(source->identity);
+    return std::to_string(origin.size()) + ":" + origin + ":" + std::string(member);
+}
+
+std::string projectOdeSlot(const language::OdeDefinition& definition) {
+    return detail::nativeSourceSlot(definition.origin, definition.name);
+}
+
+std::vector<std::pair<std::string, bool>> prepareProjectLibrary(
+    const std::vector<ProjectOdeDefinition>& definitions, const NativeOptions& options,
+    bool replaceMembership, const std::filesystem::path& completeSource) {
+    if (!options.projectLibrary) return {};
+    std::vector<detail::ProjectMember> members;
+    members.reserve(definitions.size());
+    for (const auto& item : definitions) {
+        detail::checkCancelled(options);
+        members.push_back({item.slot.empty() ? projectOdeSlot(item.definition) : item.slot,
+                           detail::generate(item.definition)});
+    }
+    return detail::compileProjectMembers(members, options, replaceMembership, completeSource);
+}
+
+namespace {
+std::unique_ptr<detail::Model> compileOde(const language::OdeDefinition& definition,
+    const detail::Generated& generated, const NativeOptions& options) {
+    if (!options.projectLibrary) return detail::compile(generated, options);
+    const auto slot = options.projectModelSlot.empty() ? projectOdeSlot(definition) : options.projectModelSlot;
+    return detail::compileProjectMember(generated, slot, options);
+}
+}
+
 NativeEvaluation evaluateNative(const language::OdeDefinition& definition,double gamma,double time,const std::vector<double>& state,const std::vector<double>& parameters,const NativeOptions& options){
-    const auto generated=detail::generate(definition);validateValues(generated,gamma,time,state,parameters);auto model=detail::compile(generated,options);detail::checkCancelled(options);NativeEvaluation result;result.rhs.resize(model->coordinates);result.jacobian.resize(model->coordinates*model->coordinates);result.cacheHit=model->cacheHit;result.key=model->key;std::array<char,1024> error{};if(model->evaluate(time,gamma,state.data(),parameters.data(),result.rhs.data(),result.jacobian.data(),error.data(),error.size()))throw modelFailure(definition,error.data());detail::checkCancelled(options);return result;
+    const auto generated=detail::generate(definition);validateValues(generated,gamma,time,state,parameters);auto model=compileOde(definition,generated,options);detail::checkCancelled(options);NativeEvaluation result;result.rhs.resize(model->coordinates);result.jacobian.resize(model->coordinates*model->coordinates);result.cacheHit=model->cacheHit;result.key=model->key;std::array<char,1024> error{};const int status=model->evaluate(time,gamma,state.data(),parameters.data(),result.rhs.data(),result.jacobian.data(),error.data(),error.size());if(status)throw modelFailure(definition,error.data(),generatedFailureOrigin(status));detail::checkCancelled(options);return result;
 }
 namespace {
 std::shared_ptr<const Solution> solvePrepared(const language::OdeDefinition& definition,
@@ -190,7 +283,7 @@ std::shared_ptr<const Solution> solvePrepared(const language::OdeDefinition& def
     auto out=std::make_shared<Solution>();out->stats.cacheHit=model->cacheHit;out->stats.key=model->key;out->stats.method=options.method==Method::Erk?"erk":options.method==Method::Esdirk?"esdirk":options.method==Method::Bdf?"bdf":"adams";out->stats.jacobian=options.method==Method::Erk?"not_used":options.jacobian;
     for(const auto& state:definition.states){out->stateNames.push_back(state.name);out->stateWidths.push_back(language::coordinateWidth(state.type,state.schema));}out->sensitivityCount=options.sensitivityParameters.size();out->sensitivityParameterIndices=options.sensitivityParameters;
     UserData data;data.definition=&definition;data.model=model;data.options=&native;data.settings=&options;data.parameters=&parameters;data.gamma=gamma;data.wallLimit=options.maximumWallSeconds;data.start=start;data.rhs.resize(generated.coordinates);data.jacobian.resize(generated.coordinates*generated.coordinates);data.parameterJacobian.resize(generated.coordinates*generated.parameters);initializeMass(data);
-    if(options.t0==options.t1){out->times={options.t0};out->values=initial;if(data.evaluate(options.t0,initial.data(),data.rhs.data(),nullptr))throw modelFailure(definition,data.error);out->derivatives=data.rhs;out->sensitivities=options.sensitivityInitial;if(out->sensitivities.empty())out->sensitivities.assign(out->sensitivityCount*generated.coordinates,0);out->stats.denseRhsEvaluations=1;return out;}
+    if(options.t0==options.t1){out->times={options.t0};out->values=initial;if(data.evaluate(options.t0,initial.data(),data.rhs.data(),nullptr))throw modelFailure(definition,data.error,data.evaluationOrigin);out->derivatives=data.rhs;out->sensitivities=options.sensitivityInitial;if(out->sensitivities.empty())out->sensitivities.assign(out->sensitivityCount*generated.coordinates,0);out->stats.denseRhsEvaluations=1;return out;}
     Resources resources;setup(resources,data,options,initial);appendSample(*out,resources,data,options.t0,true);const double direction=options.t1>options.t0?1:-1;std::size_t next=1;long steps=0;double reached=options.t0;
     while(direction*(options.t1-reached)>0){detail::checkCancelled(native);if(data.stop())checkStatus(-1,data,definition.span);if(static_cast<std::size_t>(steps)>=options.maxSteps)throw OdeError("O1006","Native ODE integration exceeded its total step budget.");require(resources.arkode?ARKodeSetMaxNumSteps(resources.integrator,static_cast<long>(options.maxSteps)):CVodeSetMaxNumSteps(resources.integrator,static_cast<long>(options.maxSteps)),"step limit",data);
         const double previous=reached;sunrealtype current=0;const int status=resources.arkode?ARKodeEvolve(resources.integrator,options.t1,resources.state,&current,ARK_ONE_STEP):CVode(resources.integrator,options.t1,resources.state,&current,CV_ONE_STEP);checkStatus(status,data,definition.span);reached=current;require(resources.arkode?ARKodeGetNumSteps(resources.integrator,&steps):CVodeGetNumSteps(resources.integrator,&steps),"step count",data);if(static_cast<std::size_t>(steps)>options.maxSteps)throw OdeError("O1006","Native ODE integration exceeded its total step budget.");retainDense(*out,resources,data,reached);
@@ -204,7 +297,7 @@ std::shared_ptr<const Solution> solvePrepared(const language::OdeDefinition& def
 }
 }
 std::shared_ptr<const Solution> solve(const language::OdeDefinition& definition,double gamma,const std::vector<double>& initial,const std::vector<double>& parameters,const SolveOptions& options,const NativeOptions& native){
-    detail::checkCancelled(native);const auto generated=detail::generate(definition);validateValues(generated,gamma,options.t0,initial,parameters);const auto requested=sampleTimes(options,generated.coordinates,generated.parameters);const auto model=detail::compile(generated,native);
+    detail::checkCancelled(native);const auto generated=detail::generate(definition);validateValues(generated,gamma,options.t0,initial,parameters);const auto requested=sampleTimes(options,generated.coordinates,generated.parameters);const auto model=compileOde(definition,generated,native);
     return solvePrepared(definition,generated,model.get(),gamma,initial,parameters,options,native,requested);
 }
 struct PreparedModel::State {
@@ -212,7 +305,7 @@ struct PreparedModel::State {
     detail::Generated generated;
     std::unique_ptr<detail::Model> model;
     State(const language::OdeDefinition& source,const NativeOptions& options)
-        :definition(source),generated(detail::generate(source)),model(detail::compile(generated,options)){}
+        :definition(source),generated(detail::generate(source)),model(compileOde(definition,generated,options)){}
 };
 PreparedModel::PreparedModel(const language::OdeDefinition& definition,const NativeOptions& options)
     :state_(std::make_shared<State>(definition,options)){detail::checkCancelled(options);}
@@ -229,14 +322,18 @@ void PreparedModel::evaluateJacobian(double gamma,double time,std::span<const do
     for(const auto values:{state,parameters})for(double value:values)if(!std::isfinite(value))throw OdeError("O1001","Prepared native span inputs must be finite.",state_->definition.span);
     if(options.chargeOperations)options.chargeOperations(jacobian.empty()?n:n*(n+1));
     std::array<char,1024> error{};
-    if(state_->model->evaluate(time,gamma,state.data(),parameters.data(),rhs.data(),jacobian.empty()?nullptr:jacobian.data(),error.data(),error.size()))throw modelFailure(state_->definition,error.data());
+    const int status=state_->model->evaluate(time,gamma,state.data(),parameters.data(),rhs.data(),
+        jacobian.empty()?nullptr:jacobian.data(),error.data(),error.size());
+    if(status)throw modelFailure(state_->definition,error.data(),generatedFailureOrigin(status));
     detail::checkCancelled(options);
 }
 NativeEvaluation PreparedModel::evaluate(double gamma,double time,const std::vector<double>& state,const std::vector<double>& parameters,const NativeOptions& options)const{
     detail::checkCancelled(options);validateValues(state_->generated,gamma,time,state,parameters);
     const auto n=coordinateCount();if(options.chargeOperations)options.chargeOperations(n*(n+1));
     NativeEvaluation result;result.rhs.resize(n);result.jacobian.resize(n*n);result.cacheHit=cacheHit();result.key=key();std::array<char,1024> error{};
-    if(state_->model->evaluate(time,gamma,state.data(),parameters.data(),result.rhs.data(),result.jacobian.data(),error.data(),error.size()))throw modelFailure(state_->definition,error.data());
+    const int status=state_->model->evaluate(time,gamma,state.data(),parameters.data(),result.rhs.data(),
+        result.jacobian.data(),error.data(),error.size());
+    if(status)throw modelFailure(state_->definition,error.data(),generatedFailureOrigin(status));
     detail::checkCancelled(options);return result;
 }
 std::shared_ptr<const Solution> PreparedModel::solve(double gamma,const std::vector<double>& initial,const std::vector<double>& parameters,const SolveOptions& options,const NativeOptions& native)const{
@@ -255,13 +352,13 @@ std::vector<double> denseEvaluate(const Solution& solution,double time){
 }
 namespace {
 int runningQuadrature(sunrealtype time,N_Vector y,N_Vector out,void* raw)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto value=(*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),nullptr,nullptr);if(!std::isfinite(value))throw OdeError("O1012","Nonfinite native running objective.");N_VGetArrayPointer(out)[0]=value;return 0;}catch(const std::exception&e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto value=(*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),nullptr,nullptr);if(!std::isfinite(value))throw OdeError("O1012","Nonfinite native running objective.");N_VGetArrayPointer(out)[0]=value;return 0;}catch(...){return d.captureFailure();}
 }
 int backwardRhs(sunrealtype time,N_Vector y,N_Vector lambda,N_Vector out,void* raw)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates;const int status=d.evaluate(time,N_VGetArrayPointer(y),d.rhs.data(),d.jacobian.data());if(status)return status;if(d.running){std::fill(d.runningStateGradient.begin(),d.runningStateGradient.end(),std::numeric_limits<double>::quiet_NaN());if(!std::isfinite((*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),d.runningStateGradient.data(),nullptr)))throw OdeError("O1012","Nonfinite native running objective.");}const auto* l=N_VGetArrayPointer(lambda);auto* f=N_VGetArrayPointer(out);for(std::size_t j=0;j<n;++j){f[j]=d.running?-d.runningStateGradient[j]:0;for(std::size_t k=0;k<n;++k)f[j]-=d.jacobian[k*n+j]*l[k];if(!std::isfinite(f[j]))throw OdeError("O1012","Nonfinite adjoint derivative.");}return 0;}catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates;const int status=d.evaluate(time,N_VGetArrayPointer(y),d.rhs.data(),d.jacobian.data());if(status)return status;if(d.running){std::fill(d.runningStateGradient.begin(),d.runningStateGradient.end(),std::numeric_limits<double>::quiet_NaN());if(!std::isfinite((*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),d.runningStateGradient.data(),nullptr)))throw OdeError("O1012","Nonfinite native running objective.");}const auto* l=N_VGetArrayPointer(lambda);auto* f=N_VGetArrayPointer(out);for(std::size_t j=0;j<n;++j){f[j]=d.running?-d.runningStateGradient[j]:0;for(std::size_t k=0;k<n;++k)f[j]-=d.jacobian[k*n+j]*l[k];if(!std::isfinite(f[j]))throw OdeError("O1012","Nonfinite adjoint derivative.");}return 0;}catch(...){return d.captureFailure();}
 }
 int backwardQuadrature(sunrealtype time,N_Vector y,N_Vector lambda,N_Vector out,void* raw)noexcept{
-    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates,np=d.model->parameters;d.settings->parameterJacobian(time,N_VGetArrayPointer(y),d.parameterJacobian.data());d.applyMass(d.parameterJacobian.data(),np);if(d.running){std::fill(d.runningParameterGradient.begin(),d.runningParameterGradient.end(),std::numeric_limits<double>::quiet_NaN());if(!std::isfinite((*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),nullptr,d.runningParameterGradient.data())))throw OdeError("O1012","Nonfinite native running objective.");}const auto* l=N_VGetArrayPointer(lambda);auto* q=N_VGetArrayPointer(out);for(std::size_t p=0;p<np;++p){q[p]=d.running?-d.runningParameterGradient[p]:0;for(std::size_t k=0;k<n;++k)q[p]-=d.parameterJacobian[k*np+p]*l[k];if(!std::isfinite(q[p]))throw OdeError("O1012","Nonfinite adjoint parameter quadrature.");}return 0;}catch(const std::exception& e){d.evaluationFailed=true;d.failure=std::current_exception();try{d.error=e.what();}catch(...){}return -1;}catch(...){return -1;}
+    auto& d=*static_cast<UserData*>(raw);if(d.stop())return -1;try{const auto n=d.model->coordinates,np=d.model->parameters;d.settings->parameterJacobian(time,N_VGetArrayPointer(y),d.parameterJacobian.data());d.applyMass(d.parameterJacobian.data(),np);if(d.running){std::fill(d.runningParameterGradient.begin(),d.runningParameterGradient.end(),std::numeric_limits<double>::quiet_NaN());if(!std::isfinite((*d.running)(time,N_VGetArrayPointer(y),d.parameters->data(),nullptr,d.runningParameterGradient.data())))throw OdeError("O1012","Nonfinite native running objective.");}const auto* l=N_VGetArrayPointer(lambda);auto* q=N_VGetArrayPointer(out);for(std::size_t p=0;p<np;++p){q[p]=d.running?-d.runningParameterGradient[p]:0;for(std::size_t k=0;k<n;++k)q[p]-=d.parameterJacobian[k*np+p]*l[k];if(!std::isfinite(q[p]))throw OdeError("O1012","Nonfinite adjoint parameter quadrature.");}return 0;}catch(...){return d.captureFailure();}
 }
 #include "ark_adjoint.inc"
 }
@@ -269,11 +366,11 @@ AdjointResult solveAdjoint(const language::OdeDefinition& definition,double gamm
     if(options.eventCount||!options.sensitivityParameters.empty())throw OdeError("O1012","Adjoint terminal objectives currently require a smooth fixed terminal time, without events or simultaneous forward sensitivity requests.");
     if(!objective||(!parameters.empty()&&!options.parameterJacobian))throw OdeError("O1012","Adjoint objectives and parameter partials must have compiled native evaluators.");
     if(options.method==Method::Erk||options.method==Method::Esdirk)return solveArkAdjoint(definition,gamma,initial,parameters,objective,options,native,running);
-    detail::checkCancelled(native);const auto generated=detail::generate(definition);validateValues(generated,gamma,options.t0,initial,parameters);const auto requested=sampleTimes(options,generated.coordinates,generated.parameters);const auto model=detail::compile(generated,native);const auto n=generated.coordinates,np=generated.parameters;
+    detail::checkCancelled(native);const auto generated=detail::generate(definition);validateValues(generated,gamma,options.t0,initial,parameters);const auto requested=sampleTimes(options,generated.coordinates,generated.parameters);const auto model=compileOde(definition,generated,native);const auto n=generated.coordinates,np=generated.parameters;
     auto solution=std::make_shared<Solution>();solution->stats.cacheHit=model->cacheHit;solution->stats.key=model->key;solution->stats.method=options.method==Method::Bdf?"bdf":"adams";solution->stats.jacobian=options.jacobian;for(const auto& state:definition.states){solution->stateNames.push_back(state.name);solution->stateWidths.push_back(language::coordinateWidth(state.type,state.schema));}
     AdjointResult result;UserData data;data.definition=&definition;data.model=model.get();data.options=&native;data.settings=&options;data.parameters=&parameters;data.gamma=gamma;data.wallLimit=options.maximumWallSeconds;data.start=Clock::now();data.rhs.resize(n);data.jacobian.resize(n*n);data.parameterJacobian.resize(n*np);initializeMass(data);
     result.initialGradient.resize(n);result.parameterGradient.resize(np);if(running){data.running=&running;data.runningStateGradient.resize(n);data.runningParameterGradient.resize(np);}
-    if(options.t0==options.t1){result.objective=objective(options.t1,initial.data(),parameters.data(),result.initialGradient.data(),result.parameterGradient.data());solution->times={options.t0};solution->values=initial;if(data.evaluate(options.t0,initial.data(),data.rhs.data(),nullptr))throw modelFailure(definition,data.error);solution->derivatives=data.rhs;result.solution=solution;return result;}
+    if(options.t0==options.t1){result.objective=objective(options.t1,initial.data(),parameters.data(),result.initialGradient.data(),result.parameterGradient.data());solution->times={options.t0};solution->values=initial;if(data.evaluate(options.t0,initial.data(),data.rhs.data(),nullptr))throw modelFailure(definition,data.error,data.evaluationOrigin);solution->derivatives=data.rhs;result.solution=solution;return result;}
     Resources resources;setup(resources,data,options,initial);if(running){resources.cost=N_VNew_Serial(1,resources.context);if(!resources.cost)throw OdeError("O1007","Cannot allocate native running-cost quadrature.");N_VConst(0,resources.cost);require(CVodeQuadInit(resources.integrator,runningQuadrature,resources.cost),"running-cost quadrature initialization",data);require(CVodeQuadSStolerances(resources.integrator,options.rtol,options.atol),"running-cost quadrature tolerances",data);require(CVodeSetQuadErrCon(resources.integrator,SUNTRUE),"running-cost quadrature error control",data);}require(CVodeAdjInit(resources.integrator,100,CV_HERMITE),"adjoint checkpoint initialization",data);appendSample(*solution,resources,data,options.t0,true);const double direction=options.t1>options.t0?1:-1;double reached=options.t0;std::size_t next=1;int checkpoints=0;long steps=0;
     while(direction*(options.t1-reached)>0){detail::checkCancelled(native);if(data.stop())checkStatus(-1,data,definition.span);if(static_cast<std::size_t>(steps)>=options.maxSteps)throw OdeError("O1006","Adjoint forward solve exceeded its step budget.");sunrealtype current=0;const int status=CVodeF(resources.integrator,options.t1,resources.state,&current,CV_ONE_STEP,&checkpoints);checkStatus(status,data,definition.span);reached=current;require(CVodeGetNumSteps(resources.integrator,&steps),"adjoint forward steps",data);retainDense(*solution,resources,data,reached);while(next<requested.size()&&direction*(requested[next]-reached)<=0){appendSample(*solution,resources,data,requested[next]);++next;}}
     finalStatistics(*solution,resources,data);const auto* finalState=solution->values.data()+solution->values.size()-n;result.objective=objective(options.t1,finalState,parameters.data(),result.initialGradient.data(),result.parameterGradient.data());if(!std::isfinite(result.objective))throw OdeError("O1012","Native terminal objective is nonfinite.");for(double v:result.initialGradient)if(!std::isfinite(v))throw OdeError("O1012","Native terminal objective state gradient is nonfinite.");for(double v:result.parameterGradient)if(!std::isfinite(v))throw OdeError("O1012","Native terminal objective parameter gradient is nonfinite.");

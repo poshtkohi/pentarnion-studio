@@ -6,6 +6,7 @@ test is not a desktop interaction test.
 
 | Platform | Evidence | Limits |
 | --- | --- | --- |
+| Windows 11 x64, host build 26300, GCC 16.2 UCRT64 | The Studio 1.0 Windows host passed the Help layout tests, and its scientific distribution passed installation, update, uninstall and 75 installed workflow checks. | See the v1.0.0 release notes for validation of the public installer. |
 | Windows 11 x64, host build 26300, GCC 16.2 UCRT64 | The 31 October 2026 standalone preview installer passed 43 installed lifecycle checks and 62 installed workflow checks (105 total). Workflows included native ODE, roots/optimisation/derivatives, algebra arrays, real FD/FEM PDEs, matrix operations, CSV/XLSX and image export. | Evidence belongs to that frozen preview build; it does not automatically validate a new source build. No desktop resize/maximise stress testing. |
 | Windows 10 x64, version 1903/build 18362 or later | Intended installer target. | A clean Windows 10 VM run is pending. |
 | Ubuntu 24.04.5, GCC 13.3, Qt 6.4.2 | An earlier development snapshot recorded 169 passing tests and one skipped test. | Historical result only. The current GUI and new public packaging have not been validated on Linux. |

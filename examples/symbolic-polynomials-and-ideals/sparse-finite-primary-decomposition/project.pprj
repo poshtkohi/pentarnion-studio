@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Sparse primary decomposition with quadratic residue fields",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "overlapping-residue-fields.p",
+    "overlapping-residue-fields.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "hierarchical-gaussian-experiments",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Fit shared and experiment-local effects for two trials, then predict an independent trial."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Compare effects across two independent experiments using one shared intercept.\n% Both local intercepts have prior variance 1 and every measurement has variance 1.\nrecord trial_a=options(shared_design=1,local_design=1,observations=2,noise=1);\nrecord trial_b=options(shared_design=1,local_design=1,observations=4,noise=1);\nrecord repeated=bayes_gaussian_hierarchical(0,1,1,(trial_a,trial_b));\nassert(repeated.experiment_count==2);\nassert(abs(repeated.shared_mean(1)-1.5)<1e-12);\nassert(abs(repeated.local_means(1,1)-.25)<1e-12 && abs(repeated.local_means(2,1)-1.25)<1e-12);\nassert(abs(repeated.joint_covariance(2,3)-.125)<1e-12);\nassert(abs(repeated.predictive_mean(1)-1.75)<1e-12 && abs(repeated.predictive_mean(2)-2.75)<1e-12);\nassert(repeated.prediction_scope==\"repeat_observed_experiments\");\n\n% A held-out trial has a new local effect, unconditioned by the first two trials.\nrecord held_out=bayes_gaussian_hierarchical(0,1,1,(trial_a,trial_b),options(\n    prediction=options(shared_design=1,local_design=1,noise=1)));\nassert(held_out.prediction_scope==\"new_experiment\");\nassert(abs(held_out.predictive_mean(1)-1.5)<1e-12);\nassert(abs(held_out.predictive_covariance(1,1)-2.5)<1e-12);\ndisplay(\"Shared posterior mean\",repeated.shared_mean);\ndisplay(\"Experiment-local posterior means\",repeated.local_means);\ndisplay(\"Predictive variance for an independent held-out experiment\",held_out.predictive_covariance);"
+    }
+  ]
+}

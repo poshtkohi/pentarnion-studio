@@ -1,10 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',
+param([string]$ProjectRoot=(Split-Path -Parent $PSScriptRoot),
       [string]$MsysRoot=$(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}), [string]$BuildDirectory='')
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $third=Join-Path ([IO.Path]::GetFullPath($ProjectRoot)) 'third-party'
 $lock=Get-Content -LiteralPath (Join-Path $third 'idas-dependencies.lock.json') -Raw | ConvertFrom-Json
 $archive=Join-Path $third ('downloads\'+$lock.archive)
@@ -31,7 +28,7 @@ $env:PATH="$runtime;$MsysRoot\ucrt64\bin;$previousPath"
 try{
     & $cmake -S $source -B $BuildDirectory -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DCMAKE_INSTALL_PREFIX=$prefix" "-DCMAKE_C_COMPILER=$MsysRoot/ucrt64/bin/gcc.exe" '-DBUILD_SHARED_LIBS=OFF' '-DBUILD_STATIC_LIBS=ON' '-DSUNDIALS_ENABLE_CVODE=OFF' '-DSUNDIALS_ENABLE_CVODES=OFF' '-DSUNDIALS_ENABLE_ARKODE=OFF' '-DSUNDIALS_ENABLE_IDA=OFF' '-DSUNDIALS_ENABLE_IDAS=ON' '-DSUNDIALS_ENABLE_KINSOL=OFF' '-DSUNDIALS_ENABLE_C_EXAMPLES=OFF' '-DSUNDIALS_ENABLE_CXX_EXAMPLES=OFF' '-DSUNDIALS_EXAMPLES_INSTALL=OFF' '-DSUNDIALS_ENABLE_MPI=OFF' '-DSUNDIALS_ENABLE_OPENMP=OFF' '-DSUNDIALS_ENABLE_FORTRAN=OFF' '-DSUNDIALS_INDEX_SIZE=64' '-DSUNDIALS_PRECISION=double'
     if($LASTEXITCODE -ne 0){throw 'IDAS configuration failed.'}
-    & $cmake --build $BuildDirectory --parallel $buildJobs
+    & $cmake --build $BuildDirectory --parallel 4
     if($LASTEXITCODE -ne 0){throw 'IDAS compilation failed.'}
     & $cmake --install $BuildDirectory
     if($LASTEXITCODE -ne 0){throw 'IDAS local install failed.'}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-finite-polynomial-radical",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute a verified radical and classify the distinct roots of a finite polynomial grid by reality and sign."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% A crossed grid has no separating coordinate among x and y.\nsyms x y real;\nrecord grid=sympoly(\"zero_dimensional_radical\",[(x^2-1)^2;y*(y^2+1)],[x;y],options(sign=x-1));\nassert(grid.outcome==\"radical_certified\" && grid.has_point_counts==1);\nassert(grid.quotient_dimension==12 && grid.radical_dimension==6 && grid.is_radical==0);\nassert(grid.distinct_real_points==2 && grid.distinct_nonreal_points==4 && grid.distinct_complex_points==6);\nassert(grid.has_sign_counts==1 && grid.negative_points==1 && grid.zero_points==1 && grid.positive_points==0);\nassert(symzero(grid.trace_form(1,1)-12)==\"proved\");\nrecord reduce_x=sympoly(\"reduce\",x^2-1,[x;y],options(rhs=grid.value));\nassert(symzero(reduce_x.value)==\"proved\");\nmathdisplay(grid.value);\n\n% The sign-weighted trace can have zero diagonal and nonzero off-diagonal entries.\nrecord simple=sympoly(\"zero_dimensional_radical\",[x^2-1;y^2-1],[x;y],options(sign=x));\nassert(simple.is_radical==1 && simple.distinct_real_points==4);\nassert(simple.negative_points==2 && simple.positive_points==2 && simple.zero_points==0);"
+    }
+  ]
+}

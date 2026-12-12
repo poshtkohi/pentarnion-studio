@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-nonlinear-flow",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify x′ = x² to t = 1/2 and compare the endpoint bounds with x = 2. Then compare exact limits with the bounds for a time-dependent quadratic field."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Certify a nonlinear quadratic IVP, plus a deliberately limited run.\nsyms x real;\nrecord flow=sympoly(\"certify_nonlinear_flow\",x^2,x,options(initial=1,time=\"1/2\"));\nassert(flow.evidence==\"interval_certified\" && flow.certified_time==\"1/2\");\nassert(symtruth(sympredicate(\"le\",flow.value(1,1)-2))==\"true\");\nassert(symtruth(sympredicate(\"ge\",flow.value(1,2)-2))==\"true\");\nmathdisplay(flow.value);\n\nrecord limited=sympoly(\"certify_nonlinear_flow\",x^2,x,options(initial=1,time=\"1/2\",max_steps=2));\nassert(limited.outcome==\"inconclusive\" && limited.certified_time==\"1/16\");\nassert(limited.evidence==\"interval_certified_prefix\" && limited.has_value==0);\n\n% Use two exact rational initial bounds and an explicitly time-dependent rate.\nsyms t real;\nsymbolic_matrix seed=symexactmatrix(\"[1,5/4]\");\nrecord driven=sympoly(\"certify_nonlinear_flow\",t*x^2,[x;t],options(initial=seed,t0=1,time=\"1/4\",non_autonomous=1,pieces=32));\nassert(driven.evidence==\"interval_certified\" && driven.certified_time==\"5/4\");\nassert(symtruth(sympredicate(\"le\",23*driven.value(1,1)-32))==\"true\");\nassert(symtruth(sympredicate(\"ge\",83*driven.value(1,2)-160))==\"true\");\nmathdisplay(driven.value);"
+    }
+  ]
+}

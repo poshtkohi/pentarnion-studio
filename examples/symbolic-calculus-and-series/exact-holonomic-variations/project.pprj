@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact holonomic reactions and constrained energy",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "constraint-forces-and-work.p",
+    "constraint-forces-and-work.pw"
+  ]
+}

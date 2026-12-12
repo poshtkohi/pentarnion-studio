@@ -40,7 +40,7 @@ template<class Api> struct NativeModuleRegistry {
     static auto& entries(){static std::map<std::filesystem::path,Entry> value;return value;}
     static auto& mutex(){static std::mutex value;return value;}
     static bool loaded(const std::filesystem::path& path){std::lock_guard lock(mutex());return entries().contains(path);}
-    static const Api& get(const std::filesystem::path& path,const char* symbol,uint32_t abi){
+    static const Api& get(const std::filesystem::path& path,const char* symbol,uint32_t abi,bool(*validate)(const Api*)=nullptr){
         std::lock_guard lock(mutex());if(const auto found=entries().find(path);found!=entries().end())return *found->second.api;
         using Query=const Api*(*)(uint32_t);
 #ifdef _WIN32
@@ -53,7 +53,7 @@ template<class Api> struct NativeModuleRegistry {
         const auto query=reinterpret_cast<Query>(dlsym(handle,symbol));auto release=[&]{dlclose(handle);};
 #endif
         const auto* api=query?query(abi):nullptr;
-        if(!api||api->struct_size<sizeof(Api)||api->abi_version!=abi){release();throw std::runtime_error("Native module query/API/ABI is incompatible.");}
+        if(!api||api->struct_size<sizeof(Api)||api->abi_version!=abi||(validate&&!validate(api))){release();throw std::runtime_error("Native module query/API/ABI is incompatible.");}
         entries().emplace(path,Entry{handle,api});return *api;
     }
 };

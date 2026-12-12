@@ -36,7 +36,7 @@ int main(){
         invalid("function real f(real x){return x*x;}matrix J=jacobian(f,2.0,options(threads=65));", "per-call thread limits checked");
         auto limited=execution;limited.maxOperations=100;const auto bounded=penta::runtime::execute("function real f(real x,real y,real z){return exp(x*y+z);}matrix H=hessian(f,[1.0,2.0,3.0]);",{},limited);check(!bounded.ok(),"native derivative work charges host operation budget");
         for(const auto* name:{"main.p","pentarnion_partials.p"}){
-            std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"native-derivatives"/name,std::ios::binary);const std::string source{std::istreambuf_iterator<char>(stream),{}};check(!source.empty(),std::string("example source exists: ")+name);valid(source,std::string("original runnable native-derivatives example: ")+name);
+            std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"symbolic-calculus-and-series/native-derivatives"/name,std::ios::binary);const std::string source{std::istreambuf_iterator<char>(stream),{}};check(!source.empty(),std::string("example source exists: ")+name);valid(source,std::string("original runnable native-derivatives example: ")+name);
         }
     }catch(const std::exception&e){++failures;std::cerr<<e.what()<<'\n';}
     std::error_code ignored;std::filesystem::remove_all(folder,ignored);

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-differential-identifiability",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify which state and parameter combinations can be recovered from observed trajectories."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Unknown initial condition and parameters in x' = a+b, with output x.\nsyms x a b real;\nrecord study = sympoly(\"differential_identifiability\",[a+b;x],x,\n    options(parameters=[a;b],combinations=[a+b;a;x]));\nassert(study.execution==\"completed\" && study.closure==1);\nassert(study.generic_rank==2 && study.unknown_count==3 && study.parameter_rank==1);\nassert(study.identified_parameters==0 && study.identified_combinations==2);\nassert(study.ambiguous_combinations==1 && study.closure_reason==\"lie_closed\");\nassert(symzero(study.value(2,1)-(a+b))==\"proved\");\ndisplay(study.parameter_statuses);\ndisplay(study.combination_statuses);\n\n% At order zero, the individual parameters have not yet been analysed at all orders.\nrecord limited = sympoly(\"differential_identifiability\",[a+b;x],x,\n    options(parameters=[a;b],max_order=0));\nassert(limited.closure==0 && limited.outcome==\"finite_jet_analysis_certified\");\n\n% The squared output is locally invertible away from x=0, with a global sign ambiguity.\nrecord squared = sympoly(\"differential_identifiability\",[symexact(0);x^2],x,\n    options(combinations=x));\nassert(squared.closure==1 && squared.generic_rank==1 && squared.identified_combinations==1);\nassert(squared.regularity_conditions!=\"[]\");"
+    }
+  ]
+}

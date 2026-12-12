@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "affine-heteroclinic-connection",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Affine heteroclinic connection\nDerive the orientation and scalar speed of a degenerate front between two supplied equilibria."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms x y s real;\nsymbolic p=-x^2*(1-x)^3;\nsymbolic_matrix begin_point=symexactmatrix(\"[0;1]\");\nsymbolic_matrix end_point=symexactmatrix(\"[1;3]\");\nrecord front=sympoly(\"certify_affine_connection\",[p;2*p],[x;y],\n    options(start=begin_point,finish=end_point,parameter=s));\nassert(front.outcome==\"verified\" && front.connection_type==\"heteroclinic\");\nassert(front.direction==-1 && front.interior_equilibria==0);\nassert(front.start_vanishing_order==2 && front.finish_vanishing_order==3);\nassert(symzero(front.value(1,1)-1)==\"proved\" && symzero(front.value(1,2))==\"proved\");\nassert(symzero(front.segment_speed+s^2*(1-s)^3)==\"proved\");\nassert(symzero(front.segment_path(2)-1-2*s)==\"proved\");\nmathdisplay(front.segment_path);\nmathdisplay(front.segment_speed);\n\n% An even-order zero still blocks the full connection.\nsymbolic stopped=x*(1-x)*(1-2*x)^2;\nrecord split=sympoly(\"certify_affine_connection\",[stopped;2*stopped],[x;y],\n    options(start=begin_point,finish=end_point));\nassert(split.outcome==\"interior_equilibrium\" && split.interior_equilibria==1);"
+    }
+  ]
+}

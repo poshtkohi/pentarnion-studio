@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rational-chart polynomial gauges at irregular poles",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-rational-chart-gauge.p",
+    "certify-rational-chart-gauge.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "real-tensor-solvers",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve an ill-conditioned real system with exact tensor inputs and reuse the typed numerical factors."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Solve two nearly dependent equations with two right hand sides.\nrational one=rational(1,1);\nrational small=rational(\"1e-70\");\ntensor<rational,2,2> A=tensor((one,one,one,one+small),[2,2],\"rational\");\ntensor<rational,2,2> B=tensor((rational(3,1),3+2*small,rational(4,1),4+small),[2,2],\"rational\");\nrecord low=mplinsolve(A,B,45);\nassert(low.has_tensor_outputs==0 && low.estimated_numerical_rank==1);\nrecord solved=mplinsolve(A,B,155);\nassert(solved.outcome==\"solved\" && solved.has_tensor_outputs==1);\nmpreal threshold=mpreal(\"1e-78\",155);\nassert(abs(solved.value_tensor(1,1)-1)<threshold);\nassert(abs(solved.value_tensor(2,1)-2)<threshold);\nassert(abs(solved.value_tensor(1,2)-3)<threshold);\nassert(abs(solved.value_tensor(2,2)-1)<threshold);\nassert(abs(solved.value_tensor(1,1)-mpreal(solved.value(1,1),155))<threshold);\n\n% Use the tensor from one native solver directly in another.\ntensor<mpreal,2,2> D=tensor((mpreal(\"4\",155),mpreal(\"0\",155),mpreal(\"0\",155),mpreal(\"2\",155)),[2,2],\"mpreal\");\nrecord qr_report=mpqr(D,155);\nassert(qr_report.has_tensor_outputs==1 && qr_report.permutation(1)==1);\nassert(abs(qr_report.q_tensor(1,1)*qr_report.r_tensor(1,1)-4)<threshold);\nrecord svd_report=mpsvd(D,155);\nassert(svd_report.has_tensor_outputs==1 && abs(svd_report.singular_values_tensor(2,1)-2)<threshold);\nrecord eigen_report=mpeigsym(D,155);\nassert(eigen_report.has_tensor_outputs==1 && abs(eigen_report.values_tensor(1,1)-2)<threshold);\nrecord exponent=mpexpm(D,155);\nassert(exponent.has_tensor_outputs==1);\nassert(abs(exponent.value_tensor(2,2)-exp(mpreal(\"2\",155)))<threshold);\nrecord chained=mplinsolve(D,eigen_report.vectors_tensor,155);\nassert(chained.outcome==\"solved\" && chained.has_tensor_outputs==1);\nmathdisplay(solved.value);"
+    }
+  ]
+}

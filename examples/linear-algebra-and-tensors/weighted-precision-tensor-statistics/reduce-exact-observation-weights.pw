@@ -1,0 +1,39 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute exact complex means and population variances with rational observation weights."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "305bc5f58ccdb3b5b8b6373ab72b5a372e7fdd5bc34d13727b3fd597e74bbc76",
+        "status": "failed"
+      },
+      "id": "run",
+      "kind": "code",
+      "source": "tensor<gaussian_rational,2,2> values=tensor((\n    gaussian_rational(\"1+I\"),gaussian_rational(\"3-I\"),2,4),[2,2],\"gaussian_rational\");\ntensor<rational,2> weights=tensor((rational(\"1/2\"),rational(\"3/2\")),[2],\"rational\");\ntensor<gaussian_rational,2> means=tensor_weighted_reduce(values,weights,\"mean\",1);\ntensor<rational,2> weighted_spread=tensor_weighted_reduce(values,weights,\"variance\",1);\nassert(means(1)==gaussian_rational(\"5/2-I/2\") && means(2)==rational(7,2));\nassert(weighted_spread(1)==rational(3,2) && weighted_spread(2)==rational(3,4));\ntensor<bigint,4> selected=tensor((bigint(\"0\"),1,3,0),[4],\"bigint\");\ntensor<gaussian_rational,1> pooled=tensor_weighted_reduce(values,selected,\"mean\",[2,1]);\nassert(pooled(1)==gaussian_rational(\"9/4-I/4\"));\nmathdisplay(means(1));\nmathdisplay(weighted_spread(1));\n"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "weighted-precision-tensor-statistics",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "run",
+    "cursor_offset": 64,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

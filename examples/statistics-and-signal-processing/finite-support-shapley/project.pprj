@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact Shapley effects on a dependent finite support",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "exact-dependent-input-effects.p",
+    "exact-dependent-input-effects.pw"
+  ]
+}

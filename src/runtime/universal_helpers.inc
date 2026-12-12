@@ -21,10 +21,12 @@
     Value universalInfo(const UniversalDefinition& definition,SourceSpan span) {
         const auto& properties=definition->properties();std::string basis;
         for(const auto& name:definition->basis()){if(!basis.empty())basis+=",";basis+=name;}
+        const auto& field=definition->quadraticField();
         const auto n=definition->dimension();auto matrix=[&](const std::vector<double>& values){return universalMatrix(values,values.empty()?0:n,values.empty()?0:n,span);};
         return makeRecord({{"format",std::string("StudioAlgebraInfo-v1")},{"name",definition->name()},{"id",definition->id()},{"hash",definition->hash()},
             {"source_hash",definition->sourceHash()},{"builtin",definition->builtinKind()},{"convention",definition->convention()},
-            {"coefficient_domain",definition->coefficientDomain()},{"basis_labels",std::move(basis)},{"dimension",I(n)},{"terms",I(definition->terms().size())},
+            {"coefficient_domain",definition->coefficientDomain()},{"radicand",I(field?field->radicand:0)},
+            {"embedding",field?field->embedding:std::string{}},{"basis_labels",std::move(basis)},{"dimension",I(n)},{"terms",I(definition->terms().size())},
             {"has_unit",I(!definition->unit().empty())},{"has_conjugation",I(!definition->conjugation().empty())},{"has_metric",I(!definition->metric().empty())},
             {"unit",universalMatrix(definition->unit(),definition->unit().empty()?0:1,definition->unit().size(),span)},
             {"conjugation",matrix(definition->conjugation())},{"metric",matrix(definition->metric())},
@@ -52,11 +54,38 @@
             {"rank",I(solved.rank)},{"condition",conditionAvailable?solved.condition:0.0},{"condition_available",I(conditionAvailable)},
             {"relative_residual",residualAvailable?solved.relativeResidual:0.0},{"residual_available",I(residualAvailable)}},span);
     }
+    Value universalElementary(std::string_view name, const UniversalElement& element, SourceSpan span) {
+        const auto& definition = element.definition();
+        const auto& kind = definition->builtinKind();
+        if (!algebra::elementary::supportsUniversal(kind, name))
+            fail("R2530", std::string(name)+" is not supported for algebra "+definition->name()+".", span);
+        const auto& values = element.coefficients();
+        if (kind == "real") {
+            const double result = realElementary(name, values.front(), span);
+            return name == "abs" ? Value(result) : Value(UniversalElement::scalar(definition, result));
+        }
+        if (kind == "complex") {
+            try {
+                const auto result = algebra::scalar_math::evaluateComplex(name, std::complex<double>{values[0], values[1]});
+                if (name == "abs") return Value(result.real());
+                return Value(UniversalElement(definition, {result.real(), result.imag()}));
+            } catch (const std::domain_error& error) {
+                fail("R1001", error.what(), span);
+            } catch (const std::overflow_error& error) {
+                fail("R1001", error.what(), span);
+            }
+        }
+        if (name == "exp") return Value(algebra::universal::exponential(element));
+        return Value(algebra::universal::trigonometric(element, name));
+    }
+
     std::optional<Value> universalCall(const Expr& expression,const std::vector<Value>& arguments) {
         const auto& name=expression.text;const auto span=expression.span;
-        static const std::set<std::string> names{"builtin_algebra","import_algebra","element","algebra_info","algebra_basis","algebra_coefficients","algebra_leftop","algebra_rightop","algebra_solveleft","algebra_solveright","algebra_norm","algebra_json","algebra_products"};
-        static const std::set<std::string> overloads{"coeff","conj","norm2","inv","commutator","associator","scalar","pure","solveleft","solveright","leftop","rightop","sin","cos","exp","sinh","cosh"};
-        const bool overloaded=overloads.contains(name)&&!arguments.empty()&&std::holds_alternative<UniversalElement>(arguments.front());
+        static const std::set<std::string> names{"builtin_algebra","import_algebra","element","algebra_info","algebra_basis","algebra_coefficients","algebra_leftop","algebra_rightop","algebra_solveleft","algebra_solveright","algebra_norm","algebra_json","algebra_products","algebra_check_gamma1"};
+        static const std::set<std::string> overloads{"coeff","conj","norm2","inv","commutator","associator","scalar","pure","solveleft","solveright","leftop","rightop"};
+        const bool elementary=algebra::scalar_math::hasRealUnary(name);
+        const bool overloaded=(overloads.contains(name)||elementary)&&!arguments.empty()&&
+            std::holds_alternative<UniversalElement>(arguments.front());
         if(!names.contains(name)&&!overloaded)return {};
         if(options_.cancellation&&options_.cancellation->load())fail("R1006","Algebra operation cancelled.",span);
         try{
@@ -68,6 +97,13 @@
             }
             if(arguments.empty())fail("R2530","Missing algebra argument.",span);
             const auto definition=universalDefinitionValue(arguments.front(),span);const auto n=definition->dimension();
+            if(name=="algebra_check_gamma1") {
+                if(arguments.size()!=1||!std::holds_alternative<UniversalDefinition>(arguments[0]))
+                    fail("R2530","Use algebra_check_gamma1(exact_definition).",span);
+                if(definition->coefficientDomain()!="quadratic"&&definition->coefficientDomain()!="rational")
+                    fail("R2530","Gamma-1 comparison requires an exact table.",span);
+                return workflowCheckGammaOneTable(definition,span);
+            }
             if(name=="algebra_info"){if(arguments.size()!=1)fail("R2530","Use algebra_info(definition_or_element).",span);universalCharge(definition,span);return universalInfo(definition,span);}
             if(name=="algebra_json"){if(arguments.size()!=1)fail("R2530","Use algebra_json(definition_or_element).",span);universalCharge(definition,span);return Value(definition->json());}
             if(name=="algebra_products"){
@@ -106,7 +142,6 @@
                 auto coefficients=first.coefficients();coefficients.front()=0;return Value(UniversalElement(definition,std::move(coefficients)));
             }
             const bool factorization=name=="algebra_solveleft"||name=="algebra_solveright"||name=="solveleft"||name=="solveright"||name=="inv";
-            const bool elementary=name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh";
             if(elementary&&arguments.size()!=1)fail("R2530","Whole-element elementary functions accept one element.",span);
             const auto& kind=definition->builtinKind();
             const bool quadratic=kind=="real"||kind=="complex"||kind=="quaternion"||kind=="octonion"||kind=="sedenion"||kind=="dual"||kind=="split_complex"||kind=="split_quaternion";
@@ -118,11 +153,7 @@
                 if(name=="norm2"){result=finite(algebra::universal::metricNormSquared(first),span);return;}
                 if(name=="conj"){result=algebra::universal::conjugate(first);return;}
                 if(name=="inv"){result=algebra::universal::inverse(first);return;}
-                if(name=="sin"){result=algebra::universal::sine(first);return;}
-                if(name=="cos"){result=algebra::universal::cosine(first);return;}
-                if(name=="exp"){result=algebra::universal::exponential(first);return;}
-                if(name=="sinh"){result=algebra::universal::hyperbolicSine(first);return;}
-                if(name=="cosh"){result=algebra::universal::hyperbolicCosine(first);return;}
+                if(elementary){result=universalElementary(name,first,span);return;}
                 if(name=="algebra_leftop"||name=="leftop"||name=="algebra_rightop"||name=="rightop"){
                     const auto matrix=name=="algebra_leftop"||name=="leftop"?algebra::universal::leftMatrix(first):algebra::universal::rightMatrix(first);
                     result=universalMatrix(matrix,n,n,span);return;

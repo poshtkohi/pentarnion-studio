@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "combine-arb-and-exact-tail-moments",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Certified exponential improper integrals\nEnclose a rational body with a decaying exponential and verify the tail budget."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms x real;\n% After shifting by the lower endpoint, integrate (1+u^2)*exp(-2*u).\nrecord area=sympoly(\"certify_exponential_integral\",(x-2)^2+1,x,\n    options(lower=2,rate=2,panels=512,tolerance=\"1/1000\"));\nassert(area.outcome==\"enclosed\" && area.tail_target_met==1);\nassert(evalf(area.value(1,1))<0.75 && evalf(area.value(2,1))>0.75);\nmathdisplay(area.value);\ndisplay(area.tail_cutoff,area.tail_bound);\n\n% The enclosure stays rigorous even when the imposed tail budget misses the requested tolerance.\nrecord limited=sympoly(\"certify_exponential_integral\",(x-2)^2+1,x,\n    options(lower=2,rate=2,panels=512,max_tail_doublings=0,tolerance=\"1/1000\"));\nassert(limited.outcome==\"enclosed_width_not_met\" && limited.tail_target_met==0);\n\nrecord pole=sympoly(\"certify_exponential_integral\",1/(x-3),x,options(lower=2,rate=2));\nassert(pole.outcome==\"domain_pole_or_exclusion\" && pole.has_value==0);\n"
+    }
+  ]
+}

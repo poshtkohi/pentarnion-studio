@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-equation-units",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check fractional SI dimensions exactly and compare characteristic tolerances across ODE states."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Check a nonintegral dimension with the original exact numerator and denominator.\nnative function real transformed_area(real area) { return cbrt(area); }\nrecord area_report=unitcheck(transformed_area,options(area=\"m^2\"));\nassert(area_report.result_numerators(1,1)==2 && area_report.result_denominators(1,1)==3);\nassert(area_report.jacobian_numerators(1,1)==-4 && area_report.jacobian_denominators(1,1)==3);\n\n% Use one characteristic magnitude per model state and one time scale.\node two_decay(t,real h,real v;real slow,real fast) {\n    h'=-slow*h;\n    v'=-fast*v;\n}\nrecord annotations=options(t=\"s\",h=\"m^(1/2)\",v=\"m/s\",slow=\"s^-1\",fast=\"s^-1\");\nrecord report=unitcheck(two_decay,annotations,options(state_scales=[2;100],time_scale=4,relative_tolerance=0.000001));\nassert(report.result_numerators(1,1)==1 && report.result_denominators(1,1)==2);\nassert(report.result_numerators(1,3)==-1 && report.result_denominators(1,3)==1);\nassert(report.scale_advice.derivative_scales==[0.5;25]);\nassert(abs(report.scale_advice.conservative_scalar_atol-0.000002)<1e-14);\ndisplay(\"Exact dimension numerators\",report.result_numerators);\ndisplay(\"Exact dimension denominators\",report.result_denominators);\ndisplay(\"Characteristic tolerance targets\",report.scale_advice.absolute_tolerance_targets);"
+    }
+  ]
+}

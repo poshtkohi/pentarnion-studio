@@ -8,6 +8,28 @@ from pathlib import Path
 import argparse, hashlib, json, os, shutil, stat, zipfile
 from pe_imports import pe_imports
 
+PRODUCT_VERSION = '1.0'
+DOCUMENTS = (
+    'Pentarnion-Studio-Quick-Start.docx',
+    'Pentarnion-Studio-Quick-Start.pdf',
+    'Pentarnion Studio Programming Fundamentals.docx',
+    'Pentarnion Studio Programming Fundamentals.pdf',
+)
+NATIVE_RUNTIME_DLLS = ('penta_native_bridge.dll', 'penta_native_controls.dll')
+NATIVE_EXTENSION_HEADERS = ('penta_native_extension.h', 'penta_native_extension.hpp')
+NATIVE_EXTENSION_EXAMPLES = {
+    'examples/native-extension/ordered_fields.cpp',
+    'examples/native-extension/ordered_fields.hpp',
+}
+EXAMPLE_SUFFIXES = {'.p','.pw','.pprj','.txt','.md','.csv','.tsv','.json','.xlsx','.pmesh','.dat'}
+
+def is_scientific_example(path):
+    return (len(path.parts)>1 and path.parts[0]=='examples'
+            and path.parts[1] not in ('machine-learning','ml-tensors')
+            and (path.suffix.lower() in EXAMPLE_SUFFIXES or path.as_posix() in NATIVE_EXTENSION_EXAMPLES)
+            and not any(part.startswith('.') or part in ('build','generated','output','outputs','__pycache__')
+                        for part in path.parts))
+
 def sha(path):
     h=hashlib.sha256()
     with path.open('rb') as stream:
@@ -83,15 +105,39 @@ def main():
     manifest=json.loads((sdk/'distribution-sdk.json').read_text(encoding='utf-8-sig'))
     if manifest.get('format')!='Pentarnion compiled distribution SDK' or manifest.get('declaration_only') is not True:
         raise RuntimeError('A verified compiled declaration-only distribution SDK is required.')
+    required_sdk = {
+        'bin/penta_native_bridge.dll',
+        'bin/penta_native_controls.dll',
+        'lib/libpenta_native_controls.dll.a',
+        'include/pentarnion/native_controls.hpp',
+    }
+    if missing := required_sdk.difference(manifest['files']):
+        raise RuntimeError('Missing compiled SDK entries: '+', '.join(sorted(missing)))
     out.mkdir(parents=True)
-    for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe'):
+    for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-extension-host.exe'):
         copy_file(binary/name,out/'bin'/name)
     for original in binary.glob('*.dll'):
-        if original.name.lower()!='qt6test.dll':copy_file(original,out/'bin'/original.name)
+        if original.name.lower() not in ('qt6test.dll', *NATIVE_RUNTIME_DLLS):
+            copy_file(original,out/'bin'/original.name)
+    for name in NATIVE_EXTENSION_HEADERS:
+        relative = Path('sdk/native-extensions/include')/name
+        copy_file(binary/relative,out/'bin'/relative)
+    for relative,expected in manifest['files'].items():
+        path=Path(relative)
+        if path.is_absolute() or path.drive or '..' in path.parts:raise RuntimeError('SDK manifest escaped its root.')
+        if sha(sdk/path)!=expected:raise RuntimeError(f'SDK hash mismatch: {path}')
+        copy_file(sdk/path,out/'runtime-sdk'/path)
+    copy_file(sdk/'distribution-sdk.json',out/'runtime-sdk/distribution-sdk.json')
+    for name in NATIVE_RUNTIME_DLLS:
+        if (binary/name).is_file() and sha(binary/name)!=manifest['files']['bin/'+name]:
+            raise RuntimeError('Build and installed SDK runtime differ: '+name)
+        copy_file(sdk/'bin'/name,out/'bin'/name)
     runtime=a.runtime_bin.resolve()
     for name in ('platforms','imageformats','iconengines','tls','licenses'):
         if (runtime/name).is_dir():tree(runtime/name,out/'bin'/name)
-    tree(binary/'modules',out/'bin/modules',lambda p:p.suffix.lower()=='.dll')
+    tree(binary/'modules',out/'bin/modules',
+         lambda p:p.suffix.lower()=='.dll' and p.parts[0].lower()!='ml'
+         and p.stem.lower()!='penta_ml')
     # Build trees need not have deployment DLLs. Resolve only their actual PE
     # imports from explicit authoritative vendor deployments; never borrow an
     # older first-party executable/module from the canonical working checkout.
@@ -110,13 +156,6 @@ def main():
                 role,original=found;copy_file(original,out/'bin'/name);pending.append(out/'bin'/name);runtime_inputs.append({'name':name,'source_role':role,'sha256':sha(original)})
     (out/'provenance').mkdir(parents=True,exist_ok=True)
     (out/'provenance/deployed-runtime-inputs.json').write_text(json.dumps(runtime_inputs,indent=2),encoding='utf-8')
-    for relative,expected in manifest['files'].items():
-        path=Path(relative)
-        if path.is_absolute() or '..' in path.parts:raise RuntimeError('SDK manifest escaped its root.')
-        if sha(sdk/path)!=expected:raise RuntimeError(f'SDK hash mismatch: {path}')
-        copy_file(sdk/path,out/'runtime-sdk'/path)
-    copy_file(sdk/'distribution-sdk.json',out/'runtime-sdk/distribution-sdk.json')
-    copy_file(sdk/'bin/penta_native_bridge.dll',out/'bin/penta_native_bridge.dll')
     if not (a.python_runtime/'python-dependencies.lock.json').is_file():raise RuntimeError('Pinned private Python runtime is required.')
     tree(a.python_runtime,out/'toolchain/python',lambda p:'__pycache__' not in p.parts and p.suffix.lower()!='.pyc')
     # Preserve GCC's relative prefix layout so cc1plus, headers and linker work
@@ -145,7 +184,6 @@ def main():
     for name in ('TESTED_PLATFORMS.md','PREPARATION_RESULTS.md','REDISTRIBUTION.md'):
         copy_file(source/'docs'/name,help_root/'docs'/name)
     tree(source/'assets/branding',help_root/'assets/branding',lambda p:p.suffix.lower() in ('.png','.svg','.ico','.txt'))
-    allowed_examples={'.p','.pprj','.txt','.md','.csv','.tsv','.json','.xlsx','.pmesh','.dat'}
     # Read tracked examples from the frozen source archive, never mutable main
     # checkout examples or side effects from a validation run in staging.
     example_inventory=[]
@@ -154,12 +192,11 @@ def main():
             path=Path(entry.filename)
             if entry.is_dir() or not path.parts or path.parts[0]!='examples':continue
             if path.is_absolute() or '..' in path.parts:raise RuntimeError('Example archive path escaped the root.')
-            if path.suffix.lower() not in allowed_examples or any(x.startswith('.') or x in ('build','generated','output','outputs','__pycache__') for x in path.parts):continue
+            if not is_scientific_example(path):continue
             data=archive.read(entry);dest=help_root/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
             example_inventory.append({'path':path.as_posix(),'sha256':hashlib.sha256(data).hexdigest()})
     if not example_inventory:raise RuntimeError('No tracked examples found in source archive.')
-    documents=('Pentarnion-Studio-Quick-Start.docx','Pentarnion-Studio-Quick-Start.pdf','Pentarnion-Theory-and-Programming-Language-Fundamentals.docx','Pentarnion-Theory-and-Programming-Language-Fundamentals.pdf')
-    for name in documents:copy_file(a.documents/name,out/'documentation'/name)
+    for name in DOCUMENTS:copy_file(a.documents/name,out/'documentation'/name)
     tree(source/'third-party/licenses',out/'licenses/project-dependencies')
     if (gcc/'share/licenses').is_dir():tree(gcc/'share/licenses',out/'licenses/toolchain')
     if (build_tools/'share/licenses').is_dir():tree(build_tools/'share/licenses',out/'licenses/dependencies')
@@ -179,6 +216,7 @@ def main():
     (out/'provenance/third-party-inputs.json').write_text(json.dumps(locks,indent=2),encoding='utf-8')
     copy_file(a.python_runtime/'python-dependencies.lock.json',out/'provenance/python-dependencies.lock.json')
     (out/'provenance/example-source-identity.json').write_text(json.dumps({'format':'Pentarnion frozen example provenance','source_archive_sha256':sha(a.source_archive),'files':example_inventory},indent=2),encoding='utf-8')
+    (out/'provenance/ml-owned-files.txt').write_text('',encoding='utf-8')
     print(json.dumps({'payload':str(out),'sdk':manifest.get('version'),'status':'staged'}))
 
 if __name__=='__main__':main()

@@ -8,4 +8,4 @@ row-major-cell/full-coefficient C ABI. Dynamic declarations remain resizable.
 Preserve E1301 and ordered nonassociative products. Do not guess missing shapes.
 Authority: language.txt L101; specs/native_arrays_v0_2.txt.
 Acceptance: tests/runtime/native_array_language_tests.cpp and descriptive
-examples/native-array-callbacks/project.pprj; record actual results in HANDOFF.
+examples/ordinary-differential-equations/native-array-callbacks/project.pprj; record actual results in HANDOFF.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "propagate-correlated-rational-anchor-maps",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Dimension scales with correlated rational anchors\nShared factors cancel exactly and a square-root scale receives directed bounds."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms u v real;\nsymbolic_matrix D=symexactmatrix(\"[1,0,1,1/2;0,1,-1,0]\");\nsymbolic_matrix maps=[(1+u^2)/(2+v^2);(2+2*u^2)/(2+v^2)];\nrecord scales=sympoly(\"certify_rational_dimension_scales\",D,[u;v],\n    options(anchors=[1;2],anchor_maps=maps,lower=[-1;-1],upper=[1;1],box_depth=4));\nassert(scales.outcome==\"certified_scale_bounds\" && scales.boxes_checked==16);\nassert(symzero(scales.value(3,1)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(scales.value(3,2)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(scales.reciprocal_scales(3,1)-2)==\"proved\");\nmathdisplay(scales.value);\ndisplay(scales.scale_certificate);\n"
+    }
+  ]
+}

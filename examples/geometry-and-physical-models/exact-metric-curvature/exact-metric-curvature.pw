@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-metric-curvature",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify exact flat curvature in nonlinear nonorthogonal coordinates, then compute the scalar curvature of the unit sphere."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Pull back the Euclidean plane by (x,y) -> (x+y^2,y).\nuse_algebra(\"A_gamma\",gamma=1);\nsyms x y real;\nsymbolic_matrix shear=[1,2*y;2*y,1+4*y^2];\nrecord plane=sympoly(\"metric_geometry\",shear,[x;y]);\nassert(plane.flat==1 && plane.verification==\"exact_geometry_verified\");\nassert(symzero(plane.determinant-1)==\"proved\");\n% Connection rows enumerate (upper index, first lower index).\nassert(symzero(plane.connection(2,2)-2)==\"proved\");\nmathdisplay(plane.connection);\n\n% Stereographic metric of the unit sphere. Its scalar curvature is 2.\nsymbolic scale=4/(1+x^2+y^2)^2;\nsymbolic_matrix sphere_metric=[scale,0;0,scale];\nrecord sphere=sympoly(\"metric_geometry\",sphere_metric,[x;y]);\nassert(sphere.flat==0 && sphere.dimension==2);\nassert(symzero(sphere.scalar_curvature-2)==\"proved\");\nrecord check=sympoly(\"rational_field\",sphere.value(1,1)-scale,[x;y]);\nassert(symzero(check.value(1,1))==\"proved\");\nmathdisplay(sphere.value);\nmathdisplay(sphere.scalar_curvature);"
+    }
+  ]
+}

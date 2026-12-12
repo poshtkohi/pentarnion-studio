@@ -13,6 +13,7 @@ struct CopilotReference {
     QString title;
     QString location;
     QString text;
+    QString exampleCategoryTitle = {};
 };
 namespace copilot_knowledge {
 QString version();

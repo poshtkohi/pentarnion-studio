@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Stratonovich to Ito drift conversion",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "equivalent-geometric-equations.p",
+    "equivalent-geometric-equations.pw"
+  ]
+}

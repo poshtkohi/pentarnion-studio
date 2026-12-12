@@ -1,9 +1,18 @@
 #pragma once
 #include "language/frontend.hpp"
 #include "ode/native_ode.hpp"
+#include <algorithm>
 
 namespace penta::native_functions {
 using AlgebraDefinitionPtr=algebra::universal::DefinitionPtr;
+inline constexpr std::size_t expandedNativeInputCoordinates = 1024;
+inline bool hasRuntimeNativeArrayParameters(const language::FunctionDefinition& function) {
+    return std::any_of(function.parameters.begin(), function.parameters.end(), [](const auto& parameter) {
+        using language::Type;
+        return (parameter.type == Type::RealMatrix || parameter.type == Type::PentarnionMatrix) &&
+            (!parameter.schema || parameter.schema->shape.empty());
+    });
+}
 inline AlgebraDefinitionPtr elementDefinition(language::Type type,const std::shared_ptr<const language::ValueSchema>& schema={}){
     if(type==language::Type::Complex)return algebra::universal::builtin("complex");
     if(type==language::Type::Element||type==language::Type::ElementMatrix){
@@ -40,8 +49,24 @@ inline bool usesUniversalCoordinates(const language::FunctionDefinition& functio
     if(generic(function.result))return true;
     for(const auto type:function.results)if(generic(type))return true;
     for(const auto& parameter:function.parameters)if(generic(parameter.type))return true;
-    std::function<bool(const language::ExprPtr&)> expression=[&](const auto& e){if(!e)return false;if(generic(e->type))return true;for(const auto& child:e->children)if(expression(child))return true;return false;};
-    std::function<bool(const std::vector<language::Statement>&)> statements=[&](const auto& body){for(const auto& statement:body)if(generic(statement.declaredType)||expression(statement.expression)||statements(statement.body)||statements(statement.alternative))return true;return false;};
+    std::function<bool(const language::ExprPtr&)> expression = [&](const auto& e) {
+        if (!e) return false;
+        const bool integerArithmetic = e->type == language::Type::Integer && e->kind == language::ExprKind::Binary &&
+            (e->text == "+" || e->text == "-" || e->text == "*");
+        const bool nativeHelper = e->kind == language::ExprKind::Call && e->function && e->function->native;
+        return generic(e->type) || e->type == language::Type::Boolean || integerArithmetic || nativeHelper ||
+            std::any_of(e->children.begin(), e->children.end(), expression);
+    };
+    std::function<bool(const std::vector<language::Statement>&)> statements=[&](const auto& body){
+        using language::StatementKind;
+        using language::Type;
+        for(const auto& statement:body)
+            if(generic(statement.declaredType)||statement.declaredType==Type::Record||
+               statement.declaredType==Type::Integer||statement.declaredType==Type::Boolean||
+               statement.kind==StatementKind::For||statement.kind==StatementKind::While||
+               expression(statement.expression)||statements(statement.body)||statements(statement.alternative))return true;
+        return false;
+    };
     return statements(function.body);
 }
 inline bool usesUniversalCoordinates(const language::OdeDefinition& model){

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified quartic volume forcing",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "verify-independent-polynomial-load.p",
+    "verify-independent-polynomial-load.pw"
+  ]
+}

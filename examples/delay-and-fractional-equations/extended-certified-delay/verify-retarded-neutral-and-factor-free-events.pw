@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-retarded-neutral-and-factor-free-events",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify an analytic retarded delay with a piecewise history, isolate degeneracies from exact jets, and verify a neutral delay with a guarded analytic history denominator."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms t x z r real;\n\n% Continuous history with different slopes at the shared knot.\nrecord analytic_retarded=sympoly(\"certify_retarded_delay\",1+sin(z)^2,x,options(\n    time=t,delayed=z,history=[1+t,3/2+2*t],history_knots=rational(\"-1/2\"),\n    lag=1/4+(1-cos(x))/32,rhs_denominator=2+cos(x),\n    history_lower=-1,upper=rational(\"1/2\"),step=rational(\"1/32\"),analytic=1));\nassert(analytic_retarded.trajectory_complete==1 && analytic_retarded.post_zero_slabs>0);\nassert(analytic_retarded.history_piece_count==2);\n\n% Even and odd contacts proved from exact jets on a smooth history slab.\nrecord contacts=sympoly(\"certify_retarded_delay\",1+(z-1)^2,x,options(time=t,delayed=z,\n    history=1,lag=rational(\"1/2\"),history_lower=-1,upper=rational(\"1/2\"),step=rational(\"1/4\"),\n    events=[x-1-t+1-cos(t-1/8);x-1-t+cos(t-1/8)-1+(t-1/8)^2/2;x-1-t+sin(t-1/8)-(t-1/8)],\n    analytic=1,event_jet_order=4,event_contact_times=rational(\"1/8\")));\nassert(contacts.event_jet_count==3 && contacts.event_grazing_count==2 && contacts.event_crossing_count==1);\ndisplay(\"Factor-free contacts\",contacts.event_jet_count);\n\n% An elementary history denominator stays separated from zero.\nrecord rich_history=sympoly(\"certify_neutral_delay\",t*r,x,options(time=t,delayed=z,\n    delayed_derivatives=r,history=1,history_denominator=2+cos(t),lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"1/2\"),step=rational(\"1/32\"),analytic=1));\nassert(rich_history.trajectory_complete==1 && rich_history.symbolic_startup==1);\ndisplay(\"Neutral prefix through\",rich_history.proved_until);"
+    }
+  ]
+}

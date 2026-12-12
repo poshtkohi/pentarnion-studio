@@ -33,7 +33,11 @@ struct Properties {
 struct Term {
     std::size_t left=0,right=0,output=0;
     double coefficient=0;
-    std::string exact; // Canonical rational, or empty for explicitly approximate data.
+    std::string exact; // Canonical rational or quadratic expression. Empty for approximate data.
+};
+struct QuadraticField {
+    unsigned radicand=2;
+    std::string embedding="positive_real";
 };
 struct ImportOptions {
     std::size_t maxBytes=8*1024*1024;
@@ -57,6 +61,7 @@ public:
     [[nodiscard]] const std::string& builtinKind() const noexcept;
     [[nodiscard]] const std::string& convention() const noexcept;
     [[nodiscard]] const std::string& coefficientDomain() const noexcept;
+    [[nodiscard]] const std::optional<QuadraticField>& quadraticField() const noexcept;
     [[nodiscard]] std::size_t dimension() const noexcept;
     [[nodiscard]] const std::vector<std::string>& basis() const noexcept;
     [[nodiscard]] const std::vector<Term>& terms() const noexcept;
@@ -108,6 +113,9 @@ private:
 [[nodiscard]] Element exponential(const Element&);
 [[nodiscard]] Element hyperbolicSine(const Element&);
 [[nodiscard]] Element hyperbolicCosine(const Element&);
+// Whole-element trigonometric and hyperbolic functions of a Hamilton quaternion.
+// A real input must have a real result because it supplies no imaginary direction.
+[[nodiscard]] Element trigonometric(const Element&, std::string_view name);
 [[nodiscard]] double coordinateNorm(const Element&);
 [[nodiscard]] double metricNormSquared(const Element&);
 [[nodiscard]] std::vector<double> leftMatrix(const Element&); // Row major, L(a)*x=a*x.

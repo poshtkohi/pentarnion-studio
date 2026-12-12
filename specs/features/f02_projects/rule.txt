@@ -1,7 +1,7 @@
 FEATURE F02: Project creation and file tree
 Version: 0.2
 Status: project lifecycle and explicit interpreter-profile upgrade implemented;
-        verification and limits in docs/VALIDATION.md
+        verification and limits in HANDOFF.txt
 Implementation stage: S1
 Dependencies: F01
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.
@@ -23,8 +23,14 @@ F02-R3: New/open/rename source files and create subfolders; paths are project-
          canonical paths, junctions/symlinks and Windows reserved filenames.
 F02-R4: Renaming an open file updates its document identity and manifest only
          after successful filesystem rename; rollback on failure. No broken tabs.
-F02-R5: Removal from the project list is nondestructive by default. File deletion
-         is a separate confirmed action; never recursive-delete the project.
+F02-R5: Removal from the project list is separate from deletion on disk.
+         The Project context menu can send a confirmed selected file or folder
+         to the operating system's trash. Resolve affected unsaved buffers
+         before moving the item and update registered sources on success.
+         Keep the active project root and manifest protected.
+F02-R10: Create ZIP archives of selected files or folders beside the selection
+          without a destination prompt. Archive saved disk contents, including
+          empty directories, with cancellation and collision-safe names.
 F02-R6: Unknown schema/language/algebra versions are refused for normal editing
          with a clear diagnostic; do not silently migrate/reinterpret sources.
 F02-R7: Validate missing files, duplicate/case-colliding source entries and

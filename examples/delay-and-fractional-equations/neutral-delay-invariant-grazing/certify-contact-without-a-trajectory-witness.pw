@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "neutral-delay-invariant-grazing",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Prove a state-threshold grazing event on a validated neutral delay trajectory using an exact invariant. Then reject a similar relation after changing the field."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms t x u zx zu rx ru real;\n\n% The delayed derivative drives u. The model preserves x-u^2.\nrecord contact=sympoly(\"certify_neutral_delay\",[2*u*ru;ru],[x;u],options(\n    time=t,delayed=[zx;zu],delayed_derivatives=[rx;ru],\n    history=[(t-9/64)^2;t-9/64],lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"1/4\"),step=rational(\"1/4\"),\n    events=x,event_grazing=1,event_invariants=x-u^2));\nassert(contact.trajectory_complete==1 && contact.event_invariants_verified==1);\nassert(contact.event_grazing_count==1 && contact.event_crossing_count==0);\nassert(contact.event_coverage_complete==1);\ndisplay(\"Certified grazing contacts of the state threshold x=0\",contact.event_grazing_count);\n\n% A contact on a shared solver boundary is recorded once.\nrecord boundary=sympoly(\"certify_neutral_delay\",[2*u*ru;ru],[x;u],options(\n    time=t,delayed=[zx;zu],delayed_derivatives=[rx;ru],\n    history=[(t-1/8)^2;t-1/8],lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"1/4\"),step=rational(\"1/8\"),\n    events=x,event_grazing=1,event_invariants=x-u^2));\nassert(boundary.slab_count==2 && boundary.event_grazing_count==1);\nassert(boundary.event_coverage_complete==1);\n\n% This history is compatible, but the modified field loses the invariant.\nrecord shifted=sympoly(\"certify_neutral_delay\",[2*u*ru+1/10;ru],[x;u],options(\n    time=t,delayed=[zx;zu],delayed_derivatives=[rx;ru],\n    history=[(t-9/64)^2+t/10;t-9/64],lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"1/4\"),step=rational(\"1/4\"),\n    events=x,event_grazing=1,event_invariants=x-u^2));\nassert(shifted.trajectory_complete==1 && shifted.event_invariants_verified==0);\nassert(shifted.event_grazing_count==0);\ndisplay(\"Grazing contacts certified with the unpreserved relation\",shifted.event_grazing_count);\n"
+    }
+  ]
+}

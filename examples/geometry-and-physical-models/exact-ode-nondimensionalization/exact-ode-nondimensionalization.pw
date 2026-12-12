@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-ode-nondimensionalization",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Set an exact state scale and time scale for a quadratic decay model. The initial state and observation are transformed with the same map and checked under the inverse."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x real;\nsymbolic rhs=-3*(x^2);\nrecord scaled=sympoly(\"nondimensional_ode\",rhs,x,\n    options(state_scales=symexact(\"2\"),time_scale=\"1/6\",\n            initial_state=symexact(\"6\"),observations=(x^2+1)));\nassert(scaled.has_value==1);\nassert(symzero(scaled.value(1,1)+x^2)==\"proved\");\nassert(symzero(scaled.initial_state(1,1)-3)==\"proved\");\nassert(symzero(scaled.observations(1,1)-4*x^2-1)==\"proved\");\nassert(symzero(scaled.time_scale-1/6)==\"proved\");\nmathdisplay(scaled.value);\nmathdisplay(scaled.initial_state);\nmathdisplay(scaled.observations);"
+    }
+  ]
+}

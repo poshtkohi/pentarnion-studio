@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "parametrized-rational-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a coupled curve via two polynomial parametrizations and preserve a translated thickened line by regular chains."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y z t real;\n\n% Two real polynomial maps of a curve with a 24-dimensional generic quotient.\nsymbolic_matrix generators=[x^4-(z+1)^5;y^6-(z+1)^7];\nsymbolic_matrix maps=[t^15,t^14,t^12-1;t^15,-t^14,t^12-1];\nrecord cover=sympoly(\"ideal_decompose\",generators,[x;y;z],\n    options(parameter_maps=maps,map_parameters=t));\nassert(cover.complete==1 && cover.component_count==2);\nassert(cover.decomposition_method==\"verified_polynomial_parametric_cover\");\nmathdisplay(cover.radical_components);\n\n% One valid map alone does not recover the input ideal.\nrecord incomplete=sympoly(\"ideal_decompose\",generators,[x;y;z],\n    options(parameter_maps=[t^15,t^14,t^12-1],map_parameters=t));\nassert(incomplete.complete==0 && incomplete.outcome==\"parametric_cover_not_equal\");\n\n% Keep the multiplicity along a translated, thickened coordinate line.\nrecord translated=sympoly(\"regular_chains\",[(x-1)^2;(x-1)*(y+2);(y+2)^2],[x;y;z]);\nassert(translated.complete==1 && translated.chain_count==2 && translated.unresolved_count==0);\nmathdisplay(translated.saturated_ideals);\n"
+    }
+  ]
+}

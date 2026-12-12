@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-nonradial-bautin-focus",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact nonradial generalized Hopf certificate\nVerify focus values and their unfolding for a polynomial shear of the plane."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% The equations are a generalized Hopf family in a nonlinear shear of the plane.\nsyms x y mu nu real;\nsymbolic v=y-x*x;\nsymbolic rho=x*x+v*v;\nsymbolic drift=mu+nu*rho-rho*rho;\nsymbolic f=drift*x-v;\nsymbolic g=drift*v+x+2*x*f;\nrecord focus=sympoly(\"certify_generalized_hopf\",[f;g],[x;y],\n    options(mode=\"focus\",parameters=[mu;nu],parameter_point=symexactmatrix(\"[0;0]\")));\nassert(focus.hopf_certified==1 && focus.outcome==\"verified\");\nassert(symzero(focus.value(2))==\"proved\");\nassert(symzero(focus.value(3)+2)==\"proved\");\nassert(symzero(focus.value(4)-2)==\"proved\");\ndisplay(focus.text);"
+    }
+  ]
+}

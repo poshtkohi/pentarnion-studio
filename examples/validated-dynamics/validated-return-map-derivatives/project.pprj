@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Validated return-map derivatives",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "verify-first-local-return-derivative.p",
+    "verify-first-local-return-derivative.pw"
+  ]
+}

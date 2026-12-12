@@ -50,7 +50,11 @@ bool FigureManager::tabifyFigures(int first,int second,QString* message){
     m_selectedNumber=second;updateToolbar();emit figuresChanged();return true;
 }
 void FigureManager::populateArrangementMenu(QMenu* menu){
-    menu->clear();const int first=currentFigureNumber();
+    // clear() removes submenu actions without destroying their menu owners.
+    // Retire the previous child menus before rebuilding the current choices.
+    for(auto* submenu:menu->findChildren<QMenu*>(QString(),Qt::FindDirectChildrenOnly))delete submenu;
+    menu->clear();
+    const int first=currentFigureNumber();
     for(const auto& [label,kind]:std::array<std::pair<QString,int>,5>{{{tr("Split right"),0},{tr("Split below"),1},{tr("Tab with"),2},{tr("Split left"),3},{tr("Split above"),4}}}){
         auto* sub=menu->addMenu(label);sub->setEnabled(m_figures.size()>1);
         for(const auto& figure:m_figures)if(figure->state.number!=first){const int second=figure->state.number;

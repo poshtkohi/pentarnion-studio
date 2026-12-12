@@ -41,8 +41,21 @@
             const auto firstAction=result_.figureActions.size(),firstPoint=plotPoints_;
             std::vector<double> coordinates(snapshot.x,snapshot.x+snapshot.dimension);auto point=numericResult(coordinates,1,coordinates.size(),1,span);auto info=iterationInformation(&snapshot,span,state->history,state->dropped);const Value phase=std::string(snapshot.phase==PENTA_ITERATION_INIT?"init":snapshot.phase==PENTA_ITERATION_DONE?"done":"iter");
             struct Guard {bool& flag;explicit Guard(bool& f):flag(f){flag=true;}~Guard(){flag=false;}} guard(inIterationObserver_);
+            tasks::NativeZone nativeObserver;
             const auto returned=invokeCallable(state->callback,{std::move(point),std::move(info),phase},span);const double stop=real(returned,span);if(stop!=0&&stop!=1)fail("R2050","OutputFcn must return0(continue) or1(clean user stop).",span);
-            if(options_.figureProgress){if(!result_.figureActions.empty()){options_.figureProgress(result_.figureActions);result_.figureActions.clear();plotPoints_=0;}state->frameCount=state->framePoints=0;}
+            if (options_.figureProgress) {
+                auto& actions = result_.figureActions;
+                const auto shown = result_.figureActionsShown;
+                if (shown == 0 && !actions.empty()) {
+                    options_.figureProgress(actions);
+                } else if (shown < actions.size()) {
+                    // Retain the presented prefix for the movie and export scene.
+                    options_.figureProgress(std::vector<FigureAction>(actions.begin()+shown,actions.end()));
+                }
+                actions.resize(shown);
+                plotPoints_ = shownPlotPoints_;
+                state->frameCount=state->framePoints=0;
+            }
             // INIT establishes persistent figure/subplot/title context. Keep it
             // before the replaceable tail, including any initial plot, so a
             // subsequent plot-only frame replays into the intended figure.

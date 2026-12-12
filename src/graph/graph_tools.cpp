@@ -86,7 +86,8 @@ Result Module::execute(penta_graph_tools_request_v1 request,std::size_t entries,
     Result result;result.indices.resize(entries);result.values.resize(entries);result.pointers.resize(pointers);result.endpoints.resize(endpoints);
     auto& r=result.report;r.struct_size=sizeof(r);r.row_indices=result.indices.data();r.values=result.values.data();r.column_pointers=result.pointers.data();r.endpoints=result.endpoints.data();r.entry_capacity=entries;r.pointer_capacity=pointers;r.endpoint_capacity=endpoints;
     request.struct_size=sizeof(request);Host context{&cancellation,&charge,{}};const penta_graph_host_v1 host{sizeof(host),PENTA_GRAPH_TOOLS_ABI_V1,&context,Host::cancelled,Host::account};char error[1024]{};int status=0;
-    runtime::ThreadBudget::instance().withReservation([&]{status=api().execute(&host,&request,&r,error,sizeof(error));});
+    const auto admission=runtime::ThreadBudget::instance().withReservation(1,cancellation,[&](std::size_t){status=api().execute(&host,&request,&r,error,sizeof(error));});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"Graph tools cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(status,error[0]?error:"Native graph tools failed.");
     if(r.entries>entries||(r.edges>endpoints/2&&request.operation==PENTA_GRAPH_TOOLS_GENERATE)||(r.columns+1>pointers&&request.operation==PENTA_GRAPH_TOOLS_SPARSE))throw Error(PENTA_NUMERIC_VERSION,"Graph tools returned an invalid output count.");

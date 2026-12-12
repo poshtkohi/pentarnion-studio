@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "drift-and-divergence",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Whole-box exclusion of periodic orbits\nCompare a certified spatial drift, planar damping, and a center where the test cannot rule out closed orbits."
+    },
+    {
+      "id": "proof",
+      "kind": "code",
+      "source": "syms x y z real;\n% Positive vertical drift rules out every periodic orbit contained in this 3D box.\nrecord spatial=sympoly(\"exclude_periodic_orbits\",[-y;x;x^2-4*x+4],[x;y;z],\n    options(lower=symexactmatrix(\"[0;0;0]\"),upper=symexactmatrix(\"[1;1;1]\"),\n        weight=symexactmatrix(\"[0;0;1]\"),max_boxes=128));\nassert(spatial.orbit_excluded==1 && spatial.sign==1 && spatial.boxes_attempted>1);\n\n% Planar damping makes the divergence strictly negative on the whole box.\nrecord damped=sympoly(\"exclude_periodic_orbits\",[y;-x-y],[x;y],\n    options(method=\"bendixson\",lower=symexactmatrix(\"[-2;-2]\"),upper=symexactmatrix(\"[2;2]\")));\nassert(damped.orbit_excluded==1 && damped.sign==-1);\n\n% A center has closed orbits. A zero derivative admits no sign certificate.\nrecord center=sympoly(\"exclude_periodic_orbits\",[-y;x],[x;y],\n    options(method=\"bendixson\",lower=symexactmatrix(\"[-2;-2]\"),\n        upper=symexactmatrix(\"[2;2]\"),max_boxes=2));\nassert(center.orbit_excluded==0 && center.outcome==\"box_budget_exhausted\");\ndisplay(spatial.outcome);\ndisplay(damped.outcome);\ndisplay(center.outcome);"
+    }
+  ]
+}

@@ -12,7 +12,13 @@
         try{return detail::makeTensor(kind,std::move(definition),gamma,std::move(shape),std::move(values),tensorLimits(),options_.cancellation.get());}
         catch(const TensorError& error){fail(error.status==3?"R1006":error.status==7?"R1005":"R2550",error.what(),span);}
     }
+#include "precision_tensor_runtime.inc"
+
     Value tensorEntry(const TensorData& source,std::size_t cell,SourceSpan span)const{
+        if(language::precisionScalarType(source.entryType)) {
+            if(cell>=source.precisionValues.size())fail("R2550","Tensor index exceeds its checked shape.",span);
+            return source.precisionValues[cell];
+        }
         const auto width=source.coefficientWidth();if(cell>=source.elements())fail("R2550","Tensor index exceeds its checked shape.",span);const auto at=cell*width;
         if(source.entryType==Type::Real)return source.values[at];
         if(source.entryType==Type::Complex)return std::complex<double>(source.values[at],source.values[at+1]);
@@ -31,7 +37,15 @@
     }
     Value constructTensor(const std::vector<Value>& arguments,SourceSpan span){
         if(arguments.size()<2||arguments.size()>3)fail("R2550","Use tensor(values,[dimensions][,entry_kind_or_algebra]).",span);
-        auto shape=tensorShape(arguments[1],span);Type kind=Type::Real;UniversalDefinition definition;bool coordinates=false;
+        auto shape=tensorShape(arguments[1],span);
+        Type precise=Type::Invalid;
+        if(arguments.size()==3) {
+            if(const auto* name=std::get_if<std::string>(&arguments[2]))precise=language::precisionScalarKind(*name);
+        } else if(const auto* source=std::get_if<TensorValue>(&arguments[0]))precise=(*source)->entryType;
+        else precise=valueType(arguments[0]);
+        if(language::precisionScalarType(precise))
+            return constructPrecisionTensor(arguments[0],precise,std::move(shape),span);
+        Type kind=Type::Real;UniversalDefinition definition;bool coordinates=false;
         if(arguments.size()==3){
             if(const auto* algebra=std::get_if<UniversalDefinition>(&arguments[2])){definition=*algebra;kind=Type::Element;coordinates=std::holds_alternative<MatrixValue>(arguments[0]);}
             else if(const auto* name=std::get_if<std::string>(&arguments[2])){if(*name=="complex"){kind=Type::Complex;coordinates=std::holds_alternative<MatrixValue>(arguments[0]);}else if(*name=="pentarnion"){kind=Type::Pentarnion;coordinates=std::holds_alternative<MatrixValue>(arguments[0]);}else if(*name=="real"){kind=Type::Real;coordinates=std::holds_alternative<MatrixValue>(arguments[0]);}else fail("R2550","Tensor entry kinds are real, complex, pentarnion or an immutable algebra.",span);}
@@ -79,18 +93,51 @@
     }
     std::optional<Value> tensorReadIndex(const Value& base,const std::vector<language::ExprPtr>& selectors,SourceSpan span,std::size_t depth){
         const auto* tensor=std::get_if<TensorValue>(&base);if(!tensor)return {};const auto selection=tensorSelection(**tensor,selectors,span,depth);if(selection.scalar)return tensorEntry(**tensor,selection.positions.front(),span);
+        if(language::precisionScalarType((*tensor)->entryType)) {
+            std::vector<SymbolicValue> entries;
+            entries.reserve(selection.positions.size());
+            for(const auto cell:selection.positions)entries.push_back((*tensor)->precisionValues[cell]);
+            return Value(precisionTensorValue((*tensor)->entryType,selection.shape,std::move(entries),span));
+        }
         const auto width=(*tensor)->coefficientWidth();checkedTensorCount(selection.shape,width,span);std::vector<double> values(selection.positions.size()*width);for(std::size_t n=0;n<selection.positions.size();++n){tick(span);std::copy_n((*tensor)->values.begin()+selection.positions[n]*width,width,values.begin()+n*width);}return Value(tensorValue((*tensor)->entryType,(*tensor)->algebra,(*tensor)->gamma,selection.shape,std::move(values),span));
     }
     Value tensorWriteIndex(const TensorValue& source,const std::vector<language::ExprPtr>& selectors,const Expr& replacement,SourceSpan span,std::size_t depth){
-        const auto selection=tensorSelection(*source,selectors,span,depth);const auto right=evaluate(replacement,depth+1);const auto width=source->coefficientWidth();auto values=source->values;
+        auto target=std::make_shared<TensorData>(*source);
+        tensorWriteInto(*target,selectors,replacement,span,depth);
+        return completeTensorWrite(std::move(target),span);
+    }
+    Value completeTensorWrite(std::shared_ptr<TensorData> target,SourceSpan span) {
+        if(language::precisionScalarType(target->entryType))
+            return precisionTensorValue(target->entryType,target->shape,std::move(target->precisionValues),span);
+        return TensorValue(std::move(target));
+    }
+    void tensorWriteInto(TensorData& target,const std::vector<language::ExprPtr>& selectors,
+                         const Expr& replacement,SourceSpan span,std::size_t depth) {
+        const auto* source=&target;
+        const auto selection=tensorSelection(*source,selectors,span,depth);
+        const auto right=evaluate(replacement,depth+1);
+        if(language::precisionScalarType(source->entryType)) {
+            auto& values=target.precisionValues;
+            if(const auto* tensor=std::get_if<TensorValue>(&right)) {
+                if(selection.scalar||(*tensor)->entryType!=source->entryType||(*tensor)->elements()!=selection.positions.size())
+                    fail("R2550","Precision tensor slice replacement must match the entry kind and selected count.",span);
+                for(std::size_t n=0;n<selection.positions.size();++n)values[selection.positions[n]]=(*tensor)->precisionValues[n];
+            } else {
+                const auto copied=std::get<SymbolicValue>(convert(right,source->entryType,span));
+                for(const auto target:selection.positions)values[target]=copied;
+            }
+            return;
+        }
+        const auto width=source->coefficientWidth();
+        auto& values=target.values;
         if(const auto* tensor=std::get_if<TensorValue>(&right)){
             TensorData expected;expected.entryType=source->entryType;expected.algebra=source->algebra;expected.gamma=source->gamma;expected.shape=(*tensor)->shape;if(!detail::sameTensorDescriptor(expected,**tensor)||(*tensor)->elements()!=selection.positions.size())fail("R2550","Tensor slice replacement must preserve entry kind/algebra and selected count.",span);
             for(std::size_t n=0;n<selection.positions.size();++n){tick(span);std::copy_n((*tensor)->values.begin()+n*width,width,values.begin()+selection.positions[n]*width);}
         }else{const auto coefficients=tensorEntryCoordinates(right,source->entryType,source->algebra,source->gamma,span);for(const auto target:selection.positions){tick(span);std::copy(coefficients.begin(),coefficients.end(),values.begin()+target*width);}}
-        return tensorValue(source->entryType,source->algebra,source->gamma,source->shape,std::move(values),span);
     }
     std::optional<Value> tensorBinary(const Expr& expression,const Value& left,const Value& right){
         const auto* a=std::get_if<TensorValue>(&left);const auto* b=std::get_if<TensorValue>(&right);if(!a&&!b)return {};const auto span=expression.span;const auto& source=**(a?a:b);const auto& op=expression.text;
+        if(language::precisionScalarType(source.entryType))return precisionTensorBinary(source,a,b,left,right,op,span);
         if(a&&b&&!detail::sameTensorDescriptor(**a,**b))fail("R2550","Tensor operations require equal rank, shape, entry kind and immutable algebra.",span);
         if(op=="=="||op=="!="||op=="~="){const bool same=a&&b&&detail::sameTensorDescriptor(**a,**b)&&(*a)->values==(*b)->values;return Value(I((op=="==")==same));}
         if(op=="*"&&a&&b)fail("R2550","Tensor multiplication is entrywise with .*; matrix contraction requires an explicit separate operation.",span);
@@ -105,13 +152,19 @@
     }
     std::optional<Value> tensorCall(const Expr& expression,const std::vector<Value>& arguments){
         const auto& name=expression.text;const auto span=expression.span;if(name=="tensor")return constructTensor(arguments,span);if(arguments.empty()||!std::holds_alternative<TensorValue>(arguments[0]))return {};const auto& source=*std::get<TensorValue>(arguments[0]);
-        if(name=="tensorinfo"){if(arguments.size()!=1)fail("R2550","Use tensorinfo(tensor).",span);return makeRecord({{"rank",I(source.shape.size())},{"elements",I(source.elements())},{"components",I(source.coefficientWidth())},{"bytes",I(source.retainedBytes())},{"entry_type",std::string(language::typeName(source.entryType))},{"algebra_hash",source.algebra?source.algebra->hash():std::string()},{"order",std::string("column_major_entries_full_coefficients")},{"shape",numericResult(std::vector<double>(source.shape.begin(),source.shape.end()),1,source.shape.size(),1,span)},{"gamma",source.entryType==Type::Pentarnion?source.gamma:0.0}},span);}
+        if(name=="tensorinfo"){if(arguments.size()!=1)fail("R2550","Use tensorinfo(tensor).",span);return makeRecord({{"rank",I(source.shape.size())},{"elements",I(source.elements())},{"components",I(language::precisionScalarType(source.entryType)?(language::complexPrecisionType(source.entryType)?2:1):source.coefficientWidth())},{"bytes",I(source.retainedBytes())},{"entry_type",std::string(language::typeName(source.entryType))},{"algebra_hash",source.algebra?source.algebra->hash():std::string()},{"order",std::string(language::precisionScalarType(source.entryType)?"column_major_typed_scalars":"column_major_entries_full_coefficients")},{"shape",numericResult(std::vector<double>(source.shape.begin(),source.shape.end()),1,source.shape.size(),1,span)},{"gamma",source.entryType==Type::Pentarnion?source.gamma:0.0}},span);}
+        if(language::precisionScalarType(source.entryType)) {
+            if(name=="norm"||name=="tensorcoords"||name=="tensorvalues"||name=="coeff"||
+               name=="conj"||name=="exp"||name=="sin"||name=="cos"||name=="sinh"||name=="cosh")
+                fail("R2550","This tensor operation requires packed binary64 entries.",span);
+        }
         if(name=="norm"){if(arguments.size()>2||(arguments.size()==2&&(!std::holds_alternative<std::string>(arguments[1])||std::get<std::string>(arguments[1])!="fro")))fail("R2550","Use norm(tensor[,\"fro\"]); the norm includes every real coefficient.",span);long double norm=0;for(const auto value:source.values){tick(span);norm=std::hypot(norm,static_cast<long double>(value));}return Value(finite(static_cast<double>(norm),span));}
         if(name=="size"){if(arguments.size()==1)return numericResult(std::vector<double>(source.shape.begin(),source.shape.end()),1,source.shape.size(),1,span);if(arguments.size()!=2)fail("R2550","Use size(tensor[,dimension]).",span);const auto axis=integer(arguments[1],span);if(axis<1)fail("R2550","Tensor size dimension must be positive.",span);return Value(I(static_cast<std::size_t>(axis)<=source.shape.size()?source.shape[axis-1]:1));}
         if(name=="numel"||name=="length"||name=="ndims"){if(arguments.size()!=1)fail("R2550","Tensor shape queries take one argument.",span);return Value(I(name=="numel"?source.elements():name=="ndims"?source.shape.size():*std::max_element(source.shape.begin(),source.shape.end())));}
         if(name=="tensorcoords"||name=="tensorvalues"){if(arguments.size()!=1)fail("R2550","Use tensorcoords(tensor) for full entry coefficient rows.",span);return numericResult(source.values,source.elements(),source.coefficientWidth(),1,span);}
         if(name=="coeff"){if(arguments.size()!=2)fail("R2550","Use coeff(tensor,zero_based_component).",span);const auto c=integer(arguments[1],span);const auto width=source.coefficientWidth();if(c<0||static_cast<std::size_t>(c)>=width)fail("R2550","Tensor coefficient exceeds the explicit entry width.",span);std::vector<double> values(source.elements());for(std::size_t n=0;n<values.size();++n){tick(span);values[n]=source.values[n*width+static_cast<std::size_t>(c)];}return Value(tensorValue(Type::Real,{},context_.gamma(),source.shape,std::move(values),span));}
         if(name=="sum"||name=="mean"){if(arguments.size()>2||(arguments.size()==2&&(!std::holds_alternative<std::string>(arguments[1])||std::get<std::string>(arguments[1])!="all")))fail("R2550","Tensor sum/mean reduce all entries; use an optional literal \"all\".",span);
+            if(language::precisionScalarType(source.entryType))return reducePrecisionTensor(source,name=="mean",span);
             const auto width=source.coefficientWidth(),count=source.elements();std::vector<long double> totals(width,0);
             for(std::size_t n=0;n<count;++n){if(n){tick(span);if(source.entryType==Type::Element)universalCharge(source.algebra,span);}for(std::size_t c=0;c<width;++c)totals[c]+=source.values[n*width+c];}
             if(name=="mean"&&source.entryType==Type::Element)universalCharge(source.algebra,span);

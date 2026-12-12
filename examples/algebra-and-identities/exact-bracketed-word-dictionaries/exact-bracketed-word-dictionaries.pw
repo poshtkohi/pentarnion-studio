@@ -1,0 +1,42 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact relations between bracketed words\nEach original expression is lowered through its own algebra multiplication table. Form a matrix with one component row per basis element and one column per word. The exact coefficient kernel identifies relations that hold for all values of the real symbol a."
+    },
+    {
+      "id": "declare",
+      "kind": "code",
+      "source": "syms a real;"
+    },
+    {
+      "id": "quaternion-intro",
+      "kind": "narrative",
+      "source": "Quaternion example\nThe two bracketings both yield −a in the scalar coordinate. The difference of the two words vanishes."
+    },
+    {
+      "id": "quaternion-words",
+      "kind": "code",
+      "source": "algebra H = builtin_algebra(\"quaternion\");\nelement<H> hleft = ((a*H.i)*H.j)*H.k;\nelement<H> hright = (a*H.i)*(H.j*H.k);\ndisplay(\"Left word\",symoriginal(hleft));\ndisplay(\"Right word\",symoriginal(hright));\nhleft_components = symcomponents(hleft);\nhright_components = symcomponents(hright);\nhwords = [hleft_components(1),hright_components(1);\n          hleft_components(2),hright_components(2);\n          hleft_components(3),hright_components(3);\n          hleft_components(4),hright_components(4)];\nrecord hrelations = sympoly(\"word_dependencies\",hwords,a,options(word_count=2,component_count=4,\n    word_labels=\"((a*H.i)*H.j)*H.k|(a*H.i)*(H.j*H.k)\"));\nassert(hrelations.verification == \"exact_residual_verified\");\nassert(symnumeric(hrelations.value(1)) == -1);\nassert(symnumeric(hrelations.value(2)) == 1);\nmathdisplay(hrelations);"
+    },
+    {
+      "id": "octonion-intro",
+      "kind": "narrative",
+      "source": "Octonion example\nThe two bracketings yield a and −a along e6. Their sum vanishes. Their difference gives the associator 2*a*e6."
+    },
+    {
+      "id": "octonion-words",
+      "kind": "code",
+      "source": "algebra O = builtin_algebra(\"octonion\");\nelement<O> oleft = ((a*O.e1)*O.e3)*O.e4;\nelement<O> oright = (a*O.e1)*(O.e3*O.e4);\ndisplay(\"Left word\",symoriginal(oleft));\ndisplay(\"Right word\",symoriginal(oright));\noleft_components = symcomponents(oleft);\noright_components = symcomponents(oright);\nowords = [oleft_components(1),oright_components(1);\n          oleft_components(2),oright_components(2);\n          oleft_components(3),oright_components(3);\n          oleft_components(4),oright_components(4);\n          oleft_components(5),oright_components(5);\n          oleft_components(6),oright_components(6);\n          oleft_components(7),oright_components(7);\n          oleft_components(8),oright_components(8)];\nrecord orelations = sympoly(\"word_dependencies\",owords,a,options(word_count=2,component_count=8,\n    word_labels=\"((a*O.e1)*O.e3)*O.e4|(a*O.e1)*(O.e3*O.e4)\"));\nassert(orelations.verification == \"exact_residual_verified\");\nassert(symnumeric(orelations.value(1)) == 1);\nassert(symnumeric(orelations.value(2)) == 1);\nassert(symnumeric(oleft_components(7)-oright_components(7),options(a=1)) == 2);\nmathdisplay(orelations);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "exact-bracketed-word-dictionaries",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1
+}

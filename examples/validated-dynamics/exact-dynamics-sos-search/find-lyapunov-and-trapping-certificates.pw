@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "find-lyapunov-and-trapping-certificates",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Search for Lyapunov and trapping certificates\nFind exact SOS Lyapunov data globally and a trapping barrier inside a bounded ball."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms x y real;\n% Euclidean norm squared does not decrease in every direction for this stable system.\nsymbolic_matrix field=[x+2*y;-2*x-3*y];\nrecord global_proof=sympoly(\"search_dynamics_sos\",field,[x;y]);\nassert(global_proof.outcome==\"verified_global_asymptotic_stability\" && global_proof.iterations_used>0);\nmathdisplay(global_proof.value);\nmathdisplay(global_proof.lie_derivative);\nmathdisplay(global_proof.lyapunov_gram);\n\n% Growth outside the ball does not invalidate the certified local trapping region.\nrecord local_proof=sympoly(\"search_dynamics_sos\",-x+x^3,x,\n    options(radius=\"1/2\",level=\"1/1000\"));\nassert(local_proof.outcome==\"verified_trapping_sublevel\");\nassert(global_proof.periodic_exclusion==\"global\" && local_proof.periodic_exclusion==\"certified_sublevel\");\nmathdisplay(local_proof.barrier);\nmathdisplay(local_proof.ball_multiplier_gram);"
+    }
+  ]
+}

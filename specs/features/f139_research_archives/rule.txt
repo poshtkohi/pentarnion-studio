@@ -6,4 +6,4 @@ expose explicit completeness/omission metadata. Explicit replay requires a fresh
 isolated session/output directory and captured-only imports. Loading/cataloguing
 never executes code. Migration wraps verified version1 data without changing
 numerical context. Embedded native artifacts are opaque platform-tagged bytes.
-See specs/research_archives_v0_2.txt and examples/research-archives.
+See specs/research_archives_v0_2.txt and examples/research-tools-and-studio/research-archives.

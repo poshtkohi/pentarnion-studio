@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact rational-function coefficients",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "rational-function-coefficients.p",
+    "rational-function-coefficients.pw"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rational neutral delay enclosures",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "enclose-piecewise-history-and-two-lags.p",
+    "enclose-piecewise-history-and-two-lags.pw"
+  ]
+}

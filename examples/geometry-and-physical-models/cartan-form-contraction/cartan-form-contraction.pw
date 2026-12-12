@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "cartan-form-contraction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Contract a differential form with a vector field. Check cancellation in Cartan's formula and the scaling of a two-form under dilation."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y z real;\nsymbolic_matrix alpha=[0;x;0];\nsymbolic_matrix flow=[x;-y;z];\nsymbolic_matrix contracted=symform(\"interior\",alpha,[x;y;z],options(degree=1,vector=flow));\nassert(symzero(contracted(1)+x*y)==\"proved\");\nsymbolic_matrix transported=symform(\"lie\",alpha,[x;y;z],options(degree=1,vector=flow));\nassert(symzero(transported(1))==\"proved\");\nassert(symzero(transported(2))==\"proved\");\nassert(symzero(transported(3))==\"proved\");\nsymbolic_matrix two_form=[0;0;x^2];\nsymbolic_matrix dilation=[x;y;z];\nsymbolic_matrix scaled=symform(\"lie\",two_form,[x;y;z],options(degree=2,vector=dilation));\nassert(symzero(scaled(3)-4*x^2)==\"proved\");\nmathdisplay(contracted);\nmathdisplay(scaled);"
+    }
+  ]
+}

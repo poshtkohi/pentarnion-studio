@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-coupled-mode-torus",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact double-Hopf modal torus"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y u v mu nu real;\nsymbolic s=x*x+y*y;\nsymbolic t=u*u+2*v*v;\nsymbolic a=mu-2*s-t;\nsymbolic b=nu-s-3*t;\nrecord h=sympoly(\"certify_double_hopf\",[a*x-y;a*y+x;b*u-2*v;b*v+u],\n    [x;y;u;v],options(parameters=[mu;nu],radii_squared=symexactmatrix(\"[1/4;1/2]\")));\nassert(h.outcome==\"verified\" && h.hopf_certified==1 && h.torus_stability==\"attracting\");\nassert(symzero(h.value(1,1))==\"proved\" && symzero(h.value(2,1))==\"proved\");\nassert(symzero(h.value(1,2)-1)==\"proved\" && symzero(h.value(2,2)-symexact(\"7/4\"))==\"proved\");\nassert(symzero(h.modal_frequencies_squared(2)-2)==\"proved\");\nmathdisplay(h.torus_radial_jacobian);"
+    }
+  ]
+}

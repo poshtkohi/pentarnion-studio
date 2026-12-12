@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certify coupled polynomial regions and algebraic sections",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "classify-coupled-real-surfaces.p",
+    "classify-coupled-real-surfaces.pw"
+  ]
+}

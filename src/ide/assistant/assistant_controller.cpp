@@ -3,6 +3,7 @@
 #include "ide/assistant/assistant_controller.hpp"
 #include "ide/assistant/copilot_panel.hpp"
 #include "ide/assistant/copilot_settings.hpp"
+#include "ide/assistant/help_navigation.hpp"
 #include "ide/assistant/help_search.hpp"
 #include "ide/assistant/offline_help.hpp"
 #include "ide/syntax_highlighter.hpp"
@@ -11,6 +12,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
@@ -33,12 +35,35 @@
 namespace penta::assistant {
 namespace {
 constexpr qsizetype MaximumContextCharacters=64*1024;
-QString providerName(CloudProvider provider){switch(provider){case CloudProvider::OpenAI:return QStringLiteral("OpenAI");case CloudProvider::AzureOpenAI:return QStringLiteral("Azure OpenAI");case CloudProvider::Gemini:return QStringLiteral("Google Gemini");}return {};}
+QString providerName(CloudProvider provider){
+    switch(provider){
+    case CloudProvider::OpenAI:return QStringLiteral("OpenAI");
+    case CloudProvider::AzureOpenAI:return QStringLiteral("Azure OpenAI");
+    case CloudProvider::Gemini:return QStringLiteral("Google Gemini");
+    case CloudProvider::Anthropic:return QStringLiteral("Anthropic (Claude)");
+    }
+    return {};
+}
 SourceSnapshot safeSnapshot(const AssistantController::SourceProvider& source){return source?source():SourceSnapshot{};}
-QString contextTitle(CopilotPanel::ContextMode mode){switch(mode){case CopilotPanel::ContextMode::None:return QStringLiteral("No source shared");case CopilotPanel::ContextMode::Selection:return QStringLiteral("Selected source text");case CopilotPanel::ContextMode::CurrentSource:return QStringLiteral("Current source document");}return {};}
+QString contextTitle(CopilotPanel::ContextMode mode,bool worksheet){
+    switch(mode){
+    case CopilotPanel::ContextMode::None:return QStringLiteral("No source shared");
+    case CopilotPanel::ContextMode::Selection:return worksheet?QStringLiteral("Selected worksheet code"):QStringLiteral("Selected source text");
+    case CopilotPanel::ContextMode::CurrentSource:return worksheet?QStringLiteral("Current worksheet group"):QStringLiteral("Current source document");
+    }
+    return {};
+}
+void appendReferences(QList<CopilotSharedContext>& contexts,const QList<CopilotReference>& references){
+    for(const auto& ref:references)
+        contexts.append({ref.id,ref.title+QStringLiteral(" — ")+ref.location,ref.text});
+}
+QString worksheetAlgebra(const QString& algebraId,double gamma,const QString& languageVersion){
+    return QStringLiteral("Algebra setting %1\nGamma %2\nStudio language %3")
+        .arg(algebraId,QString::number(gamma,'g',17),languageVersion);
+}
 }
 assistant_detail::TextTurn assistant_detail::prepareTextTurn(const CloudCopilotConfig& config,const QList<CloudChatMessage>& history,const QString& newUserTurn,const QString& previousResponse){
-    TextTurn result;const bool stored=config.rememberConversation&&config.provider!=CloudProvider::Gemini;
+    TextTurn result;const bool stored=config.rememberConversation&&cloudSupportsStoredConversation(config.provider);
     result.options.previousResponseId=stored?previousResponse:QString();
     result.messages=result.options.previousResponseId.isEmpty()?history:QList<CloudChatMessage>{};result.messages.append({QStringLiteral("user"),newUserTurn});
     if(stored&&result.options.previousResponseId.isEmpty())result.options.initialReference=copilot_knowledge::coreReference();
@@ -58,11 +83,11 @@ AssistantController::AssistantController(QMainWindow* window,SourceProvider sour
     connect(panel_,&CopilotPanel::contextPreviewRequested,this,&AssistantController::previewContext);
     connect(panel_,&CopilotPanel::codeReviewRequested,this,[this](const QString& text){reviewCode(text,false);});
     connect(panel_,&CopilotPanel::codeInsertRequested,this,[this](const QString& text){reviewCode(text,true);});
-    connect(panel_,&CopilotPanel::referenceRequested,this,[this](const QString& id){ensureDocumentation();if(!help_)help_=new HelpDialog(window_);help_->openTopic(id);});
+    connect(panel_,&CopilotPanel::referenceRequested,this,[this](const QString& id){ensureHelp()->openTopic(id);});
     connect(panel_,&CopilotPanel::fileAttachmentsRequested,this,&AssistantController::attachFiles);
     connect(panel_,&CopilotPanel::contextAttachmentsRequested,this,&AssistantController::manageAttachments);
-    connect(panel_,&CopilotPanel::contextChanged,this,[this]{panel_->setContextDescription(contextTitle(panel_->contextMode()));});
-    panel_->setContextDescription(contextTitle(panel_->contextMode()));
+    connect(panel_,&CopilotPanel::contextChanged,this,[this]{panel_->setContextDescription(contextTitle(panel_->contextMode(),worksheetContext_));});
+    panel_->setContextDescription(contextTitle(panel_->contextMode(),worksheetContext_));
 }
 AssistantController::~AssistantController(){shutdown();}
 QAction* AssistantController::toggleAction()const{return dock_->toggleViewAction();}
@@ -94,17 +119,51 @@ void AssistantController::ensureDocumentation(){
         QMetaObject::invokeMethod(this,[this,references=std::move(references)]()mutable{if(stopped_)return;installDocumentationReferences(std::move(references));documentationLoaded_=true;if(help_)help_->refreshIndex();},Qt::QueuedConnection);
     });
 }
+HelpDialog* AssistantController::ensureHelp(){
+    ensureDocumentation();
+    if(!help_){
+        help_=new HelpDialog(window_);
+        connect(help_,&HelpDialog::worksheetExampleRequested,this,[this](const QString& relative){
+            if(!openWorksheetExample_||documentationRoot_.isEmpty()||!relative.startsWith(QStringLiteral("examples/"))||
+                QDir::cleanPath(relative)!=relative||!relative.endsWith(QStringLiteral(".pw")))return;
+            const auto root=QDir(QDir(documentationRoot_).filePath(QStringLiteral("examples"))).canonicalPath();
+            const QFileInfo sample(QDir(documentationRoot_).filePath(relative));
+            const auto canonical=sample.canonicalFilePath();
+            if(!root.isEmpty()&&sample.isFile()&&canonical.startsWith(root+QLatin1Char('/'))&&
+                openWorksheetExample_(canonical)&&help_)help_->hide();
+        });
+    }
+    return help_;
+}
+void AssistantController::setWorksheetExampleOpener(std::function<bool(const QString&)> callback){
+    openWorksheetExample_=std::move(callback);
+}
 HelpSearchBox* AssistantController::createHelpSearch(QWidget* parent){
-    auto* search=new HelpSearchBox(parent);search->searchRequested=[this](const QString& text){showHelp(text);};search->topicRequested=[this](const QString& id){ensureDocumentation();if(!help_)help_=new HelpDialog(window_);help_->openTopic(id);};return search;
+    auto* search=new HelpSearchBox(parent);search->searchRequested=[this](const QString& text){showHelp(text);};
+    search->topicRequested=[this](const QString& id){ensureHelp()->openTopic(id);};return search;
 }
 void AssistantController::showHelp(const QString& query){
     if(stopped_)return;
-    ensureDocumentation();if(!help_)help_=new HelpDialog(window_);
+    ensureHelp();
     if(query==QStringLiteral("language-reference")||query==QStringLiteral("PENTA-language"))help_->openLanguageReference();
+    else if(query==QStringLiteral("PENTA-symbolic"))help_->openTopic(query);
     else if(query.trimmed().isEmpty())help_->openTopic(QStringLiteral("PENTA-home"));
     else help_->search(query);
 }
-void AssistantController::contextHelp(const QString& term){showHelp(term.trimmed());}
+void AssistantController::contextHelp(const QString& term){
+    if(stopped_)return;
+    const auto selection=term.trimmed();
+    if(const auto topic=nativeWorkflowKeyword(selection);!topic.isEmpty())ensureHelp()->openTopic(topic);
+    else if(const auto topic=objectProgrammingKeyword(selection);!topic.isEmpty())ensureHelp()->openTopic(topic);
+    else if(const auto topic=coreUtilityKeyword(selection);!topic.isEmpty())ensureHelp()->openTopic(topic);
+    else showHelp(selection);
+}
+void AssistantController::setWorksheetContext(bool worksheet){
+    if(worksheetContext_==worksheet)return;
+    worksheetContext_=worksheet;
+    panel_->setWorksheetContext(worksheet);
+    panel_->setContextDescription(contextTitle(panel_->contextMode(),worksheetContext_));
+}
 void AssistantController::setScienceBusy(bool busy){scienceBusy_=busy;panel_->setScienceBusy(busy);if(busy&&reviewDialog_)if(auto* apply=reviewDialog_->findChild<QPushButton*>(QStringLiteral("copilotApplyProposal")))apply->setEnabled(false);}
 void AssistantController::invalidateSource(){
     if(stopped_)return;
@@ -116,17 +175,31 @@ void AssistantController::invalidateSource(){
     }
     if(reviewDialog_)if(auto* apply=reviewDialog_->findChild<QPushButton*>(QStringLiteral("copilotApplyProposal")))apply->setEnabled(false);
 }
-QList<CopilotSharedContext> AssistantController::selectedContexts(const QString& question,const SourceSnapshot& snapshot)const{
-    QList<CopilotSharedContext> contexts;const auto mode=panel_->contextMode();
+QList<CopilotReference> AssistantController::referencesFor(const QString& prompt,const QString& symbolicContext)const{
+    if(!panel_->includeReference())return {};
+    return copilot_knowledge::retrieve(prompt,symbolicContext,5,18000);
+}
+QList<CopilotSharedContext> AssistantController::selectedContexts(
+    const SourceSnapshot& snapshot,const QList<CopilotReference>& references)const{
+    QList<CopilotSharedContext> contexts;
+    const auto mode=panel_->contextMode();
     if(mode!=CopilotPanel::ContextMode::None&&snapshot.valid()){
-        const auto text=mode==CopilotPanel::ContextMode::Selection?snapshot.selection:snapshot.text;
-        if(!text.isEmpty())contexts.append({QStringLiteral("source"),snapshot.path.isEmpty()?QStringLiteral("Unsaved .p source"):QFileInfo(snapshot.path).fileName(),text});
+        const auto content=mode==CopilotPanel::ContextMode::Selection?snapshot.selection:snapshot.text;
+        if(!content.isEmpty()){
+            auto name=QFileInfo(snapshot.path).fileName();
+            if(snapshot.worksheetGroup){
+                if(name.isEmpty())name=QStringLiteral("Untitled worksheet");
+                contexts.append({QStringLiteral("worksheet-group"),name+QStringLiteral(" — ")+contextTitle(mode,true),content});
+                contexts.append({QStringLiteral("worksheet-settings"),QStringLiteral("Worksheet settings"),
+                                 worksheetAlgebra(snapshot.algebraId,snapshot.gamma,snapshot.languageVersion)});
+            }else{
+                if(name.isEmpty())name=QStringLiteral("Unsaved .p source");
+                contexts.append({QStringLiteral("source"),name,content});
+            }
+        }
     }
     contexts.append(attachments_);
-    if(panel_->includeReference()){
-        const auto references=copilot_knowledge::retrieve(question,{},5,18000);
-        for(const auto& ref:references)contexts.append({ref.id,ref.title+QStringLiteral(" — ")+ref.location,ref.text});
-    }
+    appendReferences(contexts,references);
     return contexts;
 }
 void AssistantController::ensureClient(){
@@ -140,7 +213,8 @@ void AssistantController::ensureClient(){
         ledger_.commit(pendingTurn_);
         history_.append({QStringLiteral("user"),pendingUser_});
         history_.append({QStringLiteral("assistant"),text});
-        previousResponse_=config_.rememberConversation?pendingResponse_:QString();
+        const bool stored=config_.rememberConversation&&cloudSupportsStoredConversation(config_.provider);
+        previousResponse_=stored?pendingResponse_:QString();
         panel_->setReferences(references_);panel_->finishAssistant();panel_->setBusy(false);panel_->setFollowupPrompts(copilot_knowledge::suggestedFollowups(pendingUser_,references_));panel_->setUsageSummary(cloudUsageSummary(usage_,config_.prices));
         if(!sourceSnapshotMatches(responseSnapshot_,safeSnapshot(source_))){
             panel_->invalidateProposals(sourceProposalLive_?QStringLiteral("Source changed during the response; this proposal cannot be applied."):QString());
@@ -151,29 +225,140 @@ void AssistantController::ensureClient(){
     connect(client_,&CloudCopilotClient::cancelled,this,[this](quint64 request){if(stopped_||request!=request_)return;sourceProposalLive_=false;panel_->finishAssistant(QStringLiteral("Response cancelled."));panel_->setBusy(false);});
 }
 void AssistantController::send(const QString& prompt){
-    if(stopped_||(client_&&client_->active()))return;
+    if(stopped_||scienceBusy_||(client_&&client_->active()))return;
+    if(prompt.trimmed().isEmpty()||prompt.size()>CopilotPanel::MaximumPromptCharacters)return;
+    ensureDocumentation();
+    const auto snapshot=safeSnapshot(source_);
+    const auto mode=panel_->contextMode();
+    const auto context=mode==CopilotPanel::ContextMode::Selection?snapshot.selection:snapshot.text;
+    if(mode!=CopilotPanel::ContextMode::None&&context.size()>MaximumContextCharacters){
+        panel_->appendNotice(QStringLiteral("Selected source exceeds 64 KiB. Select a smaller relevant section or choose Context: None."));
+        return;
+    }
+    const bool shareWorksheet=snapshot.worksheetGroup&&mode!=CopilotPanel::ContextMode::None;
+    if(shareWorksheet&&context.trimmed().isEmpty()){
+        panel_->appendNotice(QStringLiteral("Select worksheet code, place the caret in a group, or choose Context: None."));
+        return;
+    }
+    const auto references=referencesFor(prompt,shareWorksheet?context:QString());
+    const auto contexts=selectedContexts(snapshot,references);
+    if(shareWorksheet){
+        showContextPreview(QStringLiteral("Send worksheet context"),contextTitle(mode,true),
+                            prompt,contexts,[this,prompt,snapshot,mode,contexts,references]{
+            const auto current=safeSnapshot(source_);
+            if(!sourceSnapshotMatches(snapshot,current)||(mode==CopilotPanel::ContextMode::Selection&&snapshot.selection!=current.selection)){
+                panel_->appendNotice(QStringLiteral("The worksheet group changed. Preview the current group before sending."));
+                return;
+            }
+            sendPrepared(prompt,snapshot,contexts,references);
+        });
+        return;
+    }
+    sendPrepared(prompt,snapshot,contexts,references);
+}
+void AssistantController::sendPrepared(const QString& prompt,const SourceSnapshot& snapshot,
+                                        const QList<CopilotSharedContext>& contexts,
+                                        const QList<CopilotReference>& references){
+    if(stopped_||scienceBusy_||(client_&&client_->active()))return;
     QString error;
     if(!validateCopilotSettings(config_,&error)){
         panel_->appendNotice(error);
         return;
     }
-    if(prompt.trimmed().isEmpty()||prompt.size()>CopilotPanel::MaximumPromptCharacters)return;
-    ensureDocumentation();const auto snapshot=safeSnapshot(source_);const auto mode=panel_->contextMode();const auto context=mode==CopilotPanel::ContextMode::Selection?snapshot.selection:snapshot.text;
-    if(mode!=CopilotPanel::ContextMode::None&&context.size()>MaximumContextCharacters){panel_->appendNotice(QStringLiteral("Selected source exceeds 64 KiB. Select a smaller relevant section or choose Context: None."));return;}
     qsizetype retained=0;for(const auto& message:history_)retained+=message.text.size();
     if(history_.size()>30||retained>192*1024){history_.clear();ledger_.clear();previousResponse_.clear();panel_->appendNotice(QStringLiteral("Cloud context limit reached; a new bounded provider conversation starts with the currently selected context."));}
-    const auto contexts=selectedContexts(prompt,snapshot);pendingTurn_=ledger_.prepare(prompt,contexts);if(pendingTurn_.text.size()>256*1024){panel_->appendNotice(QStringLiteral("Message and context exceed 256 KiB. Remove attachments or select less source."));return;}
-    responseSnapshot_=snapshot;sourceProposalLive_=true;pendingUser_=pendingTurn_.text;response_.clear();pendingResponse_.clear();usage_={};references_=panel_->includeReference()?copilot_knowledge::retrieve(prompt,{},5,18000):QList<CopilotReference>{};
-    panel_->appendUser(prompt);panel_->beginAssistant();panel_->setBusy(true);panel_->setUsageSummary(QStringLiteral("Waiting for provider usage…"));
-    const auto turn=assistant_detail::prepareTextTurn(config_,history_,pendingTurn_.text,previousResponse_);
+    pendingTurn_=ledger_.prepare(prompt,contexts);
+    if(pendingTurn_.text.size()>256*1024){
+        panel_->appendNotice(QStringLiteral("Message and context exceed 256 KiB. Remove attachments or select less source."));
+        return;
+    }
+    responseSnapshot_=snapshot;
+    sourceProposalLive_=snapshot.valid()&&!snapshot.worksheetGroup;
+    pendingUser_=pendingTurn_.text;response_.clear();pendingResponse_.clear();usage_={};references_=references;
+    panel_->appendUser(prompt,panel_->draftPrompt()==prompt);panel_->beginAssistant();
+    if(!sourceProposalLive_)panel_->invalidateProposals();
+    panel_->setBusy(true);panel_->setUsageSummary(QStringLiteral("Waiting for provider usage…"));
+    const auto turn=assistant_detail::prepareTextTurn(config_,history_,pendingUser_,previousResponse_);
     ensureClient();client_->send(++request_,config_,turn.instructions,turn.messages,turn.options);
 }
 void AssistantController::stop(){if(client_&&client_->active())client_->cancel();}
-void AssistantController::newChat(bool preserveDraft){stop();++request_;if(reviewDialog_)reviewDialog_->reject();sourceProposalLive_=false;history_.clear();ledger_.clear();previousResponse_.clear();response_.clear();responseSnapshot_={};panel_->clearConversation(preserveDraft);panel_->setBusy(false);}
+void AssistantController::newChat(bool preserveDraft){stop();++request_;if(reviewDialog_)reviewDialog_->reject();if(contextDialog_)contextDialog_->reject();sourceProposalLive_=false;history_.clear();ledger_.clear();previousResponse_.clear();response_.clear();responseSnapshot_={};panel_->clearConversation(preserveDraft);panel_->setBusy(false);}
 void AssistantController::previewContext(){
-    const auto snapshot=safeSnapshot(source_);QString text=QStringLiteral("Source context: ")+contextTitle(panel_->contextMode())+QStringLiteral("\nProvider: ")+connectionName()+QStringLiteral("\nNo request has been sent by opening this preview.\n");
-    const auto contexts=selectedContexts(QStringLiteral("Pentarnion language source plotting ODE"),snapshot);for(const auto& context:contexts)text+=QStringLiteral("\n\n[")+context.id+QStringLiteral("] ")+context.title+QLatin1Char('\n')+context.text;
-    auto* dialog=new QDialog(window_);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(QStringLiteral("Outgoing context preview"));dialog->resize(800,600);auto* layout=new QVBoxLayout(dialog);auto* preview=new QPlainTextEdit(dialog);preview->setReadOnly(true);preview->setPlainText(text);layout->addWidget(preview);auto* close=new QDialogButtonBox(QDialogButtonBox::Close,dialog);connect(close,&QDialogButtonBox::rejected,dialog,&QDialog::reject);layout->addWidget(close);dialog->show();
+    const auto snapshot=safeSnapshot(source_);
+    const auto mode=panel_->contextMode();
+    const auto prompt=panel_->draftPrompt();
+    const auto context=snapshot.worksheetGroup&&mode!=CopilotPanel::ContextMode::None?
+        (mode==CopilotPanel::ContextMode::Selection?snapshot.selection:snapshot.text):QString();
+    const auto references=referencesFor(prompt,context.left(MaximumContextCharacters));
+    showContextPreview(QStringLiteral("Outgoing context preview"),contextTitle(mode,snapshot.worksheetGroup),
+                       prompt,selectedContexts(snapshot,references));
+}
+void AssistantController::explainWorksheetResult(const QString& worksheetName,const QString& groupText,
+    const QString& algebraId,double gamma,const QString& languageVersion,const QString& text,
+    const QString& latex,const QString& algebraDeclarations){
+    if(stopped_||scienceBusy_||(client_&&client_->active())||(text.isEmpty()&&latex.isEmpty()))return;
+    dock_->show();dock_->raise();ensureDocumentation();
+    if(groupText.size()+text.size()+latex.size()+algebraDeclarations.size()>MaximumContextCharacters){
+        panel_->appendNotice(QStringLiteral("This worksheet result and its source exceed the 64 KiB context limit."));
+        return;
+    }
+    const auto name=worksheetName.isEmpty()?QStringLiteral("Untitled worksheet"):QFileInfo(worksheetName).fileName();
+    const auto prompt=QStringLiteral("Explain this symbolic worksheet result. Explain how it follows from the supplied code and algebra, including any domain conditions or ordering that matter.");
+    QList<CopilotSharedContext> contexts{
+        {QStringLiteral("worksheet-result"),name+QStringLiteral(" — selected result"),
+         text+(latex.isEmpty()?QString():QStringLiteral("\n\nLaTeX\n")+latex)},
+        {QStringLiteral("worksheet-result-source"),QStringLiteral("Producing group"),groupText},
+        {QStringLiteral("worksheet-result-algebra"),QStringLiteral("Algebra context"),
+         worksheetAlgebra(algebraId,gamma,languageVersion)+(algebraDeclarations.isEmpty()?QString():
+                         QStringLiteral("\n\nExplicit declarations\n")+algebraDeclarations)}
+    };
+    const auto references=referencesFor(prompt,QStringLiteral("symbolic\n")+groupText);
+    appendReferences(contexts,references);
+    SourceSnapshot snapshot;snapshot.worksheetGroup=true;
+    showContextPreview(QStringLiteral("Explain this worksheet result"),name,
+                        prompt,contexts,[this,prompt,snapshot,contexts,references]{
+        sendPrepared(prompt,snapshot,contexts,references);
+    });
+}
+void AssistantController::showContextPreview(const QString& title,const QString& description,
+    const QString& prompt,const QList<CopilotSharedContext>& contexts,std::function<void()> approve){
+    if(contextDialog_)contextDialog_->reject();
+    auto* dialog=new QDialog(window_);contextDialog_=dialog;
+    dialog->setObjectName(QStringLiteral("copilotContextPreviewDialog"));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(title);dialog->resize(760,570);
+    auto* layout=new QVBoxLayout(dialog);
+    auto* preview=new QPlainTextEdit(dialog);
+    preview->setObjectName(QStringLiteral("copilotOutgoingContext"));
+    preview->setReadOnly(true);
+    auto contents=description+QStringLiteral("\nProvider: ")+connectionName()+
+        QStringLiteral("\nReview the new context for this turn. Opening this preview sends nothing.");
+    if(!prompt.isEmpty())contents+=QStringLiteral("\n\nQuestion\n")+prompt;
+    for(const auto& context:contexts)contents+=QStringLiteral("\n\n")+context.title+QLatin1Char('\n')+context.text;
+    preview->setPlainText(contents);
+    layout->addWidget(preview,1);
+    if(approve){
+        auto* controls=new QDialogButtonBox(QDialogButtonBox::Cancel,dialog);
+        auto* send=controls->addButton(QStringLiteral("Send to Copilot"),QDialogButtonBox::AcceptRole);
+        send->setObjectName(QStringLiteral("copilotConfirmContextSend"));
+        send->setAutoDefault(false);send->setDefault(false);
+        const bool configured=validateCopilotSettings(config_);
+        send->setEnabled(configured);
+        if(!configured){
+            auto* notice=new QLabel(QStringLiteral("Connect a provider in Copilot settings to send this request."),dialog);
+            notice->setWordWrap(true);layout->addWidget(notice);
+        }
+        connect(controls,&QDialogButtonBox::accepted,this,[dialog,approve=std::move(approve)]{
+            dialog->accept();approve();
+        });
+        connect(controls,&QDialogButtonBox::rejected,dialog,&QDialog::reject);
+        layout->addWidget(controls);
+        dialog->open();
+    }else{
+        auto* controls=new QDialogButtonBox(QDialogButtonBox::Close,dialog);
+        connect(controls,&QDialogButtonBox::rejected,dialog,&QDialog::reject);
+        layout->addWidget(controls);dialog->show();
+    }
 }
 void AssistantController::attachFiles(){
     const auto paths=QFileDialog::getOpenFileNames(window_,QStringLiteral("Attach local context"),{},QStringLiteral("Text context (*.p *.txt *.md *.log *.json *.csv *.tsv)"));
@@ -194,6 +379,7 @@ void AssistantController::reviewCode(const QString& source,bool insert){
 }
 void AssistantController::reviewSuggestion(const SourceSnapshot& snapshot,const QString& source,bool insert){
     if(stopped_||scienceBusy_||validationRunning_||!apply_)return;
+    if(snapshot.worksheetGroup){panel_->appendNotice(QStringLiteral("Copy a suggestion into the worksheet group to edit it."));return;}
     if(!sourceSnapshotMatches(snapshot,safeSnapshot(source_))){panel_->appendNotice(QStringLiteral("This suggestion does not match the current source snapshot. Ask again with the current source selected."));return;}
     if(reviewDialog_){reviewDialog_->raise();return;}
     sourceProposalLive_=true;
@@ -246,6 +432,7 @@ void AssistantController::shutdown(){
     if(documentationWorker_.joinable())documentationWorker_.join();
     if(validationWorker_.joinable())validationWorker_.join();
     if(reviewDialog_)reviewDialog_->close();
+    if(contextDialog_)contextDialog_->close();
     if(help_)help_->close();
     config_.apiKey.fill('\0');
     config_.apiKey.clear();

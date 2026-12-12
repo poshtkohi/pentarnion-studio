@@ -1,3 +1,4 @@
+#include "runtime/thread_budget.hpp"
 #include "script_builder.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,11 +31,11 @@ std::optional<std::string> generateExtendedSpatialScript(const Configuration& c,
     const bool mechanics=c.mode==Mode::Mechanics&&(c.spatial.mechanics.dimensions!=1||c.spatial.mechanics.form=="constrained");
     if(!pde&&!mechanics)return {};
     for(double x:{c.gamma,c.t0,c.t1,c.sampleStep,c.rtol,c.atol,c.maximumSeconds})if(!std::isfinite(x))throw ScriptError("Check finite algebra, solver and time controls.");
-    if(c.gamma<0||c.gamma>1||c.t1<=c.t0||c.sampleStep<=0||c.rtol<=0||c.rtol>=1||c.atol<=0||c.maximumSeconds<=0||c.maximumSeconds>3600||c.threads<0||c.threads>64||c.parameters.size()>16)throw ScriptError("Check the algebra, positive time interval/tolerances and native resource budgets.");
+    if(c.gamma<0||c.gamma>1||c.t1<=c.t0||c.sampleStep<=0||c.rtol<=0||c.rtol>=1||c.atol<=0||c.maximumSeconds<=0||c.maximumSeconds>3600||c.threads<0||static_cast<std::size_t>(c.threads)>runtime::tasks::maximumWorkers||c.parameters.size()>16)throw ScriptError("Check the algebra, positive time interval/tolerances and native resource budgets.");
     language::AnalysisOptions options;options.gamma=c.gamma;const auto algebras=prepareAlgebras(c,options);std::set<std::string> names{"t","x","y","u","v","q","p","domain_x","domain_y"};std::vector<std::string> declarations,bindings;
     for(const auto& parameter:c.parameters){(void)numericControlType(parameter.type,options);if(parameter.name.empty()||parameter.name.size()>64||parameter.name.starts_with("research_")||!names.insert(parameter.name).second)throw ScriptError("Use unique native parameter names outside reserved model coordinates.");value(parameter.type,parameter.value,options);declarations.push_back(parameter.type+" "+parameter.name);bindings.push_back(parameter.name+"=("+parameter.value+")");}
     const auto suffix=declarations.empty()?std::string():","+join(declarations),parameters="options("+join(bindings)+")";
-    std::string source="% Generated checked native spatial model. Inspect before Run.\nuse_algebra(\"A_gamma\",gamma="+number(c.gamma)+");\nclear;\nrng(5489);\n"+algebras;
+    std::string source="% Generated checked native spatial model. Inspect before Run.\nuse_algebra(\"A_gamma\",gamma="+number(c.gamma)+");\nclear;\nthreads("+std::to_string(c.threads)+");\nrng(5489);\n"+algebras;
     if(pde){
         const auto& p=c.spatial.pde;const auto type=numericControlType(p.valueType,options);const auto width=language::coordinateWidth(type.type,type.schema);
         for(double x:{p.lengthX,p.lengthY,p.diffusion,p.timeStep,p.robinAlpha})if(!std::isfinite(x))throw ScriptError("PDE grid, diffusion, Robin and time controls must be finite.");
@@ -48,7 +49,7 @@ std::optional<std::string> generateExtendedSpatialScript(const Configuration& c,
         else{
             auto grid=[&](double length,int n){return "linspace(0.0,"+number(p.boundary=="periodic"?length*(n-1)/n:length)+","+std::to_string(n)+")";};source+="matrix research_x="+grid(p.lengthX,p.nx)+";\n";if(p.dimension==2)source+="matrix research_y="+grid(p.lengthY,p.ny)+";\n";
             auto fixed=bindings;fixed.push_back("domain_x="+number(p.lengthX));fixed.push_back("domain_y="+number(p.lengthY));auto initialFixed=fixed;if(p.dimension==1)initialFixed.push_back("y=0.0");
-            source+="record research_result=pdeimplicit(research_reaction,"+(p.dimension==2?std::string("options(x=research_x,y=research_y)"):"research_x")+",research_initial_profile,options(parameters=options("+join(fixed)+"),initial_parameters=options("+join(initialFixed)+"),diffusion="+number(p.diffusion)+",boundary="+quote(p.boundary)+",t0="+number(c.t0)+",t1="+number(c.t1)+",time_step="+number(p.timeStep)+",sample_step="+number(c.sampleStep)+",rtol="+number(c.rtol)+",atol="+number(c.atol)+",max_steps=200000,max_seconds="+number(c.maximumSeconds)+",threads="+std::to_string(c.threads);
+            source+="record research_result=pdeimplicit(research_reaction,"+(p.dimension==2?std::string("options(x=research_x,y=research_y)"):"research_x")+",research_initial_profile,options(parameters=options("+join(fixed)+"),initial_parameters=options("+join(initialFixed)+"),diffusion="+number(p.diffusion)+",boundary="+quote(p.boundary)+",t0="+number(c.t0)+",t1="+number(c.t1)+",time_step="+number(p.timeStep)+",sample_step="+number(c.sampleStep)+",rtol="+number(c.rtol)+",atol="+number(c.atol)+",max_steps=200000,max_seconds="+number(c.maximumSeconds)+",threads="+std::to_string(runtime::legacyWorkerRequest(c.threads));
             if(p.boundary!="periodic")source+=",boundary_value=("+p.boundaryValue+")";
             if(p.boundary=="robin")source+=",robin_alpha="+number(p.robinAlpha);
             if(c.livePlots)source+=",live_plot=options(figure=62,coordinate="+std::to_string(p.component+1)+")";

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-unital-2d-isomorphism",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Find an exact rational change of basis between two presentations of the square root of two, then certify an obstruction with the complex algebra."
+    },
+    {
+      "id": "classify",
+      "kind": "code",
+      "source": "% Classify the same algebra in two non-signed bases.\nalgebra Standard=import_algebra(\"standard-square-root-two.json\");\nalgebra Mixed=import_algebra(\"mixed-square-root-two.json\");\nrecord fit=symstructure(\"search_isomorphism\",Standard,Mixed,options(scope=\"rational_unital_2d\"));\nassert(fit.outcome==\"certified_isomorphism\" && fit.products_verified==4);\nassert(fit.coverage==\"all_rational_linear_isomorphisms\");\nassert(symzero(2*fit.value(1,1)-1)==\"proved\");\nassert(symzero(2*fit.value(2,2)+1)==\"proved\");\nmathdisplay(fit.value);\ndisplay(fit.data);\n\n% The complex table has a negative trace-zero square.\nalgebra ComplexTable=builtin_algebra(\"complex\");\nrecord disjoint=symstructure(\"search_isomorphism\",Standard,ComplexTable,options(scope=\"rational_unital_2d\"));\nassert(disjoint.outcome==\"no_rational_isomorphism\");\nassert(disjoint.verification==\"exact_square_class_obstruction\");\ndisplay(disjoint.data);\n"
+    }
+  ]
+}

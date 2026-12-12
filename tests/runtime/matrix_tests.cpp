@@ -107,6 +107,9 @@ void constructorsAndRandom() {
     expect(a.ok()&&b.ok()&&c.ok(),"seeded matrix random constructors run");
     expect(a.output.size()==6&&a.output==b.output,"same seed reproduces uniform/normal/integer matrix streams");
     expect(a.output!=c.output,"different seeds change generated matrix values");
+    values("integer seed=rng(\"shuffle\");assert(seed>0);"
+        "real first=rand();integer die=randi(100);rng(seed);"
+        "assert(rand()==first);assert(randi(100)==die);display(1);",{1});
     if(a.output.size()==6){
         for(auto index:{0,1}){const auto value=std::stod(a.output[index]);expect(value>=0&&value<1,"rand lies in [0,1)");}
         for(auto index:{2,3})expect(std::isfinite(std::stod(a.output[index])),"randn is finite");

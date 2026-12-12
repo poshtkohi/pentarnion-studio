@@ -1,7 +1,7 @@
 FEATURE F29: Automatic native coordinate Jacobians
 Version: current profile0.2 extension
 Authority: language.txt L23-L26; specs/ode_v0_2.txt
-Status: implemented; actual verification recorded in docs/VALIDATION.md
+Status: implemented; actual verification recorded in HANDOFF.txt
 
 F29-R1: Compiler emits RHS and full real-coordinate Jacobian from the same expression tree.
 F29-R2: jacobian="analytic" selects automatic differentiation, the default; no user Jacobian.

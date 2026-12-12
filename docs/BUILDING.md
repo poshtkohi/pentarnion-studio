@@ -94,7 +94,7 @@ do not establish interactive desktop rendering or responsiveness.
 The recorded full Linux baseline is Ubuntu 24.04.5, GCC13.3, Eigen3.4 and Qt6.4.2.
 The build uses C++20, CMake3.24+, Ninja, a C compiler for dependencies, Python3,
 curl, unzip, pkg-config, OpenMP and development packages for Eigen, JSON,
-Boost/Serialization, TBB, OpenBLAS/LAPACKE, Expat, Minizip, zlib, bzip2, FreeType,
+Boost/Serialization, TBB, OpenBLAS/LAPACKE, ICU, PCRE2, Expat, Minizip, zlib, bzip2, FreeType,
 OpenGL/X11/Xt and Qt6 Core/Gui/Widgets/OpenGLWidgets/SVG/XML/PrintSupport/Network.
 Qt Test is also required when IDE tests are enabled. Obtain these through your
 distribution or an explicit local prefix; no local script runs apt/sudo for you.

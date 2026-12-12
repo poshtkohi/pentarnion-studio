@@ -52,8 +52,9 @@ const penta_nd_api_v1& Module::api()const{
 Result Module::execute(penta_nd_request_v1 request,std::size_t capacity,const runtime::ParallelSettings& settings,const std::shared_ptr<std::atomic_bool>& cancellation,const std::function<void(std::size_t)>& charge,const MapCallback& map)const{
  if(capacity>8000000)throw Error(PENTA_NUMERIC_ARGUMENT,"N-D output exceeds eight-million coordinates.");
  Result result;result.values.resize(capacity);result.report.struct_size=sizeof(result.report);request.struct_size=sizeof(request);request.output=result.values.data();request.output_capacity=capacity;
- Host context{cancellation,charge,map,settings,{},{},{}};const penta_nd_host_v1 host{sizeof(host),PENTA_ND_ABI_V1,&context,Host::cancelled,Host::account,Host::parallel,Host::map};char error[1024]{};int status=0;runtime::ThreadBudget::instance().withReservation([&]{status=api().execute(&host,&request,&result.report,error,sizeof(error));});
- if(context.failure)std::rethrow_exception(context.failure);
+ Host context{cancellation,charge,map,settings,{},{},{}};const penta_nd_host_v1 host{sizeof(host),PENTA_ND_ABI_V1,&context,Host::cancelled,Host::account,Host::parallel,Host::map};char error[1024]{};int status=0;const auto admission=runtime::ThreadBudget::instance().withReservation(settings.threads,cancellation,[&](std::size_t){status=api().execute(&host,&request,&result.report,error,sizeof(error));});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"N-D array operation cancelled before acquiring a worker slot.");
+    if(context.failure)std::rethrow_exception(context.failure);
  if(status)throw Error(status,error[0]?error:"N-D native operation failed.");
  if(result.report.output_count>result.values.size())throw Error(PENTA_NUMERIC_VERSION,"Invalid N-D module output count.");
  result.values.resize(static_cast<std::size_t>(result.report.output_count));result.parallel=context.statistics;return result;

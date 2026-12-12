@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "conjugated-spatial-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exhaustive nonlinear spatial orbit classification\nCertify two orbits in a four-state system with a nonlinear coordinate shear and fully coupled transverse coordinates."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% Certify every periodic orbit after a global nonlinear change of coordinates.\nsyms x y z w real;\nsymbolic q=x+z^2;\nsymbolic radius_sq=q^2+y^2;\nsymbolic drift=(radius_sq-1)*(radius_sq-4);\nsymbolic dz=-z-2*w-4*q*y+q^2-y^2+2*q+2*y;\nsymbolic dw=2*z-w+2*q-2*q^2+2*y^2;\nsymbolic_matrix coordinates=[x;y;z;w];\nsymbolic_matrix field=[q*drift-y-2*z*dz;y*drift+q;dz;dw];\nsymbolic_matrix forward=[x+z^2;y;z;w];\nsymbolic_matrix back=[x-z^2;y;z;w];\n\nrecord result=sympoly(\"classify_radial_orbits\",field,coordinates,options(chart=forward,inverse=back));\nassert(result.coverage_complete==1 && result.orbit_count==2);\nassert(result.chart_verified==1 && result.transverse_hyperbolicity_verified==1);\nassert(result.least_period_verified==1 && result.period_over_pi==\"2\");\nassert(symzero(result.orbit_embedding(1)-(x-(x^2-y^2)^2))==\"proved\");\nassert(symzero(result.orbit_embedding(2)-y)==\"proved\");\nassert(symzero(result.orbit_embedding(3)-(x^2-y^2))==\"proved\");\nassert(symzero(result.orbit_embedding(4)-(x+y))==\"proved\");\ndisplay(result.text);\nmathdisplay(result.radius_squared_intervals);\nmathdisplay(result.orbit_embedding);\n\n% A purely imaginary transverse pair leaves coverage unresolved.\nrecord resonant=sympoly(\"classify_radial_orbits\",[-y;x;-2*w;2*z],coordinates);\nassert(resonant.coverage_complete==0 && resonant.orbit_count==-2);"
+    }
+  ]
+}

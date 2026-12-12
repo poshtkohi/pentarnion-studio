@@ -1,6 +1,15 @@
 #include "frontend.hpp"
+#include "pde_flux_signature.hpp"
+#include "syntax_vocabulary.hpp"
+#include "language/extension_manifest.hpp"
+#include "precision_contraction.hpp"
 #include "universal_import_data.hpp"
 #include "extension_names.hpp"
+#include "core_structure_names.hpp"
+#include "special_structure_names.hpp"
+#include "algebra/elementary_capabilities.hpp"
+#include "symbolic/advanced_operations.hpp"
+#include "symbolic/predicate_contract.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +21,7 @@
 #include <sstream>
 #include <optional>
 #include <set>
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -22,6 +32,7 @@ struct ParseError {};
 struct StopAnalysis {};
 
 bool scalarType(Type type) { return type == Type::Integer || type == Type::Real; }
+bool conditionType(Type type) { return type == Type::Boolean || scalarType(type); }
 bool numericType(Type type) { return scalarType(type) || type == Type::Pentarnion || type==Type::Complex; }
 bool matrixType(Type type) { return type == Type::RealMatrix || type == Type::PentarnionMatrix || type==Type::LogicalMatrix; }
 bool pentarnionType(Type type) { return type == Type::Pentarnion || type == Type::PentarnionMatrix; }
@@ -34,6 +45,26 @@ bool arrayFunction(std::string_view name) {
 }
 bool arrayDeclaration(std::string_view name) { return name=="matrix" || name=="vector" || name=="realmatrix" || name=="pentarnionmatrix"; }
 bool rangeType(Type type) { return type == Type::IntegerRange || type == Type::RealRange; }
+bool taskHandleType(Type type) { return type == Type::Future || type == Type::TaskBatch || type == Type::BackgroundJob; }
+bool awaitableTaskType(Type type) { return type == Type::Future || type == Type::BackgroundJob; }
+bool liveTaskType(Type type) { return taskHandleType(type) || type == Type::TaskResource; }
+bool contextualTaskName(std::string_view name) { return name == "event" || name == "shared" || name == "guard" || name == "job"; }
+bool taskResourceName(std::string_view name) {
+    constexpr std::array<std::string_view, 10> kinds{"mutex", "shared", "guard", "condition", "channel", "atomic", "event", "semaphore", "team", "stream"};
+    return std::find(kinds.begin(), kinds.end(), name) != kinds.end();
+}
+Type symbolicDeclarationType(std::string_view spelling) noexcept {
+    if (spelling == "symbolic") return Type::Symbolic;
+    if (spelling == "symbolic_element") return Type::SymbolicElement;
+    if (spelling == "symbolic_matrix") return Type::SymbolicMatrix;
+    if (spelling == "symbolic_equation") return Type::SymbolicEquation;
+    if (spelling == "symbolic_model") return Type::SymbolicModel;
+    if (spelling == "symbolic_chart") return Type::SymbolicChart;
+    return precisionScalarKind(spelling);
+}
+bool candidateExportBuiltin(std::string_view name) noexcept {
+    return name == "newcandidaterun" || name == "exportodecandidate";
+}
 bool multiplicative(std::string_view op) { return op == "*" || op == "/" || op == "\\" || op==".*" || op=="./"; }
 SourceSpan cover(SourceSpan first, SourceSpan last) {
     return {first.offset, last.offset + last.length - first.offset};
@@ -96,7 +127,7 @@ bool forbiddenConstruct(std::string_view name) {
 }
 
 bool additiveCommand(std::string_view name) {
-    constexpr std::array names{std::string_view("display"), std::string_view("clear"), std::string_view("clc"),
+    constexpr std::array names{std::string_view("display"), std::string_view("displayprogress"), std::string_view("clear"), std::string_view("clc"),
         std::string_view("plot2"), std::string_view("plot3"), std::string_view("figure"),
         std::string_view("clf"), std::string_view("close"), std::string_view("dock"),
         std::string_view("undock"), std::string_view("tilefigures"), std::string_view("title"),
@@ -105,16 +136,11 @@ bool additiveCommand(std::string_view name) {
     return std::find(names.begin(), names.end(), name) != names.end();
 }
 bool elementaryFunction(std::string_view name) {
-    constexpr std::array names{std::string_view("sin"), std::string_view("cos"), std::string_view("exp"),
-        std::string_view("cosh"), std::string_view("sinh"), std::string_view("tan"), std::string_view("asin"),
-        std::string_view("acos"), std::string_view("atan"), std::string_view("atan2"), std::string_view("tanh"),
-        std::string_view("asinh"), std::string_view("acosh"), std::string_view("atanh"), std::string_view("log"),
-        std::string_view("log10"), std::string_view("log2"), std::string_view("abs"), std::string_view("floor"),
-        std::string_view("ceil"), std::string_view("round")};
-    return std::find(names.begin(), names.end(), name) != names.end();
+    // sqrt predates the 0.2 elementary extension.
+    return name != "sqrt" && (algebra::scalar_math::hasRealUnary(name) || name == "atan2");
 }
 bool utilityFunction(std::string_view name) {
-    constexpr std::array names{std::string_view("assert"),std::string_view("error"),std::string_view("warning"),
+    constexpr std::array names{std::string_view("assert"),std::string_view("error"),std::string_view("warning"),std::string_view("input"),
         std::string_view("help"),std::string_view("lookfor"),std::string_view("who"),std::string_view("whos"),std::string_view("save"),
         std::string_view("load"),std::string_view("readmatrix"),std::string_view("writematrix"),
         std::string_view("csvread"),std::string_view("csvwrite"),std::string_view("xlsread"),std::string_view("xlswrite")};
@@ -122,6 +148,7 @@ bool utilityFunction(std::string_view name) {
 }
 bool controlName(std::string_view name) {
     constexpr std::array names{std::string_view("if"),std::string_view("else"),std::string_view("for"),
+        std::string_view("parfor"),std::string_view("taskgroup"),std::string_view("future"),std::string_view("taskbatch"),std::string_view("guard"),std::string_view("job"),
         std::string_view("while"),std::string_view("break"),std::string_view("continue"),std::string_view("function"),
         std::string_view("return"),std::string_view("void"),std::string_view("string"),std::string_view("true"),
         std::string_view("false"),std::string_view("end")};
@@ -133,16 +160,19 @@ bool foundationBuiltin(std::string_view name) {
 }
 bool foundationKeyword(std::string_view name) {return name=="callback"||name=="options"||name=="record"||name=="tuple"||name=="complex"||name=="logicalmatrix"||name=="native"||name=="import"||name=="as"||name=="algebra"||name=="element";}
 bool advancedBuiltin(std::string_view name) {
+    constexpr std::string_view controls[] = {"uicapabilities", "uipanel", "uislider", "uicheckbox",
+        "uidropdown", "uibutton", "uion", "uishow", "uirun", "uiclose"};
+    if (std::find(std::begin(controls), std::end(controls), name) != std::end(controls)) return true;
     if(extensionBuiltin(name))return true;
     constexpr std::array algebraNames{std::string_view("builtin_algebra"),std::string_view("import_algebra"),
         std::string_view("algebra_info"),std::string_view("algebra_basis"),std::string_view("algebra_coefficients"),
         std::string_view("algebra_leftop"),std::string_view("algebra_rightop"),std::string_view("algebra_solveleft"),
         std::string_view("algebra_solveright"),std::string_view("algebra_norm"),std::string_view("algebra_json"),std::string_view("algebra_products"),std::string_view("statecoord")};
     if(std::find(algebraNames.begin(),algebraNames.end(),name)!=algebraNames.end())return true;
-    constexpr std::array names{std::string_view("matmul"),std::string_view("batchmul"),std::string_view("det"),std::string_view("leftop"),std::string_view("rightop"),std::string_view("solveleft"),std::string_view("solveright"),std::string_view("linsolve"),std::string_view("solve_report"),std::string_view("lu"),std::string_view("qr"),std::string_view("chol"),std::string_view("svd"),std::string_view("eig"),std::string_view("schur"),std::string_view("rank"),std::string_view("rcond"),std::string_view("cond"),std::string_view("sparse"),std::string_view("full"),std::string_view("nnz"),std::string_view("sparsemul"),std::string_view("sparsetranspose"),std::string_view("sparsesolve"),std::string_view("sparse_solve_report"),std::string_view("jacobian"),std::string_view("hessian"),std::string_view("jvp"),std::string_view("vjp"),std::string_view("hvp"),std::string_view("derivative_check"),std::string_view("thirdderivative"),std::string_view("root"),std::string_view("rootsolve"),std::string_view("equilibrium"),std::string_view("fixedpoint"),std::string_view("curvefit"),std::string_view("lsqfit"),std::string_view("lsqnonlin"),std::string_view("odefit"),std::string_view("minimize"),std::string_view("odeevents"),std::string_view("odesens"),std::string_view("odestats"),std::string_view("odewindow"),std::string_view("odeadjoint"),std::string_view("mapiterate"),std::string_view("mapdiagram"),std::string_view("returnmap"),std::string_view("compile_info"),std::string_view("pdesolve"),std::string_view("pdecoeff"),std::string_view("lyapunov"),std::string_view("poincare"),std::string_view("recurrence"),std::string_view("stability"),std::string_view("ensemble"),std::string_view("surf"),std::string_view("imagesc"),std::string_view("contour"),std::string_view("isosurface"),std::string_view("curvegeometry"),std::string_view("evolve"),std::string_view("fft"),std::string_view("ifft"),std::string_view("pwelch"),std::string_view("autocorr"),std::string_view("findpeaks"),std::string_view("variance"),std::string_view("stddev"),std::string_view("covariance"),std::string_view("quantile"),std::string_view("histogram"),std::string_view("normpdf"),std::string_view("normcdf"),std::string_view("norminv"),std::string_view("bootstrap"),std::string_view("sym"),std::string_view("symdiff"),std::string_view("symsubs"),std::string_view("symsimplify"),std::string_view("symnumeric"),std::string_view("symtext"),std::string_view("analysisrecord"),std::string_view("saveanalysis"),std::string_view("loadanalysis"),std::string_view("iterationinfo"),std::string_view("pdeensemble"),std::string_view("pdeensemble2"),std::string_view("pderun"),std::string_view("pdeparams"),std::string_view("pdesettings"),std::string_view("pdereplay"),std::string_view("graphsparse"),std::string_view("graphgen"),std::string_view("networksolve"),std::string_view("networkcoeff"),std::string_view("meshplane"),std::string_view("meshsphere"),std::string_view("meshcylinder"),std::string_view("meshcircle"),std::string_view("paramesh"),std::string_view("trimesh"),std::string_view("meshinfo"),std::string_view("meshtransform"),std::string_view("meshrefine"),std::string_view("meshplot"),std::string_view("meshread"),std::string_view("meshwrite"),std::string_view("lineplane"),std::string_view("raysphere"),std::string_view("dform"),std::string_view("formfield"),std::string_view("wedge"),std::string_view("exteriord"),std::string_view("hodge"),std::string_view("laplacebeltrami"),std::string_view("surfaceheat"),std::string_view("surfacecoeff"),std::string_view("savegraphlayout"),std::string_view("loadgraphlayout"),std::string_view("exportvideo"),std::string_view("profilefit"),std::string_view("fitbootstrap"),std::string_view("multistartfit"),std::string_view("ndarray"),std::string_view("complexarray"),std::string_view("pentarray"),std::string_view("ndinfo"),std::string_view("ndreshape"),std::string_view("ndpermute"),std::string_view("ndslice"),std::string_view("ndadd"),std::string_view("ndsub"),std::string_view("ndmul"),std::string_view("nddiv"),std::string_view("ndmatmul"),std::string_view("ndconj"),std::string_view("ndabs"),std::string_view("ndreal"),std::string_view("ndimag"),std::string_view("ndcoeff"),std::string_view("ndfft"),std::string_view("ndifft"),std::string_view("ndvalues"),std::string_view("ndplot"),std::string_view("ndmap"),std::string_view("ndget"),std::string_view("ndset"),std::string_view("ndinterp"),std::string_view("quantity"),std::string_view("unitconvert"),std::string_view("unitadd"),std::string_view("unitsub"),std::string_view("unitmul"),std::string_view("unitdiv"),std::string_view("unitpow"),std::string_view("unitvalues"),std::string_view("unitcompatible"),std::string_view("unitinfo"),std::string_view("constrainedmechanics"),std::string_view("modelsensitivity"),std::string_view("mechanics"),std::string_view("symexpand"),std::string_view("symcoeff"),std::string_view("sympentdiff"),std::string_view("sympentsubs"),std::string_view("sympentnumeric"),std::string_view("sympenttext"),std::string_view("sympentcode"),std::string_view("daesolve"),std::string_view("animatefield"),std::string_view("animationframe"),std::string_view("playanimation"),std::string_view("exportframes"),std::string_view("provenance"),std::string_view("researchrecord"),std::string_view("sensitivity"),std::string_view("exportexperiment"),std::string_view("chartgeometry"),std::string_view("geodesic"),std::string_view("hold"),std::string_view("legend"),std::string_view("plotstyle"),std::string_view("xlim"),std::string_view("ylim"),std::string_view("zlim"),std::string_view("axis"),std::string_view("linkaxes"),std::string_view("exportgraphics"),std::string_view("searchset"),std::string_view("searchinterval"),std::string_view("pentdirections"),std::string_view("femsolve"),std::string_view("femplot"),std::string_view("refinebifurcation"),std::string_view("saveexperiment"),std::string_view("loadexperiment"),std::string_view("experimentinfo"),std::string_view("experimentsource"),std::string_view("hybridsolve"),std::string_view("hybridval"),std::string_view("hybridadjoint"),std::string_view("verifyexperiment"),std::string_view("verifyrun"),std::string_view("discoverplan"),std::string_view("discover"),std::string_view("odeensemble"),std::string_view("discoverstatus"),std::string_view("experimentrun"),std::string_view("periodicorbit"),std::string_view("continueequilibrium"),std::string_view("continueperiodic"),std::string_view("graph"),std::string_view("digraph"),std::string_view("graphinfo"),std::string_view("graphcomponents"),std::string_view("components"),std::string_view("shortestpath"),std::string_view("spanningtree"),std::string_view("toposort"),std::string_view("centrality"),std::string_view("graphlaplacian"),std::string_view("graphadjacency"),std::string_view("graphlayout"),std::string_view("graphcycle"),std::string_view("plotgraph"),std::string_view("pdesolve2"),std::string_view("pdeslice")};
+    constexpr std::array names{std::string_view("matmul"),std::string_view("batchmul"),std::string_view("det"),std::string_view("leftop"),std::string_view("rightop"),std::string_view("solveleft"),std::string_view("solveright"),std::string_view("linsolve"),std::string_view("solve_report"),std::string_view("lu"),std::string_view("qr"),std::string_view("chol"),std::string_view("svd"),std::string_view("pod"),std::string_view("balanced_truncation"),std::string_view("eig"),std::string_view("schur"),std::string_view("rank"),std::string_view("rcond"),std::string_view("cond"),std::string_view("sparse"),std::string_view("full"),std::string_view("nnz"),std::string_view("sparsemul"),std::string_view("sparsetranspose"),std::string_view("sparsesolve"),std::string_view("sparse_solve_report"),std::string_view("jacobian"),std::string_view("hessian"),std::string_view("jvp"),std::string_view("vjp"),std::string_view("hvp"),std::string_view("derivative_check"),std::string_view("thirdderivative"),std::string_view("root"),std::string_view("rootsolve"),std::string_view("equilibrium"),std::string_view("fixedpoint"),std::string_view("curvefit"),std::string_view("lsqfit"),std::string_view("lsqnonlin"),std::string_view("odefit"),std::string_view("minimize"),std::string_view("odeevents"),std::string_view("odesens"),std::string_view("odestats"),std::string_view("odewindow"),std::string_view("odeadjoint"),std::string_view("mapiterate"),std::string_view("mapdiagram"),std::string_view("returnmap"),std::string_view("compile_info"),std::string_view("pdesolve"),std::string_view("pdecoeff"),std::string_view("lyapunov"),std::string_view("poincare"),std::string_view("recurrence"),std::string_view("stability"),std::string_view("ensemble"),std::string_view("surf"),std::string_view("imagesc"),std::string_view("contour"),std::string_view("isosurface"),std::string_view("curvegeometry"),std::string_view("evolve"),std::string_view("fft"),std::string_view("ifft"),std::string_view("pwelch"),std::string_view("autocorr"),std::string_view("findpeaks"),std::string_view("variance"),std::string_view("stddev"),std::string_view("covariance"),std::string_view("quantile"),std::string_view("histogram"),std::string_view("normpdf"),std::string_view("normcdf"),std::string_view("norminv"),std::string_view("bootstrap"),std::string_view("sym"),std::string_view("symdiff"),std::string_view("symsubs"),std::string_view("symsimplify"),std::string_view("symnumeric"),std::string_view("symtext"),std::string_view("analysisrecord"),std::string_view("saveanalysis"),std::string_view("loadanalysis"),std::string_view("iterationinfo"),std::string_view("pdeensemble"),std::string_view("pdeensemble2"),std::string_view("pderun"),std::string_view("pdeparams"),std::string_view("pdesettings"),std::string_view("pdereplay"),std::string_view("graphsparse"),std::string_view("graphgen"),std::string_view("networksolve"),std::string_view("networkcoeff"),std::string_view("meshplane"),std::string_view("meshsphere"),std::string_view("meshcylinder"),std::string_view("meshcircle"),std::string_view("paramesh"),std::string_view("trimesh"),std::string_view("meshinfo"),std::string_view("meshtransform"),std::string_view("meshrefine"),std::string_view("meshplot"),std::string_view("meshread"),std::string_view("meshwrite"),std::string_view("lineplane"),std::string_view("raysphere"),std::string_view("dform"),std::string_view("formfield"),std::string_view("wedge"),std::string_view("exteriord"),std::string_view("hodge"),std::string_view("laplacebeltrami"),std::string_view("surfaceheat"),std::string_view("surfacecoeff"),std::string_view("savegraphlayout"),std::string_view("loadgraphlayout"),std::string_view("exportvideo"),std::string_view("profilefit"),std::string_view("fitbootstrap"),std::string_view("multistartfit"),std::string_view("ndarray"),std::string_view("complexarray"),std::string_view("pentarray"),std::string_view("ndinfo"),std::string_view("ndreshape"),std::string_view("ndpermute"),std::string_view("ndslice"),std::string_view("ndadd"),std::string_view("ndsub"),std::string_view("ndmul"),std::string_view("nddiv"),std::string_view("ndmatmul"),std::string_view("ndconj"),std::string_view("ndabs"),std::string_view("ndreal"),std::string_view("ndimag"),std::string_view("ndcoeff"),std::string_view("ndfft"),std::string_view("ndifft"),std::string_view("ndvalues"),std::string_view("ndplot"),std::string_view("ndmap"),std::string_view("ndget"),std::string_view("ndset"),std::string_view("ndinterp"),std::string_view("quantity"),std::string_view("unitconvert"),std::string_view("unitadd"),std::string_view("unitsub"),std::string_view("unitmul"),std::string_view("unitdiv"),std::string_view("unitpow"),std::string_view("unitvalues"),std::string_view("unitcompatible"),std::string_view("unitinfo"),std::string_view("constrainedmechanics"),std::string_view("modelsensitivity"),std::string_view("mechanics"),std::string_view("symexpand"),std::string_view("symcoeff"),std::string_view("sympentdiff"),std::string_view("sympentsubs"),std::string_view("sympentnumeric"),std::string_view("sympenttext"),std::string_view("sympentcode"),std::string_view("daesolve"),std::string_view("animatefield"),std::string_view("animationframe"),std::string_view("playanimation"),std::string_view("exportframes"),std::string_view("provenance"),std::string_view("researchrecord"),std::string_view("sensitivity"),std::string_view("exportexperiment"),std::string_view("chartgeometry"),std::string_view("geodesic"),std::string_view("hold"),std::string_view("legend"),std::string_view("plotstyle"),std::string_view("xlim"),std::string_view("ylim"),std::string_view("zlim"),std::string_view("axis"),std::string_view("linkaxes"),std::string_view("exportgraphics"),std::string_view("searchset"),std::string_view("searchinterval"),std::string_view("searchrows"),std::string_view("refinerows"),std::string_view("pentdirections"),std::string_view("femsolve"),std::string_view("femsolve3"),std::string_view("femplot"),std::string_view("refinebifurcation"),std::string_view("saveexperiment"),std::string_view("loadexperiment"),std::string_view("experimentinfo"),std::string_view("experimentsource"),std::string_view("hybridsolve"),std::string_view("hybridval"),std::string_view("hybridadjoint"),std::string_view("verifyexperiment"),std::string_view("verifyrun"),std::string_view("discoverplan"),std::string_view("discover"),std::string_view("odeensemble"),std::string_view("discoverstatus"),std::string_view("experimentrun"),std::string_view("periodicorbit"),std::string_view("continueequilibrium"),std::string_view("continueperiodic"),std::string_view("graph"),std::string_view("digraph"),std::string_view("graphinfo"),std::string_view("graphcomponents"),std::string_view("components"),std::string_view("shortestpath"),std::string_view("spanningtree"),std::string_view("toposort"),std::string_view("centrality"),std::string_view("graphlaplacian"),std::string_view("graphadjacency"),std::string_view("graphlayout"),std::string_view("graphcycle"),std::string_view("plotgraph"),std::string_view("pdesolve2"),std::string_view("pdeslice")};
     return std::find(names.begin(),names.end(),name)!=names.end();
 }
-bool additiveName(std::string_view name) { return advancedBuiltin(name)||foundationBuiltin(name)||foundationKeyword(name)|| utilityFunction(name) || controlName(name) || additiveCommand(name) || elementaryFunction(name) || arrayFunction(name) || arrayDeclaration(name) || name == "ode" || name == "solution" || name == "odesolve" || name == "toc"; }
+bool additiveName(std::string_view name) { return precisionScalarKind(name)!=Type::Invalid||advancedBuiltin(name)||coreStructureBuiltin(name)||specialStructureBuiltin(name)||foundationBuiltin(name)||foundationKeyword(name)|| utilityFunction(name) || controlName(name) || additiveCommand(name) || elementaryFunction(name) || arrayFunction(name) || arrayDeclaration(name) || name == "ode" || name == "solution" || name == "odesolve" || name == "toc"; }
 std::string asciiLower(std::string text) {
     for (char& character : text) if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
     return text;
@@ -184,6 +214,7 @@ public:
     Frontend(std::string_view source, const AnalysisOptions& options) : m_source(source), m_options(options) {
         m_result.program.algebraId = options.algebraId;
         m_result.program.gamma = options.gamma;
+        m_result.program.gammaSource = options.gammaSource;
         m_result.program.languageVersion = options.languageVersion;
         m_diagnosticLimit = std::clamp<std::size_t>(options.maximumDiagnostics, 1, 512);
         m_depthLimit = std::min<std::size_t>(options.maximumNesting, 256);
@@ -236,19 +267,34 @@ private:
     bool m_seenNonempty = false;
     bool m_seenDirective = false;
     std::size_t m_blockDepth=0,m_loopDepth=0,m_functionDepth=0,m_indexDepth=0,m_statementCount=0;
+    std::size_t m_exceptionDepth=0;
     Type m_returnType=Type::Invalid;
     std::vector<Type> m_returnTypes;
     std::shared_ptr<const ValueSchema> m_lastDeclaredSchema,m_returnSchema;
+    struct QuaternionInitializer {
+        const std::string& qualifier;
+        const std::shared_ptr<const ValueSchema>& schema;
+    };
+    const QuaternionInitializer* m_quaternionInitializer=nullptr;
+    std::shared_ptr<const ObjectClass> m_objectScope;
+    bool m_objectInitializer = false;
     std::shared_ptr<const SourceOrigin> m_sourceOrigin;
     std::shared_ptr<const SourceOrigin> sourceOrigin(){if(!m_sourceOrigin){auto origin=std::make_shared<SourceOrigin>();origin->identity=m_options.sourceIdentity.empty()?"<source>":m_options.sourceIdentity;origin->source=std::make_shared<const std::string>(m_source);m_sourceOrigin=origin;}return m_sourceOrigin;}
     std::unordered_set<std::string> m_importedIdentities;
     std::shared_ptr<ImportBudget> m_importBudget=m_options.importBudget?m_options.importBudget:std::make_shared<ImportBudget>();
 #include "iteration_frontend.inc"
+#include "extension_frontend.inc"
 #include "foundation_frontend.inc"
+#include "parallel_frontend.inc"
+#include "task_sync_frontend.inc"
 #include "universal_frontend.inc"
 #include "developer_tools_frontend.inc"
+#include "interactive_controls_frontend.inc"
+#include "ordered_evidence_frontend.inc"
 #include "universal_array_frontend.inc"
 #include "tensor_frontend.inc"
+#include "ml_frontend.inc"
+#include "ml_model_frontend.inc"
 #include "vector_threading_frontend.inc"
 #include "linalg_frontend.inc"
 #include "derivative_frontend.inc"
@@ -266,6 +312,7 @@ private:
 #include "advanced_ode_frontend.inc"
 #include "fitting_frontend.inc"
 #include "inference_frontend.inc"
+#include "trajectory_word_fit_frontend.inc"
 #include "optimization_frontend.inc"
 #include "maps_frontend.inc"
 #include "pde_frontend.inc"
@@ -279,14 +326,18 @@ private:
 #include "publication_frontend.inc"
 #include "animation_frontend.inc"
 #include "video_frontend.inc"
+#include "movie_frontend.inc"
 #include "discovery_frontend.inc"
 #include "hybrid_ode_frontend.inc"
 #include "verification_frontend.inc"
+#include "candidate_export_frontend.inc"
 #include "provenance_frontend.inc"
 #include "orbits_frontend.inc"
 #include "graph_view_frontend.inc"
 #include "graph_frontend.inc"
 #include "graph_tools_frontend.inc"
+#include "core_structures_frontend.inc"
+#include "special_structures_frontend.inc"
 #include "network_frontend.inc"
 #include "science_data_frontend.inc"
 #include "pent_symbolic_frontend.inc"
@@ -298,15 +349,33 @@ private:
         for (const auto& symbol : m_options.initialSymbols) {
             cancelled();
             if (!numericType(symbol.type) && !matrixType(symbol.type) && !rangeType(symbol.type) && symbol.type != Type::Solution && symbol.type != Type::OdeModel &&
-                symbol.type != Type::RealSeries && symbol.type != Type::PentarnionSeries && symbol.type!=Type::ElementSeries && symbol.type!=Type::Algebra && symbol.type!=Type::Element && symbol.type!=Type::String && symbol.type!=Type::Function && symbol.type!=Type::Complex && symbol.type!=Type::Record && symbol.type!=Type::Tuple && symbol.type!=Type::ElementMatrix && symbol.type!=Type::ArraySeries && symbol.type!=Type::Tensor) {
+                symbol.type != Type::RealSeries && symbol.type != Type::PentarnionSeries && symbol.type!=Type::ElementSeries && symbol.type!=Type::Algebra && symbol.type!=Type::Element && symbol.type!=Type::String && symbol.type!=Type::Boolean && symbol.type!=Type::Path && symbol.type!=Type::Error && symbol.type!=Type::Function && symbol.type!=Type::Complex && symbol.type!=Type::Record && symbol.type!=Type::Tuple && symbol.type!=Type::ElementMatrix && symbol.type!=Type::ArraySeries && symbol.type!=Type::Tensor && symbol.type!=Type::MlTensor && symbol.type!=Type::MlModel && !symbolicType(symbol.type) && !liveTaskType(symbol.type)) {
                 add("E1204", "A workspace symbol has an unsupported declared type.", {});
                 continue;
             }
-            if(symbol.type==Type::Tensor&&(!symbol.schema||!coordinateWidth(Type::Tensor,symbol.schema))){add("E2550","A tensor workspace symbol requires its complete fixed shape and entry descriptor.",{});continue;}
+            if(symbol.type==Type::MlTensor&&
+                (!symbol.schema||!symbol.schema->ml||
+                 (symbol.schema->ml->dimensions&&symbol.schema->ml->dimensions->size()>8))) {
+                add("E2780","The workspace ML tensor has an invalid checked rank or descriptor.",{});
+                continue;
+            }
+            if(symbol.type==Type::Tensor) {
+                bool valid=coordinateWidth(Type::Tensor,symbol.schema)!=0;
+                if(symbol.schema&&precisionScalarType(symbol.schema->tensorEntryType)) {
+                    const auto& shape=symbol.schema->shape;
+                    std::size_t count=1;
+                    valid=!shape.empty()&&shape.size()<=8&&!symbol.schema->algebra;
+                    for(const auto extent:shape) {
+                        if(!extent||extent>4096/count){valid=false;break;}
+                        count*=extent;
+                    }
+                }
+                if(!valid){add("E2550","A tensor workspace symbol requires its complete fixed shape and entry descriptor.",{});continue;}
+            }
             const auto tokens = lex(symbol.name);
             const bool legacyDisplayName = additiveName(symbol.name) && m_options.languageVersion == "0.1";
             if (tokens.tokens.size() != 2 ||
-                (tokens.tokens.front().kind != TokenKind::Identifier && !legacyDisplayName && symbol.name!="element" && symbol.name!="algebra" && symbol.name!="tensor") ||
+                (tokens.tokens.front().kind != TokenKind::Identifier && !legacyDisplayName && symbol.name!="element" && symbol.name!="algebra" && symbol.name!="tensor" && !contextualTaskName(symbol.name)) ||
                 tokens.tokens.front().span.offset != 0 || tokens.tokens.front().span.length != symbol.name.size()) {
                 add("E1203", "A workspace symbol has an invalid or protected identifier.", {});
                 continue;
@@ -381,11 +450,13 @@ private:
     bool protectedName(const Token& token) const {
         // These additive type words are contextual, preserving existing0.2
         // programs such as `pentarnion element=P(3);`.
-        if(text(token)=="element"||text(token)=="algebra"||text(token)=="tensor")return false;
+        if(text(token)=="element"||text(token)=="algebra"||text(token)=="tensor"||text(token)=="boolean")return false;
         // This optional graph alias was already a valid array identifier in
         // 0.2 sources. Keep declarations/indexing compatible; graphcomponents
         // remains the unambiguous public spelling when the alias is shadowed.
         if(text(token)=="components")return false;
+        if(text(token)=="input")return false; // Keep existing identifiers named input.
+        if(text(token)=="syms"||contextualTaskName(text(token)))return false; // Contextual declaration keywords.
         // Version 0.2 adds this protected builtin; old 0.1 identifiers retain
         // their meaning rather than being silently reinterpreted on reopen.
         if (additiveName(text(token)))
@@ -419,6 +490,11 @@ private:
         m_depths[result.get()] = depth;
         return result;
     }
+    ExprPtr operatorNode(ExprKind kind, const Token& op, SourceSpan span, std::vector<ExprPtr> children) {
+        auto result = node(kind, span, std::string(text(op)), std::move(children));
+        result->operatorSpan = op.span;
+        return result;
+    }
     bool gapBefore(const Token& token) const {
         return m_index>0 && token.span.offset>m_tokens[m_index-1].span.offset+m_tokens[m_index-1].span.length;
     }
@@ -430,18 +506,18 @@ private:
     ExprPtr expression(bool matrixEntry = false) { return logicalOr(matrixEntry); }
     ExprPtr logicalOr(bool matrixEntry) {
         auto left=logicalAnd(matrixEntry);
-        while(is("||")||is("|")){auto op=advance();auto right=logicalAnd(matrixEntry);left=node(ExprKind::Binary,cover(left->span,right->span),std::string(text(op)),{left,right});}
+        while(is("||")||is("|")){auto op=advance();auto right=logicalAnd(matrixEntry);left=operatorNode(ExprKind::Binary,op,cover(left->span,right->span),{left,right});}
         return left;
     }
     ExprPtr logicalAnd(bool matrixEntry) {
         auto left=comparison(matrixEntry);
-        while(is("&&")||is("&")){auto op=advance();auto right=comparison(matrixEntry);left=node(ExprKind::Binary,cover(left->span,right->span),std::string(text(op)),{left,right});}
+        while(is("&&")||is("&")){auto op=advance();auto right=comparison(matrixEntry);left=operatorNode(ExprKind::Binary,op,cover(left->span,right->span),{left,right});}
         return left;
     }
     ExprPtr comparison(bool matrixEntry) {
         auto left=rangeExpression(matrixEntry);
         while(is("==")||is("!=")||is("~=")||is("<")||is(">")||is("<=")||is(">=")) {
-            auto op=advance();auto right=rangeExpression(matrixEntry);left=node(ExprKind::Binary,cover(left->span,right->span),std::string(text(op)),{left,right});
+            auto op=advance();auto right=rangeExpression(matrixEntry);left=operatorNode(ExprKind::Binary,op,cover(left->span,right->span),{left,right});
         }
         return left;
     }
@@ -462,7 +538,7 @@ private:
                 current().span.offset+current().span.length==peek().span.offset)))break;
             const auto op = advance();
             auto right = product();
-            left = node(ExprKind::Binary, cover(left->span, right->span), std::string(text(op)), {left, right});
+            left = operatorNode(ExprKind::Binary, op, cover(left->span, right->span), {left, right});
         }
         return left;
     }
@@ -471,7 +547,7 @@ private:
         while (multiplicative(text(current()))) {
             const auto op = advance();
             auto right = unary();
-            left = node(ExprKind::Binary, cover(left->span, right->span), std::string(text(op)), {left, right});
+            left = operatorNode(ExprKind::Binary, op, cover(left->span, right->span), {left, right});
         }
         return left;
     }
@@ -483,13 +559,13 @@ private:
         if (is("+") || is("-") || is("!") || is("~")) {
             const auto op = advance();
             auto child = unary();
-            return node(ExprKind::Unary, cover(op.span, child->span), std::string(text(op)), {child});
+            return operatorNode(ExprKind::Unary, op, cover(op.span, child->span), {child});
         }
         auto left = postfix();
         if (is("^") || is(".^")) {
             const auto op=advance();
             auto right = unary();
-            left = node(ExprKind::Binary, cover(left->span, right->span), std::string(text(op)), {left, right});
+            left = operatorNode(ExprKind::Binary, op, cover(left->span, right->span), {left, right});
         }
         return left;
     }
@@ -569,7 +645,7 @@ private:
             const std::string callee(text(beginning));
             if (!match("(")) return node(ExprKind::Reference, beginning.span, callee);
             if (callee == "odesolve") return odeSolve(beginning);
-            if(const auto found=m_bindings.find(callee);found!=m_bindings.end() && (matrixType(found->second.type) || found->second.type==Type::Tensor || found->second.type==Type::ElementMatrix || found->second.type==Type::ArraySeries || found->second.type==Type::RealSeries || found->second.type==Type::PentarnionSeries || found->second.type==Type::ElementSeries)) {
+            if(const auto found=m_bindings.find(callee);found!=m_bindings.end() && (matrixType(found->second.type) || found->second.type==Type::SymbolicMatrix || found->second.type==Type::Tensor || found->second.type==Type::ElementMatrix || found->second.type==Type::ArraySeries || found->second.type==Type::RealSeries || found->second.type==Type::PentarnionSeries || found->second.type==Type::ElementSeries)) {
                 std::vector<ExprPtr> indices{node(ExprKind::Reference,beginning.span,callee)};
                 if(!is(")"))do{indices.push_back(indexArgument());}while(match(","));
                 const auto close=expect(")");
@@ -606,21 +682,57 @@ private:
     }
     ExprPtr initializer() { return expression(); }
 
-    Type declaredTypeName() {
+    Type declaredTypeName(std::string* algebraQualifier=nullptr) {
         m_lastDeclaredSchema.reset();
         const auto token=advance();const auto name=text(token);
+        if(const auto object=oopType(name)){
+            m_lastDeclaredSchema=oopSchema(object);
+            return Type::Record;
+        }
+        if(name=="future"||name=="taskbatch"||name=="job"){
+            if(match("<")){
+                const auto payload=declaredTypeName();
+                m_lastDeclaredSchema=taskPayload(payload,m_lastDeclaredSchema);
+                expect(">");
+            }
+            return name=="future"?Type::Future:name=="taskbatch"?Type::TaskBatch:Type::BackgroundJob;
+        }
+        if(taskResourceName(name)){
+            auto descriptor=std::make_shared<ValueSchema>();
+            descriptor->taskResource=name;
+            if(match("<")){
+                const auto payload=declaredTypeName();
+                if(name!="shared"&&name!="channel"&&name!="stream")add("E2712","Only shared, channel and stream resources accept a payload qualifier.",token.span);
+                descriptor->elements.push_back({{},payload,m_lastDeclaredSchema});
+                expect(">");
+            }else if(name=="atomic")descriptor->elements.push_back({{},Type::Integer,{}});
+            m_lastDeclaredSchema=std::move(descriptor);
+            return Type::TaskResource;
+        }
+        if(const auto symbolic=symbolicDeclarationType(name);symbolic!=Type::Invalid)return symbolic;
         if(name=="algebra")return Type::Algebra;
         if(name=="tensor")return tensorDeclaredType();
+        if(name=="mltensor"&&m_options.languageVersion=="0.2")return Type::MlTensor;
+        if(name=="mlmodel"&&m_options.languageVersion=="0.2")return Type::MlModel;
         if(name=="element"){
             if(match("<")){
                 const auto definition=this->name();const auto found=m_bindings.find(std::string(text(definition)));
                 if(found==m_bindings.end()||found->second.type!=Type::Algebra||!found->second.schema||!found->second.schema->algebra)add("E2530","An element type requires a previously declared immutable algebra definition.",definition.span);
-                else m_lastDeclaredSchema=found->second.schema;
+                else {
+                    m_lastDeclaredSchema=found->second.schema;
+                    if(algebraQualifier)*algebraQualifier=text(definition);
+                }
                 expect(">");
             }
             return Type::Element;
         }
         if(name=="integer")return Type::Integer;
+        if(name=="boolean"&&m_options.languageVersion=="0.2")return Type::Boolean;
+        if(name=="path"&&m_options.languageVersion=="0.2")return Type::Path;
+        if(name=="error"&&m_options.languageVersion=="0.2"){
+            m_lastDeclaredSchema=errorSchema();
+            return Type::Error;
+        }
         if(name=="real")return Type::Real;
         if(name=="pentarnion")return Type::Pentarnion;
         if(name=="string")return Type::String;
@@ -667,7 +779,7 @@ private:
     }
     void checkCondition(const ExprPtr& condition) {
         const auto type=check(condition);
-        if(type!=Type::Invalid&&!scalarType(type))add("E1204","A condition must be a real scalar; use norm2(p) for a Pentarnion.",condition->span);
+        if(type!=Type::Invalid&&!conditionType(type))add("E1204","A condition must be a boolean or a real scalar; use norm2(p) for a Pentarnion.",condition->span);
     }
     Statement conditional() {
         const auto beginning=advance();const bool loop=text(beginning)=="while";
@@ -682,33 +794,48 @@ private:
         }
         result.span=cover(beginning.span,m_tokens[m_index-1].span);match(";");return result;
     }
-    Statement forStatement() {
+    Statement forStatement(bool parallel=false) {
         const auto beginning=advance();expect("(");const auto iterator=name();
+        if(parallel&&taskGuardInScope())add("E2711","Release the mutex guard before entering parfor.",beginning.span);
         if(protectedName(iterator))add("E1203","A loop iterator cannot be a keyword, basis or builtin.",iterator.span);
-        expect("=");auto values=expression();expect(")");const auto type=check(values);
+        expect("=");auto values=expression();
+        ExprPtr options;
+        if(parallel&&match(",")){options=expression();check(options,true);checkParallelOptions(options,ParallelOptions::Loop);}
+        expect(")");const auto type=check(values);
         Type iteratorType=type==Type::IntegerRange?Type::Integer:Type::Real;
         if(type!=Type::Invalid && !rangeType(type)&&type!=Type::RealMatrix)
             add("E1204","A for loop requires a real range or row/column vector.",values->span);
         const auto old=m_bindings;const auto symbols=m_result.symbols;
         m_bindings.insert_or_assign(std::string(text(iterator)),Binding{iteratorType,iterator.span});
         ++m_loopDepth;
+        const auto oldExceptionDepth=m_exceptionDepth;
+        if(parallel)m_exceptionDepth=0;
         struct Guard{Frontend& owner;decltype(m_bindings) bindings;decltype(m_result.symbols) symbols;
-            ~Guard(){owner.m_bindings=std::move(bindings);owner.m_result.symbols=std::move(symbols);--owner.m_loopDepth;}
-        } guard{*this,old,symbols};
-        Statement result;result.kind=StatementKind::For;result.name=std::string(text(iterator));result.nameSpan=iterator.span;
+            std::size_t exceptionDepth;
+            ~Guard(){owner.m_bindings=std::move(bindings);owner.m_result.symbols=std::move(symbols);
+                     owner.m_exceptionDepth=exceptionDepth;--owner.m_loopDepth;}
+        } guard{*this,old,symbols,oldExceptionDepth};
+        Statement result;result.kind=parallel?StatementKind::ParallelFor:StatementKind::For;result.name=std::string(text(iterator));result.nameSpan=iterator.span;
         result.expression=values;result.declaredType=iteratorType;result.body=block();
+        if(options)result.arguments.push_back(options);
+        if(parallel)checkParallelLoop(result);
         result.span=cover(beginning.span,m_tokens[m_index-1].span);match(";");return result;
     }
     Statement flowStatement() {
         const auto beginning=advance();Statement result;
         if(text(beginning)=="return") {
             result.kind=StatementKind::Return;
+            if(m_objectInitializer)add("E2850","Constructors finish by initializing their fields. Return is only used in methods.",beginning.span);
             if(!m_functionDepth)add("E1601","return is only valid inside a user function.",beginning.span);
             if(!is(";")) {
                 result.expression=expression();
                 if(match(",")){std::vector<ExprPtr> outputs{result.expression};do{outputs.push_back(expression());}while(match(","));const auto span=cover(outputs.front()->span,outputs.back()->span);result.expression=node(ExprKind::TupleLiteral,span,{},std::move(outputs));}
                 if(result.expression->kind==ExprKind::MatrixLiteral&&m_returnSchema&&!m_returnSchema->shape.empty())result.expression->schema=m_returnSchema;
                 const auto actual=check(result.expression,true,false,false,m_returnType);
+                if(m_returnSchema&&m_returnSchema->objectValue&&!compatibleSchema(m_returnSchema,result.expression->schema))
+                    add("E2850","The return value does not implement the declared object type.",result.expression->span);
+                if(containsScopedResource(actual,result.expression->schema))
+                    add("E2712","A task-bound guard cannot be returned.",result.expression->span);
                 if(m_returnType==Type::Tuple && result.expression->schema){if(result.expression->schema->elements.size()!=m_returnTypes.size())add("E1204","Incorrect number of returned values.",result.expression->span);else for(std::size_t n=0;n<m_returnTypes.size();++n)if(!typeAssignable(result.expression->schema->elements[n].type,m_returnTypes[n]))add("E1204","Returned tuple item has an incompatible type.",result.expression->span);}
                 if(m_returnType==Type::Element&&actual==Type::Element&&!compatibleSchema(m_returnSchema,result.expression->schema))add("E2530","Return value has a different algebra definition.",result.expression->span);
                 if(m_returnType==Type::Tuple&&m_returnSchema&&result.expression->schema){
@@ -755,14 +882,17 @@ private:
         m_bindings.insert_or_assign(function->name,Binding{Type::Function,identifier.span,{},function});
         const auto outer=m_bindings;const auto symbols=m_result.symbols;
         const auto oldReturn=m_returnType;const auto oldReturns=m_returnTypes;const auto oldReturnSchema=m_returnSchema;const auto oldLoop=m_loopDepth;
-        m_bindings.clear();for(const auto& [name,binding]:outer)if(binding.type==Type::Function||binding.type==Type::Algebra)m_bindings.emplace(name,binding);
+        m_bindings.clear();for(const auto& [name,binding]:outer)
+            if(binding.type==Type::Function||binding.type==Type::Algebra||binding.type==Type::OdeModel||
+               (binding.schema&&(binding.schema->objectTypeName||binding.schema->extensionNamespace)))
+                m_bindings.emplace(name,binding);
         for(std::size_t n=0;n<function->parameters.size();++n){const auto& parameter=function->parameters[n];m_bindings.insert_or_assign(parameter.name,Binding{parameter.type,parameter.span,{},function->parameterSchemas[n]?function->parameterSchemas[n]->function:nullptr,function->parameterSchemas[n]});}
         m_returnType=function->result;m_returnTypes=function->results;m_returnSchema=function->resultSchema;m_loopDepth=0;++m_functionDepth;
         struct Guard{Frontend& owner;decltype(m_bindings) bindings;decltype(m_result.symbols) symbols;Type result;std::vector<Type> returns;std::shared_ptr<const ValueSchema> returnSchema;std::size_t loops;
             ~Guard(){owner.m_bindings=std::move(bindings);owner.m_result.symbols=std::move(symbols);owner.m_returnType=result;owner.m_returnTypes=returns;owner.m_returnSchema=std::move(returnSchema);owner.m_loopDepth=loops;--owner.m_functionDepth;}
         } guard{*this,outer,symbols,oldReturn,oldReturns,oldReturnSchema,oldLoop};
         function->body=block();
-        bool seenResultSchema=function->resultSchema&&((function->result==Type::Element&&function->resultSchema->algebra)||!function->resultSchema->shape.empty());
+        bool seenResultSchema=function->resultSchema&&(function->resultSchema->objectValue||(function->result==Type::Element&&function->resultSchema->algebra)||!function->resultSchema->shape.empty()||taskHandleType(function->result));
         const auto declaredResultSchema=function->resultSchema;
         std::function<void(const std::vector<Statement>&)> results=[&](const auto& body){for(const auto& item:body){
             if(item.kind==StatementKind::Return&&item.expression&&item.expression->schema){
@@ -770,7 +900,7 @@ private:
                     if(function->result==Type::Tuple){auto shape=std::make_shared<ValueSchema>(*item.expression->schema);for(std::size_t n=0;n<shape->elements.size()&&n<function->results.size();++n){shape->elements[n].type=function->results[n];if(declaredResultSchema&&n<declaredResultSchema->elements.size()&&declaredResultSchema->elements[n].schema)shape->elements[n].schema=declaredResultSchema->elements[n].schema;}function->resultSchema=shape;}
                     else function->resultSchema=item.expression->schema;
                     seenResultSchema=true;
-                }else if(!compatibleSchema(function->resultSchema,item.expression->schema))add("E1204","All returned structured values must share one field/callback schema.",item.expression->span);
+                }else if(taskHandleType(function->result)?!sameTaskPayload(function->resultSchema,item.expression->schema):!compatibleSchema(function->resultSchema,item.expression->schema))add("E1204","All returned structured values must share one field/callback schema.",item.expression->span);
             }
             results(item.body);results(item.alternative);
         }};results(function->body);
@@ -787,9 +917,19 @@ private:
         auto require=[&](bool condition,const char* message){if(!condition){add("E1205",message,value->span);valid=false;}};
         auto string=[&](std::size_t n){if(n<count&&value->children[n]->type!=Type::String&&value->children[n]->type!=Type::Invalid){add("E1204","This argument must be a string.",value->children[n]->span);valid=false;}};
         Type result=Type::Void;
-        if(name=="assert") {
+        if (name == "input") {
+            require(count == 1 || count == 2, "Use input(prompt) or input(prompt,\"s\").");
+            string(0);
+            result = Type::Real;
+            if (count == 2) {
+                const auto& mode = value->children[1];
+                require(mode->kind == ExprKind::StringLiteral && mode->text == "s",
+                        "The input text mode must be the literal \"s\".");
+                result = Type::String;
+            }
+        } else if(name=="assert") {
             require(count==1||count==2,"Use assert(condition[,message]).");
-            if(count&&!scalarType(value->children[0]->type)&&value->children[0]->type!=Type::Invalid){add("E1204","assert requires a real scalar condition.",value->span);valid=false;}
+            if(count&&!conditionType(value->children[0]->type)&&value->children[0]->type!=Type::Invalid){add("E1204","assert requires a boolean or real scalar condition.",value->span);valid=false;}
             if(count==2)string(1);
         }else if(name=="error"||name=="warning") {require(count==1,"Use error(message) or warning(message).");string(0);}
         else if(name=="help"||name=="lookfor"){require(count<=1,"Use help topic, help(\"topic\"), or lookfor(\"words\").");if(count)string(0);}
@@ -800,23 +940,52 @@ private:
         }else {
             require(count==2||count==3,"Use writematrix(A,\"file\"[,\"sheet\"]) or csvwrite/xlswrite(\"file\",A[,\"sheet\"]).");
             const std::size_t data=name=="writematrix"?0:1,path=1-data;
-            string(path);if(count==3)string(2);
+            string(path);
+            if (count == 3 && !(name == "writematrix" && value->children[2]->type == Type::Record)) string(2);
             if(data<count){const auto type=value->children[data]->type;if(!numericType(type)&&!matrixType(type)&&!rangeType(type)&&type!=Type::Invalid){add("E1204","Writing a matrix requires numeric data.",value->span);valid=false;}}
         }
         for(const auto& child:value->children)if(child->type==Type::Invalid)valid=false;
         return valid?result:Type::Invalid;
     }
 
+#include "symbolic_workflow_frontend.inc"
+#include "oop_frontend.inc"
+#include "exception_frontend.inc"
+#include "filesystem_frontend.inc"
+#include "string_operations_frontend.inc"
+#include "serialization_frontend.inc"
+
     Statement statement() {
         const auto beginning = current();
         if(++m_statementCount>m_options.maximumStatements)resource("Statement count exceeds the configured limit.",beginning.span);
         if(m_options.languageVersion=="0.2") {
+            if(is("try")&&text(peek())=="{")return tryCatchStatement();
+            if(throwStatementAhead())return throwStatement();
+            if(((is("class")||is("interface"))&&nameToken(peek()))||
+               ((is("abstract")||is("final"))&&text(peek())=="class"))return oopDefinition();
+            if(nameToken(peek())&&text(peek(2))=="="&&oopType(text(beginning)))return oopDeclaration();
+            if(is("syms")&&nameToken(peek())&&text(peek())!="=")return symbolicDeclaration();
+            if(typedSymbolicDeclarationAhead())return typedSymbolicDeclaration();
+            if(symbolicDeclarationType(text(beginning))!=Type::Invalid&&nameToken(peek())&&text(peek(2))=="=")return explicitSymbolicDeclaration();
+            if((is("mltensor")||is("mlmodel"))&&nameToken(peek())&&text(peek(2))=="=")return mlTypedDeclaration();
             if(is("tensor")&&(text(peek())=="<"||(nameToken(peek())&&text(peek(2))=="=")))return tensorDeclaration();
             if((is("algebra")||is("element"))&&(text(peek())=="<"||(nameToken(peek())&&text(peek(2))=="=")))return universalDeclaration();
             if(arrayDeclaration(text(beginning))&&text(peek())=="<")return fixedArrayDeclaration();
             if(is("if")||is("while"))return conditional();
             if(is("for"))return forStatement();
-            if(is("native")){advance();expect("function");--m_index;auto value=functionDefinition();value.function->native=true;checkNativeDefinition(*value.function);return value;}
+            if(is("parfor"))return forStatement(true);
+            if(is("taskgroup"))return taskGroupStatement();
+            if(is("future")||is("taskbatch")||((is("job")||taskResourceName(text(beginning)))&&(nameToken(peek())||text(peek())=="<")))return taskHandleDeclaration();
+            if (is("native")) {
+                advance();
+                if (is("ode")) return odeDefinition(beginning);
+                expect("function");
+                --m_index;
+                auto value = functionDefinition();
+                value.function->native = true;
+                checkNativeDefinition(*value.function);
+                return value;
+            }
             if(is("function"))return functionDefinition();
             if(is("import"))return importStatement();
             if(is("[") && destructureAhead())return destructureStatement();
@@ -835,11 +1004,13 @@ private:
         if (nameToken(beginning) && text(peek()) == "=") return assignment();
         if (is("use_algebra")) {if(m_blockDepth)add("E1601","Algebra directives are only allowed at file scope.",beginning.span);return directive();}
         if (m_options.languageVersion=="0.2"&&(is("callback")||is("options")||is("record")||is("tuple")||is("complex")||is("logicalmatrix"))&&nameToken(peek())&&text(peek(2))=="=")return foundationDeclaration();
+        if (m_options.languageVersion=="0.2" && (is("boolean")||is("path")||is("error")) &&
+            nameToken(peek()) && text(peek(2))=="=") return declaration();
         if (is("integer") || is("real") || is("pentarnion") || (is("string") && m_options.languageVersion=="0.2") ||
             (arrayDeclaration(text(beginning)) && (m_options.languageVersion!="0.1" || (nameToken(peek()) && text(peek(2))=="="))) ||
             (is("solution") && (m_options.languageVersion != "0.1" || (nameToken(peek()) && text(peek(2))=="=")))) return declaration();
-        if (is("ode") && !(m_options.languageVersion == "0.1" && m_bindings.contains("ode"))) return odeDefinition();
-        if (is("display") && text(peek()) == "(") return display();
+        if (is("ode") && !(m_options.languageVersion == "0.1" && m_bindings.contains("ode"))) return odeDefinition(beginning);
+        if ((is("display") || ((is("mathdisplay") || is("displayprogress")) && m_options.languageVersion=="0.2")) && text(peek()) == "(") return display();
         if ((is("tic") || (is("toc") && text(peek())!="(")) &&
             (m_options.languageVersion!="0.1" || text(peek())=="(" || !m_bindings.contains(std::string(text(beginning))))) return timerCommand();
         if(is("clear") && m_blockDepth)add("E1601","clear is only supported at file/command scope; block and function locals are cleaned up automatically.",beginning.span);
@@ -860,12 +1031,17 @@ private:
             m_bindings.find(std::string(text(beginning))) == m_bindings.end())
             syntax("E1601", "This language construct is not supported.", beginning.span);
         auto value = expression();
+        if(is("=")&&value->kind==ExprKind::Member&&
+           value->children.front()->kind==ExprKind::Reference)return oopFieldAssignment(value);
         if(is("=") && value->kind==ExprKind::Index && value->children.front()->kind==ExprKind::Reference) {
             advance();
             const auto targetType=check(value);
             auto rhs=initializer();const auto actual=check(rhs,false,false,false,targetType);
             const auto tensorBase=value->children.front()->schema;const bool tensorBroadcast=value->children.front()->type==Type::Tensor&&targetType==Type::Tensor&&tensorBase&&
-                (scalarType(actual)||(actual==tensorBase->tensorEntryType&&(actual!=Type::Element||compatibleSchema(tensorSchema(Type::Real,{},tensorBase->algebra),rhs->schema))));
+                                (precisionScalarType(tensorBase->tensorEntryType)?
+                 precisionScalarAssignable(actual,tensorBase->tensorEntryType):
+                 (scalarType(actual)||(actual==tensorBase->tensorEntryType&&(actual!=Type::Element||
+                   compatibleSchema(tensorSchema(Type::Real,{},tensorBase->algebra),rhs->schema)))));
             if(actual!=Type::Invalid && targetType!=Type::Invalid && !assignable(rhs,actual,targetType) && !(matrixType(targetType) && numericType(actual))&&!tensorBroadcast)
                 add("E1204","Indexed assignment requires a compatible scalar value.",rhs->span);
             if(value->children.front()->type==Type::Tensor&&actual==Type::Element&&targetType==Type::Element&&!compatibleSchema(value->schema,rhs->schema))add("E2550","Tensor entry assignment cannot change its immutable algebra definition.",rhs->span);
@@ -879,7 +1055,8 @@ private:
         Statement result;
         result.kind = value->kind==ExprKind::Call && value->text=="toc" ? StatementKind::Toc : StatementKind::Expression;
         result.expression = value;
-        result.span = terminate(beginning.span, value->span);
+        result.span = (symbolicType(value->type)||advancedReportExpression(value))
+            ?terminateSymbolic(result,beginning.span,value->span):terminate(beginning.span,value->span);
         return result;
     }
     Statement timerCommand() {
@@ -935,8 +1112,8 @@ private:
         }
         if (!allowed) add("E1804", "This expression is outside the supported native ODE/Jacobian subset.",value->span);
     }
-    Statement odeDefinition() {
-        const auto beginning = advance();
+    Statement odeDefinition(const Token& beginning) {
+        advance();
         figureProfile(beginning);
         const auto identifier = name();
         const std::string modelName(text(identifier));
@@ -1063,7 +1240,10 @@ private:
         result.nameSpan = alias.span;
         result.expression = gamma;
         result.span = terminate(beginning.span, close.span);
-        if (positionValid && algebra == "A_gamma" && validGamma) m_result.program.gamma = *number;
+        if (positionValid && algebra == "A_gamma" && validGamma) {
+            m_result.program.gamma = *number;
+            m_result.program.gammaSource=std::string(sign?text(*sign):std::string_view{})+std::string(text(literal));
+        }
         return result;
     }
     Statement fixedArrayDeclaration() {
@@ -1081,6 +1261,9 @@ private:
     Statement declaration() {
         const auto beginning = advance();
         Type declared = text(beginning) == "integer" ? Type::Integer :
+                        text(beginning) == "boolean" ? Type::Boolean :
+                        text(beginning) == "path" ? Type::Path :
+                        text(beginning) == "error" ? Type::Error :
                         text(beginning) == "real" ? Type::Real : text(beginning)=="string" ? Type::String : text(beginning) == "solution" ? Type::Solution :
                         text(beginning)=="pentarnionmatrix" ? Type::PentarnionMatrix :
                         arrayDeclaration(text(beginning)) ? Type::RealMatrix : Type::Pentarnion;
@@ -1101,6 +1284,13 @@ private:
         const auto errorsBefore = m_errors;
         auto value = initializer();
         const Type actual = check(value, false, false, false, declared);
+        const bool symbolicPentarnion=declared==Type::Pentarnion&&actual==Type::SymbolicElement;
+        if(symbolicPentarnion) {
+            declared=Type::SymbolicElement;
+            requireSymbolicPentarnionContext(beginning.span);
+            if(value->schema&&value->schema->algebra)
+                add("E2561", "A pentarnion declaration requires an A_gamma initializer. Use element<A> for a named algebra.", value->span);
+        }
         if(inferArray && (matrixType(actual)||actual==Type::ElementMatrix))declared=actual;
         if(inferArray && rangeType(actual))declared=Type::RealMatrix;
         const bool compatible = assignable(value, actual, declared);
@@ -1119,7 +1309,8 @@ private:
         result.declaredType = declared;
         result.expression = value;
         if(text(beginning)=="vector")result.text="vector";
-        result.span = terminate(beginning.span, value->span);
+        if(symbolicPentarnion)result.text="typed_pentarnion";
+        result.span = symbolicPentarnion?terminateSymbolic(result,beginning.span,value->span):terminate(beginning.span,value->span);
         return result;
     }
     Statement assignment() {
@@ -1129,14 +1320,29 @@ private:
         auto value = initializer();
         Type target = Type::Invalid;
         const auto binding = m_bindings.find(identifierText);
+        if(binding!=m_bindings.end()&&binding->second.schema&&binding->second.schema->objectTypeName)
+            add("E2850","Class and interface declarations cannot be assigned.",identifier.span);
+        if(binding!=m_bindings.end()&&binding->second.schema&&binding->second.schema->extensionNamespace)
+            add("E2860","An extension namespace cannot be reassigned. Use clear before importing it again.",identifier.span);
         if (protectedName(identifier)) add("E1203", "A keyword, basis or builtin name cannot be assigned.", identifier.span);
-        else if (binding == m_bindings.end()) add("E1201", "Assignment requires an earlier declaration.", identifier.span);
-        else target = binding->second.type;
+        else if (binding != m_bindings.end()) target = binding->second.type;
+        if(target==Type::Error)add("E2870","An error binding cannot be reassigned.",identifier.span);
         if(value->kind==ExprKind::MatrixLiteral&&binding!=m_bindings.end()&&binding->second.schema&&!binding->second.schema->shape.empty())value->schema=binding->second.schema;
         const Type actual = check(value, false, false, false, target);
+        const bool inferred=binding==m_bindings.end()&&m_options.languageVersion=="0.2"&&(symbolicType(actual)||liveTaskType(actual))&&!protectedName(identifier);
+        if(inferred&&symbolicType(actual))requireExplicitSymbolicElement(value);
+        if(containsScopedResource(actual,value->schema)&&!(value->kind==ExprKind::Call&&value->text=="parmap_async"))add("E2712","A scoped resource cannot be copied into another binding.",value->span);
+        if(binding==m_bindings.end()&&!inferred&&!protectedName(identifier))
+            add("E1201", "Assignment requires an earlier declaration.", identifier.span);
         if((target==Type::Record||target==Type::Function||target==Type::Element||target==Type::Algebra||target==Type::ElementMatrix||(binding!=m_bindings.end()&&binding->second.schema&&!binding->second.schema->shape.empty()))&&binding!=m_bindings.end()&&!(target==Type::Element&&scalarType(actual))&&!compatibleSchema(binding->second.schema,value->schema))add("E1204","Assignment cannot change the declared structured, algebra or fixed-shape schema.",value->span);
+        if(taskHandleType(target)&&actual==target&&!sameTaskPayload(binding->second.schema,value->schema))
+            add("E2712","Assignment cannot change a handle's payload type.",value->span);
+        if(target==Type::TaskResource&&actual==target&&!sameTaskResource(binding->second.schema,value->schema))
+            add("E2712","Assignment cannot change a task resource's kind or payload type.",value->span);
         if (target != Type::Invalid && actual != Type::Invalid && !assignable(value, actual, target))
             add("E1204", "Assignment cannot change the declared type.", value->span);
+        if((target==Type::MlTensor||target==Type::MlModel)&&actual==target&&!compatibleSchema(binding->second.schema,value->schema))
+            add("E2780","Assignment cannot change the declared ML tensor or model schema.",value->span);
         if (target == Type::OdeModel) add("E1801", "ODE definitions cannot be assigned; define a new model name.", identifier.span);
         if (target == Type::Solution && actual == Type::Solution && binding != m_bindings.end()) {
             binding->second.ode = value->ode;
@@ -1146,9 +1352,16 @@ private:
         result.kind = StatementKind::Assignment;
         result.name = identifierText;
         result.nameSpan = identifier.span;
-        result.declaredType = target;
+        result.declaredType = inferred?actual:target;
+        if(inferred) {
+            m_bindings.emplace(identifierText,Binding{actual,identifier.span,{},{},value->schema});
+            m_result.symbols.push_back({identifierText,actual,identifier.span,{},{},value->schema});
+            result.kind=StatementKind::Declaration;
+            result.declaredSchema=value->schema;
+        }
         result.expression = value;
-        result.span = terminate(identifier.span, value->span);
+        result.span = (symbolicType(actual)||advancedReportExpression(value))
+            ?terminateSymbolic(result,identifier.span,value->span):terminate(identifier.span,value->span);
         return result;
     }
     Statement display() {
@@ -1162,9 +1375,19 @@ private:
         const auto close = expect(")");
         if (arguments.empty()) add("E1205", "display requires at least one argument.", beginning.span);
         for (const auto& argument : arguments) check(argument, true);
+        if(text(beginning)=="mathdisplay") {
+            const auto type=arguments.empty()?Type::Invalid:arguments.front()->type;
+            const bool numeric=scalarType(type)||type==Type::Complex||type==Type::RealMatrix||
+                type==Type::Pentarnion||type==Type::Element;
+            const bool valid=arguments.size()==1&&(numeric||symbolicType(type)||advancedReportExpression(arguments.front()));
+            const bool decimal=arguments.size()==2&&symbolicType(type)&&
+                arguments[1]->kind==ExprKind::StringLiteral&&arguments[1]->text=="decimal";
+            if(!valid&&!decimal)
+                add("E2560","Use mathdisplay with one mathematical value or advanced symbolic report.",beginning.span);
+        }
         Statement result;
         result.kind = StatementKind::Display;
-        result.name = "display";
+        result.name = std::string(text(beginning));
         result.nameSpan = beginning.span;
         result.arguments = std::move(arguments);
         result.span = terminate(beginning.span, close.span);
@@ -1183,11 +1406,12 @@ private:
             const auto tokens = lex(spelling);
             const bool oneName = tokens.tokens.size() == 2 && nameToken(tokens.tokens.front()) &&
                 tokens.tokens.front().span.offset == 0 && tokens.tokens.front().span.length == spelling.size();
-            if (!oneName) add("E1102", "clear targets must be individual ASCII identifiers.", span);
+            if (!oneName) add("E1102", "clear targets must be individual identifiers.", span);
             else {
                 const auto kind = tokens.tokens.front().kind;
                 const bool legacyCommandName = m_options.languageVersion == "0.1" && additiveName(spelling);
-                if (!legacyCommandName && (kind == TokenKind::Basis || kind == TokenKind::Builtin || kind == TokenKind::Keyword))
+                if (!legacyCommandName && spelling != "syms" &&
+                    (kind == TokenKind::Basis || kind == TokenKind::Builtin || kind == TokenKind::Keyword))
                     add("E1203", "A keyword, basis or builtin name cannot be cleared.", span);
             }
             targets.push_back(std::move(spelling));
@@ -1522,12 +1746,26 @@ private:
         bool seenInterpreter = false;
         for (std::size_t index = 1; index + 1 < arguments.size(); index += 2) {
             const auto key = literalText(arguments[index], "A text property key");
-            const auto value = literalText(arguments[index + 1], "A text property value");
-            if (!key || !value) continue;
-            if (asciiLower(*key) != "interpreter") {
-                add("E1704", "Unknown text property; only Interpreter is supported.", arguments[index]->span);
+            if (!key) continue;
+            const auto property = asciiLower(*key);
+            if (property == "value") {
+                const auto& number = arguments[index + 1];
+                const auto type = check(number, true);
+                if (result.expression) add("E1704", "The text Value property may be supplied once.", number->span);
+                else result.expression = number;
+                if (!scalarType(type) && type != Type::Invalid)
+                    add("E1204", "The text Value property requires a real or integer scalar.", number->span);
+                const auto slot = result.text.find("{}");
+                if (slot == std::string::npos || result.text.find("{}", slot + 2) != std::string::npos)
+                    add("E1704", "The text Value property requires exactly one {} placeholder.", arguments.front()->span);
                 continue;
             }
+            if (property != "interpreter") {
+                add("E1704", "Unknown text property; use Interpreter or Value.", arguments[index]->span);
+                continue;
+            }
+            const auto value = literalText(arguments[index + 1], "The Interpreter property");
+            if (!value) continue;
             if (seenInterpreter) add("E1704", "Interpreter was supplied more than once.", arguments[index]->span);
             seenInterpreter = true;
             const auto mode = asciiLower(*value);
@@ -1567,11 +1805,20 @@ private:
             add("W2001", "This integer literal loses exactness when embedded in binary64 coefficients.", value->span, Severity::Warning);
     }
     bool assignable(const ExprPtr& value, Type actual, Type target) {
+        if(target==Type::Boolean&&actual==Type::Integer) {
+            auto literal=value;
+            while(literal->kind==ExprKind::Group&&literal->children.size()==1)
+                literal=literal->children.front();
+            if(literal->kind==ExprKind::IntegerLiteral)
+                return unsignedInteger(literal->text).value_or(2)<=1;
+            return true;
+        }
+        if(target==Type::Integer&&actual==Type::Boolean)return true;
         if(actual==Type::Tuple&&target!=Type::Tuple&&value->schema&&!value->schema->elements.empty())return typeAssignable(value->schema->elements.front().type,target);
         if(typeAssignable(actual,target)&& (target==Type::Complex||target==Type::Function||target==Type::Record||target==Type::Tuple||target==Type::LogicalMatrix||target==Type::Element||target==Type::Algebra))return true;
         if(target==Type::RealMatrix&&actual==Type::LogicalMatrix)return true;
         if (actual == Type::Invalid || target == Type::Invalid) return false;
-        const bool allowed = actual == target || (target == Type::Real && actual == Type::Integer) ||
+        const bool allowed = actual == target || precisionScalarAssignable(actual,target) || (target == Type::Real && actual == Type::Integer) ||
                              (target == Type::Pentarnion && scalarType(actual)) ||
                              (target == Type::PentarnionMatrix && actual == Type::RealMatrix) ||
                              (matrixType(target) && rangeType(actual));
@@ -1655,11 +1902,26 @@ private:
         case ExprKind::AllIndices:return finish(Type::IntegerRange);
         case ExprKind::EndIndex:return finish(Type::Integer);
         case ExprKind::Reference: {
-            if (value->text == "i" || value->text == "j" || value->text == "k" || value->text == "ell")
-                return finish(Type::Pentarnion);
             const auto binding = m_bindings.find(value->text);
             if (binding == m_bindings.end()) {
+                if (value->text == "i" || value->text == "j" || value->text == "k" || value->text == "ell") {
+                    if(m_quaternionInitializer) {
+                        // Use the same resolved basis expression as an explicitly qualified unit.
+                        auto algebra=node(ExprKind::Reference,value->span,m_quaternionInitializer->qualifier);
+                        algebra->type=Type::Algebra;
+                        algebra->schema=m_quaternionInitializer->schema;
+                        value->kind=ExprKind::Member;
+                        value->children={std::move(algebra)};
+                        return finish(*checkUniversalMember(value));
+                    }
+                    return finish(Type::Pentarnion);
+                }
+                if(value->text=="pi"&&m_options.languageVersion=="0.2")return finish(Type::Symbolic);
                 add("E1201", "Identifier is used before declaration: " + value->text, value->span);
+                return finish(Type::Invalid);
+            }
+            if(binding->second.schema&&binding->second.schema->objectTypeName){
+                add("E2850","Use a class name as a declared type, a constructor or the qualifier of a static method.",value->span);
                 return finish(Type::Invalid);
             }
             value->ode=binding->second.ode;value->schema=binding->second.schema?binding->second.schema:callableSchema(binding->second.function);value->function=value->schema?value->schema->function:nullptr;
@@ -1672,6 +1934,10 @@ private:
         case ExprKind::FunctionHandle:return finish(checkFunctionHandle(value));
         case ExprKind::Lambda:return finish(Type::Function);
         case ExprKind::Invoke:return finish(checkInvoke(value,expected));
+        case ExprKind::ObjectFactoryCall:case ExprKind::ObjectConstruct:case ExprKind::ObjectMethodCall:
+        case ExprKind::FilesystemCall:case ExprKind::ErrorConstruct:case ExprKind::StringOperationCall:
+        case ExprKind::SerializationCall:
+            return finish(value->type);
         case ExprKind::TupleLiteral:{auto schema=std::make_shared<ValueSchema>();for(const auto& child:value->children){const auto type=check(child,true);schema->elements.push_back({{},type,child->schema});}value->schema=schema;return finish(Type::Tuple);}
         case ExprKind::OdeSolve:return finish(checkOdeSolve(value));
         case ExprKind::MatrixLiteral: {
@@ -1679,8 +1945,20 @@ private:
         }
         case ExprKind::Index: {
             if(m_options.languageVersion!="0.2")add("E1601","Indexing requires language 0.2.",value->span);
+            if(auto method=oopCheckMethodCall(value))return finish(*method);
+            if(auto operation=checkFilesystemCall(value))return finish(*operation);
+            if(auto operation=checkStringOperation(value))return finish(*operation);
+            if(auto operation=checkSerializationOperation(value))return finish(*operation);
             const auto type=check(value->children.front());
             if(type==Type::Function){value->kind=ExprKind::Invoke;return finish(checkInvoke(value,expected));}
+            if(type==Type::SymbolicMatrix) {
+                const auto count=value->children.size();
+                bool valid=count==2||count==3;
+                for(std::size_t i=1;i<count;++i)valid=check(value->children[i])==Type::Integer&&valid;
+                if(!valid)add("E2560","Symbolic matrix indexing accepts one or two scalar integer indices.",value->span);
+                value->schema=value->children.front()->schema;
+                return finish(valid?Type::Symbolic:Type::Invalid);
+            }
             if(auto tensor=checkTensorIndex(value,type))return finish(*tensor);
             if(auto array=checkUniversalArrayIndex(value,type))return finish(*array);
             const bool series=type==Type::RealSeries || type==Type::PentarnionSeries || type==Type::ElementSeries;
@@ -1711,6 +1989,7 @@ private:
         case ExprKind::Transpose: {
             if(m_options.languageVersion!="0.2")add("E1601","Transpose requires language 0.2.",value->span);
             const auto type=check(value->children.front());
+            if(type==Type::SymbolicMatrix){value->schema=value->children.front()->schema;return finish(type);}
             if(type==Type::ElementMatrix||(universalArrayType(type)&&!universalExpressionShape(value->children.front()).empty())){
                 auto dimensions=universalExpressionShape(value->children.front());if(dimensions.size()==2)std::swap(dimensions[0],dimensions[1]);
                 if(type==Type::ElementMatrix&&value->text=="'"&&(!value->children.front()->schema||!value->children.front()->schema->algebra||value->children.front()->schema->algebra->conjugation().empty())){add("E2540","Conjugate transpose requires a declared entry conjugation map.",value->span);return finish(Type::Invalid);}
@@ -1722,6 +2001,13 @@ private:
         }
         case ExprKind::Member: {
             const auto type=check(value->children[0]);
+            if(auto property=oopCheckMember(value))return finish(*property);
+            if(type==Type::Error){
+                const auto schema=errorSchema();
+                for(const auto& field:schema->fields)if(field.name==value->text)return finish(field.type);
+                add("E2870","Unknown error field: "+value->text,value->span);
+                return finish(Type::Invalid);
+            }
             if(auto universal=checkUniversalMember(value))return finish(*universal);
             value->ode=value->children[0]->ode;
             if(type==Type::Record){const auto schema=value->children[0]->schema;if(schema)for(const auto& field:schema->fields)if(field.name==value->text){value->schema=field.schema;value->function=field.schema?field.schema->function:nullptr;return finish(field.type);}add("E1204","Unknown or untyped record member: "+value->text,value->span);return finish(Type::Invalid);}
@@ -1743,11 +2029,13 @@ private:
             const Type operand = check(child, allowString, false,
                 value->text == "-" && child->kind == ExprKind::IntegerLiteral);
             if (operand == Type::Invalid) return finish(Type::Invalid);
+            if (auto overload=oopCheckOperator(value)) return finish(*overload);
+            if((operand==Type::Symbolic||operand==Type::SymbolicMatrix||operand==Type::SymbolicElement||precisionScalarType(operand))&&(value->text=="+"||value->text=="-")){value->schema=child->schema;return finish(operand);}
             if((operand==Type::Element||operand==Type::ElementMatrix||operand==Type::Tensor)&&(value->text=="+"||value->text=="-")){value->schema=child->schema;return finish(operand);}
             if(value->text=="!"||value->text=="~") {
                 if(matrixType(operand)&&!pentarnionType(operand))return finish(Type::LogicalMatrix);
-                if(!scalarType(operand)){add("E1204","Logical not requires real scalar or array values.",value->span);return finish(Type::Invalid);}
-                return finish(Type::Integer);
+                if(!conditionType(operand)){add("E1204","Logical not requires a boolean, real scalar or real array.",value->span);return finish(Type::Invalid);}
+                return finish(operand==Type::Boolean?Type::Boolean:Type::Integer);
             }
             if (!numericType(operand) && !matrixType(operand)) {
                 add("E1204", "Unary signs require an integer, real or Pentarnion operand.", value->span);
@@ -1760,6 +2048,21 @@ private:
             Type left = check(value->children[0], allowString, chain);
             Type right = check(value->children[1], allowString, chain);
             if (left == Type::Invalid || right == Type::Invalid) return finish(Type::Invalid);
+            if (auto overload=oopCheckOperator(value)) return finish(*overload);
+            if(left==Type::Boolean||right==Type::Boolean) {
+                const auto& op=value->text;
+                const bool equality=op=="=="||op=="!="||op=="~=";
+                const bool logical=op=="&&"||op=="||"||op=="&"||op=="|";
+                if((logical&&conditionType(left)&&conditionType(right))||
+                    (equality&&(left==Type::Boolean||left==Type::Integer)&&(right==Type::Boolean||right==Type::Integer)))
+                    return finish(Type::Boolean);
+                add("E1204","A boolean supports logical operations and equality with booleans or integers.",value->span);
+                return finish(Type::Invalid);
+            }
+            if(left==Type::MlTensor||right==Type::MlTensor)
+                return finish(checkMlBinary(value,left,right));
+            if(left!=Type::Tensor&&right!=Type::Tensor)
+                if(auto symbolic=checkWorkflowBinary(value,left,right))return finish(*symbolic);
             if(auto tensor=checkTensorBinary(value,left,right)){
                 finish(*tensor);const auto schema=value->schema;const bool nonassociative=schema&&(schema->tensorEntryType==Type::Pentarnion||(schema->tensorEntryType==Type::Element&&schema->algebra&&!(schema->algebra->properties().associative.value&&schema->algebra->properties().associative.evidence==algebra::universal::Evidence::ProvedExact)));
                 if(nonassociative&&chain&&!parentChain&&algebraOperands(value)>=3)add("E1301","Parenthesize products containing three or more nonassociative tensor/algebra operands.",value->span);
@@ -1890,10 +2193,22 @@ private:
         case ExprKind::Call:
         case ExprKind::PentConstructor: {
             for (const auto& child : value->children) check(child, true);
+            if (m_options.languageVersion=="0.2" && value->text=="error" && value->children.size()==2)
+                return finish(checkErrorConstructor(value));
+            if(auto object=oopType(value->text))return finish(oopCheckFactory(value,object));
+            if(!contextualTaskName(value->text)||!m_bindings.contains(value->text)){
+                if(auto type=checkParallelCall(value)){value->taskBuiltin=true;return finish(*type);}
+                if(auto type=checkTaskSyncCall(value)){value->taskBuiltin=true;return finish(*type);}
+            }
+            if(auto type=checkWorkflowCall(value))return finish(*type);
             if(auto type=checkTensorCall(value))return finish(*type);
+            if(auto type=checkMlCall(value))return finish(*type);
+            if(auto type=checkMlModelCall(value))return finish(*type);
             if(auto type=checkUniversalArrayCall(value))return finish(*type);
             if(auto type=checkUniversalCall(value))return finish(*type);
+            if(auto type=checkOrderedEvidenceCall(value))return finish(*type);
             if(auto type=checkDeveloperToolsCall(value))return finish(*type);
+            if (auto type = checkInteractiveControlsCall(value)) return finish(*type);
             if(value->text=="compile_info") {
                 if(!value->children.empty())add("E1205","Use compile_info() without arguments.",value->span);
                 auto schema=std::make_shared<ValueSchema>();
@@ -1922,10 +2237,13 @@ private:
             if(auto type=checkMechanicsCall(value))return finish(*type);
             if(auto type=checkNDCall(value))return finish(*type);
             if(auto type=checkInferenceCall(value))return finish(*type);
+            if(auto type=checkWordFitCall(value))return finish(*type);
             if(auto type=checkAnimationCall(value))return finish(*type);
             if(auto type=checkVideoCall(value))return finish(*type);
+            if(auto type=checkMovieCall(value))return finish(*type);
             if(auto type=checkPublicationCall(value))return finish(*type);
             if(auto type=checkVerificationCall(value))return finish(*type);
+            if(auto type=checkCandidateExportCall(value))return finish(*type);
             if(auto type=checkHybridOdeCall(value))return finish(*type);
             if(auto type=checkDiscoveryCall(value))return finish(*type);
             if(auto type=checkProvenanceCall(value))return finish(*type);
@@ -1933,6 +2251,8 @@ private:
             if(auto type=checkOrbitsCall(value))return finish(*type);
             if(auto type=checkGraphViewCall(value))return finish(*type);
             if(auto type=checkGraphToolsCall(value))return finish(*type);
+            if(auto type=checkCoreStructureCall(value))return finish(*type);
+            if(auto type=checkSpecialStructureCall(value))return finish(*type);
             if(auto type=checkNetworkCall(value))return finish(*type);
             if(auto type=checkGraphCall(value))return finish(*type);
             if(auto type=checkScienceDataCall(value))return finish(*type);
@@ -1943,6 +2263,17 @@ private:
             if(auto type=checkDerivativeCall(value))return finish(*type);
             if(auto type=checkThirdDerivativeCall(value))return finish(*type);
             if(auto type=checkRootsCall(value))return finish(*type);
+            if (m_options.languageVersion == "0.2" && value->children.size() == 1 &&
+                value->children.front()->type == Type::Complex) {
+                const auto& name = value->text;
+                if (algebra::scalar_math::hasComplexUnary(name) || name == "norm2" || name == "conj") {
+                    if (hasNamedArguments(value)) {
+                        add("E1205", "This function accepts one positional argument.", value->span);
+                        return finish(Type::Invalid);
+                    }
+                    return finish(name == "abs" || name == "norm2" ? Type::Real : Type::Complex);
+                }
+            }
             if(foundationBuiltin(value->text))return finish(checkFoundationCall(value));
             if(const auto found=m_bindings.find(value->text);found!=m_bindings.end()&&found->second.function) {
                 const auto& function=*found->second.function;
@@ -1954,12 +2285,17 @@ private:
                 for(std::size_t n=0;n<function.parameters.size();++n)if(!assignable(value->children[n],value->children[n]->type,function.parameters[n].type)) {
                     add("E1204","User function argument has an incompatible type.",value->children[n]->span);valid=false;
                 }
-                for(std::size_t n=0;n<function.parameters.size()&&n<value->children.size();++n)if(n<function.parameterSchemas.size()&&!((function.parameters[n].type==Type::Element&&scalarType(value->children[n]->type))||compatibleSchema(function.parameterSchemas[n],value->children[n]->schema))){add("E1204","Function option/callback schema differs from its declared default.",value->children[n]->span);valid=false;}
+                for(std::size_t n=0;n<function.parameters.size()&&n<value->children.size();++n){
+                    const auto& parameter=function.parameters[n];const auto& argument=value->children[n];
+                    const bool matches=liveTaskType(parameter.type)?parallelArgumentMatches(parameter,argument->type,argument->schema):
+                        n>=function.parameterSchemas.size()||(parameter.type==Type::Element&&scalarType(argument->type))||compatibleSchema(function.parameterSchemas[n],argument->schema);
+                    if(!matches){add("E1204","Function argument schema differs from its declaration.",argument->span);valid=false;}
+                }
+                if(valid&&function.result==Type::MlTensor)mlInferCall(value,function);
                 return finish(valid?function.result:Type::Invalid);
             }
             if(const auto found=m_bindings.find(value->text);found!=m_bindings.end()&&found->second.type==Type::Function){if(!value->argumentNames.empty()&&std::any_of(value->argumentNames.begin(),value->argumentNames.end(),[](const auto& n){return !n.empty();}))add("E1205","Named callback arguments need a known signature.",value->span);return finish(expected!=Type::Invalid?expected:Type::Real);}
             if(hasNamedArguments(value))add("E1205","This builtin accepts positional arguments only.",value->span);
-            if(value->children.size()==1&&value->children[0]->type==Type::Complex){const auto& name=value->text;if(name=="abs"||name=="norm2")return finish(Type::Real);if(name=="conj"||name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh"||name=="sqrt"||name=="tan"||name=="asin"||name=="acos"||name=="atan"||name=="tanh"||name=="asinh"||name=="acosh"||name=="atanh"||name=="log"||name=="log10"||name=="log2")return finish(Type::Complex);}
             if(utilityFunction(value->text))return finish(checkUtility(value));
             if(arrayFunction(value->text)) {
                 if(m_options.languageVersion!="0.2")add("E1601","Matrix/random functions require language 0.2.",value->span);
@@ -2000,9 +2336,11 @@ private:
                         if(ordered&&(value->children[1]->kind!=ExprKind::MatrixLiteral||!value->children[1]->children.empty())){add("E1204","Use an empty [] as the second argument for an explicit reduction dimension.",value->span);valid=false;}
                     }
                 } else if(value->text=="rng") {
-                    arity(count==1,"Use rng(seed) or rng(\"default\").");result=Type::Void;
+                    arity(count==1,"Use rng(seed), rng(\"default\"), or rng(\"shuffle\").");result=Type::Void;
                     if(count==1 && value->children[0]->kind==ExprKind::StringLiteral) {
-                        if(value->children[0]->text!="default") {add("E1204","The only supported RNG string is default.",value->children[0]->span);valid=false;}
+                        const auto& mode=value->children[0]->text;
+                        if(mode=="shuffle")result=Type::Integer;
+                        else if(mode!="default"){add("E1204","The supported RNG strings are default and shuffle.",value->children[0]->span);valid=false;}
                     } else integer(0,false);
                 } else if(value->text=="transpose") {
                     arity(count==1,"transpose requires one numeric scalar or matrix.");
@@ -2046,14 +2384,13 @@ private:
             if(value->text=="conj" && value->children.size()==1 && (matrixType(value->children[0]->type)||rangeType(value->children[0]->type)))
                 return finish(rangeType(value->children[0]->type)?Type::RealMatrix:value->children[0]->type);
             if(value->children.size()==1 && (matrixType(value->children[0]->type)||rangeType(value->children[0]->type)) &&
-                (elementaryFunction(value->text) || value->text=="sqrt" || value->text=="scalar" ||
+                (algebra::scalar_math::hasRealUnary(value->text) || value->text=="scalar" ||
                  value->text=="pure" || value->text=="norm2")) {
                 const auto operand=rangeType(value->children[0]->type)?Type::RealMatrix:value->children[0]->type;
-                const bool whole=value->text=="sin" || value->text=="cos" || value->text=="exp" ||
-                    value->text=="sinh" || value->text=="cosh";
+                const bool whole=algebra::elementary::supportsPentarnion(value->text);
                 const bool algebra=value->text=="scalar" || value->text=="pure" || value->text=="norm2";
                 if(operand==Type::PentarnionMatrix && !whole && !algebra) {
-                    add("E1204","This elementwise function supports real matrix entries only.",value->span);
+                    add("E1204",value->text+" is not supported for Pentarnion matrix entries.",value->span);
                     return finish(Type::Invalid);
                 }
                 return finish(value->text=="scalar" || value->text=="norm2" ? Type::RealMatrix :
@@ -2086,6 +2423,23 @@ private:
                 add("E1601", "This elementary function requires language version 0.2.", value->span);
                 return finish(Type::Invalid);
             }
+            if (m_options.languageVersion == "0.2" && algebra::scalar_math::hasRealUnary(value->text)) {
+                if (value->children.size() != 1 || hasNamedArguments(value)) {
+                    if (!hasNamedArguments(value)) add("E1205", value->text + " requires one positional argument.", value->span);
+                    return finish(Type::Invalid);
+                }
+                const auto& operand = value->children.front();
+                if (operand->type == Type::Invalid) return finish(Type::Invalid);
+                if (scalarType(operand->type)) {
+                    warnWiden(operand, Type::Real);
+                    return finish(Type::Real);
+                }
+                if (operand->type == Type::Pentarnion && algebra::elementary::supportsPentarnion(value->text))
+                    return finish(Type::Pentarnion);
+                add("E1204", value->text + " is not supported for " +
+                    std::string(typeName(operand->type)) + " arguments.", operand->span);
+                return finish(Type::Invalid);
+            }
             const auto signature = std::find_if(signatures.begin(), signatures.end(),
                 [&value](const auto& item) { return item.name == value->text; });
             if (signature == signatures.end()) {
@@ -2114,15 +2468,27 @@ private:
                 const auto index = signedLiteral(value->children[1]);
                 if (index && (*index < 0 || *index > 4)) add("E1405", "Literal coefficient index must lie in 0..4.", value->children[1]->span);
             }
-            const Type result = elementaryFunction(value->text) && value->children.front()->type == Type::Pentarnion
-                ? Type::Pentarnion : signature->result;
-            return finish(valid ? result : Type::Invalid);
+            return finish(valid ? signature->result : Type::Invalid);
         }
         }
         return finish(Type::Invalid);
     }
 };
 } // namespace
+
+TokenKind supplementalSyntaxKind(std::string_view name) noexcept {
+    if (symbolicDeclarationType(name) != Type::Invalid || taskResourceName(name) ||
+        arrayDeclaration(name) || name == "tensor" || name == "mltensor" || name == "mlmodel")
+        return TokenKind::Keyword;
+    // These spellings enter through dedicated checking branches. Some, such as
+    // mesh and grid, can also be used as identifiers outside a built-in call.
+    constexpr std::array<std::string_view, 6> contextualCalls{
+        "assume", "grid", "mesh", "sdesolve_geometric", "sdesolve_linear", "pi"};
+    if (additiveName(name) || candidateExportBuiltin(name) ||
+        std::find(contextualCalls.begin(), contextualCalls.end(), name) != contextualCalls.end())
+        return TokenKind::Builtin;
+    return TokenKind::Identifier;
+}
 
 bool AnalysisResult::ok() const noexcept {
     return !cancelled && std::none_of(diagnostics.begin(), diagnostics.end(),
@@ -2150,6 +2516,9 @@ std::string_view typeName(Type type) noexcept {
     switch (type) {
     case Type::Invalid: return "invalid";
     case Type::Integer: return "integer";
+    case Type::Boolean: return "boolean";
+    case Type::Path: return "path";
+    case Type::Error: return "error";
     case Type::Real: return "real";
     case Type::Pentarnion: return "pentarnion";
     case Type::IntegerRange: return "integer range";
@@ -2173,6 +2542,23 @@ std::string_view typeName(Type type) noexcept {
     case Type::ElementMatrix:return "elementmatrix";
     case Type::ArraySeries:return "array series";
     case Type::Tensor:return "tensor";
+    case Type::MlTensor:return "mltensor";
+    case Type::MlModel:return "mlmodel";
+    case Type::Symbolic:return "symbolic";
+    case Type::SymbolicElement:return "symbolic_element";
+    case Type::SymbolicMatrix:return "symbolic_matrix";
+    case Type::SymbolicEquation:return "symbolic_equation";
+    case Type::SymbolicModel:return "symbolic_model";
+    case Type::SymbolicChart:return "symbolic_chart";
+    case Type::BigInteger:return "bigint";
+    case Type::Rational:return "rational";
+    case Type::MpReal:return "mpreal";
+    case Type::MpComplex:return "mpcomplex";
+    case Type::GaussianRational:return "gaussian_rational";
+    case Type::Future:return "future";
+    case Type::TaskBatch:return "taskbatch";
+    case Type::TaskResource:return "task resource";
+    case Type::BackgroundJob:return "job";
     }
     return "invalid";
 }

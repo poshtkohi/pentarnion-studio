@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dedicated-exact-scalars",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use dedicated exact types for integers larger than 64 bits and rational arithmetic. A conversion to machine precision is explicit."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "bigint boundary = bigint(\"2^100\");\nbigint large = boundary + 1;\nbigint low_bit = large - boundary;\nassert(low_bit == 1 && large > boundary);\nbigint product = large * 2;\nassert(product - large == large);\n\nrational third = rational(1, 3);\nrational one = third + rational(2, 3);\nassert(one == 1);\nassert(rational(2)^(-3) == rational(1, 8));\nrational widened = low_bit;\nwidened = widened + third;\nassert(widened == rational(4, 3));\nassert(abs(evalf(third) - 1/3) < 1e-15);\nmathdisplay(large);\nmathdisplay(widened);"
+    }
+  ]
+}

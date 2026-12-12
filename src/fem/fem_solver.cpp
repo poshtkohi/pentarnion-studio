@@ -108,7 +108,10 @@ Result Module::solveImpl(penta_fem_request_v1 request,const SolverOptions& setti
 #endif
         capability=query?query(PENTA_FEM_MEAN_ABI_V1):nullptr;if(!capability||capability->struct_size<sizeof(*capability)||capability->abi_version!=PENTA_FEM_MEAN_ABI_V1||!capability->solve)throw Error(PENTA_NUMERIC_VERSION,"Loaded FEM module lacks the compatible mean-constraint capability.");}
     // Reserve the shared CPU allowance before the module's MFEM configuration lock.
-    runtime::ThreadBudget::instance().withReservation([&]{if(mean){penta_fem_mean_request_v1 supplied{request,PENTA_FEM_MEAN_ABI_V1,0,targetMean,compatibilityTolerance};supplied.base.struct_size=sizeof(supplied);penta_fem_mean_result_v1 output{};output.base=r;output.base.struct_size=sizeof(output);status=capability->solve(&host.base,&supplied,&output,error,sizeof(error));r=output.base;r.struct_size=sizeof(r);result.meanConstraint=true;result.nullspaceComponents=output.nullspace_components;result.compatibilityResidual=output.compatibility_residual;result.meanError=output.maximum_mean_error;}else status=api().solve(&host.base,&request,&r,error,sizeof(error));});
+    const auto admission=runtime::ThreadBudget::instance().withReservation(parallel?settings.threads:1,cancellation,[&](std::size_t granted){
+        context.granted=host.threads_granted=context.statistics.effectiveThreads=granted;
+        if(mean){penta_fem_mean_request_v1 supplied{request,PENTA_FEM_MEAN_ABI_V1,0,targetMean,compatibilityTolerance};supplied.base.struct_size=sizeof(supplied);penta_fem_mean_result_v1 output{};output.base=r;output.base.struct_size=sizeof(output);status=capability->solve(&host.base,&supplied,&output,error,sizeof(error));r=output.base;r.struct_size=sizeof(r);result.meanConstraint=true;result.nullspaceComponents=output.nullspace_components;result.compatibilityResidual=output.compatibility_residual;result.meanError=output.maximum_mean_error;}else status=api().solve(&host.base,&request,&r,error,sizeof(error));});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(PENTA_NUMERIC_CANCELLED,"FEM solve cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(status,error[0]?error:"Native FEM solve failed.");
     if(r.dofs>dofs||r.visualization_vertices>vertices||r.visualization_triangles>triangles)throw Error(PENTA_NUMERIC_VERSION,"FEM module returned invalid output dimensions.");
@@ -118,4 +121,7 @@ Result Module::solveImpl(penta_fem_request_v1 request,const SolverOptions& setti
 #include "fem_system_wrapper.inc"
 #include "fem_time_wrapper.inc"
 #include "fem_mixed_wrapper.inc"
+#include "fem_volume_wrapper.inc"
+#include "fem_tetra_wrapper.inc"
+#include "fem_tetra_adaptive_wrapper.inc"
 }

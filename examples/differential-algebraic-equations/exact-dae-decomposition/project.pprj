@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Verified first-jet branches of polynomial DAEs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "implicit-first-jet-branches.p",
+    "implicit-first-jet-branches.pw"
+  ]
+}

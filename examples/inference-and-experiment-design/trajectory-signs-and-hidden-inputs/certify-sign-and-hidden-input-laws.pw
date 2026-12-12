@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-sign-and-hidden-input-laws",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Trajectory signs, ambiguity witnesses, and hidden input constraints"
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% If a can have either sign, pairs with the same squared rate are ambiguous.\nsyms x a xr ar real;\nsymbolic_matrix model=[a^2;x];\nrecord found=sympoly(\"trajectory_identifiability\",model,x,\n    options(parameters=a,replica=[xr;ar],witness_search=128));\nassert(found.closure==1 && found.ambiguous_parameters==1 && found.witness_trials>0);\ndisplay(found.parameter_statuses);\n\n% Both parameter copies are strictly positive. The unequal branch is impossible.\nrecord positive_rate=sympoly(\"trajectory_identifiability\",model,x,\n    options(parameters=a,replica=[xr;ar],initial_positive=a));\nassert(positive_rate.identified_parameters==1 && positive_rate.ambiguous_parameters==0);\n\n% Differentiate two hidden constraints to make the known three-coordinate input explicit.\nsyms u w v du dw dv y y1 real;\nrecord hidden=sympoly(\"constrained_output_eliminate\",[v;x],x,\n    options(inputs=[u;w;v],input_derivatives=[du;dw;dv],\n    input_residuals=[du-w;dw-v],input_constraints=u,input_index_depth=2,jets=[y,y1]));\nassert(hidden.outcome==\"elimination_ideal_verified\" && hidden.input_prolongation_rounds==2);\nassert(hidden.input_invariants==3);\nassert(symzero(hidden.input_derivative_graph(3))==\"proved\");\nmathdisplay(hidden.value);\n"
+    }
+  ]
+}

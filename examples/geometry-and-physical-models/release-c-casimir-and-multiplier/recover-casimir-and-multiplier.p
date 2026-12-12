@@ -1,0 +1,11 @@
+syms x y z real;
+symbolic H=(x^2+y^2)/2;
+symbolic_matrix flow=[(1+x^2)*(x+z)*y; -(1+x^2)*(x+z)*x; -(1+x^2)*y*z];
+record found=sympoly("poisson_synthesize",flow,[x;y;z],options(hamiltonian=H,casimir_degree=2,multiplier_degree=2));
+assert(found.synthesis_status=="verified");
+assert(found.poisson_status=="verified" && found.casimir_status=="verified");
+assert(symzero(found.multiplier-1-x^2)=="proved");
+record smaller=sympoly("poisson_synthesize",flow,[x;y;z],options(hamiltonian=H,casimir_degree=2,multiplier_degree=1));
+assert(smaller.synthesis_status=="no_match_in_declared_family");
+mathdisplay(found.casimir_potential);
+mathdisplay(found.multiplier);

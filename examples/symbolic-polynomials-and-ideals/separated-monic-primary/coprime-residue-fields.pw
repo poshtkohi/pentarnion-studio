@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "separated-monic-primary",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Combine coprime residue fields without constructing a vector-space basis for the full quotient. Compare a finite degree-35 example with a parameterized family that retains a primary power."
+    },
+    {
+      "id": "decompose",
+      "kind": "code",
+      "source": "syms x y t real;\n\n% A finite degree-35 field from coprime irreducible degrees five and seven.\nrecord finite_case=sympoly(\"ideal_decompose\",[x^5-2;y^7-3],[x;y]);\nassert(finite_case.complete==1 && finite_case.component_count==1);\nassert(finite_case.decomposition_method==\"separated_monic_coprime_fields\");\ndisplay(\"Prime generators of the finite quotient\");\nmathdisplay(finite_case.radical_components);\n\n% The square in the first relation contributes a genuinely primary power.\nrecord parametric_case=sympoly(\"ideal_decompose\",[(x^2+t*x+t)^2*(x^3+t*x+t);y^5+t*y+t],[x;y;t]);\nassert(parametric_case.complete==1 && parametric_case.component_count==2);\nassert(parametric_case.decomposition_method==\"separated_monic_coprime_fields\");\ndisplay(\"Parametric primary components and their radicals\");\nmathdisplay(parametric_case.value);\nmathdisplay(parametric_case.radical_components);"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+SERIALIZATION
+Language 0.2
+
+The serialize namespace saves and restores one checked Studio value. Use
+the memory calls for a string or byte buffer and the file calls for a
+checkpoint.
+
+    string archive = serialize.to_json(value[,pretty=false]);
+    restored = serialize.from_json(archive, prototype);
+    record bytes = serialize.to_binary(value);
+    restored = serialize.from_binary(bytes, prototype);
+
+    serialize.save_json(path,value[,overwrite=false]);
+    restored = serialize.load_json(path,prototype);
+    serialize.save_binary(path,value[,overwrite=false]);
+    restored = serialize.load_binary(path,prototype);
+
+Use real, exact machine integer, complex, Boolean and string scalars,
+supported numeric matrices, algebra elements and data records and tuples.
+Built-in typed sequences, such as lists and byte buffers, are stored by
+their logical contents.
+The value codec preserves the scalar type, matrix shape and algebra context.
+The enclosing payload declares typed fields so Studio can also preserve an
+integer outside the exactly representable range of binary64. See the example
+project for a record with an exact integer, a matrix and a Pentarnion.
+
+The prototype is a checked exemplar of the expected type and structure.
+For classes, use an instance of the concrete class that was saved. A base or
+interface view can carry that concrete instance. The archive stores its
+checked property data, including inherited and private properties, and a
+class schema identifier. Restore uses the declared class and view supplied
+by the exemplar, so ordinary methods and virtual dispatch remain available.
+Class declarations and constructor code come from the program in scope.
+A schema change can use a data record with an explicit revision field and
+application code that reconstructs the new class.
+
+The UTF-8 JSON document is a versioned envelope with format PentarnionValue,
+version 1 and a typed payload. Binary version 1 has a 24-byte header followed
+by the typed payload in CBOR. The multibyte header fields are little-endian.
+
+    Offset   Size    Meaning
+    0        8       ASCII PENTAVAL
+    8        2       Format version, initially 1
+    10       2       Reserved flags, initially zero
+    12       8       Number of subsequent payload bytes
+    20       4       CRC-32 of the payload
+    24       ...     CBOR payload
+
+The decoder validates the format, version, schema and limits before returning
+a restored value. The checksum detects corrupt binary payloads. The binary
+buffer uses the existing byte-buffer type and its 16,384-byte capacity.
+For larger data, use save_binary or load_binary. File paths accept a typed
+path or string, relative to the project or script directory. Pass an explicit
+overwrite flag to replace an existing file. Save stages the output before
+publishing it. File calls run in the foreground interpreter context.
+
+Examples: examples/core-programming/serialization/project.pprj.

@@ -1,0 +1,80 @@
+{
+  "background_jobs": {
+    "entries": [
+      {
+        "cell": "launch",
+        "document": "a4c8bf1c-30d6-41ca-ac80-24afe4147d18",
+        "elapsed_seconds": 0.013713,
+        "error": "",
+        "id": 40,
+        "result": "options(exact=(5/17), fine=mpf(59285549689505892056868344383733758510380124205676313112650491832925754524455201,-265,267))",
+        "revision": "1",
+        "session": "8fd5ff24-e339-4646-a1e2-5709280212d7/2",
+        "source_hash": "93e2323b94c54ff4a7b632daea69263a7be717ea0fb03da569c9be2f083f54f1",
+        "source_identity": "typed-job-result.pw#cell=launch",
+        "state": "completed",
+        "telemetry": {
+          "operations": 16,
+          "peak_retained_bytes": 1387,
+          "work_items_succeeded": 0,
+          "work_items_total": 0
+        },
+        "typed_result": "{\"algebra\":\"A_gamma_v1\",\"format\":\"PentarnionWorkspace\",\"gamma\":1.0,\"variables\":{\"job_result\":{\"type\":\"options\",\"value\":{\"exact\":{\"type\":\"rational\",\"value\":{\"approximate\":false,\"columns\":1,\"complex\":false,\"conditions\":[],\"entries\":[\"(5/17)\"],\"gamma\":\"\",\"metadata\":{},\"names\":{},\"rows\":1,\"version\":1}},\"fine\":{\"type\":\"mpreal\",\"value\":{\"approximate\":true,\"columns\":1,\"complex\":false,\"conditions\":[],\"entries\":[\"mpf(59285549689505892056868344383733758510380124205676313112650491832925754524455201,-265,267)\"],\"gamma\":\"\",\"metadata\":{\"point_backend\":\"mpfr\",\"point_input_approximate\":false,\"point_input_conditions\":[],\"point_precision_digits\":80,\"point_rounding\":\"nearest_even\",\"point_version\":1},\"names\":{},\"rows\":1,\"version\":1}}}}},\"version\":1}",
+        "workers": 64,
+        "worksheet_id": "typed-job-result"
+      }
+    ],
+    "version": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Restore a typed job result\nRun the launch group and wait for the job to succeed in Background Jobs. Save and reopen the worksheet. Prepare a new group using the job_result_<id> name shown by the job ID. Then select the completed job, choose Restore Result, and run the group to inspect its exact and fine fields. The group below shows how to await the live job in the same session."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "93e2323b94c54ff4a7b632daea69263a7be717ea0fb03da569c9be2f083f54f1",
+        "status": "completed"
+      },
+      "id": "launch",
+      "kind": "code",
+      "source": "% Leave this worksheet open until the job finishes, then save it.\n% The job's result contains an exact fraction and a multiprecision number.\nfunction record precise_example() {\n    return options(exact=rational(\"5/17\"), fine=mpreal(\"1.000000000000000000000000001\",80));\n}\nprecision_job=background(@precise_example);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "2ba3ab6312197cc0e47435112a3947ed10fb54c549b6990cbb36b43366b1a7ce",
+        "status": "completed"
+      },
+      "id": "inspect_live",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"121cbedbe448e6ec9e50efb3b93ee56dd6dc94876b17c763701931edb77e6dc7\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"options(exact=(5/17), fine=mpf(59285549689505892056868344383733758510380124205676313112650491832925754524455201,-265,267))\",\"views\":[]}],\"version\":1}",
+      "source": "record precision_result=await(precision_job);\nassert(precision_result.exact==rational(\"5/17\"));\nassert(precision_result.fine>mpreal(\"1\",80));\ndisplay(precision_result);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "typed-job-result",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "intro",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

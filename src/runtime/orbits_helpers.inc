@@ -1,4 +1,5 @@
 #include "continuation_refinement_helpers.inc"
+#include "boundary_value_helpers.inc"
     orbits::PeriodicOptions orbitPeriodicOptions(const ChaosFields* fields,SourceSpan span) {
         orbits::PeriodicOptions settings;
         settings.period=chaosNumber(fields,"period",settings.period,span);
@@ -25,6 +26,7 @@
     }
     std::optional<Value> orbitsCall(const Expr& expression,const std::vector<Value>& arguments) {
         const auto& name=expression.text;const auto span=expression.span;
+        if(name=="bvpsolve")return boundaryValueCall(expression,arguments);
         if(auto plotted=branchPlotCall(expression,arguments))return plotted;
         if(name!="periodicorbit"&&name!="continueequilibrium"&&name!="continueperiodic")return {};
         const bool branch=name!="periodicorbit",periodic=name!="continueequilibrium";
@@ -33,8 +35,7 @@
         if(branch)allowed.insert({"parameter","component","points","step","min_step","max_step","min_parameter","max_parameter","auto_refine","refinement","source_experiment","source_run"});
         const auto* fields=chaosFields(arguments,2,allowed,span);
         const auto input=chaosOdeInput(arguments[0],arguments[1],fields,span);const auto n=input.initial.size();
-        if(odeSolves_>=std::min<std::size_t>(64,options_.maxOdeSolves))fail("R1005","Native ODE analysis count exceeds the request budget.",span);
-        ++odeSolves_;auto native=chaosOdeNativeOptions(span);native.chargeOperations=[this,span](std::size_t work){chargeNumericWork(work,span);};
+        chargeTaskOdeSolve(span);auto native=chaosOdeNativeOptions(span);native.chargeOperations=[this,span,account=native.chargeOperations](std::size_t work){if(account)account(work);chargeNumericWork(work,span);};
         auto settings=orbitPeriodicOptions(fields,span);
         try {
             if(!branch){

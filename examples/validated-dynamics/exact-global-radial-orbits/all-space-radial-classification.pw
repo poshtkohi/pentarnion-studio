@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-global-radial-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact radial orbit classification\nFind two spatial periodic orbits, classify a continuous family and prove a separate field has no periodic orbits."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% Enumerate every periodic orbit of a four-state radial polynomial field.\nsyms x y z w real;\nsymbolic s=x^2+y^2;\nsymbolic h=s*(s-1)^2*(s-4)*(s+1);\nsymbolic_matrix field=[x*h+2*y;y*h-2*x;-z+x^2-y^2+8*x*y;w+z-3*x+y-x^2+y^2];\nrecord classified=sympoly(\"classify_radial_orbits\",field,[x;y;z;w]);\nassert(classified.coverage_complete==1 && classified.orbit_count==2);\nassert(classified.least_period_verified==1 && classified.period_over_pi==\"1\");\nassert(symzero(classified.value(1)-(x^2-y^2))==\"proved\");\nassert(symzero(classified.value(2)-(x+y))==\"proved\");\nassert(symzero(classified.radius_squared_intervals(1,3)-2)==\"proved\");\ndisplay(classified.text);\nmathdisplay(classified.radius_squared_intervals);\nmathdisplay(classified.value);\n\n% All positive radii yield distinct nonplanar orbits of least period 2*pi.\nrecord family=sympoly(\"classify_radial_orbits\",[-y;x;-z+x^2-y^2-4*x*y],[x;y;z]);\nassert(family.coverage_complete==1 && family.continuum==1 && family.orbit_count==-1);\nassert(family.period_over_pi==\"2\" && symzero(family.value(1)-(x^2-y^2))==\"proved\");\ndisplay(family.text);\n\n% Radial drift is positive away from the origin in this example.\nrecord empty_space=sympoly(\"classify_radial_orbits\",[x*(s+1)-y;y*(s+1)+x;-z],[x;y;z]);\nassert(empty_space.coverage_complete==1 && empty_space.orbit_excluded==1);\ndisplay(empty_space.text);"
+    }
+  ]
+}

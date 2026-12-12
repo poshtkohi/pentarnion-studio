@@ -1,6 +1,7 @@
 #include "offscreen_test_bootstrap.hpp"
 #include "editor_widget.hpp"
 #include "find_replace_bar.hpp"
+#include "find_replace_dialog.hpp"
 #include "main_window.hpp"
 #include "document.hpp"
 #include <QAction>
@@ -31,6 +32,8 @@ class FindReplaceTests final:public QObject {
 private slots:
     void ctrlFIsOnePersistentNonmodalEditorBar();
     void liveMatchesNavigationAndEditing();
+    void findEnterSelectsNextWithoutReplacing_data();
+    void findEnterSelectsNextWithoutReplacing();
     void replacementsAreOneUndoStep();
     void regexGroupsZeroWidthAndInvalidPatterns();
     void tabSwitchMovesDecorationsAndPreservesQuery();
@@ -52,6 +55,39 @@ void FindReplaceTests::liveMatchesNavigationAndEditing(){
     QCOMPARE(surface.editor->extraSelections().size(),3);int current=0;for(const auto& selection:surface.editor->extraSelections())if(selection.format.background().color()==QColor(255,174,91))++current;QCOMPARE(current,1);
     surface.editor->setFocus();surface.editor->moveCursor(QTextCursor::End);QTest::keyClicks(surface.editor," alpha");QTRY_COMPARE(surface.bar->matchCount(),3);QCOMPARE(surface.editor->extraSelections().size(),4);QTest::keyClick(surface.editor,Qt::Key_F3);QCOMPARE(surface.editor->textCursor().selectionStart(),0);QTest::keyClick(surface.editor,Qt::Key_F3,Qt::ShiftModifier);QCOMPARE(surface.editor->textCursor().selectionStart(),27);
     surface.bar->closePanel();QCOMPARE(surface.editor->extraSelections().size(),1);QVERIFY(surface.editor->hasFocus());surface.bar->openFor(surface.editor);QCOMPARE(surface.bar->matchCount(),3);QVERIFY(surface.toggle("findCaseSensitive")->isChecked());
+}
+void FindReplaceTests::findEnterSelectsNextWithoutReplacing_data(){
+    QTest::addColumn<int>("key");
+    QTest::newRow("return") << int(Qt::Key_Return);
+    QTest::newRow("keypad-enter") << int(Qt::Key_Enter);
+}
+void FindReplaceTests::findEnterSelectsNextWithoutReplacing(){
+    QFETCH(int,key);
+    const QString source=QStringLiteral("alpha beta alpha");
+    EditorWidget editor;
+    editor.setPlainText(source);
+    editor.document()->setModified(false);
+    editor.moveCursor(QTextCursor::Start);
+    editor.resize(650,420);
+    editor.show();
+
+    FindReplaceDialog dialog(&editor);
+    dialog.showFind(&editor,QStringLiteral("main.p"),true);
+    auto* query=dialog.bar()->findChild<QLineEdit*>(QStringLiteral("findText"));
+    QVERIFY(query);
+    QTRY_VERIFY(query->hasFocus());
+    query->setText(QStringLiteral("alpha"));
+    QCOMPARE(dialog.bar()->matchCount(),2);
+
+    const auto modifiers=key==Qt::Key_Enter?Qt::KeypadModifier:Qt::NoModifier;
+    for(const int start:{0,11,0}){
+        QTest::keyClick(query,static_cast<Qt::Key>(key),modifiers);
+        QCOMPARE(editor.toPlainText(),source);
+        QVERIFY(!editor.document()->isModified());
+        QCOMPARE(editor.textCursor().selectedText(),QStringLiteral("alpha"));
+        QCOMPARE(editor.textCursor().selectionStart(),start);
+        QVERIFY(query->hasFocus());
+    }
 }
 void FindReplaceTests::replacementsAreOneUndoStep(){
     const QString original=QStringLiteral("cat cat\ncat");Surface surface(original);surface.query()->setText(QStringLiteral("cat"));surface.replacement()->setText(QStringLiteral("dog"));surface.click("replaceAll");QCOMPARE(surface.editor->toPlainText(),QStringLiteral("dog dog\ndog"));QCOMPARE(surface.bar->matchCount(),0);surface.editor->undo();QCOMPARE(surface.editor->toPlainText(),original);QTRY_COMPARE(surface.bar->matchCount(),3);

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multidimensional-directional-compactification",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Directional compactification\nCompare a two-dimensional invariant ray and a mixed-degree field on two charts. Then compactify a field in all five Pentarnion coordinates."
+    },
+    {
+      "id": "compactification",
+      "kind": "code",
+      "source": "% Directional compactification and reconstruction of physical time.\nuse_algebra(\"A_gamma\",gamma=1);\nsyms x y z v t tau real;\n\n% The two charts overlap along the outgoing ray (x,y) = (2,6).\nrecord ray = sympoly(\"compactify_directional\",[x^2;x*y],[x;y;z;v;t;tau],\n    options(axis=1,direction=1,rhs=symexact([2;6]),overlap_axis=2,overlap_direction=1));\nassert(ray.evidence==\"exact_identity_checked\");\nassert(symzero(ray.value(1)+z)==\"proved\");\nassert(symzero(ray.value(2))==\"proved\");\nassert(symzero(ray.value(3)-z)==\"proved\");\ndisplay(\"An outgoing invariant ray reaches infinity in physical time 1/2.\");\nmathdisplay(ray);\n\nrecord shear = sympoly(\"compactify_directional\",[x^2+x*y;x*y+x],[x;y;z;v;t;tau],\n    options(axis=1,direction=1,overlap_axis=2,overlap_direction=1));\nassert(symzero(shear.value(2)-z+v^2)==\"proved\");\ndisplay(\"A mixed-degree field has nonzero transverse dynamics on the boundary.\");\nmathdisplay(shear);\n\n% All five coordinates of the Pentarnion field P' = scalar(P) * P.\nsyms scalar_state coord_i coord_j coord_k coord_ell radial ratio_i ratio_j ratio_k ratio_ell physical_time chart_clock real;\npentarnion symbolic_state=scalar_state+coord_i*i+coord_j*j+coord_k*k+coord_ell*ell;\npentarnion ordered_field=scalar_state*symbolic_state;\nsymbolic_matrix coordinate_field=symcomponents(ordered_field);\nrecord all_coordinates=sympoly(\"compactify_directional\",coordinate_field,\n    [scalar_state;coord_i;coord_j;coord_k;coord_ell;radial;ratio_i;ratio_j;ratio_k;ratio_ell;physical_time;chart_clock],\n    options(axis=1,direction=1,rhs=symexact([2;1;0;0;0])));\nassert(all_coordinates.evidence==\"exact_identity_checked\");\nassert(symzero(all_coordinates.value(1)+radial)==\"proved\");\nassert(symzero(all_coordinates.value(6)-radial)==\"proved\");\ndisplay(\"Five Pentarnion coordinates and the additional physical clock.\");\nmathdisplay(all_coordinates);"
+    }
+  ]
+}

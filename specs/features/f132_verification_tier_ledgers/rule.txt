@@ -1,6 +1,6 @@
 F132: Persistent completed verification tiers
 Authorized inventory-group1 extension,27 October2026.
-Status: implemented; platform acceptance is recorded in docs/VALIDATION.md.
+Status: implemented; platform acceptance is recorded in HANDOFF.txt.
 
 verifyexperiment can atomically preserve completed screens, tangent spectra,
 method/QR/tier convergence and shooting/Floquet evidence. Resume reuses completed

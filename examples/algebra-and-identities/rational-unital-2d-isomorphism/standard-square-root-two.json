@@ -1,0 +1,58 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "Square root of two in the standard basis",
+  "dimension": 2,
+  "basis": [
+    "one",
+    "generator"
+  ],
+  "coefficient_domain": "rational",
+  "unit": [
+    "1",
+    "0"
+  ],
+  "omitted_products": "zero",
+  "products": [
+    {
+      "left": 0,
+      "right": 0,
+      "terms": [
+        [
+          0,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 0,
+      "right": 1,
+      "terms": [
+        [
+          1,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 0,
+      "terms": [
+        [
+          1,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 1,
+      "terms": [
+        [
+          0,
+          "2"
+        ]
+      ]
+    }
+  ]
+}

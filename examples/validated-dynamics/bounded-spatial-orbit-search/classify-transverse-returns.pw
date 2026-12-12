@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "bounded-spatial-orbit-search",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Search a bounded section and period box for transverse spatial orbits. The second problem verifies complete exclusion by adaptive subdivision."
+    },
+    {
+      "id": "search",
+      "kind": "code",
+      "source": "% Cover a bounded section and period box for a coupled rational field.\nsyms x y z real;\nsymbolic q=z-x^2+y^2;\nsymbolic g=(1-x^2-y^2)/8;\nsymbolic f=x*g-y+q/32;\nsymbolic h=y*g+x;\nsymbolic_matrix field=[f;h;2*x*f-2*y*h-q/2];\nsymbolic_matrix normal=symexact([0;64;1]);\n% These boxes constrain x, z and the period; y is determined by 64*y+z=1.\nsymbolic_matrix lo=[symexact(\"99999999/100000000\");symexact(\"99999999/100000000\");symexact(\"628318530/100000000\")];\nsymbolic_matrix hi=[symexact(\"100000002/100000000\");symexact(\"100000002/100000000\");symexact(\"628318533/100000000\")];\nrecord found=sympoly(\"search_spatial_orbits\",field,[x;y;z],options(\n    section=normal,offset=1,lower=lo,upper=hi,segments=8,pieces=16,order=8,least_period=1));\nassert(found.coverage_complete==1 && found.root_count==1 && found.least_period_verified_count==1);\ndisplay(found.text);\n\n% Exercise subdivision. The first coordinate translates, so no return is possible.\nsymbolic_matrix drift=[symexact(1);symexact(0);symexact(0)];\nrecord excluded=sympoly(\"search_spatial_orbits\",drift,[x;y;z],options(\n    section=symexact([0;1;0]),lower=symexact([0;0;1]),\n    upper=[symexact(4);symexact(\"1/100\");symexact(2)],segments=2,pieces=4,max_boxes=63));\nassert(excluded.coverage_complete==1 && excluded.root_count==0 && excluded.excluded_boxes>1);\ndisplay(excluded.text);"
+    }
+  ]
+}

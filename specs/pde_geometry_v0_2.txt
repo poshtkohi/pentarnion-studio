@@ -61,6 +61,10 @@ GEOMETRY AND DISPLAY
 surf(x,y,Z),imagesc(x,y,Z),contour(x,y,Z[,levels]) emit figure actions. Z has
 length(y) rows and length(x) columns; axes are finite and strictly increasing.
 Values must be real: select an explicit Pentarnion coefficient/defined invariant.
+mesh(Z) uses one-based sample indices for its horizontal coordinates.
+mesh(x,y,Z) accepts two axis vectors or X and Y matrices matching Z. The
+wireframe draws only the segments between adjacent rows and columns. It uses
+the supplied heights for the Z coordinates and the colour scale.
 surf triangulates sampled heights; imagesc flattens height while retaining colour
 values. contour uses consistent triangle splits and piecewise-linear interpolation;
 default8interior levels, or1..32 explicit real levels. Shared exact-level edges
@@ -90,7 +94,7 @@ Real heat modes, spatial refinement, periodic/no-flux/constant Dirichlet tests,
 P1 consistent-mass checks, parameter cache reuse and the attached Pentarnion initial
 RMS provide independent tests. Geometry tests compare plane intersections with an
 independent cube-edge polygon-area oracle, including exact-level and extreme cases.
-examples/pdes-and-geometry contains small real FD/FE, geometry and fullreport PDE scripts.
+examples/pdes-and-finite-elements/pdes-and-geometry contains small real FD/FE, geometry and fullreport PDE scripts.
 The report N128,L20,nu.1,dt.005,sample.05,t120 andinitialperturbation are preserved.
 Plots decimate display only; all2401x128x5samples remain retained. Reported chaotic
 endpoint summaries require statistical/refinement comparison, not bitwise equality.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "submission-and-cancellation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "adopt",
+      "kind": "code",
+      "source": "% B9: submission, explicit adoption and cooperative cancellation.\nfunction integer square(integer n) {return n*n;}\nfunction integer wait_for_sample(channel<integer> signal,channel<integer> queue) {\n    assert(send(signal,1)==\"success\");\n    record item=receive(queue);\n    if(item.obtained){return item.value;}\n    return 0;\n}\ninteger benchmark_workers=0;\nif(benchmark_workers>0){threads(benchmark_workers);}\ntic;\nif(benchmark_workers==0) {\n    integer result=square(13);\n    display(\"B9RESULT\",result);\n} else {\n    computation=background(@square,13);\n    display(\"B9RESULT\",await(computation));\n}\ndisplay(\"B9TIME\",toc());"
+    },
+    {
+      "id": "cancel",
+      "kind": "code",
+      "source": "if(benchmark_workers>0) {\n    taskgroup {\n        ready=channel(1,0);\n        empty_queue=channel(1,0);\n        parked=spawn(@wait_for_sample,ready,empty_queue);\n        record handshake=receive(ready);\n        assert(handshake.obtained);\n        tic;\n        assert(cancel(parked)==1);\n    }\n    display(\"B9CANCEL\",toc());\n}"
+    }
+  ]
+}

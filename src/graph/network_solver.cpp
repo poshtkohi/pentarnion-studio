@@ -87,7 +87,9 @@ Result Module::solve(const language::OdeDefinition& definition,const Graph& grap
     ode::PreparedModel model(definition,native);result.key=model.key();result.cacheHit=model.cacheHit();result.values.resize(samples*count);result.means.resize(samples*n);result.synchronization.resize(samples);
     Host hostContext{model,gamma,parameters,native,{},result,{},{}};hostContext.settings.threads=o.threads;hostContext.settings.serialThreshold=o.threads==0?32768:1;result.parallel.requestedThreads=o.threads;result.parallel.effectiveThreads=runtime::ThreadBudget::backendThreadLimit(o.threads);
     penta_network_host_v1 host{sizeof(host),PENTA_NETWORK_ABI_V1,&hostContext,Host::cancelled,Host::account,Host::parallel,Host::local};penta_network_request_v1 request{sizeof(request),o.method,static_cast<uint32_t>(graph.directed),static_cast<uint32_t>(o.generalCoupling),graph.nodes,graph.weights.size(),n,samples,graph.endpoints.data(),graph.weights.data(),diffusion.data(),initial.data(),result.times.data(),o.step,o.maximumSeconds,o.maximumSteps,o.maximumWork,o.rtol,o.atol,o.krylovDimension};auto& r=result.report;r.struct_size=sizeof(r);r.values=result.values.data();r.means=result.means.data();r.synchronization=result.synchronization.data();r.value_capacity=result.values.size();r.mean_capacity=result.means.size();r.sample_capacity=samples;
-    char error[2048]{};int status=0;runtime::ThreadBudget::instance().withReservation([&]{const auto& base=api();if(o.edgeOperators.empty())status=base.solve(&host,&request,&r,error,sizeof(error));else{
+    char error[2048]{};int status=0;const auto admission=runtime::ThreadBudget::instance().withReservation(o.threads,native.cancellation,[&](std::size_t granted){
+        result.parallel.effectiveThreads=granted;
+        const auto& base=api();if(o.edgeOperators.empty())status=base.solve(&host,&request,&r,error,sizeof(error));else{
         const penta_network_operator_api_v1* ordered=nullptr;{
             std::lock_guard lock(moduleMutex);const auto& loaded=modules.at(path_);
 #ifdef _WIN32
@@ -97,6 +99,8 @@ Result Module::solve(const language::OdeDefinition& definition,const Graph& grap
 #endif
             ordered=query?query(PENTA_NETWORK_OPERATOR_ABI_V1):nullptr;
         }if(!ordered||ordered->struct_size<sizeof(*ordered)||ordered->abi_version!=PENTA_NETWORK_OPERATOR_ABI_V1||!ordered->solve)throw Error(PENTA_NUMERIC_VERSION,"The network module lacks ordered-edge support.");status=ordered->solve(&host,&request,o.edgeOperators.data(),o.edgeOperators.size(),&r,error,sizeof(error));
-    }});if(hostContext.failure)std::rethrow_exception(hostContext.failure);if(status)throw Error(status,error[0]?error:"Native network solve failed.");r.values=nullptr;r.means=nullptr;r.synchronization=nullptr;return result;
+    }});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(PENTA_NUMERIC_CANCELLED,"Network solve cancelled before acquiring a worker slot.");
+    if(hostContext.failure)std::rethrow_exception(hostContext.failure);if(status)throw Error(status,error[0]?error:"Native network solve failed.");r.values=nullptr;r.means=nullptr;r.synchronization=nullptr;return result;
 }
 }

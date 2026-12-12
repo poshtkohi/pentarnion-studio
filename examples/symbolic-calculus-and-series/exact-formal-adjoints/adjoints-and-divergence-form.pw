@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-formal-adjoints",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check formal adjoints by the Leibniz rule, including the Legendre differential expression."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms x real;\n% The formal adjoint of xD is -xD - 1.\nsymbolic_matrix coeffs=[0;x];\nrecord dual_op=sympoly(\"operator_adjoint\",coeffs,x);\nassert(dual_op.result_order==1 && dual_op.self_adjoint==0);\nassert(symzero(dual_op.value(1)+1)==\"proved\");\nassert(symzero(dual_op.value(2)+x)==\"proved\");\nmathdisplay(dual_op.value);\nrecord double_dual=sympoly(\"operator_adjoint\",dual_op.value,x);\nassert(symzero(double_dual.value(1))==\"proved\" && symzero(double_dual.value(2)-x)==\"proved\");\n\n% The Legendre differential expression is formally self-adjoint.\nsymbolic_matrix legendre_eq=[6;-2*x;1-x^2];\nrecord legendre_check=sympoly(\"operator_adjoint\",legendre_eq,x);\nassert(legendre_check.result_order==2 && legendre_check.self_adjoint==1);\nmathdisplay(legendre_check.value);"
+    }
+  ]
+}

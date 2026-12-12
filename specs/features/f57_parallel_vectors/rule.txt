@@ -18,4 +18,4 @@ Acceptance: foundation_parallel_tests; parallel-vectors real/Pentarnion examples
 actual concurrent work, serial small work, deterministic 1/4-thread reductions,
 nested calls and recovery. Benchmarks are machine specific, not speedup promises.
 Out of scope: parallel full matrix products/OpenBLAS (parallel-matrices), GPU/MPI.
-Actual platform/test status: docs/VALIDATION.md.
+Actual platform/test status: HANDOFF.txt.

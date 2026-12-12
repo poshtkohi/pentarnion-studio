@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact curvature of rational space curves",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "curvature-of-rational-curves.p",
+    "curvature-of-rational-curves.pw"
+  ]
+}

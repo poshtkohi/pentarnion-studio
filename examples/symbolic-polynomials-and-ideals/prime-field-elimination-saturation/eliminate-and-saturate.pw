@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "prime-field-elimination-saturation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Project a polynomial ideal and remove a component by saturation over a prime field. Check the exported identities in that field."
+    },
+    {
+      "id": "prime",
+      "kind": "code",
+      "source": "syms x y z real;\nsymbolic zero_generator=symexact(0);\nsymbolic_matrix original=[x-y^2;x*z-1];\nrecord projected=sympoly(\"modular_eliminate\",original,[x;y;z],options(prime=5,eliminate=1));\nassert(projected.eliminated_count==1 && projected.is_reduced_basis==1);\nsymbolic_matrix g=projected.value;\nsymbolic_matrix multipliers=projected.certificate;\nrecord projection_check=sympoly(\"modular_normal_form\",g(1,1)-y^2*z-4,[x;y;z],options(prime=5,rhs=zero_generator));\nassert(projection_check.member==1);\nrecord combination_check=sympoly(\"modular_normal_form\",g(1,1)-multipliers(1,1)*original(1,1)-multipliers(1,2)*original(2,1),[x;y;z],options(prime=5,rhs=zero_generator));\nassert(combination_check.member==1);\nmathdisplay(g);\n\n% Inverting x removes the component supported entirely on x=0.\nsymbolic_matrix product_ideal=[x^2*y;x*y^2];\nrecord saturation=sympoly(\"modular_saturate\",product_ideal,[x;y],options(prime=5,factor=x));\nsymbolic_matrix h=saturation.value;\nsymbolic_matrix powers=saturation.saturation_exponents;\nsymbolic_matrix cleared=saturation.certificate;\nassert(symzero(h(1,1)-y)==\"proved\");\nrecord saturation_check=sympoly(\"modular_normal_form\",x^(powers(1,1))*h(1,1)-cleared(1,1)*product_ideal(1,1)-cleared(1,2)*product_ideal(2,1),[x;y],options(prime=5,rhs=zero_generator));\nassert(saturation_check.member==1);\nmathdisplay(h);\nmathdisplay(powers);"
+    }
+  ]
+}

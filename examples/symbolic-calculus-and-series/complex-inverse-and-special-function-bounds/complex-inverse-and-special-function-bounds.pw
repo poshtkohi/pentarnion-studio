@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-inverse-and-special-function-bounds",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Enclose a principal arcsine, verify it by composing with sine, and compare a cut-crossing box with a gamma value at a positive integer."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Compare branch-safe inverse functions and a complex special function.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix inside=symexactmatrix(\"[1/2,1/2;0,0]\");\nrecord inverse=symadvanced(\"complex_enclosure\",inside,options(function=\"asin\",bits=192));\nassert(inverse.evidence==\"interval_certified\");\nassert(inverse.branch==\"principal\");\n\nrecord recovered=symadvanced(\"complex_enclosure\",inverse.value,options(function=\"sin\",bits=192));\nassert(recovered.outcome==\"enclosed\");\nassert(symtruth(sympredicate(\"le\",recovered.value(1,1)-symexact(\"1/2\")))==\"true\");\nassert(symtruth(sympredicate(\"ge\",recovered.value(1,2)-symexact(\"1/2\")))==\"true\");\n\nsymbolic_matrix pi_cut=symexactmatrix(\"[2,3;-1/8,1/8]\");\nrecord cut=symadvanced(\"complex_enclosure\",pi_cut,options(function=\"asin\"));\nassert(cut.outcome==\"inconclusive\" && cut.has_value==0);\n\nsymbolic_matrix positive=symexactmatrix(\"[5,5;0,0]\");\nrecord factorial=symadvanced(\"complex_enclosure\",positive,options(function=\"gamma\",bits=192));\nassert(factorial.outcome==\"enclosed\");\nassert(symtruth(sympredicate(\"le\",factorial.value(1,1)-24))==\"true\");\nassert(symtruth(sympredicate(\"ge\",factorial.value(1,2)-24))==\"true\");\ndisplay(inverse.text);\ndisplay(cut.diagnostic);\ndisplay(factorial.text);"
+    }
+  ]
+}

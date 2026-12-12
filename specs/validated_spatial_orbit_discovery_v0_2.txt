@@ -1,0 +1,60 @@
+PENTARNION STUDIO 0.2
+VALIDATED SPATIAL PERIODIC ORBIT DISCOVERY
+
+Use the optional native symbolic FLINT/Arb module. The field F and states X
+are matching columns of three to six entries in the given order. F must
+be an autonomous rational vector field with exact rational coefficients.
+
+  sympoly("discover_spatial_orbit", F, X,
+      options(section=N, offset=C, lower=L, upper=U))
+
+N is the nonzero rational normal of N^T X = C. The option offset defaults
+to 0. The coordinate at the first largest |N_i| is eliminated by the
+section equation. The first n-1 entries of L and U bound the other state
+coordinates, in the order they appear in X. The last entries strictly bound
+a positive period. Use exact symbolic rational expressions for noninteger
+entries (for example, symexact("1/10")). Start with a numerical estimate of
+the section crossing and a candidate period. Neither a parametrized curve
+nor a particular rotation direction is needed.
+
+The solver places n-dimensional boxes at intermediate times spaced equally
+across the proposed cycle. Their centres come from RK4 integration of the
+seed midpoint, or from the optional exact nodes matrix with segments-1
+rows and n columns. node_radius is a positive rational radius for each
+intermediate coordinate and defaults to "1/1000". Neither the approximate
+centres nor RK4 are evidence of existence.
+
+The bounded controls are segments (2..16, default 8), pieces per segment
+(2..96, default 12), Taylor order (3..8, default 5), working precision bits
+(64..512, default 128) and max_steps (1..4096, default 2048). Every verified
+slab counts across the point and interval integrations. The symbolic
+module work limit and cancellation also apply.
+
+The proof covers the complete candidate shooting box. Each segment uses a
+Picard tube to prove existence, uniqueness and source-domain validity. Arb
+Taylor coefficients and interval remainders enclose the endpoint and its
+Jacobian with respect to the starting state. For autonomous fields the time
+derivative is F at that endpoint, scaled by the number of segments. The
+result verifies strict inclusion of the Krawczyk enclosure of all cyclic
+continuity equations, together with an outward upper bound below one
+on the preconditioned derivative in the box-scaled maximum norm. The
+inclusion proves existence; the contraction proves uniqueness in the
+stated shooting box. A nonzero normal velocity over the section seed
+establishes transversality and excludes equilibria.
+
+On success orbit_exists, section_transverse and unique_in_shooting_box
+are 1. period_lower/period_upper are outward binary64 bounds when
+has_binary64_period is 1. The exact dyadic intervals in report.data and
+proof_report describe the return period, section state and shooting
+enclosure. The verified closure time is a period. Set least_period=1 to
+request the separate continuous nonreturn proof, controlled by
+least_period_pieces (default 96). See spatial_orbit_search_v0_2.txt.
+The shooting proof does not establish Floquet stability or absence of
+other orbits outside the candidate box. When verification is unresolved, orbit_exists=0
+means no certificate was obtained. In particular, wide seed intervals,
+singular derivatives, potential poles and budget limits can stop a proof.
+
+See examples/validated-dynamics/validated-spatial-orbit-discovery for the coupled model in
+a script and worksheet. For the interval inclusion method see S. M. Rump,
+"Verification methods: Rigorous results using floating-point arithmetic",
+Acta Numerica 19 (2010), DOI 10.1017/S096249291000005X.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-complex-matrix-functions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Enclose a matrix function at a singular complex matrix and check the cosine of a real rotation generator."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% N^2=0 with the upper-right entry 2+i. phi1(N)=I+N/2.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix real_part=symexactmatrix(\"[0,2;0,0]\");\nsymbolic_matrix imag_part=symexactmatrix(\"[0,1;0,0]\");\nrecord f=symadvanced(\"complex_matrix_function\",real_part,options(function=\"phi1\",imaginary=imag_part,bits=160));\nassert(f.outcome==\"enclosed\" && f.verification==\"interval_certified\");\nassert(f.matrix_order==2 && f.working_precision_bits==160);\nassert(evalf(f.value(2,1))<=1 && 1<=evalf(f.value(2,2)));\nassert(evalf(f.value(2,3))<=0.5 && 0.5<=evalf(f.value(2,4)));\nmathdisplay(f.value);\n\n% J^2=-I, so the diagonal entries of cos(J) equal cosh(1).\nsymbolic_matrix J=symexactmatrix(\"[0,-1;1,0]\");\nrecord c=symadvanced(\"complex_matrix_function\",J,options(function=\"cos\",bits=96));\nassert(c.outcome==\"enclosed\" && c.function==\"cos\");\nassert(evalf(c.value(1,1))>1.54 && evalf(c.value(1,2))<1.55);\nmathdisplay(c.value);"
+    }
+  ]
+}

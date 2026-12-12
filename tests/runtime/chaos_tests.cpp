@@ -63,7 +63,7 @@ void runtime(){
     const auto savedBudget=options.maxOperations;options.maxOperations=250;
     run("native function real f(real x){return 0.5*x;}record e=ensemble(f,ones(16,1),options(iterations=100,threads=4));",false);options.maxOperations=savedBudget;
 #ifdef PENTA_SOURCE_DIR
-    for(const auto& relative:{"examples/chaos-analysis/main.p","examples/chaos-analysis/lorenz.p","examples/parallel-map-ensembles/main.p"}){const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/relative;std::ifstream stream(path,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"category example exists");const auto result=run(source);std::size_t plots=0;for(const auto& action:result.figureActions)plots+=action.kind==FigureActionKind::Plot;expect(plots>0,"category example retains figure samples");}
+    for(const auto& relative:{"examples/dynamics-and-bifurcations/chaos-analysis/main.p","examples/dynamics-and-bifurcations/chaos-analysis/lorenz.p","examples/parallel-computing/parallel-map-ensembles/main.p"}){const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/relative;std::ifstream stream(path,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"category example exists");const auto result=run(source);std::size_t plots=0;for(const auto& action:result.figureActions)plots+=action.kind==FigureActionKind::Plot;expect(plots>0,"category example retains figure samples");}
 #endif
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);
 }

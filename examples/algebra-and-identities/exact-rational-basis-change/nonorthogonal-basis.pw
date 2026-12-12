@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "id": "exact-rational-basis-change",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1,
+  "cells": [
+    {
+      "id": "summary",
+      "kind": "narrative",
+      "source": "Exact basis change in a nonassociative algebra\nA rational shear and rescaling give a nonorthogonal basis of the cross-product algebra. Verify both multiplication orders, then reuse the exact product table to distinguish two bracketings."
+    },
+    {
+      "id": "basis-certificate",
+      "kind": "code",
+      "source": "% A rational nonorthogonal basis in the nonassociative cross-product algebra.\nalgebra Cross = builtin_algebra(\"lie_so3\");\nsymbolic_matrix basis = symexact([1,1/2,0;0,1,0;0,0,2]);\nrecord changed = symstructure(\"basis_change\", Cross, basis);\nassert(changed.execution == \"completed\");\nassert(changed.verification == \"exact_residual_verified\");\nassert(changed.has_value == 1);\nsymbolic_matrix products = changed.value;\n\n% New basis (a,b,c) = (e1,e2+e1/2,2*e3). Rows are ordered pairs.\n% Here (a,b) is row 2, (b,a) is row 4 and (a,c) is row 3.\nassert(symzero(products(2,3)-1/2) == \"proved\");\nassert(symzero(products(4,3)+1/2) == \"proved\");\nassert(symzero(products(3,1)-1) == \"proved\");\nassert(symzero(products(3,2)+2) == \"proved\");\n\n% (a*a)*b is zero and a*(a*b)=a/2-b. Reuse the exact table to compare.\nassert(symzero(products(1,1)) == \"proved\");\nassert(symzero(products(1,2)) == \"proved\");\nassert(symzero(products(1,3)) == \"proved\");\nsymbolic_matrix nested_product = products(2,3)*[products(3,1);products(3,2);products(3,3)];\nassert(symzero(nested_product(1)-1/2) == \"proved\");\nassert(symzero(nested_product(2)+1) == \"proved\");\nmathdisplay(changed);\nmathdisplay(nested_product);\n\n% A singular proposal yields failed verification and no transformed table.\nrecord singular_basis = symstructure(\"basis_change\", Cross, symexact([1,2,0;0,0,0;0,0,1]));\nassert(singular_basis.verification == \"failed_verification\");\nassert(singular_basis.has_value == 0);"
+    }
+  ]
+}

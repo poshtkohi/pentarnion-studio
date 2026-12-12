@@ -1,0 +1,72 @@
+{
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Trigonometric functions in four algebras\n\nThe complex scalar, Hamilton quaternion, octonion and Pentarnion below share the same real part and pure-part length. Each algebra retains its own pure direction."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 4,
+        "gamma": 1.0,
+        "sourceHash": "c0bd18c7e8e540834e62981ad4668b9eb052a6ac4568af98071376594daedec9",
+        "status": "completed"
+      },
+      "id": "setup",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\nreal a = 0.2;\nreal b = -0.3;\nreal c = 0.4;\nreal radius = hypot(b,c);\ncomplex z = complex(a,radius);\n\nalgebra H = builtin_algebra(\"quaternion\");\nalgebra O = builtin_algebra(\"octonion\");\nelement<H> q = a+b*H.i+c*H.k;\nelement<O> o = a+b*O.e2+c*O.e7;\npentarnion p = a+b*i+c*ell;"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 5,
+        "gamma": 1.0,
+        "sourceHash": "f384afccc76afcf8f40127e63b6f4d6780a8d8a9971f88f271d9add75168dc10",
+        "status": "completed"
+      },
+      "id": "sine",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"707fe84ae001d3941342954f1b719c9004169db8c3026b839aae41129e629ec0\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Complex sine complex(0.224024695894687, 0.510708092784393)\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Hamilton quaternion sine quaternion[0.224024695894687, -0.306424855670636, 0, 0.408566474227515]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Octonion sine octonion[0.224024695894687, 0, -0.306424855670636, 0, 0, 0, 0, 0.408566474227515]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Pentarnion sine 0.224024695894687 - 0.306424855670636*i + 0.408566474227515*ell\",\"views\":[]}],\"version\":1}",
+      "source": "% Compare the scalar and pure parts against the same complex sine.\ncomplex sine_z = sin(z);\nreal s = realpart(sine_z);\nreal weight = imagpart(sine_z)/radius;\nelement<H> sine_q = sin(q);\nelement<O> sine_o = sin(o);\npentarnion sine_p = sin(p);\nassert(algebra_norm(sine_q-(s+weight*(b*H.i+c*H.k)))<1e-12);\nassert(algebra_norm(sine_o-(s+weight*(b*O.e2+c*O.e7)))<1e-12);\nassert(norm2(sine_p-(s+weight*(b*i+c*ell)))<1e-24);\n\ndisplay(\"Complex sine\",sine_z);\ndisplay(\"Hamilton quaternion sine\",sine_q);\ndisplay(\"Octonion sine\",sine_o);\ndisplay(\"Pentarnion sine\",sine_p);"
+    },
+    {
+      "id": "branches",
+      "kind": "narrative",
+      "source": "The inverse functions use the principal complex branch in the input slice. A real input that needs a nonreal direction, such as acos of the real octonion 2, raises a domain error. Reciprocal functions raise errors at their poles."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 6,
+        "gamma": 1.0,
+        "sourceHash": "9c40747bb65c59769ff0f71157fb5020367e7c5ee0fc1b53af3f09eb0b9ff2d1",
+        "status": "completed"
+      },
+      "id": "identities",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"94ff5cc6ec25a0d7dd2ce427b885981e745e99777d4373dcdcbfe90f5c5690e9\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Octonion tanh octonion[0.25333584608822, 0, -0.311391683752509, 0, 0, 0, 0, 0.415188911670012]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Octonion exponential octonion[1.07188176160617, 0, -0.351343005110159, 0, 0, 0, 0, 0.468457340146879]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"All slice checks passed.\",\"views\":[]}],\"version\":1}",
+      "source": "% The input lies inside the principal inverse branches used here.\nassert(abs(atan(tan(z))-z)<1e-12);\nassert(algebra_norm(atan(tan(q))-q)<1e-12);\nassert(algebra_norm(atan(tan(o))-o)<1e-12);\nassert(norm2(atan(tan(p))-p)<1e-24);\nassert(algebra_norm(asinh(sinh(o))-o)<1e-12);\nassert(algebra_norm(sech(o)*cosh(o)-1)<1e-12);\n\ncomplex exp_z = exp(z);\nelement<O> exp_o = exp(o);\nelement<O> expected_exp = realpart(exp_z)+(imagpart(exp_z)/radius)*(b*O.e2+c*O.e7);\nassert(algebra_norm(exp_o-expected_exp)<1e-12);\ndisplay(\"Octonion tanh\",tanh(o));\ndisplay(\"Octonion exponential\",exp_o);\ndisplay(\"All slice checks passed.\");"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "one-element-trig",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "setup",
+    "cursor_offset": 214,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

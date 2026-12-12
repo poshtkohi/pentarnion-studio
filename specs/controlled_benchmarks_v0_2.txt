@@ -35,4 +35,4 @@ controlled_benchmark_smoke executes quick mode with one repetition in CTest.
 Platform reports describe the actual machine/VM and workload only. They establish
 neither platform-equivalent performance nor comparisons against another product.
 Actual execution, startup/RSS/disk measurements and remaining release decisions
-belong in docs/VALIDATION.md and the corresponding acceptance reports.
+belong in HANDOFF.txt and the corresponding acceptance reports.

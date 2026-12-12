@@ -1,0 +1,58 @@
+Validated periodic orbits in planar annuli, language 0.2
+
+    sympoly("certify_periodic_orbit", F, [x;y],
+        options(inner_radius="9/10", outer_radius="11/10"))
+
+Use two exact real rational field components of a smooth autonomous planar
+ODE in the declared state coordinates. The radius endpoints must be exact
+rationals with 0 < inner_radius < outer_radius. The optional center is an
+exact two-entry symbolic column, such as symexact([1;-1]). It defaults to the
+origin. Supported source expressions use exact rational coefficients and
+integer powers from -32 to 32. Symbolic parameters require exact substitution
+first. The optional FLINT Arb backend performs the interval checks.
+
+The annulus is covered by four rotated rational quarter-circle charts. The
+chart coordinate runs from 0 to 1 and the radius runs over the declared
+interval. Exact midpoint subdivision covers every point of the closed
+annulus and both boundary circles. The certificate verifies original source
+guards even if the symbolic field cancels a denominator. Strict inward
+signs on both boundaries and a uniform nonzero signed angular speed on the
+whole annulus imply a continuous first-return map on a radial segment. The
+map sends the closed segment into its interior, so it has a fixed point.
+The resulting nonstationary periodic orbit makes one full turn before the
+first return. The period bounds follow by dividing two outward enclosures
+of 2*pi by the upper and lower verified angular speed bounds. After the
+sign proof, the solver attempts to tighten the bounds on smaller panels
+using the remaining cell allowance. An incomplete refinement retains the
+original period bounds and existence proof.
+
+The direction option accepts "either" (default), "cw", or "ccw" in original
+time. The optional time_direction="backward" uses the reversed field for
+the boundary signs and allows proof for a repelling orbit. Period and
+direction still describe the original system. Set prove_uniqueness=0 to
+skip the optional divergence cover. The default checks for uniformly
+negative divergence in the checked time direction. This establishes
+uniqueness in the annulus: enclosed area between any two periodic curves
+would have zero boundary flux and strictly negative divergence integral.
+It also establishes transverse hyperbolicity by the exponential integral
+of divergence along the orbit. This yields an attracting cycle in forward
+checking and a repelling cycle in backward checking.
+
+Read orbit_exists first. If it is 1, period_bounds in the data report are
+exact outward dyadics, specified by mantissa and exponent2. If
+has_binary64_period is 1, period_lower and period_upper also give outward
+bounds directly as ordinary real values. Check unique_in_annulus=1 before
+using the hyperbolicity classification. Proof failure is inconclusive.
+outcome distinguishes unresolved domain, rotation and radial boundaries.
+The proof_report records signed bounds, visited panels and phase status.
+Verification covers the specified annulus and the supported planar fields.
+
+bits defaults to 128 and ranges from 32 to 1024. max_cells defaults to 8192
+and ranges from 1 to 32768 for all phases together. max_depth defaults to 20
+and ranges from 0 to 28. A wider annulus can make interval dependency or
+the strict-sign conditions harder to resolve. The bound does not locate a
+trajectory point or compute a waveform.
+
+The program and worksheet in examples/validated-dynamics/certified-periodic-orbit validate a
+nonuniform oscillator and its time reversal. On the unit circle the model
+has dtheta/dt = 2 + cos(theta)/3 and period 6*pi/sqrt(35).

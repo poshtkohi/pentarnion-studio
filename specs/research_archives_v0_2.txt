@@ -61,7 +61,15 @@ effects make the workspace unreconstructable, history_complete becomes false.
 
 Source history and replay
 Each accepted invocation retains exact source/import snapshots and starting
-mt19937_64 numeric state. Capture at savearchive uses previous accepted submissions
+mt19937_64 numeric state. New histories identify the invocation mode (script,
+command, or worksheet), physical source or document/cell identity, and the
+initial algebra, gamma and language context. A successful worksheet rerun is
+a separate invocation in execution order. Failed and cancelled worksheet
+groups restore prior interpreter state and do not enter the accepted history.
+Earlier external writes from a partially failed invocation can remain.
+Run All starts with a fresh worksheet history. Mode information absent from
+an older archive remains unavailable. Its historical completeness cannot
+be inferred beyond the evidence already in the file. Capture at savearchive uses previous accepted submissions
 plus the current program prefix before the save call. Capture is top-level only,
 so that prefix is a syntactically complete program. Prior console definitions,
 values and unseeded random state are therefore reconstructable within the bounded
@@ -110,4 +118,4 @@ base preserves the existing context and source checks. Limits:64MiB archive,
 are capped at256MiB. Atomic no-overwrite publication is default; explicit overwrite
 is required. Corrupt/incompatible inputs are preserved and never executed.
 
-Examples: examples/research-archives/*.p.
+Examples: examples/research-tools-and-studio/research-archives/*.p.

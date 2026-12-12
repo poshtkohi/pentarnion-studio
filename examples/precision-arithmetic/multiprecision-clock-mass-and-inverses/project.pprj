@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision ODEs with clock-dependent mass and complex inverse functions",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "integrate-clock-varying-mass-and-inverse-functions.p",
+    "integrate-clock-varying-mass-and-inverse-functions.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "stability-metric-and-coordinate-search",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify local stability in a supplied metric and search a declared coordinate family."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% In this nonnormal linear field, a suitable positive definite metric\n% proves local stability even when the Euclidean symmetric part is indefinite.\nsyms x y real;\nsymbolic_matrix field=[-x+4*y;-2*y];\nsymbolic_matrix lower=symexact([-1;-1]);\nsymbolic_matrix upper=symexact([1;1]);\nsymbolic_matrix metric=symexact([1/2,2/3;2/3,19/12]);\nrecord certificate=sympoly(\"certify_equilibrium\",field,[x;y],options(\n    lower=lower,upper=upper,lyapunov_p=metric,bits=192));\nassert(certificate.evidence==\"interval_certified\");\nmathdisplay(certificate);\n\n% The permutation swaps the two axes and the positive clock factor is 3.\nrecord equivalent=sympoly(\"search_flow_equivalence\",[x;2*y;6*x;3*y],[x;y]);\nassert(equivalent.has_value==1 && equivalent.evidence==\"exact_identity_checked\");\nassert(symzero(equivalent.value(1,2)-1)==\"proved\");\nassert(symzero(equivalent.value(2,1)-1)==\"proved\");\nmathdisplay(equivalent);"
+    }
+  ]
+}

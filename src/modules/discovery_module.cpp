@@ -1,14 +1,89 @@
 #include "discovery_api.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
 #include <stdexcept>
-#include <vector>
 namespace {
 using Clock=std::chrono::steady_clock;
 void message(char* target,uint64_t capacity,const char* text){if(target&&capacity){const auto n=std::min<uint64_t>(capacity-1,std::strlen(text));std::memcpy(target,text,n);target[n]=0;}}
+
+struct ReturnSample {
+    double age=0;
+    double distance=0;
+    bool eligible=false;
+};
+
+double closestReturnAge(const ReturnSample& younger,const ReturnSample& closest,const ReturnSample& older) {
+    const double left=closest.age-younger.age,right=older.age-closest.age;
+    const double scale=std::max(younger.distance,older.distance);
+    if(left<=0||right<=0||scale<=0||!std::isfinite(scale))return closest.age;
+    // Fit the squared distance around the trough. This also handles an uneven last time step.
+    const double y0=younger.distance/scale,y1=closest.distance/scale,y2=older.distance/scale;
+    const double leftSlope=(y1*y1-y0*y0)/left,rightSlope=(y2*y2-y1*y1)/right;
+    const double quadratic=(rightSlope-leftSlope)/(left+right);
+    const double linear=leftSlope+quadratic*left;
+    if(quadratic<=0)return closest.age;
+    const double offset=-linear/(2*quadratic);
+    return offset>=-left&&offset<=right?closest.age+offset:closest.age;
+}
+
+struct ReturnEstimate {
+    double minimum=std::numeric_limits<double>::max();
+    double period=0;
+};
+
+ReturnEstimate estimateReturns(const penta_discovery_trajectory_v1& trajectory,
+                               const penta_discovery_request_v1& q,double scale) {
+    ReturnEstimate result;
+    const auto count=trajectory.samples,n=q.coordinates;
+    if(count<2)return result;
+    const auto* finalState=trajectory.values+(count-1)*n;
+    const double finalTime=trajectory.times[count-1];
+    const double observed=std::abs(finalTime-q.t0);
+    const double step=std::abs(trajectory.times[1]-trajectory.times[0]);
+    const double separation=std::max(step*3,q.min_return_time*.25);
+    std::array<double,3> passes{};
+    std::size_t found=0;
+    const auto addPass=[&](double age) {
+        if(found<passes.size()&&(found==0||age-passes[found-1]>separation))passes[found++]=age;
+    };
+
+    ReturnSample younger,closest;
+    // Scan away from the final state. A contiguous near-return passage contributes its
+    // closest approach, even if many samples lie below the tolerance.
+    for(auto sample=count-1;sample-- > 0;){
+        const double time=trajectory.times[sample];
+        const double elapsed=std::abs(time-q.t0);
+        const double age=std::abs(finalTime-time);
+        double distance=0;
+        for(uint64_t k=0;k<q.physical_coordinates;++k)
+            distance=std::hypot(distance,finalState[k]-trajectory.values[sample*n+k]);
+        const ReturnSample older{age,distance/scale,age>=q.min_return_time&&elapsed>=q.transient};
+        if(older.eligible)result.minimum=std::min(result.minimum,older.distance);
+        if(found<passes.size()&&closest.eligible&&closest.distance<=q.return_tolerance&&
+           closest.distance<younger.distance&&closest.distance<=older.distance){
+            const double refined=closestReturnAge(younger,closest,older);
+            addPass(refined>=q.min_return_time&&observed-refined>=q.transient?refined:closest.age);
+        }
+        younger=closest;
+        closest=older;
+        if(elapsed<q.transient)break;
+    }
+    // A return can fall at the oldest sampled time, with no sample on its far side.
+    if(closest.eligible&&closest.distance<=q.return_tolerance&&closest.distance<younger.distance)
+        addPass(closest.age);
+
+    if(found==passes.size()){
+        const double period=passes.front(),tolerance=std::max(step*4,period*.03);
+        if(std::abs(passes[1]-2*period)<=tolerance&&std::abs(passes[2]-3*period)<=tolerance)
+            result.period=period;
+    }
+    return result;
+}
+
 struct Batch {
     const penta_discovery_host_v1* host;
     const penta_discovery_request_v1* request;
@@ -46,33 +121,18 @@ struct Batch {
                 for(uint64_t sample=0;sample<count;++sample){double norm=0;for(uint64_t k=0;k<p;++k)norm=std::hypot(norm,trajectory.values[sample*n+k]);maxNorm=std::max(maxNorm,norm);}
                 out.maximum_norm[row]=maxNorm;out.rhs_norm[row]=rhs;
                 const double observed=std::abs(out.stop_times[row]-q.t0);
-                double minimum=std::numeric_limits<double>::max(),period=0;std::vector<double> returns;
-                for(uint64_t sample=0;sample+1<count;++sample){
-                    const double age=std::abs(out.stop_times[row]-trajectory.times[sample]);
-                    if(age<q.min_return_time||std::abs(trajectory.times[sample]-q.t0)<q.transient)continue;
-                    double distance=0;for(uint64_t k=0;k<p;++k)distance=std::hypot(distance,last[k]-trajectory.values[sample*n+k]);
-                    const double normalized=distance/scale;
-                    if(normalized<minimum){minimum=normalized;period=age;}
-                    if(normalized<=q.return_tolerance)returns.push_back(age);
-                }
-                out.return_error[row]=minimum==std::numeric_limits<double>::max()?-1:minimum;
+                const auto returns=estimateReturns(trajectory,q,scale);
+                out.return_error[row]=returns.minimum==std::numeric_limits<double>::max()?-1:returns.minimum;
                 out.period[row]=0;
                 if(trajectory.threshold_reached){out.status[row]=PENTA_DISCOVERY_THRESHOLD;}
                 else if(rhs<=q.equilibrium_tolerance){
                     double spread=0;uint64_t first=count*3/4;
                     for(uint64_t sample=first;sample<count;++sample){double distance=0;for(uint64_t k=0;k<p;++k)distance=std::hypot(distance,last[k]-trajectory.values[sample*n+k]);spread=std::max(spread,distance/scale);}
                     out.status[row]=spread<=q.equilibrium_tolerance?PENTA_DISCOVERY_EQUILIBRIUM:PENTA_DISCOVERY_BOUNDED;
-                }else if(minimum<=q.return_tolerance){
-                    // Independent sample-grid repeats are candidates only. Use
-                    // separated repeated returns, never a closed projection.
-                    std::sort(returns.begin(),returns.end());std::vector<double> groups;
-                    const double step=count>1?std::abs(trajectory.times[1]-trajectory.times[0]):observed;
-                    for(double value:returns)if(groups.empty()||value-groups.back()>std::max(step*3,q.min_return_time*.25))groups.push_back(value);
-                    bool periodic=groups.size()>=3;
-                    if(periodic){const double base=groups.front();for(std::size_t i=1;i<3;++i)periodic=periodic&&std::abs(groups[i]-(i+1)*base)<=std::max(step*4,base*.03);if(periodic)out.period[row]=base;}
-                    out.status[row]=periodic?PENTA_DISCOVERY_PERIODIC:PENTA_DISCOVERY_RECURRENT;
+                }else if(returns.minimum<=q.return_tolerance){
+                    out.period[row]=returns.period;
+                    out.status[row]=returns.period>0?PENTA_DISCOVERY_PERIODIC:PENTA_DISCOVERY_RECURRENT;
                 }else out.status[row]=observed>q.transient?PENTA_DISCOVERY_BOUNDED:PENTA_DISCOVERY_INCONCLUSIVE;
-                (void)period;
             }
             return PENTA_NUMERIC_OK;
         }catch(const std::exception& e){message(error,capacity,e.what());return PENTA_NUMERIC_INTERNAL;}catch(...){message(error,capacity,"Native discovery worker failed.");return PENTA_NUMERIC_INTERNAL;}

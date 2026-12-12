@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "scientific-indexes",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Find label prefixes, overlapping acquisition windows and nearby probes. Use a disjoint set to track which probes have joined the same component."
+    },
+    {
+      "id": "checks",
+      "kind": "code",
+      "source": "% Index UTF-8 labels, time intervals and experimental locations\n\nrecord labels = trie_create();\nlabels = trie_insert(labels, \"carbon\");\nlabels = trie_insert(labels, \"café\");\nlabels = trie_insert(labels, \"cat\");\nlabels = trie_insert(labels, \"silicon\");\nrecord first_two = trie_prefix(labels, \"ca\", 2);\nassert(first_two.count == 2 && first_two.truncated);\nassert(trie_key(first_two, 1) == \"café\");\nassert(trie_key(first_two, 2) == \"carbon\");\nrecord revised_labels = trie_remove(labels, \"cat\");\nassert(!trie_contains(revised_labels, \"cat\") && trie_contains(labels, \"cat\"));\ndisplay(\"First prefix match:\", trie_key(first_two, 1));\n\n% Closed time windows include both boundaries. Updates preserve existing IDs.\nrecord windows = interval_index([1,3; 2,8; 5,5; 9,10]);\nassert(interval_query(windows, 3) == [1; 2]);\nassert(interval_query(windows, 5, 5) == [2; 3]);\nwindows = interval_remove(windows, 2);\nwindows = interval_insert(windows, 4, 7);\nassert(windows.last_id == 5 && interval_query(windows, 5, 8) == [3; 5]);\nassert(numel(interval_query(windows, 11)) == 0);\n\n% Radius and nearest queries order ties by increasing point ID.\nrecord points = spatial_index([0,0; 1,0; 0,1; 2,2]);\nrecord nearest = spatial_nearest(points, [0,0], 3);\nassert(nearest.ids == [1; 2; 3] && nearest.distances == [0; 1; 1]);\nrecord disk = spatial_query(points, [0,0], 1);\nassert(disk.ids == [1; 2; 3]);\nassert(spatial_box(points, [0,0], [1,0]) == [1; 2]);\npoints = spatial_remove(points, 1);\npoints = spatial_insert(points, [0,0]);\nrecord nearest_revised = spatial_nearest(points, [0,0]);\nassert(points.last_id == 5 && nearest_revised.ids(1) == 5);\n\n% Union-find merges connected probe groups without renumbering inputs.\nrecord groups = disjoint_set(6);\ngroups = disjoint_union(groups, 1, 2);\ngroups = disjoint_union(groups, 3, 4);\ngroups = disjoint_union(groups, 3, 1);\nassert(groups.components == 3 && disjoint_find(groups, 4) == 1);\nassert(disjoint_connected(groups, 1, 4) && !disjoint_connected(groups, 1, 6));\nassert(disjoint_groups(groups) == [1; 1; 1; 1; 5; 6]);\ndisplay(\"Probe group representatives:\", disjoint_groups(groups));\ndisplay(\"Scientific index checks passed.\");\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "state-dependent-delay-feedback",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "State-dependent delay feedback\nThe lag changes with the present state. Check both the endpoint value and the lag trace against the manufactured affine trajectory, using sampled or compiled history."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Manufacture x(t)=1+(t-t0) so the true delayed term is known.\nuse_algebra(\"A_gamma\", gamma=1);\nnative function real state_feedback_lag(real t, real current, real base_lag) {\n    return base_lag+current/(4*(1+current*current));\n}\nnative function real affine_delay_feedback(real t, real current, real delayed, real base_lag) {\n    return 1+delayed-current+base_lag+current/(4*(1+current*current));\n}\nrecord computed_delay=ddesolve_state(@affine_delay_feedback,@state_feedback_lag,[.125;1],\n    options(t0=3,duration=1.5,step=.125,min_delay=.625,max_delay=.875,\n        parameters=options(base_lag=.75),delay_parameters=options(base_lag=.75)));\nassert(abs(computed_delay.t(end)-4.5)<1e-13);\nassert(abs(computed_delay.values(end)-2.5)<1e-12);\nassert(abs(computed_delay.lags(1)-.875)<1e-13);\nassert(abs(computed_delay.lags(end)-(.75+2.5/(4*(1+2.5*2.5))))<1e-12);\nassert(computed_delay.lag_evaluations==1+4*computed_delay.steps);\nnative function real affine_history(real t, real origin) {\n    return 1+(t-origin);\n}\nrecord callback_delay=ddesolve_state(@affine_delay_feedback,@state_feedback_lag,@affine_history,\n    options(t0=3,duration=1.5,step=.125,min_delay=.625,max_delay=.875,\n        history_samples=3,history_parameters=options(origin=3),\n        parameters=options(base_lag=.75),delay_parameters=options(base_lag=.75)));\nassert(callback_delay.history_source==\"compiled_function\");\nassert(abs(callback_delay.values(end)-computed_delay.values(end))<1e-12);\ndisplay(\"Final state:\", callback_delay.values(end));\ndisplay(\"Initial and final lags:\", [callback_delay.lags(1),callback_delay.lags(end)]);\n"
+    }
+  ]
+}

@@ -22,7 +22,7 @@
         auto number=[&](const char* key,double fallback){return option(key)?real(*option(key),span):fallback;};
         auto text=[&](const char* key,std::string fallback){if(!option(key))return fallback;const auto* s=std::get_if<std::string>(option(key));if(!s)fail("R2100",std::string(key)+" must be a string.",span);return *s;};
         auto count=[&](const char* key,I fallback,I maximum){const auto n=option(key)?integer(*option(key),span):fallback;if(n<1||n>maximum)fail("R2100",std::string(key)+" exceeds its positive resource bound.",span);return static_cast<uint64_t>(n);};
-        const auto threads=option("threads")?integer(*option("threads"),span):static_cast<I>(parallel_.settings.threads);if(threads<0||threads>64)fail("R2100","PDE threads must be 0 (automatic) or an Integer in 1..64.",span);
+        const auto threads=option("threads")?integer(*option("threads"),span):static_cast<I>(legacyWorkerRequest(parallel_.settings.threads));if(threads<0||threads>64)fail("R2100","PDE threads must be 0 (automatic) or an Integer in 1..64.",span);
         const auto x=numericVector(arguments[1],span,false),y=numericVector(arguments[2],span,false);const auto initial=numericArray(arguments[3],span);const auto nx=x.size(),ny=y.size(),c=initial.components;
         if(nx<3||ny<3||nx>256||ny>256||nx>16384/ny||initial.rows!=ny||initial.columns!=nx)fail("R2100","PDE2 initial data must be a ny-by-nx real/Pentarnion matrix matching uniform axes (3..256 each; at most 16384 nodes).",span);
         const auto* function=std::get_if<FunctionValue>(&arguments[0]);if(!function||!function->definition||function->definition->parameters.size()<4)fail("R2100","PDE2 reaction requires a native function (state,time,x,y[,parameters]).",span);

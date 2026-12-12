@@ -1,0 +1,52 @@
+{
+  "id": "conditional-linear-systems",
+  "format": "PentarnionStudioWorksheet",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1,
+  "cells": [
+    {
+      "id": "intro-1",
+      "kind": "narrative",
+      "source": "Diagonal rank and nullspace\nFor diag(a,b), the zero and nonzero combinations of a and b give four branches. The specialization (a,b)=(0,3) returns a kernel basis with the first coordinate free. The specialization (2,3) has full rank."
+    },
+    {
+      "id": "diagonal",
+      "kind": "code",
+      "source": "syms a b real;\nD = [a,0;0,b];\nrecord diagonal = sympoly(\"linear_system_cases\",D,[a;b],options(rows=2,columns=2));\nassert(diagonal.verification==\"exact_determinantal_certificates\");\nmathdisplay(diagonal);\n\nrecord diagonal_singular = sympoly(\"linear_system_cases\",D,[a;b],options(rows=2,columns=2,rhs=symexact([0;3])));\nassert(symnumeric(diagonal_singular.value(1))==1);\nassert(symnumeric(diagonal_singular.value(2))==0);\nmathdisplay(diagonal_singular);\n\nrecord diagonal_regular = sympoly(\"linear_system_cases\",D,[a;b],options(rows=2,columns=2,rhs=symexact([2;3])));\nassert(diagonal_regular.execution==\"completed\");\nmathdisplay(diagonal_regular);"
+    },
+    {
+      "id": "intro-2",
+      "kind": "narrative",
+      "source": "Coupled parameter-dependent linear system\nIn the augmented matrix, the last column is the right-hand side. The second coefficient row is a times the first. Consistency requires b=a. At (2,2) the first result column is the kernel vector and the second is a particular solution. At (2,3) only the homogeneous kernel remains."
+    },
+    {
+      "id": "coupled",
+      "kind": "code",
+      "source": "C = [a,1,1;a^2,a,b];\nrecord coupled = sympoly(\"linear_system_cases\",C,[a;b],options(rows=2,columns=2,augmented=1));\nassert(coupled.verification==\"exact_determinantal_certificates\");\nmathdisplay(coupled);\n\nrecord on_boundary = sympoly(\"linear_system_cases\",C,[a;b],\n    options(rows=2,columns=2,augmented=1,rhs=symexact([2;2])));\nassert(symnumeric(on_boundary.value(1,1))==-0.5);\nassert(symnumeric(on_boundary.value(2,1))==1);\nassert(symnumeric(on_boundary.value(1,2))==0.5);\nassert(symnumeric(on_boundary.value(2,2))==0);\nmathdisplay(on_boundary);\n\nrecord off_boundary = sympoly(\"linear_system_cases\",C,[a;b],\n    options(rows=2,columns=2,augmented=1,rhs=symexact([2;3])));\nassert(off_boundary.execution==\"completed\");\nmathdisplay(off_boundary);"
+    },
+    {
+      "id": "intro-3",
+      "kind": "narrative",
+      "source": "Real feasibility\nThe rank-zero branch of [a^2+1] is empty over the reals. The rank-zero branch of [a^2-2] occurs at its two real irrational roots. The result distinguishes these branches by exact Sturm analysis."
+    },
+    {
+      "id": "real-feasibility",
+      "kind": "code",
+      "source": "record positive = sympoly(\"linear_system_cases\",a^2+1,a,options(rows=1,columns=1));\nrecord irrational_drop = sympoly(\"linear_system_cases\",a^2-2,a,options(rows=1,columns=1));\nassert(positive.evidence==\"exact_identity_checked\");\nassert(irrational_drop.evidence==\"exact_identity_checked\");\nmathdisplay(positive);\nmathdisplay(irrational_drop);"
+    },
+    {
+      "id": "intro-4",
+      "kind": "narrative",
+      "source": "Algebra multiplication with parameters\nThe columns of left multiplication by a+b·eps are generated from the dual-number products. At eps, the matrix kernel agrees with the direct exact structure calculation. At the unit, the coefficient matrix has full rank."
+    },
+    {
+      "id": "dual-algebra",
+      "kind": "code",
+      "source": "algebra Dual = builtin_algebra(\"dual\");\nelement<Dual> parameterized = a*Dual.one + b*Dual.eps;\nunit_column = symcomponents(parameterized*Dual.one);\neps_column = symcomponents(parameterized*Dual.eps);\nL = [unit_column(1),eps_column(1);unit_column(2),eps_column(2)];\nrecord at_infinitesimal = sympoly(\"linear_system_cases\",L,[a;b],options(rows=2,columns=2,rhs=symexact([0;1])));\nrecord direct_dual_kernel = symstructure(\"left_kernel\",Dual,Dual.eps);\nassert(symnumeric(at_infinitesimal.value(1))==symnumeric(direct_dual_kernel.value(1)));\nassert(symnumeric(at_infinitesimal.value(2))==symnumeric(direct_dual_kernel.value(2)));\nmathdisplay(at_infinitesimal);\nrecord at_unit = sympoly(\"linear_system_cases\",L,[a;b],options(rows=2,columns=2,rhs=symexact([1;0])));\nassert(at_unit.execution==\"completed\");\nmathdisplay(at_unit);"
+    }
+  ]
+}

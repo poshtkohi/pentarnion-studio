@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "name": "Common quadratic Lyapunov certificate",
+  "language_version": "0.2",
+  "algebra": {"id": "A_gamma_v1", "gamma": 1},
+  "sources": [
+    "common-quadratic-lyapunov-certificate.p",
+    "common-quadratic-lyapunov-certificate.pw"
+  ]
+}

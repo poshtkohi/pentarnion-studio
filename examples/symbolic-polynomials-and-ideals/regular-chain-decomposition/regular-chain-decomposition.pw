@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "regular-chain-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a high-degree triangular tower and a nonmonic graph, split an ideal into exact chains, and inspect an unresolved thick point."
+    },
+    {
+      "id": "chains",
+      "kind": "code",
+      "source": "syms x y t real;\n% The monic triangular tower has generic degree 37*43 over t.\nrecord tower=sympoly(\"regular_chains\",[x^37-t^41;y^43-t^47],[x;y;t]);\nassert(tower.complete==1 && tower.chain_count==1 && tower.unresolved_count==0);\nmathdisplay(tower.value);\n\n% A nonconstant initial can be regular even without a constant leading coefficient.\nrecord chart=sympoly(\"regular_chains\",x*y-1,[x;y]);\nassert(chart.complete==1 && chart.chain_count==1);\nsymbolic_matrix chart_initial=chart.initials;\nassert(symzero(chart_initial(1,2)-y)==\"proved\");\n\nrecord axes=sympoly(\"regular_chains\",x*y,[x;y]);\nassert(axes.complete==1 && axes.chain_count==2 && axes.split_attempts==1);\nmathdisplay(axes.saturated_ideals);\n\nrecord thick_point=sympoly(\"regular_chains\",[x^2;x*y;y^2],[x;y]);\nassert(thick_point.complete==1 && thick_point.chain_count==2 && thick_point.unresolved_count==0);\nmathdisplay(thick_point.saturated_ideals);"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "operator-dispatch-session",
+  "language": "0.2",
+  "settings": {"algebra": "A_gamma_v1", "gamma": 1.0},
+  "cells": [
+    {
+      "id": "declare-contracts",
+      "kind": "code",
+      "source": "interface Adjustable { real operator+(real shift); }\nabstract class Value { protected real magnitude; constructor(real x) : magnitude(x) {} public abstract real operator+(real shift); public real operator-() { return -this.magnitude; } }"
+    },
+    {
+      "id": "declare-types",
+      "kind": "code",
+      "source": "class LinearValue extends Value implements Adjustable { constructor(real x) : super(x) {} public override real operator+(real shift) { return this.magnitude + shift; } }\nclass QuadraticValue extends Value { constructor(real x) : super(x) {} public override real operator+(real shift) { return this.magnitude + shift*shift; } }"
+    },
+    {
+      "id": "bind-static-views",
+      "kind": "code",
+      "source": "LinearValue first = LinearValue(3.0);\nValue current = first;\nAdjustable contract = first;\nassert(current + 4.0 == 7.0);\nassert(contract + 2.0 == 5.0);\nassert(-first == -3.0);"
+    },
+    {
+      "id": "replace-runtime-type",
+      "kind": "code",
+      "source": "current = QuadraticValue(3.0);\nassert(current + 4.0 == 19.0);\nassert(-current == -3.0);\nassert(LinearValue(2.0) + (current + 3.0) == 14.0);\nassert(current + 2.0 * 3.0 == 39.0);\nassert(first + 4.0 == 7.0);\nassert(contract + 4.0 == 7.0);\ndisplay(\"Operator overload multi-cell identity and dispatch passed\");"
+    }
+  ]
+}

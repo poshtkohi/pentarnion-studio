@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-canonical-form",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "The rational canonical form describes a rational matrix by invariant factors. This example uses a repeated eigenvalue and shows the two companion blocks. The returned similarity and its inverse recover the input in its original coordinates."
+    },
+    {
+      "id": "canonical-form",
+      "kind": "code",
+      "source": "% An exact rational matrix with a repeated eigenvalue and two invariant factors.\nsymbolic_matrix A=symexactmatrix(\"[1,1/2,0,0;0,1,0,0;0,0,2,0;0,0,0,1]\");\nrecord form=symadvanced(\"rational_canonical\",A);\nassert(form.execution==\"completed\" && form.evidence==\"exact_identity_checked\");\nassert(form.block_count==2 && form.coefficient_domain==\"Q\");\nassert(symzero(form.invariant_degrees(1,1)-1)==\"proved\");\nassert(symzero(form.invariant_degrees(2,1)-3)==\"proved\");\nassert(symzero(form.minimal_coefficients(1,1)+2)==\"proved\");\nassert(symzero(form.minimal_coefficients(2,1)-5)==\"proved\");\n\nsymbolic_matrix reconstructed=form.similarity*form.value*form.similarity_inverse;\nsymbolic_matrix residual=reconstructed-A;\nassert(symzero(residual(1,2))==\"proved\");\n\ndisplay(\"Rational canonical form\");\nmathdisplay(form.value);\ndisplay(\"Invariant factors, one row per factor, constant term first\");\nmathdisplay(form.invariant_coefficients);\ndisplay(\"Minimal polynomial coefficients\");\nmathdisplay(form.minimal_coefficients);\n"
+    }
+  ]
+}

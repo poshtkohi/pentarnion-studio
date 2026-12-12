@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact one-parameter cubic root classification",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "cubic-roots-across-parameter-cells.p",
+    "cubic-roots-across-parameter-cells.pw"
+  ]
+}

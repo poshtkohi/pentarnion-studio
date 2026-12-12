@@ -18,10 +18,16 @@ Selection:1..256 unique completed tasks;1..8 explicit increasing horizons, each
 at least the original duration. The default durations are2x/4x the original.
 Pending/cancelled original tasks require resume first. Longer tiers rerun from the
 original initial condition, not the final state of the shorter simulation.
+Use allow_empty=1 to get a typed zero-row result when screening advances no
+tasks. Set batch_size=1..256 to verify consecutive subsets with separate
+native work and time allowances and return one tier-major result in selected-ID
+order. Empty and partitioned verification do not use a checkpoint.
 Tolerances cannot be looser than the original experiment. tightening in(0,1]
 multiplies both first-tier tolerances by tightening^(tier-1). Default0.1.
 rtol cannot fall below1e-14. sample_step/method/jacobian/max_steps/max_samples/
 max_seconds and native diagnostic settings are explicit, validated overrides.
+Set report_progress=1 to report completed verification horizons in the console
+during execution.
 
 Physical coordinates include leading WHOLE declared states. The compiler checks
 retained expression trees for references to every removed auxiliary state.
@@ -35,6 +41,9 @@ therefore uses ten coordinates, not a chosen2D/3D display projection.
 lyapunov=1 enables native CVODES tangent integration plus native QR for1..32
 physical coordinates. Options: qr_step=.5, max_intervals=4096 (2..16384),
 minimum_observation=20, minimum_positive=.02, lyapunov_tolerance=.05.
+minimum_positive accepts any finite nonnegative value. Zero requires strictly
+positive growth and keeps a .02 tolerance for near-zero exponents. A positive
+minimum_positive applies to both growth testing and near-zero diagnostics.
 The complete sorted finite-time exponents and availability flag are returned.
 window_drift compares largest growth in the first and second post-transient
 observation windows. Orthogonality must be <=1e-8. compare_method=1 (default)
@@ -55,6 +64,13 @@ Codes0..9 retain discovery meanings;10 is an additional verification-only code.
 
 refine_periodic=1 attaches native autonomous phase-fixed shooting and Floquet
 diagnostics when the full-state screen found separated periodic returns.
+Candidate periods use distinct minima of the full-state return distance,
+so multiple sample points in a broad passage near the endpoint do not
+count as separate returns. In chaos-search mode, the verifier first refines
+the period while holding the observed state fixed. Shooting and full-state
+agreement over two further periods confirm the candidate. A confirmed
+periodic orbit can have a positive full-state Lyapunov exponent when a
+transverse direction is unstable.
 periodic_tolerance=1e-8, stability_tolerance=1e-5, periodic_iterations=20.
 periodic_converged requires closure and the neutral multiplier checks. Reported
 period is not certified minimal. Degenerate families, equilibria, failed Newton
@@ -72,7 +88,9 @@ neutral_errors/floquet_moduli/stable/unstable. Unavailable numeric entries are z
 placeholders and MUST be interpreted together with availability flags.
 
 Budgets: threads follows Studio's shared CPU pool (0 auto,1..64 explicit), with
-private integrator/tangent scratch per run. maximum_bytes includes retained
+private integrator/tangent scratch per run. In a scheduled language task,
+spare_workers=1 lets verification use currently idle slots within the task's
+shared worker allowance. maximum_bytes includes retained
 evidence plus the underlying native search estimate; it is a conservative
 buffer estimate, not an exact allocator peak. max_wall_seconds covers all tiers;
 max_seconds bounds individual native solves/diagnostics. Native operation charges
@@ -81,7 +99,7 @@ experiment unchanged. Selected follow-ups are bounded in memory; they do not
 serialize raw SUNDIALS memory. Persistent mid-tier verification resume is future;
 save accepted evidence and resume/replay the existing original experiment.
 
-Examples: examples/tiered-ode-verification (normal-form cycle, Lorenz evidence,
+Examples: examples/validated-dynamics/tiered-ode-verification (normal-form cycle, Lorenz evidence,
 weak/neutral exponents, independent work integrals).
 Tests: tests/runtime/verification_tests.cpp. Windows isolated native45 checks
 passed before global integration: analytic exponents/divergence, serial/parallel,
@@ -103,3 +121,26 @@ bounded to32MiB. restored_tiers reports reused full tiers; checkpoint_ok and
 checkpoint_message report a write failure while preserving numerical evidence.
 Example: tiered-ode-verification/checkpointed-verification-tiers.p.
 
+
+OPT-IN CHAOS SEARCH VERIFICATION (27 November 2026)
+chaos_search=1 requires lyapunov=1, compare_method=1, at least two horizons
+and a positive escape_radius. A candidate can pass code 10 without a sampled
+near-return. Both BDF and Adams check the declared radius during tangent replay.
+The eligible trajectory extends through each horizon and remains nonstationary.
+For an autonomous flow both spectra must have a near-neutral exponent in
+addition to positive growth. With minimum_positive=0 this neutral-flow check
+considers the exponents after the largest and uses a .02 tolerance. For a
+positive minimum_positive, that value gives the neutral-flow tolerance.
+Persistent growth must exceed minimum_positive in both late windows of each
+solver at the present and preceding horizon.
+The normal window, method and adjacent-tier convergence checks also apply.
+persistent_lyapunov is the weakest of the largest estimates over those solver
+windows at the indicated tier, with zero when these eligibility diagnostics
+are unavailable. The finite-time label reports numerical evidence.
+
+In this mode periodic shooting records shooting_periods, shooting_seed_distances
+and shooting_matches_trajectory. A closed shooting orbit changes the observed
+trajectory's label only when the late endpoint and two phase-aligned periods
+match that orbit. A chaotic row keeps its own classification and a zero period
+while recording any separately resolved orbit. The default chaos_search=0
+uses the original recurrence and shooting policy.

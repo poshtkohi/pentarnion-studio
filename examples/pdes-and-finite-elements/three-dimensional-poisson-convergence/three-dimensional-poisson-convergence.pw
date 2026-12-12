@@ -1,0 +1,27 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "three-dimensional-poisson-convergence",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve a manufactured Poisson problem on a three-dimensional cube. Compare uniform H1 mesh refinement and exact reproduction in the quadratic element space."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A manufactured solution of -Delta u = f on the unit cube.\nnative function real cube_exact(real x, real y, real z) {\n    return x*(1-x)*y*(1-y)*z*(1-z);\n}\nnative function real cube_load(real x, real y, real z) {\n    real a=x*(1-x); real b=y*(1-y); real c=z*(1-z);\n    return 2*(a*b+a*c+b*c);\n}\n\nrecord coarse=femsolve3(2,@cube_load,options(order=1,exact=@cube_exact));\nrecord fine=femsolve3(4,@cube_load,options(order=1,exact=@cube_exact));\nrecord quadratic=femsolve3([2,2,2],@cube_load,options(order=2,exact=@cube_exact));\n\nassert(coarse.spatial_dimension==3 && coarse.elements==8 && coarse.dofs==27);\nassert(fine.elements==64 && fine.dofs==125);\nassert(coarse.converged==1 && fine.converged==1 && quadratic.converged==1);\nassert(coarse.has_exact==1 && fine.l2_error>0 && coarse.l2_error/fine.l2_error>3);\nassert(quadratic.l2_error<1e-11);\nassert(size(fine.hexahedra,2)==8 && size(fine.mesh_vertices,2)==3);\nassert(coarse.forcing_cache_key==fine.forcing_cache_key);\ndisplay(\"Q1 coarse and fine L2 errors: \",coarse.l2_error,\" \",fine.l2_error);\ndisplay(\"Q2 L2 error: \",quadratic.l2_error);"
+    },
+    {
+      "id": "mixed-boundaries",
+      "source": "% Apply a nonzero outward flux on x=1 and an essential value on x=0.\nnative function real zero_load(real x, real y, real z) {\n    return 0.0;\n}\nnative function real affine_exact(real x, real y, real z) {\n    return x;\n}\nrecord mixed=femsolve3(2,@zero_load,options(diffusion=2,dirichlet_faces=[1,0,0,0,0,0],\n    neumann_flux=[0,2,0,0,0,0],exact=@affine_exact));\nassert(mixed.converged==1 && mixed.essential_dofs==9 && mixed.l2_error<1e-11);\ndisplay(\"Mixed-boundary L2 error: \",mixed.l2_error);",
+      "kind": "code"
+    }
+  ]
+}

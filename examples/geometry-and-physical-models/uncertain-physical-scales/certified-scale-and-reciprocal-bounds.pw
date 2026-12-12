@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "uncertain-physical-scales",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Find exact scale and reciprocal ranges when length and speed are uncertain. Then enclose an irrational length obtained from a bounded characteristic area."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Independent uncertainty in characteristic length and speed.\nsymbolic_matrix D=symexactmatrix(\"[1,1,0;0,-1,1]\");\nrecord bounded_scales=symadvanced(\"dimension_scales\",D,options(\n    anchors=symexact([1;2]),anchor_lower=symexact([2;1]),anchor_upper=symexact([3;4])));\nassert(bounded_scales.outcome==\"certified_scale_bounds\" && bounded_scales.anchor_mode==\"interval_box\");\nassert(symtruth(sympredicate(\"eq\",2*bounded_scales.value(3,1)-1))==\"true\");\nassert(symtruth(sympredicate(\"eq\",bounded_scales.value(3,2)-3))==\"true\");\nassert(symtruth(sympredicate(\"eq\",bounded_scales.reciprocal_scales(3,1)*3-1))==\"true\");\nmathdisplay(bounded_scales.value);\n\n% A characteristic area with uncertain value gives an irrational length interval.\nsymbolic_matrix area_dimensions=symexactmatrix(\"[2,1]\");\nrecord length_bounds=symadvanced(\"dimension_scales\",area_dimensions,options(\n    anchors=1,anchor_lower=2,anchor_upper=3,root_bits=40));\nassert(length_bounds.root_bits==40 && length_bounds.outcome==\"certified_scale_bounds\");\nassert(symtruth(sympredicate(\"lt\",length_bounds.value(2,1)^2-2))==\"true\");\nassert(symtruth(sympredicate(\"gt\",length_bounds.value(2,2)^2-3))==\"true\");\nmathdisplay(length_bounds.value);"
+    }
+  ]
+}

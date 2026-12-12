@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision ODEs with constant mass matrices",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "stiff-constant-mass.p",
+    "stiff-constant-mass.pw",
+    "complex-constant-mass.p",
+    "complex-constant-mass.pw"
+  ]
+}

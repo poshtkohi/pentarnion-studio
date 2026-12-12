@@ -29,6 +29,7 @@
 #include <QTextBrowser>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QPointer>
 #include <QTextFragment>
 #include <QTextImageFormat>
 #include <QTextLayout>
@@ -103,7 +104,14 @@ const QStringList& welcomePrompts(){
         "Help me choose an ODE solver for this supplied equation.",
         "Explain how left and right multiplication operators differ.",
         "How can I reproduce a scientific calculation with a .p script?",
-        "Which documented language commands apply to my question?"
+        "Which documented language commands apply to my question?",
+        "How do I declare a symbolic Pentarnion in a worksheet?",
+        "How do I derive component equations with symode?",
+        "How do I read the domain conditions of a symbolic coordinate chart?",
+        "Redraw an octonion curve only after Run.",
+        "Restore slider values when I reopen this worksheet.",
+        "Give my interactive worksheet a Paper theme and a teal accent.",
+        "Export a rotating surface with its linked subplot as a 12 fps AVI."
     };return prompts;
 }
 // QTextBrowser must never resolve model-supplied URLs, local files or remote
@@ -136,7 +144,16 @@ public:
         if(!resetDocumentResources)return;
         // QTextDocument can retain implicitly shared resource copies. Replace
         // that cache as well when old transcript turns are discarded.
-        auto* fresh=new QTextDocument(this);fresh->setDefaultFont(font());fresh->setDocumentMargin(7);setDocument(fresh);resetDocumentResources=false;
+        auto* fresh=new QTextDocument(this);
+        fresh->setDefaultFont(font());
+        fresh->setDocumentMargin(7);
+        fresh->setUndoRedoEnabled(false);
+        const QPointer<QTextDocument> previous(document());
+        setDocument(fresh);
+        // QTextBrowser may destroy its own default document. Documents
+        // explicitly parented to this browser remain alive until we delete them.
+        if(previous&&previous->parent()==this)delete previous;
+        resetDocumentResources=false;
     }
     QVariant loadResource(int type,const QUrl& name)override{
         if(type==QTextDocument::ImageResource){auto found=images.constFind(name.toString());if(found!=images.cend())return *found;}
@@ -384,6 +401,13 @@ CopilotPanel::CopilotPanel(QWidget* parent):QWidget(parent){
 }
 QSize CopilotPanel::sizeHint()const{return QSize(350,650);}
 CopilotPanel::ContextMode CopilotPanel::contextMode()const{return static_cast<ContextMode>(context_->currentData().toInt());}
+QString CopilotPanel::draftPrompt()const{return prompt_->toPlainText().trimmed();}
+void CopilotPanel::setWorksheetContext(bool worksheet){
+    if(worksheetContext_==worksheet)return;
+    worksheetContext_=worksheet;
+    context_->setItemText(2,worksheet?tr("Current worksheet group"):tr("Current source"));
+    updateControls();
+}
 bool CopilotPanel::includeReference()const{return reference_->isChecked();}
 void CopilotPanel::setConfigured(bool configured,const QString& providerAndModel){
     configured_=configured;providerAndModel_=providerAndModel;connection_->setText(configured?providerAndModel:"Not connected");connection_->setToolTip(connection_->text());
@@ -465,8 +489,8 @@ void CopilotPanel::trimTranscript(){
     int size=0;for(const auto& message:messages_)size+=int(message.text.size()+message.error.size()+80);
     bool trimmed=false;while(size>MaximumTranscriptCharacters&&messages_.size()>1){const auto old=messages_.takeFirst();size-=int(old.text.size()+old.error.size()+80);trimmed=true;}if(trimmed){for(auto& message:messages_)message.html.clear();static_cast<SafeTranscript*>(transcript_)->clearMathResources();}
 }
-void CopilotPanel::appendUser(const QString& text){
-    flushAssistant();reviewSource_.clear();for(auto& message:messages_){message.valid=false;message.html.clear();}prompt_->clear();followups_.clear();messages_.append({"user",bounded(text,MaximumPromptCharacters),{},{},true,false,{},{},{}});trimTranscript();renderTranscript();updateControls();
+void CopilotPanel::appendUser(const QString& text,bool clearDraft){
+    flushAssistant();reviewSource_.clear();for(auto& message:messages_){message.valid=false;message.html.clear();}if(clearDraft)prompt_->clear();followups_.clear();messages_.append({"user",bounded(text,MaximumPromptCharacters),{},{},true,false,{},{},{}});trimTranscript();renderTranscript();updateControls();
 }
 void CopilotPanel::beginAssistant(){
     flushAssistant();for(auto& message:messages_){message.valid=false;message.html.clear();}reply_.clear();pendingText_.clear();reviewSource_.clear();replyTruncated_=false;currentProposalInvalidated_=false;assistantOpen_=true;busy_=true;

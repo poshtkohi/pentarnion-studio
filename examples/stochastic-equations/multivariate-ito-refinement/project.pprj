@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multivariate and algebra-valued Itô refinement",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "couple-vector-drivers-and-algebra-paths.p",
+    "couple-vector-drivers-and-algebra-paths.pw"
+  ]
+}

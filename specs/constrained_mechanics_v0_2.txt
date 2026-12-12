@@ -123,7 +123,7 @@ inside the same lazy mechanics DLL/SO. No generic high-index DAE reduction,
 state-dependent mass, time-dependent/nonholonomic constraints, inequalities,
 contacts or impacts are claimed by this specialized SHAKE/RATTLE interface.
 
-Accepted examples: examples/constrained-mechanics/*.p.
+Accepted examples: examples/geometry-and-physical-models/constrained-mechanics/*.p.
 Validation: independent circle solution and angular pendulum RK4 reference,
 second-order convergence, physical multiplier/energy/constraint checks,
 weighted-SPD initial projections, cache reuse, five-coordinate inputs,

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "expand-algebraic-branches",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact Laurent and Puiseux expansions\nBuild and verify formal expansions at zero and infinity, including a pole, a square-root branch, and a multiple leading root."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "syms x y real;\nrecord pole=sympoly(\"ramified_series\",x*y-1-x^2,[x;y],options(leading=1,terms=4));\nassert(pole.outcome==\"verified\" && pole.valuation==-1 && pole.ramification==1);\nassert(symzero(pole.value(3)-1)==\"proved\");\nrecord puiseux=sympoly(\"ramified_series\",y^2-x-x^2,[x;y],options(leading=1,terms=5));\nassert(puiseux.outcome==\"verified\" && puiseux.valuation==1 && puiseux.ramification==2);\nassert(symzero(puiseux.value(3)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(puiseux.value(5)+symexact(\"1/8\"))==\"proved\");\nrecord tail=sympoly(\"ramified_series\",(x+1)*y-x,[x;y],options(at=\"infinity\",leading=1,terms=4));\nassert(tail.outcome==\"verified\" && tail.valuation==0);\nassert(symzero(tail.value(4)+1)==\"proved\");\nrecord repeated=sympoly(\"ramified_series\",(y^2-x)^2,[x;y],options(leading=1,terms=4));\nassert(repeated.outcome==\"no_supported_simple_branch\");\nrecord refined=sympoly(\"ramified_series\",(y-x)^2-x^3-x^4,[x;y],options(leading=1,refinements=1,terms=3));\nassert(refined.outcome==\"verified\" && refined.valuation==2 && refined.ramification==2);\nassert(symzero(refined.value(1)-1)==\"proved\" && symzero(refined.value(2)-1)==\"proved\");\nassert(symzero(refined.value(4)-symexact(\"1/2\"))==\"proved\");\nmathdisplay(puiseux.value);\n"
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 # Pentarnion Studio
 
-Pentarnion Studio is a cross-platform scientific programming environment for
-Pentarnion algebra and numerical experiments. It combines a MATLAB-style command
-window, a script editor, native numerical modules and dockable scientific figures.
+Pentarnion Studio is an open-source scientific programming environment for symbolic
+and numerical computation with quaternions, pentarnions, octonions, Clifford algebras
+and user-defined algebras. It combines a typed language, a command window, a script
+editor, native numerical modules and dockable scientific figures.
 
 [![Pentarnion Studio showing its script editor, component time series, trajectory plots and optional Copilot](docs/images/pentarnion-studio-preview.png)](docs/images/pentarnion-studio-preview.png)
 
@@ -12,11 +13,13 @@ Copyright © 2026 Alireza Poshtkohi and Susanne Pumplün.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23857836.svg)](https://doi.org/10.5281/zenodo.23857836)
 
-Cite the [version-specific archive](https://doi.org/10.5281/zenodo.23857837) when using Pentarnion Studio v0.2.0-preview.2 in research. The [project DOI](https://doi.org/10.5281/zenodo.23857836) covers all versions. Please also cite the relevant [research papers](#research-papers).
+Cite the software version you used. The [project DOI](https://doi.org/10.5281/zenodo.23857836)
+covers all archived versions, including the [v0.2.0-preview.2 archive](https://doi.org/10.5281/zenodo.23857837).
+Please also cite the relevant [research papers](#research-papers).
 
-This is a research preview. Features have explicit mathematical and numerical
-limits; the language specifications and examples describe the supported cases.
-An implementation of a research method is not evidence of a new scientific result.
+Studio 1.0 supports symbolic equations and Jacobians, native C++ compilation of
+supported numerical callbacks, and ODE and PDE tools. The language specifications
+and examples describe the supported mathematical and numerical cases.
 
 ## Start here
 
@@ -68,12 +71,13 @@ separately. The same CMake graph is used by the Code::Blocks project.
 
 ## Research papers
 
-Studio builds on the algebra and models described in these preprints by
-Alireza Poshtkohi and Susanne Pumplün:
+Research by Alireza Poshtkohi and Susanne Pumplün provides the mathematical
+background and describes the software.
 
 1. [A Five-Dimensional Nonassociative Algebra: elliptic integrability and bracketing-dependent dynamics](https://arxiv.org/abs/2610.34202).
 2. [From Quaternions to Pentarnions I: Algebra, geometry, and a spin model](https://arxiv.org/abs/2610.31485).
 3. [From Quaternions to Pentarnions II: quadratic differential equations](https://arxiv.org/abs/2610.34201).
+4. **Pentarnion Studio: symbolic and numerical computation with quaternions, octonions, Clifford algebras and user-defined algebras.** In preparation.
 
 See [paper details and citation formats](docs/RESEARCH_PAPERS.md). Cite the relevant
 papers when using their scientific results, alongside the exact software version.

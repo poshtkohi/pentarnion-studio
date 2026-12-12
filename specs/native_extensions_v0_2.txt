@@ -1,0 +1,50 @@
+PENTARNION STUDIO NATIVE KERNELS AND EXTENSIONS
+Language 0.2
+
+CHECKED SOURCE KERNELS
+Use native function in an ordinary .p file or worksheet code group. Studio
+compiles a checked body. Numeric locals, Boolean and exact-range integer
+locals, assignment, if/else, integer-range for, while, break and continue
+are supported. A call checks for cancellation and charges work inside loops.
+Calls to previously defined compatible numerical native helpers are compiled
+in the same kernel. Plotting, file/input calls, general interpreter calls,
+and Parallel Computing Toolbox statements are rejected before execution.
+
+Real and Pentarnion matrix inputs may have runtime shapes. Their nonempty
+shapes specialize the compiled member in the native document cache. Aggregate
+input limits are 1024 coordinates and 64 parameters. Array results retain
+the existing checked fixed-shape ABI. Matrix indexing uses one-based column
+order and supports computed integer indices. Tensor indices stay literal.
+Local options records and list, stack, queue, deque, ring and fixed-array
+sequences retain value semantics. Sequences accept real, integer, boolean,
+complex and Pentarnion elements and have a 16 MiB per-call allocation budget.
+Integer control arithmetic is checked in
+the exact range +/- (2^53-1). Kernel loops have an additional iteration budget.
+
+EXTERNAL PACKAGES
+import extension "./ordered-fields.pnx.json" as fields;
+The local versioned manifest declares exports, accepted data layouts and
+gamma restrictions. The checker reads declarations without loading the
+library. Use fields.info() for package metadata. Run dispatches explicit
+calls to the native extension host in a separate process, with validated
+arguments/results, a configurable timeout, optional SHA-256 pin, and failure
+diagnostics. A package can export several typed functions. The ABI v1 uses
+C-compatible types and host-owned numeric buffers. It supports real and
+Pentarnion values and matrices, including column-major matrix layout.
+Named multiple outputs are exposed as typed data records in Studio.
+
+The isolated process contains worker errors and crashes. System permissions
+govern the native code's OS access. The C ABI provides no Studio workspace,
+plotting, interpreter, or task scheduler interface. Scientific roles in
+package metadata describe typed exports. The Ordered Fields example checks
+an RHS and analytic Jacobian against a Studio reference and runs a batch.
+
+STUDIO C++ EDITOR AND BUILD
+C++ sources (.cpp, .cc, .cxx) and headers (.h, .hpp, .hxx) can be opened
+and added to a project. F7 checks the active C++ buffer with GCC. F5 builds
+the project's listed translation units using the one .pnx.json manifest
+at the root and publishes the platform library after a successful link.
+Problems entries open the corresponding source location.
+
+See sdk/native-extensions/README.md for the Windows/Linux SDK build and ABI
+contract, and Help under Core Programming for examples and diagnostics.

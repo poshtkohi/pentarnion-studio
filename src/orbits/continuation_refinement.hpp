@@ -14,6 +14,7 @@ struct RefinedMarker {
     std::vector<double> state;
     bool accepted=false;
     std::string status,message,fingerprint;
+    bifurcation::HopfNormalForm hopf;
 };
 struct CandidateRefinementResult {
     std::vector<RefinedMarker> markers;

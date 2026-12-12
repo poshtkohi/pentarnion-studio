@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact algebra structure and derivatives",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "algebra-structure.p",
+    "algebra-structure.pw"
+  ]
+}

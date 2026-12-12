@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "half-order-relaxation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Reference\nSolve half-order relaxation and compare it with an independent reference value. The refined solve uses the whole history from the original lower terminal."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "% Half-order relaxation with a weakly singular ordinary derivative at t=0.\nnative function real relaxation(real t,real y) {\n    return -y;\n}\nrecord run=fdesolve(@relaxation,1,options(alpha=0.5,t0=0,t1=2,steps=256,\n    method=\"pece\",refine=1));\nassert(run.completed==1 && run.refinement_completed==1);\nassert(run.rhs_values(1,1)==-1);\n% The requested endpoint can differ from the computed last grid node by one ulp.\nrecord endpoint=fdesolve(@relaxation,1,options(alpha=0.5,t1=1,steps=49,output_times=[1]));\nassert(endpoint.completed && size(endpoint.t,1)==1 && endpoint.t(1,1)==1);\n% Independent reference at t=1: e*erfc(1).\nassert(abs(run.values(129,1)-0.4275835761558070)<0.001);\ndisplay(\"Caputo order, lower terminal, method, arithmetic and evidence\");\ndisplay(run.alpha_source,run.lower_terminal,run.actual_method,run.backend,run.evidence);\ndisplay(\"Nested grid sizes and maximum absolute discrepancy at common nodes\");\ndisplay(run.refinement_grids,run.refinement_discrepancies);\nmatrix reference=exp(run.t).*erfc(sqrt(run.t));\nfigure(1);\nplot(run.t,run.values);hold(\"on\");plot(run.t,reference);hold(\"off\");\ntitle(\"Half-order scalar relaxation\");\nxlabel(\"Time\");\nylabel(\"State\");"
+    }
+  ]
+}

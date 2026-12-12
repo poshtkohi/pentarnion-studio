@@ -1,5 +1,5 @@
 F151 / L141: NATIVE DIFFERENTIAL-FORM PULLBACK JETS
-Status: implemented candidate; executed acceptance is recorded in docs/VALIDATION.md.
+Status: implemented candidate; executed acceptance is recorded in HANDOFF.txt.
 
 record a=formpullback(native_form,native_map,domain_point,degree[,options]);
 
@@ -46,4 +46,4 @@ retains its nonconstant induced metric Hessian. Rejection covers singular maps,
 incomplete coefficient jets,inconsistent symmetric tensors,work and cancellation.
 Acceptance:tests/runtime/form_pullback_kernel_tests.cpp and
 form_pullback_language_tests.cpp. Example:
-examples/intrinsic-geometry/native-form-pullback-jets.p.
+examples/geometry-and-physical-models/intrinsic-geometry/native-form-pullback-jets.p.

@@ -1,0 +1,93 @@
+{
+  "background_jobs": {
+    "entries": [
+      {
+        "cell": "launch",
+        "document": "d5a9414e-e2e5-4b3d-a1d3-5e7fec8284e4",
+        "elapsed_seconds": 0.0269121,
+        "error": "",
+        "id": 32,
+        "result": "2666866670000",
+        "revision": "1",
+        "session": "8fd5ff24-e339-4646-a1e2-5709280212d7/2",
+        "source_hash": "3cb90dad5b463dd7284c266b73f2695588d5e7e9df0430b827d6bcbef2a773f8",
+        "source_identity": "background-owner.pw#cell=launch",
+        "state": "completed",
+        "telemetry": {
+          "compilation_seconds": 0.0,
+          "native_operations": 0,
+          "operations": 300018,
+          "peak_retained_bytes": 446,
+          "result_queue_high_water": 0,
+          "result_queue_wait_seconds": 0.0,
+          "task_wait_seconds": 0.0,
+          "work_items_cancelled": 0,
+          "work_items_failed": 0,
+          "work_items_succeeded": 0,
+          "work_items_total": 0,
+          "workers_granted": 0,
+          "workers_peak": 0,
+          "workers_requested": 0
+        },
+        "typed_result": "{\"algebra\":\"A_gamma_v1\",\"format\":\"PentarnionWorkspace\",\"gamma\":1.0,\"variables\":{\"job_result\":{\"type\":\"integer\",\"value\":2666866670000}},\"version\":1}",
+        "workers": 64,
+        "worksheet_id": "background-owner"
+      }
+    ],
+    "version": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Background jobs\nRun the first group to launch independently. Open Background Jobs from View and try an unrelated Command Window expression or edit this cell to see the older source revision. Run the second group to adopt the job result explicitly."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "3cb90dad5b463dd7284c266b73f2695588d5e7e9df0430b827d6bcbef2a773f8",
+        "status": "completed"
+      },
+      "id": "launch",
+      "kind": "code",
+      "source": "% In Studio, the Background Jobs panel retains the job and the source revision.\n% In penta-run, the file owns and drains its jobs before exit.\nuse_algebra(\"A_gamma\",gamma=1);\nfunction integer sum_squares(integer count) {\n    integer sum_value=0;\n    for (n=1:count) {sum_value=sum_value+n*n;}\n    return sum_value;\n}\nlaunched=background(@sum_squares,20000);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "46c9e4284f8e4c375539110ffd99973975616fb3fa11014778985a5730c9f5d8",
+        "status": "completed"
+      },
+      "id": "inspect",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"de9c7dbb3a0489c37e5b466625c27a2a821f4355391280869d21bb2f7905a057\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"options(cancel_requested=0, completion=32, error_code=, error_message=, id=32, metrics_available=1, name=sum_squares, native_work=0, operations=300018, parent=0, peak_retained_bytes=446, retained_bytes=219, state=succeeded, tasks_queued=0, tasks_running=0, tasks_waiting=0, work_items_succeeded=0, work_items_total=0)\",\"views\":[]}],\"version\":1}",
+      "source": "assert(await(launched)==2666866670000);\ndisplay(taskinfo(launched));"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "background-owner",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "intro",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions",
+      "greekLower",
+      "greekUpper",
+      "calculus"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 46
+  }
+}

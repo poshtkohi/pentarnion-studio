@@ -38,7 +38,7 @@ void language(){using namespace penta::runtime;ExecutionOptions options;options.
     run("native function real bowl(real x){return x*x;}record r=evolve(bowl,0.0,options(lower=-1.0,upper=1.0,typo=1));",false);
     run("native function real bowl(real x){return x*x;}record r=evolve(bowl,0.0,options(algorithm=\"nsga2\",lower=-1.0,upper=1.0));",false);
 #ifdef PENTA_SOURCE_DIR
-    std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/evolutionary-optimization/main.p",std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"evolutionary-optimization example exists");if(!source.empty())run(source);
+    std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/optimization-and-control/evolutionary-optimization/main.p",std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"evolutionary-optimization example exists");if(!source.empty())run(source);
 #endif
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);
 }

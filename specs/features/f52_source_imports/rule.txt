@@ -14,4 +14,4 @@ Authority: language.txt L40 and specs/foundations_v0_2.txt section 3.
 Acceptance: foundation_language_tests; language-foundations helpers.p/main.p; Check must not
 write files/execute imported statements or compile/load native libraries.
 Out of scope: implicit numerical globals and remote/package-manager imports.
-Actual platform/test status: docs/VALIDATION.md.
+Actual platform/test status: HANDOFF.txt.

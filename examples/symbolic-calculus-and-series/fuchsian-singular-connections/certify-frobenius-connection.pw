@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-frobenius-connection",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Frobenius connection at two regular singular points\nChoose the side of the negative real cut and verify the phase of a noncommuting two-residue system."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% These residues do not commute. The connection uses pole-normalized bases on both sides.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix path=symexactmatrix(\"[1/16,0;15/16,0]\");\nsymbolic_matrix poles=symexactmatrix(\"[0,0;1,0]\");\nsymbolic_matrix residues=symexactmatrix(\"[1/2,0;0,0;1/2,-1/2;0,0]\");\nsymbolic_matrix left_basis=symexactmatrix(\"[1,0;0,1]\");\nsymbolic_matrix right_basis=symexactmatrix(\"[1,1;0,1]\");\nsymbolic_matrix exponents=symexactmatrix(\"[1/2;0]\");\nrecord connection=symadvanced(\"fuchsian_singular_connection\",path,poles,residues,\n    options(left_basis=left_basis,right_basis=right_basis,left_exponents=exponents,right_exponents=exponents));\nassert(connection.outcome==\"enclosed\" && connection.evidence==\"interval_certified\");\nassert(connection.left_series_order>0 && connection.right_series_order>0);\n% The (1,1) coefficient is -i when log(z-1) uses its upper trace.\nassert(symtruth(sympredicate(\"gt\",connection.value(1,3)+symexact(\"1001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",connection.value(1,4)+symexact(\"999/1000\")))==\"true\");\nrecord lower=symadvanced(\"fuchsian_singular_connection\",path,poles,residues,\n    options(left_basis=left_basis,right_basis=right_basis,left_exponents=exponents,right_exponents=exponents,right_cut_side=-1));\nassert(lower.outcome==\"enclosed\" && lower.right_cut_side==-1);\nassert(symtruth(sympredicate(\"gt\",lower.value(1,3)-symexact(\"999/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",lower.value(1,4)-symexact(\"1001/1000\")))==\"true\");\ndisplay(connection.text);\ndisplay(lower.text);\n\n% Integer exponent gaps are admissible when the residues preserve eigenspaces.\nsymbolic_matrix diagonal_residues=symexactmatrix(\"[1,0;0,0;1,0;0,0]\");\nsymbolic_matrix integer_exponents=symexactmatrix(\"[1;0]\");\nrecord resonant=symadvanced(\"fuchsian_singular_connection\",path,poles,diagonal_residues,\n    options(left_basis=left_basis,right_basis=left_basis,left_exponents=integer_exponents,right_exponents=integer_exponents));\nassert(resonant.outcome==\"enclosed\" && resonant.left_commuting_resonance==1 && resonant.right_commuting_resonance==1);\nassert(symtruth(sympredicate(\"gt\",resonant.value(1,1)+symexact(\"1001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",resonant.value(1,2)+symexact(\"999/1000\")))==\"true\");\n"
+    }
+  ]
+}

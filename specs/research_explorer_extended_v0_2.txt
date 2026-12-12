@@ -38,7 +38,7 @@ interval=...) select a one-based full real coordinate,8..4096 display points and
 0.05..10 seconds. Observations are approximate display samples; complete numerical
 solutions are retained independently. Cancellation uses the shared execution path.
 
-Examples: examples/research-explorer/project.pprj.
+Examples: examples/research-tools-and-studio/research-explorer/project.pprj.
 Acceptance: research_explorer_workflow and research_spatial_workflow, including
 native quaternion/sedenion/array ODEs, implicit algebra fields and constrained
-two-coordinate mechanics. Platform results are recorded in docs/VALIDATION.md.
+two-coordinate mechanics. Platform results are recorded in HANDOFF.txt.

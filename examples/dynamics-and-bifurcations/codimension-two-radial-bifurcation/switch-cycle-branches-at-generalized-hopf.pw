@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "switch-cycle-branches-at-generalized-hopf",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Certified generalized Hopf and cycle branch switching"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y z mu nu real;\nsymbolic radius2=x*x+y*y;\nsymbolic drift=2*mu+nu-1+(mu-2*nu+2)*radius2-radius2^2;\nrecord h=sympoly(\"certify_generalized_hopf\",[drift*x-2*y+z;drift*y+2*x;-2*z+z*z],\n    [x;y;z],options(parameters=[mu;nu],switch_radius2=symexact(\"1/4\")));\nassert(h.hopf_certified==1 && h.transverse_dimension==1 && h.stable_branch==\"outer\");\nassert(symzero(h.value(1,2)-symexact(\"2/5\"))==\"proved\");\nassert(symzero(h.value(2,1)-1)==\"proved\");\nassert(symzero(h.cycle_radii_squared(1)-symexact(\"1/8\"))==\"proved\");\nassert(symzero(h.cycle_radii_squared(2)-symexact(\"3/8\"))==\"proved\");\nmathdisplay(h.value);"
+    }
+  ]
+}

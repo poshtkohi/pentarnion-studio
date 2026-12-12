@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-strict-convex-qp",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve a small rational strictly convex quadratic program and inspect its exact primal and dual certificate. Compare a candidate budget stop, a search without a certificate, and an unconstrained solve."
+    },
+    {
+      "id": "working-sets",
+      "kind": "code",
+      "source": "% A coupled strictly convex QP with duplicate active bounds.\nsymbolic_matrix Q=symexactmatrix(\"[2,1;1,2]\");\nsymbolic_matrix c=symexactmatrix(\"[-4;-4]\");\nsymbolic_matrix G=symexactmatrix(\"[1,0;2,0;0,1]\");\nsymbolic_matrix h=symexactmatrix(\"[1;2;2]\");\nrecord solved=symadvanced(\"strict_convex_qp\",Q,c,options(inequalities=G,bounds=h));\nassert(solved.outcome==\"unique_optimum\" && solved.kkt_verified==1);\nassert(solved.working_set==\"[1]\" && solved.tight_indices==\"[1,2]\");\nassert(symzero(solved.value(1)-1)==\"proved\" && symzero(2*solved.value(2)-3)==\"proved\");\nassert(symzero(4*solved.objective+21)==\"proved\" && symzero(2*solved.multipliers(1)-1)==\"proved\");\nassert(symzero(solved.stationarity_residual(1))==\"proved\" && symzero(solved.stationarity_residual(2))==\"proved\");\nmathdisplay(solved.value);\nmathdisplay(solved.objective);\n\n% An imposed work cap stops before the active boundary is reached.\nrecord limited=symadvanced(\"strict_convex_qp\",Q,c,options(inequalities=G,bounds=h,max_candidates=1));\nassert(limited.outcome==\"candidate_limit\" && limited.search_complete==0 && limited.has_value==0);\n\n% A search without a certificate reports only its own outcome.\nrecord exhausted=symadvanced(\"strict_convex_qp\",2,-6,\n    options(inequalities=symexactmatrix(\"[1;-1]\"),bounds=symexactmatrix(\"[0;-1]\")));\nassert(exhausted.outcome==\"no_kkt_witness\" && exhausted.search_complete==1 && exhausted.has_value==0);\n\n% The unconstrained exact SPD problem uses the same checked solve.\nrecord unconstrained=symadvanced(\"strict_convex_qp\",2,-6);\nassert(unconstrained.kkt_verified==1 && symzero(unconstrained.value(1)-3)==\"proved\");"
+    }
+  ]
+}

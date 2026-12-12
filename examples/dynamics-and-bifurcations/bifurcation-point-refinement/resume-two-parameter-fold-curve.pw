@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "resume-two-parameter-fold-curve",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Resume a pseudo-arclength fold curve\nCompare uninterrupted and checkpointed runs, including the saved oriented tangent and adaptive predictor step."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% Restart only at an accepted pseudo-arclength row.\node fold_locus(t,real x;real mu,real nu) { x'=mu+nu*nu-x*x; }\nrecord reference=refinebifurcation(fold_locus,[0],options(\n    kind=\"fold\",parameter=\"mu\",parameters=options(mu=0,nu=0),tolerance=1e-9,\n    curve=options(parameter=\"nu\",points=7,step=.035,max_step=.1)));\nrecord initial_batch=refinebifurcation(fold_locus,[0],options(\n    kind=\"fold\",parameter=\"mu\",parameters=options(mu=0,nu=0),tolerance=1e-9,\n    curve=options(parameter=\"nu\",points=3,step=.035,max_step=.1)));\nrecord accepted_checkpoint=initial_batch.curve.checkpoint;\nassert(accepted_checkpoint.available==1);\nassert(accepted_checkpoint.next_step>initial_batch.curve.step_sizes(end));\n\n% Save and reload the exact binary64 controller data using the normal archive.\nsavearchive(\"fold-curve-controller.archive.json\",accepted_checkpoint,\n    options(name=\"Fold continuation controller\",overwrite=1));\nrecord restored_checkpoint=loadarchive(\"fold-curve-controller.archive.json\",accepted_checkpoint);\nrecord continued=refinebifurcation(fold_locus,[0],options(\n    kind=\"fold\",parameter=\"mu\",parameters=options(mu=0,nu=0),tolerance=1e-9,\n    curve=options(parameter=\"nu\",points=5,step=.035,max_step=.1,resume=restored_checkpoint)));\nassert(continued.curve.resumed==1 && continued.curve.completed==1);\nassert(continued.curve.primary_parameter==reference.curve.primary_parameter(3:7,:));\nassert(continued.curve.secondary_parameter==reference.curve.secondary_parameter(3:7,:));\nassert(continued.curve.tangents==reference.curve.tangents(3:7,:));\ndisplay(\"Rows including the repeated checkpoint \",continued.curve.rows);\ndisplay(\"Next accepted predictor step \",continued.curve.checkpoint.next_step);"
+    }
+  ]
+}

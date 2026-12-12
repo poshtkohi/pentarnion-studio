@@ -1,44 +1,73 @@
-EQUATION-LEVEL SI DIMENSIONS (LANGUAGE0.2)
-Canonical rule F116; language summary L104.
+EQUATION-LEVEL SI DIMENSIONS (LANGUAGE 0.2)
+Canonical rule F116 and language summary L104.
 
 unitcheck(function_or_ode,options(parameterName="unit",...)) checks the saved,
 typed source AST and returns a dimensions report. Every declared parameter,
-including time/state/fixed parameters, needs an annotation; extra names fail.
-Annotations use coherent SI scales exactly1; convert cm,ms or other scaled
-inputs explicitly at a boundary. Whole algebra elements and array parameters
-mean all their coefficients/entries carry the same dimensions.
+including time, states and fixed parameters, needs an annotation. Extra names
+fail. Annotations use coherent linear SI scales exactly 1. Convert cm, ms or
+other scaled inputs at a boundary. The coefficients of an algebra element
+and entries of an array all carry the same declared dimension.
 
-The checker propagates the seven integer SI exponents in order
-[metre,kilogram,second,ampere,kelvin,mole,candela] through signs, ordered products,
-left/right equation division, entrywise/matrix arithmetic, transpose, literal
-indexing, construction, reductions, conditions, local assignment and returns.
-Addition/comparison requires matching dimensions. Numerical zero literals are
-polymorphic zeros; a zero RHS can satisfy a physical derivative unit. Nonzero
-numeric literals are dimensionless. Integer powers multiply dimensions;
-sqrt requires even exponents in this integer-dimension contract.
+The checker propagates the seven exact rational SI exponents in order
+(m, kg, s, A, K, mol, cd) through signs, ordered products, equation division,
+entrywise and matrix arithmetic, transpose, indexing, construction, reductions,
+conditions, local assignment and returns. Addition and comparison require
+matching dimensions. A literal zero is dimensionally polymorphic. Every
+nonzero numerical literal is dimensionless.
 
-scalar,pure,conj,coeff,norm and absolute value preserve dimensions; norm2 squares
-them; commutator multiplies the operand dimensions; associator multiplies all
-three operand dimensions without reassociating their algebra products.
-sin/cos/exp/hyperbolic/log/inverse-trigonometric/rounding functions require
-dimensionless arguments. atan2/hypot require compatible input dimensions;
-atan2 returns dimensionless, hypot preserves the input dimensions.
+Rational annotations use expressions such as "m^(2/3)/s". Integer source
+powers retain their original magnitude limit of 32. Exact source fractions
+use signed integer literal quotients such as x^(2/3), when the underlying
+language and numeric backend accept the power. The power is read from the
+AST, never rationalized from a floating-point value. A dimensionful base
+requires a real dimensionless exact literal exponent. Both sqrt and cbrt
+propagate dimensions by dividing exponents by two or three, respectively.
+These dimensional rules do not prove the real domain of a numeric power or
+change the existing native compiler's integer-only syntax for ^. Native
+real root functions such as sqrt and cbrt remain available.
 
-For an ODE, every generated RHS dimension must equal its state dimension divided
-by its time dimension. odesolve(...,units=options(...)) invokes this validation
-before native solving. mechanics(...,options(units=...)) and mechanicsdae's
-units/constraint_units validate their corresponding source functions. These
-annotations are optional and never change legacy numeric values, source ABI,
-solver trajectories or callback fingerprints. They check dimensional consistency,
-not physical correctness or automatic conversion of bare numeric quantities.
+Each internal exponent is reduced to a numerator and a positive denominator.
+The maximum reduced denominator is 32. Propagated exponents are bounded by
+magnitude 128, and reported state/time and output/input differences by 256.
 
-The report contains valid,name,dimension_order,result_dimensions,
-parameter_dimensions,jacobian_dimensions,derivative_order,status,contract.
-Jacobian units are output/input dimension differences, in parameter-major then
-result order, one group per declared array/element parameter. This is the same
-dimension for all coefficients in that declared homogeneous input group.
+scalar, pure, conj, coeff, norm and abs preserve dimensions. norm2 squares
+them. commutator multiplies the operand dimensions. associator multiplies all
+three operand dimensions without changing grouping. Trigonometric,
+exponential, hyperbolic, logarithmic, inverse trigonometric and rounding
+functions require dimensionless arguments. atan2 and hypot require
+compatible input dimensions. atan2 returns dimensionless and hypot
+preserves its inputs' common dimension.
 
-Unsupported AST operations fail with R2521 rather than guessing physical units.
-This bounded checker does not cover heterogeneous-unit matrix entries, affine
-temperature units, fractional dimension exponents, dynamic user-defined unit
-algebra or implicit propagation across arbitrary user-function calls.
+For an ODE, each RHS dimension must equal its state dimension divided by
+time. odesolve(...,units=options(...)) invokes the same validation before
+native execution. mechanics and mechanicsdae retain their optional units and
+constraint_units annotations. Validation does not change numeric values,
+source ABI, solver trajectories or callback fingerprints.
+
+The result_dimensions, parameter_dimensions and jacobian_dimensions fields
+give ordinary numerical views. The matching *_numerators and *_denominators
+fields retain exact reduced exponents as small integers. Jacobian rows are
+in parameter-major then result order, one group per homogeneous parameter.
+
+Characteristic ODE scales
+
+An optional third argument to unitcheck on an ODE accepts
+options(state_scales=...,time_scale=...[,relative_tolerance=...]). Supply one
+positive characteristic magnitude S per state group and a positive time
+scale T in the same coherent units passed to the solver. For example, a
+vector-valued state uses one common scale for every coefficient. Relative
+tolerance r defaults to the ordinary ODE solver's default.
+
+The scale_advice record contains the selected scales and relative_tolerance,
+characteristic derivative magnitudes S/T, and crossover targets r*S for
+absolute tolerances. A scalar absolute tolerance no larger than the minimum
+target respects each crossover target in the existing numerical coordinates.
+Widely separated targets indicate a reason to consider rescaling. These are
+diagnostics based on supplied characteristic magnitudes. They do not infer
+stiffness, certify accuracy or alter a solver setting.
+
+Unsupported AST operations fail with R2521. The checker does not support
+heterogeneous-unit entries within an array, affine temperatures, logarithmic
+units, or implicit propagation across arbitrary user-function calls.
+
+See examples/geometry-and-physical-models/rational-equation-units for the program and worksheet.

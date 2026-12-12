@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "invariant-affine-flow-reduction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Derive a two-coordinate polynomial ODE on a shifted affine plane in three dimensions. Check the inverse coordinates and the tangency identity, retain a parameter restriction, and compare a field that crosses the plane."
+    },
+    {
+      "id": "restriction",
+      "kind": "code",
+      "source": "% A shifted, nonorthogonal plane: (x,y,z) = (1+u+v,2*u,3+v).\nsyms x y z u v a real;\nsymbolic_matrix B=symexactmatrix(\"[1,1;2,0;0,1]\");\nsymbolic_matrix b=symexactmatrix(\"[1;0;3]\");\nsymbolic_matrix C=symexactmatrix(\"[0,1/2,0;0,0,1]\");\nsymbolic normal=x+2-y/2-z;\nsymbolic_matrix F=[-a*y/2+(z-3)^2+normal^2;-a*y;(z-3)^2];\nrecord plane=sympoly(\"restrict_affine_flow\",F,[x;y;z],\n    options(coordinates=[u;v],parameters=a,embedding=B,offset=b,projection=C));\nassert(plane.outcome==\"invariant_affine_reduction\" && plane.inverse_verified==1);\nassert(plane.chart_rank==2 && plane.ambient_dimension==3 && plane.invariance_verified==1);\nassert(symzero(plane.value(1)+a*u)==\"proved\" && symzero(plane.value(2)-v^2)==\"proved\");\nassert(symzero(plane.coordinate_map(1)-y/2)==\"proved\" && symzero(plane.coordinate_map(2)-z+3)==\"proved\");\nassert(symzero(plane.embedding_map(1)-1-u-v)==\"proved\");\nmathdisplay(plane.value);\nmathdisplay(plane.embedding_map);\n\n% A canceled parameter division still restricts the certified domain.\nrecord guarded=sympoly(\"restrict_affine_flow\",F+[0;0;a/a-1],[x;y;z],\n    options(coordinates=[u;v],parameters=a,embedding=B,offset=b,projection=C));\nassert(guarded.invariance_verified==1 && guarded.parameter_conditions!=\"[]\");\n\n% Adding a normal component makes this same plane fail the tangency test.\nrecord failed=sympoly(\"restrict_affine_flow\",F+[1;0;0],[x;y;z],\n    options(coordinates=[u;v],parameters=a,embedding=B,offset=b,projection=C));\nassert(failed.outcome==\"chart_not_invariant\" && failed.has_value==0);\nassert(failed.inverse_verified==1 && failed.invariance_verified==0);\nassert(symzero(failed.invariance_residual(1)-1)==\"proved\");\nmathdisplay(failed.invariance_residual);"
+    }
+  ]
+}

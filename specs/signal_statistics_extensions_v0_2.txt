@@ -178,7 +178,7 @@ outputs and native callback error propagation. V2 options JSON is limited to64Ki
 depth8/1024 nodes; each numerical input at most1million values and total result
 at most8million coordinates, additionally bounded by Studio's configured limits.
 Lazy module mismatch is explicit: an old DLL cannot silently execute a requested
-new operation under version1 semantics. Examples: examples/native-signal-analysis
-and examples/native-statistical-analysis. GUI histogram rendering is available
+new operation under version1 semantics. Examples: examples/statistics-and-signal-processing/native-signal-analysis
+and examples/statistics-and-signal-processing/native-statistical-analysis. GUI histogram rendering is available
 through histplot(samples,edges) / bar(histogram_record), with counts/density data
 still directly available from the unchanged histogram record API.

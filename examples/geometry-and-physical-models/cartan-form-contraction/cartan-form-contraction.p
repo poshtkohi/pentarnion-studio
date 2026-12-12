@@ -1,0 +1,15 @@
+syms x y z real;
+symbolic_matrix alpha=[0;x;0];
+symbolic_matrix flow=[x;-y;z];
+symbolic_matrix contracted=symform("interior",alpha,[x;y;z],options(degree=1,vector=flow));
+assert(symzero(contracted(1)+x*y)=="proved");
+symbolic_matrix transported=symform("lie",alpha,[x;y;z],options(degree=1,vector=flow));
+assert(symzero(transported(1))=="proved");
+assert(symzero(transported(2))=="proved");
+assert(symzero(transported(3))=="proved");
+symbolic_matrix two_form=[0;0;x^2];
+symbolic_matrix dilation=[x;y;z];
+symbolic_matrix scaled=symform("lie",two_form,[x;y;z],options(degree=2,vector=dilation));
+assert(symzero(scaled(3)-4*x^2)=="proved");
+mathdisplay(contracted);
+mathdisplay(scaled);

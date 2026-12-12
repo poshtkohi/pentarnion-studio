@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Nonlinear neutral delay with two or state-dependent lags",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "nonlinear-neutral-delays.p",
+    "nonlinear-neutral-delays.pw"
+  ]
+}

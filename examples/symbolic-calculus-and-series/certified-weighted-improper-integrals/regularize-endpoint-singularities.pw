@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "regularize-endpoint-singularities",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Certified weighted improper integrals\nResolve algebraic singularities at both finite endpoints and on a positive half-line."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms x real;\nrecord beta=sympoly(\"certify_weighted_improper_integral\",symexact(\"1\"),x,\n    options(lower=0,upper=1,lower_exponent=\"-1/2\",upper_exponent=\"-1/2\",panels=256));\nassert(beta.outcome==\"enclosed\");\nreal pi_value=evalf(symexact(\"pi\"));\nassert(evalf(beta.value(1,1))<pi_value && evalf(beta.value(2,1))>pi_value);\nmathdisplay(beta.value);\n\n% Integrate x^(-1/2)/(1+x) on the positive half-line.\nrecord tail=sympoly(\"certify_weighted_improper_integral\",1/(1+x),x,\n    options(lower=0,lower_exponent=\"-1/2\",panels=256));\nassert(tail.outcome==\"enclosed\");\nassert(evalf(tail.value(1,1))<pi_value && evalf(tail.value(2,1))>pi_value);\ndisplay(tail.weighted_endpoint_data);\n\nrecord divergent_case=sympoly(\"certify_weighted_improper_integral\",-1/x,x,options(lower=0,upper=1));\nassert(divergent_case.outcome==\"divergent_negative\" && divergent_case.has_value==0);"
+    }
+  ]
+}

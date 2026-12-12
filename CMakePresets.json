@@ -20,28 +20,42 @@
     {"name": "windows-release", "inherits": "windows-base", "binaryDir": "${sourceDir}/build/windows-release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
     {"name": "windows-headless", "inherits": "windows-debug", "binaryDir": "${sourceDir}/build/windows-headless", "cacheVariables": {"PENTA_BUILD_IDE": "OFF"}},
     {
+      "name": "windows-full-toolboxes", "inherits": "windows-release",
+      "binaryDir": "${sourceDir}/build/windows-full-toolboxes",
+      "cacheVariables": {"PENTA_ML_PROFILE": "CPU", "PENTA_BUILD_LEAN": "ON"}
+    },
+    {
       "name": "linux-base", "hidden": true, "inherits": "base",
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
       "cacheVariables": {"CMAKE_PREFIX_PATH": "${sourceDir}/third-party/linux"}
     },
     {"name": "linux-debug", "inherits": "linux-base", "binaryDir": "${sourceDir}/build/linux-debug", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
     {"name": "linux-release", "inherits": "linux-base", "binaryDir": "${sourceDir}/build/linux-release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
-    {"name": "linux-headless", "inherits": "linux-debug", "binaryDir": "${sourceDir}/build/linux-headless", "cacheVariables": {"PENTA_BUILD_IDE": "OFF"}}
+    {"name": "linux-headless", "inherits": "linux-debug", "binaryDir": "${sourceDir}/build/linux-headless", "cacheVariables": {"PENTA_BUILD_IDE": "OFF"}},
+    {
+      "name": "linux-full-toolboxes", "inherits": "linux-release",
+      "binaryDir": "${sourceDir}/build/linux-full-toolboxes",
+      "cacheVariables": {"PENTA_ML_PROFILE": "CPU", "PENTA_BUILD_LEAN": "ON"}
+    }
   ],
   "buildPresets": [
     {"name": "windows-debug", "configurePreset": "windows-debug"},
     {"name": "windows-release", "configurePreset": "windows-release"},
+    {"name": "windows-full-toolboxes", "configurePreset": "windows-full-toolboxes"},
     {"name": "windows-headless", "configurePreset": "windows-headless"},
     {"name": "linux-debug", "configurePreset": "linux-debug"},
     {"name": "linux-release", "configurePreset": "linux-release"},
+    {"name": "linux-full-toolboxes", "configurePreset": "linux-full-toolboxes"},
     {"name": "linux-headless", "configurePreset": "linux-headless"}
   ],
   "testPresets": [
     {"name": "windows-debug", "configurePreset": "windows-debug", "output": {"outputOnFailure": true}},
     {"name": "windows-release", "configurePreset": "windows-release", "output": {"outputOnFailure": true}},
+    {"name": "windows-full-toolboxes", "configurePreset": "windows-full-toolboxes", "output": {"outputOnFailure": true}},
     {"name": "windows-headless", "configurePreset": "windows-headless", "output": {"outputOnFailure": true}},
     {"name": "linux-debug", "configurePreset": "linux-debug", "output": {"outputOnFailure": true}},
     {"name": "linux-release", "configurePreset": "linux-release", "output": {"outputOnFailure": true}},
+    {"name": "linux-full-toolboxes", "configurePreset": "linux-full-toolboxes", "output": {"outputOnFailure": true}},
     {"name": "linux-headless", "configurePreset": "linux-headless", "output": {"outputOnFailure": true}}
   ]
 }

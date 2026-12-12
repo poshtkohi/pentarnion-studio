@@ -1,0 +1,18 @@
+syms x y real;
+record reduced=sympoly("rational_field",[(x^2-y^2)/(x-y),1/(x*y)+1/x],[x;y]);
+assert(reduced.has_value==1);
+assert(symnumeric(reduced.value(1,1),options(x=2,y=3))==5);
+assert(abs(symnumeric(reduced.value(1,2),options(x=2,y=3))-2/3)<1e-14);
+symbolic_matrix a=[x,1;y,1];
+symbolic_matrix b=symexact([1;2]);
+record fit=sympoly("rational_matrix",a,[x;y],options(rhs=b));
+assert(fit.rank==2);
+assert(fit.solution_kind=="unique");
+assert(symnumeric(fit.particular(1,1),options(x=2,y=3))==1);
+assert(symnumeric(fit.particular(2,1),options(x=2,y=3))==-1);
+record exceptional=symadvanced("exact_matrix",symexact([2,1;2,1]),options(rhs=symexact([1;2])));
+assert(exceptional.rank==1);
+assert(exceptional.solution_kind=="inconsistent");
+display("Conditions for the generic solution: ",fit.conditions);
+mathdisplay(reduced.value);
+mathdisplay(fit.particular);

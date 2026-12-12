@@ -1,0 +1,30 @@
+if(PENTA_BUILD_TESTS)
+  add_executable(penta_ml_algebra_language_tests tests/runtime/ml_algebra_language_tests.cpp)
+  target_link_libraries(penta_ml_algebra_language_tests PRIVATE penta_runtime penta_warnings)
+  add_dependencies(penta_tests penta_ml_algebra_language_tests)
+  set(_ml_algebra_examples "${CMAKE_CURRENT_SOURCE_DIR}/examples/machine-learning/ml-differentiable-algebra")
+  set(_ml_algebra_modules "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/modules")
+  if(TARGET penta_ml_toolbox)
+    add_dependencies(penta_ml_algebra_language_tests penta_ml_toolbox)
+    add_test(NAME ml_algebra_cpu COMMAND penta_ml_algebra_language_tests cpu
+      "${_ml_algebra_modules}" "${_ml_algebra_examples}")
+    if(PENTA_ML_STRICT_CUDA)
+      add_test(NAME ml_algebra_cuda_strict COMMAND penta_ml_algebra_language_tests cuda
+        "${_ml_algebra_modules}" "${_ml_algebra_examples}")
+    else()
+      add_test(NAME ml_algebra_cuda_optional COMMAND penta_ml_algebra_language_tests cuda-optional
+        "${_ml_algebra_modules}" "${_ml_algebra_examples}")
+      set_tests_properties(ml_algebra_cuda_optional PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    set(_ml_algebra_cli_dir "${CMAKE_CURRENT_BINARY_DIR}/ml-algebra-examples")
+    file(MAKE_DIRECTORY "${_ml_algebra_cli_dir}")
+    foreach(_example bracket-field-fit right-alternative-controls)
+      configure_file("${_ml_algebra_examples}/${_example}.p"
+        "${_ml_algebra_cli_dir}/${_example}.p" COPYONLY)
+      add_test(NAME ml_algebra_example_${_example} COMMAND penta-run "${_ml_algebra_cli_dir}/${_example}.p")
+    endforeach()
+  else()
+    add_test(NAME ml_algebra_core_only COMMAND penta_ml_algebra_language_tests core
+      "${_ml_algebra_modules}" "${_ml_algebra_examples}")
+  endif()
+endif()

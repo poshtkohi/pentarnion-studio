@@ -35,9 +35,11 @@ QString textFromResponse(const QJsonObject& response){
 QString httpError(int status){
     const auto code=status>=100&&status<=599?QString(" (HTTP %1)").arg(status):QString();
     if(status==401||status==403)return "The provider rejected the credentials or access"+code+". Check the API key, model and permissions.";
+    if(status==402)return "The provider reported a billing issue"+code+". Check API credits and payments.";
     if(status==429)return "The provider's quota or rate limit was reached"+code+". Check your API usage and billing before retrying.";
     if(status>=300&&status<400)return "The provider redirected the request"+code+". Redirects are disabled to protect credentials.";
     if(status==400||status==404)return "The provider rejected the request"+code+". Check the selected model or Azure deployment and endpoint.";
+    if(status==413)return "The provider rejected the request size"+code+". Start a new chat or include less source context.";
     if(status>=500)return "The provider is temporarily unavailable"+code+". No automatic retry was made.";
     return "The cloud request failed"+code+". Check your connection and provider configuration.";
 }
@@ -103,6 +105,17 @@ QString safeProviderError(CloudProvider provider,const QJsonObject& envelope,int
     else if(envelope.value("response").isObject()){
         const auto response=envelope.value("response").toObject();
         if(response.value("error").isObject())detail=response.value("error").toObject();
+    }
+    if(provider==CloudProvider::Anthropic){
+        const auto code=detail.value("details").toObject().value("error_code").toString();
+        if(code=="enforced_spend_limit_reached"||code=="contract_spend_limit_reached")
+            return "Anthropic's API spending limit was reached. Review the workspace or organization spending limit in Claude Console.";
+        const auto type=detail.value("type").toString();
+        if(type=="billing_error")return "Anthropic reported a billing issue (billing_error). Check API credits and payments in Claude Console.";
+        if(type=="not_found_error")return "Claude model unavailable (not_found_error). Check the model ID and your workspace's access.";
+        if(type=="api_error")return "Anthropic reported an internal error (api_error). Try again later; no automatic retry was made.";
+        if(type=="timeout_error")return "Anthropic timed out while processing the request (timeout_error). No automatic retry was made.";
+        if(type=="overloaded_error")return "Anthropic is overloaded (overloaded_error). Try again later; no automatic retry was made.";
     }
     QStringList identifiers;
     if(detail.value("code").isString())identifiers.append(detail.value("code").toString().toLower());
@@ -188,7 +201,7 @@ QString BoundedErrorBody::message(CloudProvider provider,int httpStatus)const{
 bool buildRequest(const CloudCopilotConfig& config,const QString& system,const QList<CloudChatMessage>& messages,HttpRequest* result,QString* error,const CloudRequestOptions& options){
     const auto reject=[&](const QString& message){if(error)*error=message;return false;};
     if(!result)return reject("No cloud request destination was supplied.");
-    if(config.provider!=CloudProvider::OpenAI&&config.provider!=CloudProvider::AzureOpenAI&&config.provider!=CloudProvider::Gemini)return reject("Choose a supported cloud provider.");
+    if(!cloudSupportsStoredConversation(config.provider)&&config.provider!=CloudProvider::Gemini&&config.provider!=CloudProvider::Anthropic)return reject("Choose a supported cloud provider.");
     QString model=config.model.trimmed();if(config.provider==CloudProvider::Gemini&&model.startsWith("models/"))model.remove(0,7);
     static const QRegularExpression identifier("^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$");
     if(!identifier.match(model).hasMatch())return reject("Enter a valid model ID or Azure deployment name.");
@@ -196,7 +209,10 @@ bool buildRequest(const CloudCopilotConfig& config,const QString& system,const Q
     for(auto c:config.apiKey)if(static_cast<unsigned char>(c)<33||static_cast<unsigned char>(c)>126)return reject("The API key contains unsupported whitespace or control characters.");
     if(config.maxOutputTokens<128||config.maxOutputTokens>32768)return reject("The output limit must be between 128 and 32768 tokens.");
     if(system.trimmed().isEmpty()||messages.isEmpty()||messages.size()>64)return reject("The conversation is empty or too long. Start a new chat.");
-    if(config.rememberConversation&&config.provider==CloudProvider::Gemini)return reject("Saved provider conversations are available for OpenAI and Azure OpenAI. Google uses Studio-managed conversation history.");
+    if(config.rememberConversation&&!cloudSupportsStoredConversation(config.provider)){
+        if(config.provider==CloudProvider::Gemini)return reject("Saved provider conversations are available for OpenAI and Azure OpenAI. Google uses Studio-managed conversation history.");
+        return reject("Anthropic uses Studio-managed conversation history. Turn off saved provider conversations.");
+    }
     if(!options.previousResponseId.isEmpty()&&(!config.rememberConversation||!validResponseId(options.previousResponseId)))return reject("The saved conversation reference is unavailable or invalid. Start a new chat; no automatic retry was made.");
     if(!options.previousResponseId.isEmpty()&&(messages.size()!=1||messages.front().role!="user"))return reject("A saved conversation continuation must contain only the new user turn.");
     if(!options.cacheKey.isEmpty()){
@@ -219,6 +235,19 @@ bool buildRequest(const CloudCopilotConfig& config,const QString& system,const Q
         request.url=QUrl("https://generativelanguage.googleapis.com/v1beta/models/"+model+":streamGenerateContent?alt=sse");
         request.headers.insert("x-goog-api-key",config.apiKey);
         request.body=QJsonDocument(QJsonObject{{"systemInstruction",QJsonObject{{"parts",QJsonArray{QJsonObject{{"text",system}}}}}},{"contents",contents},{"store",false},{"generationConfig",QJsonObject{{"maxOutputTokens",config.maxOutputTokens},{"candidateCount",1}}}}).toJson(QJsonDocument::Compact);
+    }else if(config.provider==CloudProvider::Anthropic){
+        const auto& endpoint=config.endpoint;
+        const auto path=endpoint.path();
+        if(!endpoint.isEmpty()&&(!cleanUrl(endpoint)||endpoint.host()!="api.anthropic.com"
+            ||(path!=""&&path!="/"&&path!="/v1"&&path!="/v1/"&&path!="/v1/messages")))
+            return reject("Anthropic uses the official Claude Messages HTTPS endpoint.");
+        if(messages.back().role!="user")return reject("A Claude request must end with a user turn.");
+        request.url=QUrl("https://api.anthropic.com/v1/messages");
+        request.headers.insert("Authorization","Bearer "+config.apiKey);
+        request.headers.insert("anthropic-version","2026-10-21");
+        const QJsonObject body{{"model",model},{"system",system},{"messages",input},
+            {"stream",true},{"max_tokens",config.maxOutputTokens}};
+        request.body=QJsonDocument(body).toJson(QJsonDocument::Compact);
     }else{
         if(config.provider==CloudProvider::OpenAI){
             if(!config.endpoint.isEmpty()&&(!cleanUrl(config.endpoint)||config.endpoint.host()!="api.openai.com"||(config.endpoint.path()!=""&&config.endpoint.path()!="/"&&config.endpoint.path()!="/v1"&&config.endpoint.path()!="/v1/")))return reject("OpenAI uses its official HTTPS API endpoint.");
@@ -247,6 +276,72 @@ void StreamParser::append(const QString& value){
     if(text_.toUtf8().size()+value.toUtf8().size()>MaxText){fail("The answer exceeded the local output limit and was stopped.");return;}
     text_+=value;
 }
+void StreamParser::updateAnthropicUsage(const QJsonObject& usage,bool initial){
+    auto& counters=metadata_.usage;
+    const auto reported=[&](const char* name,qint64& value){
+        if(usage.contains(QLatin1String(name)))value=tokenCount(usage,name);
+    };
+    // The initial event may omit zero cache counters. A later event only
+    // updates the counters it supplies, using cumulative values.
+    if(initial){
+        counters.cachedInputTokens=0;
+        counters.cacheWriteTokens=0;
+    }
+    reported("input_tokens",anthropicUncachedTokens_);
+    reported("cache_read_input_tokens",counters.cachedInputTokens);
+    reported("cache_creation_input_tokens",counters.cacheWriteTokens);
+    reported("output_tokens",counters.outputTokens);
+    const auto outputDetails=usage.value("output_tokens_details").toObject();
+    if(outputDetails.contains("thinking_tokens"))counters.reasoningTokens=tokenCount(outputDetails,"thinking_tokens");
+    counters.inputTokens=anthropicUncachedTokens_>=0&&counters.cachedInputTokens>=0&&counters.cacheWriteTokens>=0
+        ? anthropicUncachedTokens_+counters.cachedInputTokens+counters.cacheWriteTokens : -1;
+    counters.totalTokens=counters.inputTokens>=0&&counters.outputTokens>=0
+        ? counters.inputTokens+counters.outputTokens : -1;
+}
+void StreamParser::dispatchAnthropic(const QJsonObject& event){
+    const auto type=event.value("type").toString();
+    if(type=="error"){fail(safeProviderError(provider_,event));return;}
+    if(type=="message_start"){
+        if(anthropicMessageStarted_){fail("The provider sent a duplicate message start.");return;}
+        anthropicMessageStarted_=true;
+        updateAnthropicUsage(event.value("message").toObject().value("usage").toObject(),true);
+        return;
+    }
+    if(type!="content_block_start"&&type!="content_block_delta"&&type!="content_block_stop"
+        &&type!="message_delta"&&type!="message_stop")return;
+    if(!anthropicMessageStarted_){fail("The provider sent a message event before its start.");return;}
+    if(terminal_){fail("The provider sent another message event after completion.");return;}
+    if(type=="content_block_start"||type=="content_block_delta"){
+        const bool start=type=="content_block_start";
+        const auto block=event.value(start?"content_block":"delta").toObject();
+        const auto kind=block.value("type").toString();
+        if(kind=="tool_use"||kind.endsWith("_tool_use")||kind=="input_json_delta"){
+            fail("The provider attempted a tool call; cloud tools are disabled.");
+            return;
+        }
+        if(kind==(start?"text":"text_delta")){
+            if(!block.value("text").isString()){
+                fail("The provider returned an invalid text event.");
+                return;
+            }
+            if(anthropicEndTurn_){fail("The provider sent answer text after the end of its turn.");return;}
+            append(block.value("text").toString());
+        }
+    }else if(type=="message_delta"){
+        updateAnthropicUsage(event.value("usage").toObject(),false);
+        const auto reason=event.value("delta").toObject().value("stop_reason").toString();
+        if(reason.isEmpty())return;
+        if(reason=="end_turn"||reason=="stop_sequence")anthropicEndTurn_=true;
+        else if(reason=="refusal")fail("The provider declined this request.");
+        else if(reason=="max_tokens")fail("The answer reached the provider's output limit and is incomplete.");
+        else if(reason=="model_context_window_exceeded")fail("The answer reached the provider's context limit and is incomplete.");
+        else if(reason=="tool_use"||reason=="pause_turn")fail("The provider attempted a tool call; cloud tools are disabled.");
+        else fail("The provider stopped the answer before normal completion.");
+    }else if(type=="message_stop"){
+        if(!anthropicEndTurn_){fail("The provider ended the message without confirming a complete turn.");return;}
+        terminal_=true;
+    }
+}
 void StreamParser::dispatch(){
     if(!hasData_||!error_.isEmpty()){data_.clear();hasData_=false;return;}
     auto payload=data_;data_.clear();hasData_=false;
@@ -255,8 +350,9 @@ void StreamParser::dispatch(){
     QJsonParseError parse;const auto document=QJsonDocument::fromJson(payload,&parse);
     if(parse.error!=QJsonParseError::NoError||!document.isObject()){fail("The provider returned an invalid stream event.");return;}
     const auto object=document.object();
-    if(provider_!=CloudProvider::Gemini){const auto response=object.value("response").toObject();if(response.value("usage").isObject())metadata_.usage=responseUsage(response.value("usage").toObject());}
+    if(cloudSupportsStoredConversation(provider_)){const auto response=object.value("response").toObject();if(response.value("usage").isObject())metadata_.usage=responseUsage(response.value("usage").toObject());}
     if(hasProviderError(object.value("error"))){fail(safeProviderError(provider_,object));return;}
+    if(provider_==CloudProvider::Anthropic){dispatchAnthropic(object);return;}
     if(provider_==CloudProvider::Gemini){
         if(object.value("usageMetadata").isObject())metadata_.usage=geminiUsage(object.value("usageMetadata").toObject());
         if(object.value("promptFeedback").toObject().contains("blockReason")){fail("The provider declined this prompt.");return;}

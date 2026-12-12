@@ -1,4 +1,6 @@
 #include "editor_widget.hpp"
+#include "compact_scrollbar.hpp"
+#include "editor_font.hpp"
 #include "syntax_highlighter.hpp"
 
 #include <QFontDatabase>
@@ -70,15 +72,8 @@ EditorWidget::EditorWidget(QWidget* parent) : QPlainTextEdit(parent) {
     setLineWrapMode(QPlainTextEdit::NoWrap);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     setStyleSheet(QStringLiteral(
-        "QPlainTextEdit#sourceEditor {background:white;color:#202830;border:0;padding:0;selection-background-color:#cfe6fa;}"
-        "QScrollBar:vertical {background:#f1f4f6;width:9px;margin:0;}"
-        "QScrollBar:horizontal {background:#f1f4f6;height:9px;margin:0;}"
-        "QScrollBar::handle:vertical {background:#b0bec8;border:2px solid #f1f4f6;border-radius:4px;min-height:24px;}"
-        "QScrollBar::handle:horizontal {background:#b0bec8;border:2px solid #f1f4f6;border-radius:4px;min-width:24px;}"
-        "QScrollBar::handle:hover {background:#7899ad;}"
-        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}"
-        "QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0;}"
-        "QScrollBar::add-page,QScrollBar::sub-page {background:none;}"));
+        "QPlainTextEdit#sourceEditor {background:white;color:#202830;border:0;padding:0;selection-background-color:#cfe6fa;}"));
+    setCompactScrollBars(*this);
     QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     fixed.setPointSize(12);
     setFont(fixed);
@@ -180,6 +175,7 @@ void EditorWidget::setDocument(QTextDocument* next) {
     m_searchSelections.clear();
     m_highlighter->setDocument(nullptr);
     QPlainTextEdit::setDocument(next);
+    document()->setDefaultFont(font());
     m_highlighter->setDocument(document());
     m_highlighter->rehighlight();
     // The adopted document belongs to the source model. setDocumentMargin()
@@ -197,7 +193,10 @@ int EditorWidget::lineNumberAreaWidth() const {
 }
 
 void EditorWidget::updateLineNumberAreaWidth() {
-    setViewportMargins(lineNumberAreaWidth(), 0, 0, 0);
+    const auto width = lineNumberAreaWidth();
+    setViewportMargins(width, 0, 0, 0);
+    const auto area = contentsRect();
+    m_lineNumbers->setGeometry(area.left(), area.top(), width, area.height());
     m_lineNumbers->update();
 }
 
@@ -209,8 +208,7 @@ void EditorWidget::updateLineNumberArea(const QRect& rect, int dy) {
 
 void EditorWidget::resizeEvent(QResizeEvent* event) {
     QPlainTextEdit::resizeEvent(event);
-    const QRect area = contentsRect();
-    m_lineNumbers->setGeometry(area.left(), area.top(), lineNumberAreaWidth(), area.height());
+    updateLineNumberAreaWidth();
     queueHorizontalRangeSync();
 }
 
@@ -275,22 +273,48 @@ void EditorWidget::setSearchSelections(const QList<QTextEdit::ExtraSelection>& s
     highlightCurrentLine();
 }
 
+void EditorWidget::setEditorFont(const QFont& chosen) {
+    const auto next = boundedEditorFont(chosen);
+    if (font() == next && document()->defaultFont() == next) return;
+    setFont(next);
+    document()->setDefaultFont(next);
+    setTabStopDistance(fontMetrics().horizontalAdvance(QLatin1Char(' ')) * 4.0);
+    updateLineNumberAreaWidth();
+    queueHorizontalRangeSync();
+}
+
 void EditorWidget::setFontPointSize(int points) {
     QFont next = font();
     next.setPointSize(std::clamp(points, 7, 40));
-    setFont(next);
-    setTabStopDistance(fontMetrics().horizontalAdvance(QLatin1Char(' ')) * 4.0);
-    updateLineNumberAreaWidth();
+    setEditorFont(next);
+}
+
+void EditorWidget::wheelEvent(QWheelEvent* event) {
+    auto next = font();
+    if (editorWheelZoom(*event, m_fontWheelRemainder, next)) {
+        setEditorFont(next);
+        return;
+    }
+    QPlainTextEdit::wheelEvent(event);
+}
+
+void EditorWidget::setCppMode(bool enabled) {
+    m_highlighter->setCppMode(enabled);
+}
+
+bool EditorWidget::isCppMode() const noexcept {
+    return m_highlighter->isCppMode();
 }
 
 void EditorWidget::toggleComment() {
     QTextCursor selection = textCursor();
     const auto blocks = selectedBlocks(selection);
+    const auto marker = isCppMode() ? QStringLiteral("//") : QStringLiteral("%");
     bool uncomment = !blocks.isEmpty();
     for (const QTextBlock& block : blocks) {
         const QString value = block.text();
         const int at = indentationLength(value);
-        if (at == value.size() || value.at(at) != QLatin1Char('%')) { uncomment = false; break; }
+        if (!QStringView(value).sliced(at).startsWith(marker)) { uncomment = false; break; }
     }
     selection.beginEditBlock();
     for (auto it = blocks.crbegin(); it != blocks.crend(); ++it) {
@@ -299,12 +323,12 @@ void EditorWidget::toggleComment() {
         QTextCursor edit(document());
         edit.setPosition(it->position() + indentation);
         if (uncomment) {
-            int count = 1;
-            if (indentation + 1 < value.size() && value.at(indentation + 1) == QLatin1Char(' ')) ++count;
+            int count = static_cast<int>(marker.size());
+            if (indentation + count < value.size() && value.at(indentation + count) == QLatin1Char(' ')) ++count;
             edit.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, count);
             edit.removeSelectedText();
         } else {
-            edit.insertText(QStringLiteral("% "));
+            edit.insertText(marker + QLatin1Char(' '));
         }
     }
     selection.endEditBlock();

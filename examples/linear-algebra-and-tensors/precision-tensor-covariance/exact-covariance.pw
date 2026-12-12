@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-exact-covariance",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare sample and population covariance for large-offset integer observations."
+    },
+    {
+      "id": "covariance",
+      "kind": "code",
+      "source": "% Use column-major tensor spelling. Rows are observations.\nbigint offset=bigint(\"1267650600228229401496703205376\");\ntensor<bigint,3,2> traces=tensor(offset,[3,2]);\ntraces(2,1)=offset+1;\ntraces(3,1)=offset+2;\ntraces(1,2)=1;\ntraces(2,2)=3;\ntraces(3,2)=5;\n\ntensor<rational,2,2> sample=tensor_covariance(traces);\ntensor<rational,2,2> population=tensor_covariance(traces,\"population\");\nassert(sample(1,1)==1 && sample(1,2)==2 && sample(2,1)==2 && sample(2,2)==4);\nassert(population(1,1)==rational(\"2/3\") && population(1,2)==rational(\"4/3\"));\nassert(population(2,1)==rational(\"4/3\") && population(2,2)==rational(\"8/3\"));\nmathdisplay(sample(1,2));"
+    }
+  ]
+}

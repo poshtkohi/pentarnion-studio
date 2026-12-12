@@ -1,4 +1,4 @@
-#define AppVersion "0.2"
+#define AppVersion "1.0"
 #define AppName "Pentarnion Studio"
 #ifndef Payload
   #define Payload AddBackslash(SourcePath) + "payload"
@@ -45,7 +45,7 @@ AppMutex=PentarnionStudioManagedInstaller-v1
 SetupLogging=yes
 WizardImageFile=assets\wizard-wallpaper.bmp
 WizardSmallImageFile=assets\wizard-small.bmp
-VersionInfoVersion=0.2.0.0
+VersionInfoVersion=1.0.0.0
 VersionInfoDescription=Pentarnion Studio standalone Windows installer
 
 [Messages]
@@ -66,13 +66,14 @@ Name: "{code:WorkspaceDir}\Examples"; Flags: uninsneveruninstall
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
 Source: "{#Payload}\share\pentarnion-studio\examples\*"; DestDir: "{code:WorkspaceDir}\Examples"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs createallsubdirs
 Source: "incoming-file-hashes.txt"; Flags: dontcopy
+Source: "incoming-ml-owned-files.txt"; Flags: dontcopy
 
 [Icons]
 Name: "{code:MenuDir}\Pentarnion Studio"; Filename: "{app}\pentarnion-studio.exe"; WorkingDir: "{code:WorkspaceDir}"
 Name: "{code:MenuDir}\Examples"; Filename: "{code:WorkspaceDir}\Examples"
 Name: "{code:MenuDir}\Documentation"; Filename: "{app}\documentation"
 Name: "{code:MenuDir}\Quick Start"; Filename: "{app}\documentation\Pentarnion-Studio-Quick-Start.pdf"
-Name: "{code:MenuDir}\Theory and Programming Language"; Filename: "{app}\documentation\Pentarnion-Theory-and-Programming-Language-Fundamentals.pdf"
+Name: "{code:MenuDir}\Programming Fundamentals"; Filename: "{app}\documentation\Pentarnion Studio Programming Fundamentals.pdf"
 Name: "{code:MenuDir}\Uninstall Pentarnion Studio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Pentarnion Studio"; Filename: "{app}\pentarnion-studio.exe"; WorkingDir: "{code:WorkspaceDir}"; Tasks: desktopicon
 
@@ -210,6 +211,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var DesktopPath: String;
 begin
   if CurStep=ssPostInstall then begin
+    RemoveStaleMlFiles;
     WriteInstallRootOwner;
     if not SaveStringToFile(ExpandConstant('{app}\workspace-path.txt'),UTF8Encode(WorkspaceDir('')+#13#10),False) then RaiseException('Cannot record the writable workspace.');
     if not SaveStringToFile(ExpandConstant('{app}\installer-menu-path.txt'),UTF8Encode(MenuDir('')+#13#10),False) then RaiseException('Cannot record installation identity.');

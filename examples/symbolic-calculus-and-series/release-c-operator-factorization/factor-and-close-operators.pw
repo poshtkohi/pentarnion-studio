@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "factor-and-close-operators",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact differential-operator factors and closure\nRecover a Weyl right factor, distinguish reversed composition, and check both operator identities for a least-order common left multiple."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "syms x real;\nsymbolic_matrix L=[-x^2-1;0;1];\nsymbolic_matrix minus=[-x;1];\nsymbolic_matrix plus=[x;1];\nrecord left=sympoly(\"operator_factor\",L,x,options(right=minus));\nassert(left.outcome==\"exact_factor\");\nassert(symzero(left.value(1)-x)==\"proved\");\nrecord wrong=sympoly(\"operator_factor\",L,x,options(right=plus));\nassert(wrong.outcome==\"nonzero_remainder\");\nassert(symzero(wrong.remainder(1)+2)==\"proved\");\nrecord found=sympoly(\"operator_factor\",L,x);\nassert(found.outcome==\"exact_factor\");\nrecord common=sympoly(\"operator_closure\",minus,x,options(right=plus,operation=\"common_left_multiple\"));\nassert(common.verification==\"algebraic_certificate_verified\" && common.result_order==2);\nassert(symzero(common.value(1)+x^3)==\"proved\" && symzero(common.value(2)+1)==\"proved\");\nrecord trivial=sympoly(\"operator_closure\",minus,x,options(right=minus,operation=\"common_left_multiple\"));\nassert(trivial.result_order==1);\nsymbolic_matrix constant_op=symexact([-1;0;0;0;1]);\nrecord constant_split=sympoly(\"operator_factor\",constant_op,x);\nassert(constant_split.outcome==\"exact_factor\" && constant_split.right_order>=1);\nsymbolic_matrix irreducible=symexact([1;0;1]);\nrecord no_split=sympoly(\"operator_factor\",irreducible,x);\nassert(no_split.outcome==\"no_factor_in_declared_family\");\nmathdisplay(common.value);\n"
+    }
+  ]
+}

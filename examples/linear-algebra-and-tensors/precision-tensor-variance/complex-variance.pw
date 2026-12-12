@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-complex-variance",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Retain tiny fluctuations around a large point and measure complex dispersion with squared magnitudes."
+    },
+    {
+      "id": "variance",
+      "kind": "code",
+      "source": "% The spread of a complex-valued experiment is a real squared magnitude.\nmpreal offset=mpreal(\"1e80\",130);\ntensor<mpreal,3> traces=tensor(offset,[3]);\ntraces(1)=offset-1;\ntraces(3)=offset+1;\ntensor<mpreal,1> point_variance=tensor_reduce(traces,\"variance\",1);\nassert(point_variance(1)==mpreal(\"2/3\",130));\n\ntensor<mpcomplex,2> complex_traces=tensor((mpcomplex(\"1+I\",100),mpcomplex(\"3-3*I\",100)),[2],\"mpcomplex\");\ntensor<mpreal,1> complex_variance=tensor_reduce(complex_traces,\"sample_variance\",1);\nassert(complex_variance(1)==10);\nmathdisplay(point_variance(1));\nmathdisplay(complex_variance(1));"
+    }
+  ]
+}

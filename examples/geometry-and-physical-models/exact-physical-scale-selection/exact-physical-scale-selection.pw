@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-physical-scale-selection",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use characteristic length and speed to compute a rational time scale, then apply those scales to an exact logistic ODE."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Pick exact length and velocity anchors, then use the derived time scale.\nsymbolic_matrix D=symexactmatrix(\"[1,1,0,0;0,-1,1,-1]\");\nrecord scales=symadvanced(\"dimension_scales\",D,options(anchors=symexact([1;2]),anchor_scales=symexact([3;2])));\nassert(scales.outcome==\"exact_rational_scales\" && scales.dimension_rank==2);\nassert(symtruth(sympredicate(\"eq\",2*scales.value(3)-3))==\"true\");\nassert(symtruth(sympredicate(\"eq\",scales.value(3)*scales.reciprocal_scales(3)-1))==\"true\");\nmathdisplay(scales.value);\n\n% In these scales, the logistic rate is x(1-x).\nsyms x real;\nrecord reduced=sympoly(\"nondimensional_ode\",(2/3)*x*(1-x/3),x,options(state_scales=scales.value(1),time_scale=scales.value(3),initial_state=1));\nassert(reduced.evidence==\"exact_inverse_checked\");\nassert(symtruth(sympredicate(\"eq\",reduced.value(1)-x+x^2))==\"true\");\nassert(symtruth(sympredicate(\"eq\",3*reduced.initial_state(1)-1))==\"true\");\nmathdisplay(reduced.value);"
+    }
+  ]
+}

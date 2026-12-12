@@ -14,6 +14,9 @@ F18-R2: Keep these out of portable .pprj files; no absolute machine paths in
 F18-R3: Recovery snapshots store unsaved text separately from originals; they
          must never silently overwrite source. Offer restore/discard at startup.
 F18-R4: Session restore opens files only; it never evaluates or compiles them.
+         Per-project settings retain the open worksheet paths and the selected
+         worksheet. Optional startup restore also opens standalone worksheets.
+         Worksheet view state and results belong to the .pw file.
 F18-R5: Recovery cleanup only removes this application's acknowledged snapshots,
          never arbitrary project files. No cloud/telemetry/backups off device.
 

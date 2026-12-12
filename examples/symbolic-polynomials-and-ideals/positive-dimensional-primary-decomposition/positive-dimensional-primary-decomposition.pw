@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "positive-dimensional-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose an intersecting doubled cone and line, a twisted cubic cone, and nonreduced cylinders."
+    },
+    {
+      "id": "decompose",
+      "kind": "code",
+      "source": "% Exact primary decomposition beyond monomial and triangular ideals.\nsyms x y z w real;\n\n% A doubled quadratic cone united with an independent line. Both generators use\n% the cone factor, but their ideal is not principal.\nsymbolic cone=x*y-z^2;\nrecord mixed=sympoly(\"ideal_decompose\",[x*cone^2;y*cone^2],[x;y;z]);\nassert(mixed.complete==1 && mixed.component_count==2);\nassert(mixed.decomposition_method==\"factor_saturation_split\");\nmathdisplay(mixed.value);\n\n% Cone over the twisted cubic, with no coordinate eliminable by a polynomial\n% substitution in this order. An exact localized graph proves it is prime.\nrecord twisted=sympoly(\"ideal_decompose\",[x*z-y^2;x*w-y*z;y*w-z^2],[x;y;z;w]);\nassert(twisted.complete==1 && twisted.component_count==1);\nassert(twisted.decomposition_method==\"localized_linear_chart\");\nmathdisplay(twisted.radical_components);\n\n% A free coordinate extends two nonreduced algebraic components to cylinders.\nrecord cylinders=sympoly(\"ideal_decompose\",[(x^2-2)^2;(y^2-2)^2],[x;y;z]);\nassert(cylinders.complete==1 && cylinders.component_count==2);\nassert(cylinders.decomposition_method==\"polynomial_extension\");\nassert(symzero(cylinders.component_lengths(1)-4)==\"proved\");\nassert(symzero(cylinders.component_lengths(2)-4)==\"proved\");\nmathdisplay(cylinders.value);"
+    }
+  ]
+}

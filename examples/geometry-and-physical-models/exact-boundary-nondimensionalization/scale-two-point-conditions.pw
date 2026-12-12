@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-boundary-nondimensionalization",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Scale endpoint states and clock variables in an exact nonlinear two-point boundary residual."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms state x_left x_right t_left t_right real;\nsymbolic field=-3*state^2;\nsymbolic residual=x_left^2+x_right+t_right-t_left-10;\nrecord scaled=sympoly(\"nondimensional_ode\",field,state,\n    options(state_scales=symexact(\"2\"),time_scale=\"1/6\",\n        boundary_left=x_left,boundary_right=x_right,\n        boundary_clock=[t_left;t_right],boundary_times=symexactmatrix(\"[1;3]\"),\n        boundary_residuals=residual));\nassert(scaled.has_value==1 && scaled.boundary_evidence==\"exact_endpoint_inverse_checked\");\nassert(symzero(scaled.value(1)+state^2)==\"proved\");\nassert(symzero(scaled.boundary_residuals(1)-(4*x_left^2+2*x_right+(t_right-t_left)/6-10))==\"proved\");\nassert(symzero(scaled.boundary_times(1)-6)==\"proved\");\nassert(symzero(scaled.boundary_times(2)-18)==\"proved\");\nmathdisplay(scaled.boundary_residuals);\nmathdisplay(scaled.boundary_times);"
+    }
+  ]
+}

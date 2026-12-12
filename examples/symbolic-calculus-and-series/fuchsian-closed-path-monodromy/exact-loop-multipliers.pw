@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "fuchsian-closed-path-monodromy",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify the root-of-unity multiplier of an exact closed path, reverse the path and witness an interior pole contact."
+    },
+    {
+      "id": "compute",
+      "kind": "code",
+      "source": "% Continue y' = (1/(3*z) + 1/(2*(z-3)) - 1/(4*(z-1)))*y.\nsymbolic_matrix diamond_path=symexactmatrix(\"[-2,0;0,-2;2,0;0,2;-2,0]\");\nsymbolic_matrix punctures=symexactmatrix(\"[0,0,1/3;3,0,1/2;1,0,-1/4]\");\nrecord loop_proof=symadvanced(\"fuchsian_monodromy\",diamond_path,punctures);\nassert(loop_proof.outcome==\"certified\" && loop_proof.edge_count==4);\nassert(symzero(loop_proof.value-symexact(\"1/12\"))==\"proved\");\nassert(symzero(loop_proof.multiplier_order-12)==\"proved\");\nassert(symzero(loop_proof.winding_numbers(1)-1)==\"proved\");\nassert(symzero(loop_proof.winding_numbers(2))==\"proved\");\nassert(symzero(loop_proof.winding_numbers(3)-1)==\"proved\");\nmathdisplay(loop_proof.value);\ndisplay(loop_proof.multiplier);\n\nsymbolic_matrix reversed_path=symexactmatrix(\"[-2,0;0,2;2,0;0,-2;-2,0]\");\nrecord reverse_proof=symadvanced(\"fuchsian_monodromy\",reversed_path,punctures);\nassert(symzero(reverse_proof.total_turns+symexact(\"1/12\"))==\"proved\");\nassert(symzero(reverse_proof.value-symexact(\"11/12\"))==\"proved\");\nmathdisplay(reverse_proof.value);\n\nrecord pole_contact=symadvanced(\"fuchsian_monodromy\",diamond_path,symexactmatrix(\"[-1,-1,1]\"));\nassert(pole_contact.outcome==\"pole_on_path\" && pole_contact.has_value==0);\nassert(pole_contact.bad_pole==1 && pole_contact.bad_edge==1);\ndisplay(pole_contact.text);"
+    }
+  ]
+}

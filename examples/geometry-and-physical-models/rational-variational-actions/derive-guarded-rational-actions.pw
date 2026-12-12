@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "derive-guarded-rational-actions",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Rational variational actions\nVerify rational Euler–Lagrange identities through order six and retain the original nonzero domain after cancellations."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Rational second-order action with the domain q+1 nonzero.\nsyms q vel acc jerk snap fifth sixthjet t real;\nrecord spatial=sympoly(\"variational_jets\",acc^2/(2*(1+q)),[q,vel,acc,jerk,snap],\n    options(rational_action=1));\nassert(spatial.rational_action==1 && spatial.derivative_order==2);\nmathdisplay(spatial.value);\nmathdisplay(spatial.momenta);\nmathdisplay(spatial.denominator_guards);\n\n% A time-dependent third-order action and its explicit time derivative.\nrecord timed=sympoly(\"variational_jets\",jerk^2/(2*(1+t)),[q,vel,acc,jerk,snap,fifth,sixthjet],\n    options(rational_action=1,time=t));\nassert(timed.derivative_order==3 && timed.time_translation_invariant==0);\nmathdisplay(timed.explicit_time_derivative);\nmathdisplay(timed.energy_identity_residual);\n\n% Cancellation simplifies the equation while retaining the original q exclusion.\nrecord cancelled=sympoly(\"variational_jets\",q*vel^2/(2*q),[q,vel,acc],\n    options(rational_action=1));\nassert(cancelled.rational_action==1);\nmathdisplay(cancelled.denominator_guards);\n"
+    }
+  ]
+}

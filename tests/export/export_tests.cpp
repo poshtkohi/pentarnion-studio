@@ -222,4 +222,15 @@ display("PORTABLE_CONTINUOUS_HYBRID_REVERSE_COSTS_PASS");
     const auto refusedDerivative=exportProgram(complexDerivative,Target::Python,Options{"unmapped-complex-derivative.p",false,false,true});expect(!refusedDerivative.ok()&&refusedDerivative.files.empty(),"Unsupported analytic complex callback calculus never becomes a runnable target bundle");
     penta::language::AnalysisOptions imports;imports.moduleResolver=[](const std::string&,const std::filesystem::path&)->std::optional<penta::language::ModuleSource>{return penta::language::ModuleSource{"helpers.p","function real cube(real x){return x*x*x;}"};};
     const auto module=penta::language::analyse("import \"helpers.p\" as helper;real value=helper.cube(3.0);assert(value==27);",imports);expect(module.ok(),"Resolved import fixture checks");const auto imported=exportProgram(module,Target::Python,Options{"resolved-import.p"});expect(imported.ok(),"Resolved imported function exports");for(const auto& d:imported.diagnostics)std::cerr<<d.message<<'\n';if(imported.ok()){bundle(imported,output/"python-import");bool mapped=false;for(const auto& item:imported.sourceMap)if(item.source=="helpers.p")mapped=true;expect(mapped,"Imported definition retains original source identity");}
+    imports.moduleResolver=[](const std::string&,const std::filesystem::path&)->std::optional<penta::language::ModuleSource>{
+        return penta::language::ModuleSource{"models.p","class Measurement {}"};
+    };
+    const auto objectModule=penta::language::analyse("% import object definitions\nimport \"models.p\" as models;display(1);",imports);
+    expect(objectModule.ok(),"Module containing a class checks in Studio");
+    if(objectModule.ok())for(const auto target:{Target::Python,Target::Matlab}){
+        const auto rejected=exportProgram(objectModule,target);
+        expect(!rejected.ok()&&rejected.files.empty()&&rejected.diagnostics.front().code=="X1601"&&
+            rejected.diagnostics.front().span.offset==objectModule.program.statements.front().span.offset,
+            "Portable exports reject imported class definitions at the import site");
+    }
 }catch(const std::exception& error){++failures;std::cerr<<error.what()<<'\n';}std::cout<<checks<<" export checks, "<<failures<<" failures\n";return failures?1:0;}

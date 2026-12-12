@@ -28,6 +28,22 @@ int main(){try{
         require(std::abs(serial.states[row*2]-expected)<1e-7,"Independent analytic harmonic solution.");
         require(std::abs(serial.period[row]-2*std::acos(-1))<.1,"Full-state return period candidate.");
     }
+    auto broad=o;
+    broad.runs=1;broad.initial={.03,0};broad.gamma={.5};broad.batchSize=1;broad.threads=1;
+    broad.returnTolerance=.1;
+    const double harmonicPeriod=2*std::acos(-1);
+    for(double horizon:{20.,-20.}){
+        broad.solver.t1=horizon;
+        const auto repeated=module.run(oscillator,broad);
+        require(repeated.status[0]==PENTA_DISCOVERY_PERIODIC&&std::abs(repeated.period[0]-harmonicPeriod)<1e-3,
+                "A wide full-state return tolerance identifies one closest passage per cycle in either time direction.");
+        require(repeated.returnError[0]>=0&&repeated.returnError[0]<.001,
+                "The sampled minimum remains available as the recurrence error.");
+    }
+    broad.solver.t1=8;
+    const auto once=module.run(oscillator,broad);
+    require(once.status[0]==PENTA_DISCOVERY_RECURRENT&&once.period[0]==0,
+            "One wide passage cannot supply the three distinct returns needed for a period candidate.");
     o.checkpoint=directory/"experiment.json";o.batchSize=2;o.native.cancellation=std::make_shared<std::atomic_bool>(false);
     o.progress=[&](std::size_t done,std::size_t){if(done>=4)o.native.cancellation->store(true);};
     const auto stopped=module.run(oscillator,o);require(stopped.cancelled&&stopped.completed==4,"Cancellation leaves completed-task ledger.");
@@ -43,6 +59,47 @@ int main(){try{
     penta::discovery::Options threshold;threshold.native=native;threshold.runs=1;threshold.physicalCoordinates=1;threshold.initial={1};threshold.gamma={1};threshold.escapeRadius=2;threshold.solver.t1=10;threshold.solver.rtol=1e-11;threshold.solver.atol=1e-13;
     const auto escaped=module.run(growth,threshold);require(escaped.status[0]==PENTA_DISCOVERY_THRESHOLD,"Cutoff is threshold_reached, never blow-up proof.");
     require(std::abs(escaped.stopTimes[0]-std::log(2))<1e-8,"Threshold uses accurately localized solver event.");
+    auto stretch=threshold;
+    stretch.solver.method=penta::ode::Method::Erk;
+    stretch.solver.sampleStep=.13;
+    stretch.solver.t1=5;
+    stretch.solver.rtol=1e-9;
+    stretch.solver.atol=1e-11;
+    stretch.initial={.01};
+    stretch.escapeRadius=20;
+    stretch.transient=.4;
+    stretch.chaosScreen=true;
+    stretch.stretchStep=.73;
+    stretch.stretchWindows=4;
+    stretch.returnTolerance=.001;
+    stretch.checkpoint=directory/"stretch.json";
+    const auto stretched=module.run(growth,stretch);
+    require(stretched.status[0]==PENTA_DISCOVERY_BOUNDED&&stretched.returnError[0]>stretch.returnTolerance,
+            "Direct screening runs even when the trajectory has no near return.");
+    require(stretched.stretchAvailable[0]==1&&stretched.stretchPositiveWindows[0]==4&&
+            std::abs(stretched.stretchExponents[0]-1)<1e-7&&std::abs(stretched.stretchScores[0]-1)<1e-7,
+            "Renormalized ERK tangent growth agrees with a known exponent over every post-transient window.");
+    require(std::abs(stretched.states[0]-.01*std::exp(5.0))<1e-7,"Segmented tangent solve also retains the ordinary physical solution.");
+    stretch.resume=true;
+    const auto retained=module.run(growth,stretch);
+    require(retained.restored==1&&retained.stretchScores==stretched.stretchScores&&
+            retained.stretchAvailable==stretched.stretchAvailable,"Tangent screening diagnostics survive checkpoint replay.");
+    stretch.resume=false;
+    stretch.checkpoint.clear();
+    stretch.escapeRadius=.1;
+    const auto escapedStretch=module.run(growth,stretch);
+    require(escapedStretch.status[0]==PENTA_DISCOVERY_THRESHOLD&&escapedStretch.stretchAvailable[0]==0&&
+            std::abs(escapedStretch.stopTimes[0]-std::log(10.0))<1e-7,"Escaping trajectories retain the accurate threshold and no complete stretch score.");
+    auto regular=o;
+    regular.resume=false;
+    regular.checkpoint.clear();
+    regular.chaosScreen=true;
+    regular.solver.method=penta::ode::Method::Erk;
+    const auto neutral=module.run(oscillator,regular);
+    require(neutral.parallel.threadsUsed>1&&std::abs(neutral.stretchScores[0])<1e-8&&
+            neutral.stretchPositiveWindows[0]==0,"The parallel tangent screen keeps a harmonic oscillator neutral.");
+    regular.solver.method=penta::ode::Method::Bdf;
+    rejects([&]{(void)module.run(oscillator,regular);},"Direct stretch screening requires explicit ERK.");
     penta::ode::PreparedModel domain(*model("ode domain(t,real x;real a){x'=sqrt(a);}"),native);
     penta::discovery::Options isolated;isolated.native=native;isolated.runs=2;isolated.physicalCoordinates=1;isolated.initial={0,0};isolated.parameters={1,-1};isolated.gamma={1,1};isolated.threads=2;isolated.solver.t1=.1;
     const auto failed=module.run(domain,isolated);require(failed.status[0]!=PENTA_DISCOVERY_FAILURE&&failed.status[1]==PENTA_DISCOVERY_FAILURE,"One invalid native candidate is isolated.");

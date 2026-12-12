@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Prime decomposition of monic Laurent towers",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "cyclotomic-tower-components.p",
+    "cyclotomic-tower-components.pw"
+  ]
+}

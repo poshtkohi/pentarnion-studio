@@ -12,7 +12,7 @@
         auto count=[&](const char* key,I fallback){const auto* value=option(key);const auto valueCount=value?integer(*value,span):fallback;if(valueCount<1)fail("R1980",std::string(key)+" must be a positive Integer.",span);return static_cast<uint64_t>(valueCount);};
         auto text=[&](const char* key,const std::string& fallback){const auto* value=option(key);if(!value)return fallback;const auto* result=std::get_if<std::string>(value);if(!result)fail("R1980",std::string(key)+" must be a string.",span);return *result;};
         const bool scalarRoot=name=="root";
-        const I requestedThreads=option("threads")?integer(*option("threads"),span):static_cast<I>(parallel_.settings.threads);
+        const I requestedThreads=option("threads")?integer(*option("threads"),span):static_cast<I>(legacyWorkerRequest(parallel_.settings.threads));
         if(requestedThreads<0||requestedThreads>64)fail("R1980","Root threads must be an Integer in 0..64; current native scalar/dense KINSOL evaluation is serial.",span);
         const std::string method=text("method",scalarRoot?"toms748":"line_search"),jacobianMethod=text("jacobian","analytic");
         if(scalarRoot&&method!="toms748")fail("R1980","Scalar root currently uses method=\"toms748\".",span);

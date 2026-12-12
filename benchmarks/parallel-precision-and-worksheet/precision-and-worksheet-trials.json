@@ -1,0 +1,609 @@
+{
+  "runner_sha256": "6FB43716887CB5EFB9C38D253B40592DA75389DC537A5FDD00911B46DF851BAE",
+  "platform": "Microsoft Windows 10.0.26300",
+  "processor": "AMD Ryzen Threadripper 9970X 32-Cores          ",
+  "logical_processors": 64,
+  "native_openmp_threads": 1,
+  "measurements": [
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0516639,
+      "process_seconds": 0.0949093,
+      "process_working_set_bytes": 16736256,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 0,
+      "trial": 1
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0554356,
+      "process_seconds": 0.1013834,
+      "process_working_set_bytes": 17244160,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 1,
+      "trial": 1
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0355892,
+      "process_seconds": 0.0854787,
+      "process_working_set_bytes": 21692416,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 2,
+      "trial": 1
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0247581,
+      "process_seconds": 0.0699558,
+      "process_working_set_bytes": 30638080,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 4,
+      "trial": 1
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0583871,
+      "process_seconds": 0.0980077,
+      "process_working_set_bytes": 16752640,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 0,
+      "trial": 2
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0595173,
+      "process_seconds": 0.0974309,
+      "process_working_set_bytes": 17235968,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 1,
+      "trial": 2
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0390626,
+      "process_seconds": 0.0778175,
+      "process_working_set_bytes": 21708800,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 2,
+      "trial": 2
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0259144,
+      "process_seconds": 0.0680563,
+      "process_working_set_bytes": 30703616,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 4,
+      "trial": 2
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0543083,
+      "process_seconds": 0.0936715,
+      "process_working_set_bytes": 16760832,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 0,
+      "trial": 3
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0632682,
+      "process_seconds": 0.1004842,
+      "process_working_set_bytes": 17158144,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 1,
+      "trial": 3
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.03478,
+      "process_seconds": 0.0721897,
+      "process_working_set_bytes": 21700608,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 2,
+      "trial": 3
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0271373,
+      "process_seconds": 0.0757323,
+      "process_working_set_bytes": 30572544,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 4,
+      "trial": 3
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0536872,
+      "process_seconds": 0.0963079,
+      "process_working_set_bytes": 16764928,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 0,
+      "trial": 4
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0606038,
+      "process_seconds": 0.0990903,
+      "process_working_set_bytes": 17223680,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 1,
+      "trial": 4
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0377618,
+      "process_seconds": 0.0769662,
+      "process_working_set_bytes": 21741568,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 2,
+      "trial": 4
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0290179,
+      "process_seconds": 0.0703049,
+      "process_working_set_bytes": 30220288,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 4,
+      "trial": 4
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0586377,
+      "process_seconds": 0.1020852,
+      "process_working_set_bytes": 16756736,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 0,
+      "trial": 5
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0573869,
+      "process_seconds": 0.096785,
+      "process_working_set_bytes": 17223680,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 1,
+      "trial": 5
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0405505,
+      "process_seconds": 0.0793717,
+      "process_working_set_bytes": 21839872,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 2,
+      "trial": 5
+    },
+    {
+      "value": "B7RESULT 1 0.333333333333333 1|B7RESULT 2 0.4 1.4142135623731|B7RESULT 3 0.428571428571429 1.73205080756888|B7RESULT 4 0.444444444444444 2|B7RESULT 5 0.454545454545455 2.23606797749979|B7RESULT 6 0.461538461538462 2.44948974278318|B7RESULT 7 0.466666666666667 2.64575131106459|B7RESULT 8 0.470588235294118 2.82842712474619",
+      "seconds": 0.0272862,
+      "process_seconds": 0.0656683,
+      "process_working_set_bytes": 30576640,
+      "cancellation_seconds": null,
+      "file": "precision-scalars.p",
+      "workers": 4,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003324,
+      "process_seconds": 0.0276656,
+      "process_working_set_bytes": 7680000,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.p",
+      "workers": 0,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0010073,
+      "process_seconds": 0.0365673,
+      "process_working_set_bytes": 7110656,
+      "cancellation_seconds": 0.000131,
+      "file": "submission-and-cancellation.p",
+      "workers": 1,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000894,
+      "process_seconds": 0.0325661,
+      "process_working_set_bytes": 5173248,
+      "cancellation_seconds": 0.000128,
+      "file": "submission-and-cancellation.p",
+      "workers": 2,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009635,
+      "process_seconds": 0.0333495,
+      "process_working_set_bytes": 10637312,
+      "cancellation_seconds": 0.0001296,
+      "file": "submission-and-cancellation.p",
+      "workers": 4,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003569,
+      "process_seconds": 0.0273606,
+      "process_working_set_bytes": 2748416,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.p",
+      "workers": 0,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009049,
+      "process_seconds": 0.0266607,
+      "process_working_set_bytes": 3805184,
+      "cancellation_seconds": 0.0001084,
+      "file": "submission-and-cancellation.p",
+      "workers": 1,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007552,
+      "process_seconds": 0.0266717,
+      "process_working_set_bytes": 5046272,
+      "cancellation_seconds": 0.0001093,
+      "file": "submission-and-cancellation.p",
+      "workers": 2,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007527,
+      "process_seconds": 0.0295938,
+      "process_working_set_bytes": 5177344,
+      "cancellation_seconds": 0.0001047,
+      "file": "submission-and-cancellation.p",
+      "workers": 4,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003396,
+      "process_seconds": 0.0260308,
+      "process_working_set_bytes": 7389184,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.p",
+      "workers": 0,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007763,
+      "process_seconds": 0.0292179,
+      "process_working_set_bytes": 2740224,
+      "cancellation_seconds": 8.32E-05,
+      "file": "submission-and-cancellation.p",
+      "workers": 1,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000761,
+      "process_seconds": 0.0271621,
+      "process_working_set_bytes": 2748416,
+      "cancellation_seconds": 0.0001393,
+      "file": "submission-and-cancellation.p",
+      "workers": 2,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008584,
+      "process_seconds": 0.0270477,
+      "process_working_set_bytes": 3207168,
+      "cancellation_seconds": 0.0001098,
+      "file": "submission-and-cancellation.p",
+      "workers": 4,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003364,
+      "process_seconds": 0.0272042,
+      "process_working_set_bytes": 3964928,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.p",
+      "workers": 0,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008265,
+      "process_seconds": 0.0269586,
+      "process_working_set_bytes": 5636096,
+      "cancellation_seconds": 0.0001501,
+      "file": "submission-and-cancellation.p",
+      "workers": 1,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009115,
+      "process_seconds": 0.029833,
+      "process_working_set_bytes": 5955584,
+      "cancellation_seconds": 0.0001478,
+      "file": "submission-and-cancellation.p",
+      "workers": 2,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008207,
+      "process_seconds": 0.0292182,
+      "process_working_set_bytes": 7102464,
+      "cancellation_seconds": 0.000114,
+      "file": "submission-and-cancellation.p",
+      "workers": 4,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003649,
+      "process_seconds": 0.0272619,
+      "process_working_set_bytes": 9248768,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.p",
+      "workers": 0,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000751,
+      "process_seconds": 0.0275091,
+      "process_working_set_bytes": 2748416,
+      "cancellation_seconds": 0.0001168,
+      "file": "submission-and-cancellation.p",
+      "workers": 1,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008199,
+      "process_seconds": 0.0268862,
+      "process_working_set_bytes": 2748416,
+      "cancellation_seconds": 0.0002007,
+      "file": "submission-and-cancellation.p",
+      "workers": 2,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007895,
+      "process_seconds": 0.026562,
+      "process_working_set_bytes": 3915776,
+      "cancellation_seconds": 0.0001134,
+      "file": "submission-and-cancellation.p",
+      "workers": 4,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003389,
+      "process_seconds": 0.0277578,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.pw",
+      "workers": 0,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008564,
+      "process_seconds": 0.0317178,
+      "process_working_set_bytes": 10788864,
+      "cancellation_seconds": 0.0001113,
+      "file": "submission-and-cancellation.pw",
+      "workers": 1,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0011445,
+      "process_seconds": 0.0320214,
+      "process_working_set_bytes": 10014720,
+      "cancellation_seconds": 0.0001175,
+      "file": "submission-and-cancellation.pw",
+      "workers": 2,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009706,
+      "process_seconds": 0.032271,
+      "process_working_set_bytes": 7106560,
+      "cancellation_seconds": 0.0001089,
+      "file": "submission-and-cancellation.pw",
+      "workers": 4,
+      "trial": 1
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000396,
+      "process_seconds": 0.0316793,
+      "process_working_set_bytes": 6582272,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.pw",
+      "workers": 0,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008253,
+      "process_seconds": 0.0290281,
+      "process_working_set_bytes": 7077888,
+      "cancellation_seconds": 9.61E-05,
+      "file": "submission-and-cancellation.pw",
+      "workers": 1,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008016,
+      "process_seconds": 0.0282322,
+      "process_working_set_bytes": 8830976,
+      "cancellation_seconds": 0.0001293,
+      "file": "submission-and-cancellation.pw",
+      "workers": 2,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007587,
+      "process_seconds": 0.0284108,
+      "process_working_set_bytes": 10612736,
+      "cancellation_seconds": 0.0001201,
+      "file": "submission-and-cancellation.pw",
+      "workers": 4,
+      "trial": 2
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003463,
+      "process_seconds": 0.027539,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.pw",
+      "workers": 0,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009774,
+      "process_seconds": 0.0293747,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001341,
+      "file": "submission-and-cancellation.pw",
+      "workers": 1,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000805,
+      "process_seconds": 0.0283803,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001106,
+      "file": "submission-and-cancellation.pw",
+      "workers": 2,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009616,
+      "process_seconds": 0.0275106,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001529,
+      "file": "submission-and-cancellation.pw",
+      "workers": 4,
+      "trial": 3
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0003511,
+      "process_seconds": 0.0279975,
+      "process_working_set_bytes": 4452352,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.pw",
+      "workers": 0,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009202,
+      "process_seconds": 0.0372041,
+      "process_working_set_bytes": 2744320,
+      "cancellation_seconds": 0.0001072,
+      "file": "submission-and-cancellation.pw",
+      "workers": 1,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009249,
+      "process_seconds": 0.0295831,
+      "process_working_set_bytes": 10813440,
+      "cancellation_seconds": 0.0001118,
+      "file": "submission-and-cancellation.pw",
+      "workers": 2,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008762,
+      "process_seconds": 0.0287117,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001138,
+      "file": "submission-and-cancellation.pw",
+      "workers": 4,
+      "trial": 4
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.000352,
+      "process_seconds": 0.0315468,
+      "process_working_set_bytes": 10436608,
+      "cancellation_seconds": null,
+      "file": "submission-and-cancellation.pw",
+      "workers": 0,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0009854,
+      "process_seconds": 0.0288275,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001022,
+      "file": "submission-and-cancellation.pw",
+      "workers": 1,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0008261,
+      "process_seconds": 0.0312089,
+      "process_working_set_bytes": 0,
+      "cancellation_seconds": 0.0001037,
+      "file": "submission-and-cancellation.pw",
+      "workers": 2,
+      "trial": 5
+    },
+    {
+      "value": "B9RESULT 169",
+      "seconds": 0.0007547,
+      "process_seconds": 0.0351478,
+      "process_working_set_bytes": 6569984,
+      "cancellation_seconds": 9.94E-05,
+      "file": "submission-and-cancellation.pw",
+      "workers": 4,
+      "trial": 5
+    }
+  ]
+}

@@ -1,8 +1,5 @@
 #!/bin/sh
 set -eu
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build-support.sh"
-PENTA_BUILD_JOBS=$(penta_build_jobs "${PENTA_BUILD_JOBS:-1}")
-export PENTA_BUILD_JOBS
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 downloads="$root/third-party/downloads"
 sources="$root/third-party/sources"
@@ -31,13 +28,13 @@ cmake -S "$sources/ceres-solver-2.2.0" -B "$root/third-party/build/ceres-eigen" 
   -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DMINIGLOG=ON \
   -DGFLAGS=OFF -DSUITESPARSE=OFF -DLAPACK=OFF -DUSE_CUDA=OFF -DEIGENSPARSE=ON \
   -DEIGENMETIS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-cmake --build "$root/third-party/build/ceres-eigen" --parallel "${PENTA_BUILD_JOBS:-1}"
+cmake --build "$root/third-party/build/ceres-eigen" --parallel "${PENTA_BUILD_JOBS:-4}"
 cmake --install "$root/third-party/build/ceres-eigen"
 cmake -S "$sources/nlopt-2.11.0" -B "$root/third-party/build/nlopt" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=ON \
   -DNLOPT_PYTHON=OFF -DNLOPT_OCTAVE=OFF -DNLOPT_MATLAB=OFF -DNLOPT_GUILE=OFF \
   -DNLOPT_SWIG=OFF -DNLOPT_TESTS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-cmake --build "$root/third-party/build/nlopt" --parallel "${PENTA_BUILD_JOBS:-1}"
+cmake --build "$root/third-party/build/nlopt" --parallel "${PENTA_BUILD_JOBS:-4}"
 cmake --install "$root/third-party/build/nlopt"
 mkdir -p "$prefix/share/licenses/ceres-solver" "$prefix/share/licenses/nlopt"
 cp "$sources/ceres-solver-2.2.0/LICENSE" "$prefix/share/licenses/ceres-solver/"

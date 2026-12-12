@@ -1,0 +1,122 @@
+CORE PROGRAMMING COLLECTIONS AND STRUCTURED DATA
+Language 0.2
+
+Collections take positional arguments. Constructors supply the checked types
+through prototypes or column definitions. An integer prototype differs from a
+real or Boolean prototype. Use a binding such as boolean flag=true when an
+operation requires a Boolean prototype or payload. Indices and IDs start at
+one unless stated below.
+Use a record binding to store a collection. Operations that change it return a
+replacement, for example values=seq_push(values,3). An existing copy retains
+the original contents. Constructor metadata and query results have public
+record fields. Backing storage is private. Existing workspace storage and
+operation limits apply to nested values.
+To declare a typed collection parameter, use a constant constructor as its
+default, for example function integer count(record values=sequence("list",0))
+{return seq_size(values);}. The declaration also checks explicit callers
+against the entry prototype.
+
+SEQUENCES
+sequence(kind,prototype[,capacity]) accepts list, array, stack, queue, deque,
+priority_queue, ring and bytes. Capacity ranges from 1 to 16384. Arrays and
+rings require an explicit capacity. An array starts filled with its prototype;
+other sequences start empty. Byte values are integers from 0 to 255.
+seq_size(s) reports length. seq_get(s,index) and seq_set(s,index,value) read
+or replace one entry. Priority queues permit inspection in heap order and use
+the priority-based operations for edits. seq_push(s,value) appends except
+that a full ring overwrites its oldest entry. seq_push_front(s,value) inserts
+at the front of a list or deque. seq_peek returns the first item for a queue,
+deque, ring, list, array or byte buffer, or the top of the stack or heap.
+seq_pop removes the stack/list/byte buffer end, the front of a queue, deque
+or ring, or the minimum-priority item. seq_pop_back removes the end of a list
+or deque. A priority queue uses seq_push(s,value,priority), takes finite real
+priorities and breaks ties in insertion order. Fixed arrays support indexed
+read and replacement. bytes_hex(b) and bytes_from_hex(text) convert byte
+buffers to lowercase hexadecimal or read either letter case.
+
+MAPS AND SETS
+keyed(kind,keyPrototype[,valuePrototype]) uses integer or string keys. The
+map kinds dict, sorted_map and multimap need the value prototype. Set kinds
+set, sorted_set and multiset take only the key prototype. Key traversal in
+every kind is ascending, with string keys ordered lexicographically by UTF-8
+bytes. keyed_put replaces a dictionary or sorted map entry, or appends a
+multimap value at that key. keyed_add inserts a set member or adds one to a
+multiset count. keyed_remove removes a key and all its values or multiplicity.
+keyed_contains and keyed_count query presence or multiplicity. keyed_get reads
+one item, taking the first inserted item in a multimap. keyed_values returns
+a typed list of all occurrences for a key. keyed_keys and keyed_range(map,
+lower,upper) return typed lists of ordered, distinct keys, with inclusive
+range endpoints. set_combine(a,b,operation) supports union, intersection
+and difference, taking maximum, minimum and nonnegative subtraction of
+multiset counts respectively. The distinct key count, multimap values per key
+and multiset count per key are bounded by 16384.
+
+BITSETS AND NAMED VALUES
+bitset_new(length) takes 0..524288 bits. bitset_get, bitset_set and
+bitset_count read one bit, replace a bit using a Boolean, or count set bits.
+bitset_combine(a,b,operation) supports union, intersection, difference and
+xor for two bitsets of equal length.
+
+struct_schema(name,options(field=prototype,...)) defines a named record shape.
+struct_new(schema,options(field=value,...)) creates a value. Read fields via
+the .value member. struct_set(struct,options(field=value,...)) replaces named
+fields with the corresponding checked types.
+variant_schema(name,options(case=prototype,...)) defines a tagged union.
+variant_new(schema,tag,payload) sets the case and checks the payload against
+its prototype. variant_tag reads the tag. variant_get(value,"case") uses a
+literal case to infer the return type and requires that case to be active.
+enum_schema(name,options(case=prototype,...)) declares a set of names. The
+choice prototypes anchor the declaration; enum_value(schema,tag) stores the
+choice and enum_label reads it.
+option_some(value) and option_none(prototype) represent presence and absence.
+Use option_has before option_get. result_ok(value,errorPrototype) and
+result_error(valuePrototype,error) declare the two result branches. Use
+result_is_ok before result_get or result_get_error. Access to an inactive
+branch is a runtime error.
+
+TYPED TABLES
+table_column(type,values[,mask]) accepts real, integer, boolean, string and
+pentarnion columns. Numeric vectors, supported tuples, or a scalar may supply
+values. Use tuples to preserve exact integers beyond the matrix integer range
+or to provide several strings. The optional vector mask has one 0/1 flag per
+entry, with 1 meaning missing. table_create(options(name=column,...)) accepts
+up to 64 equally sized columns, each with up to 16384 rows. Packed text in each
+column is bounded to 256 KiB. table_get(T,name,row) returns missing, type and
+the matching real_value, integer_value, boolean_value, text_value or
+pentarnion_value field. Check missing before reading the value. table_set(T,
+name,row,value[,missing]) updates one cell. table_rows(T,ids) selects, repeats
+or reorders rows. Table values retain their Pentarnion column gamma.
+
+TREES AND INDEXES
+tree_create(parents[,values]) creates a rooted tree with real node values.
+Exactly one parent ID is zero, identifying the root. By default values equal
+node IDs. tree_children lists children in ID order, tree_subtree lists the
+selected node and descendants in preorder, and tree_parent and tree_value
+read one node. tree_add, tree_set_parent and tree_set_value return a changed
+tree. Parent edits are checked for cycles. Capacity is 16384 nodes.
+
+trie_create(), trie_insert, trie_remove and trie_contains maintain UTF-8 keys.
+trie_prefix(T,prefix[,limit]) returns count and truncated. Read matching keys
+with trie_key(matches,id) in lexicographic UTF-8 byte order. Limits are 1024
+bytes per key, 16384 trie nodes and 256 matches per query.
+
+interval_index(endpointRows) builds an index of closed intervals with one
+[lower, upper] row per entry. interval_query(I,x[,upper]) returns IDs in
+ascending order for entries that contain a point or overlap a closed range.
+interval_insert(I,lower,upper) and interval_remove(I,id) preserve other IDs.
+last_id reports the most recently issued ID.
+
+spatial_index(pointRows) indexes Euclidean coordinates in dimensions 1..8.
+spatial_query(I,center,radius) and spatial_nearest(I,point[,count]) return
+count, ids and distances. Results sort by ascending distance and then ID.
+spatial_box(I,lower,upper) returns IDs within the closed axis-aligned box.
+spatial_insert(I,point) and spatial_remove(I,id) preserve other IDs. Interval
+and spatial indexes can each hold up to 16384 live entries.
+
+disjoint_set(n) starts with n singleton components, up to 16384. disjoint_find
+and disjoint_connected query representatives and membership. disjoint_union
+merges by size, keeping the lower representative ID on ties. disjoint_groups
+returns one representative per element in ID order.
+
+Use Help > Core Programming to browse the language lessons and command
+reference. The Core Programming examples include scripts and worksheets.

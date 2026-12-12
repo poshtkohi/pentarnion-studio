@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-exact-variance",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare exact population and sample variance around a large integer offset."
+    },
+    {
+      "id": "variance",
+      "kind": "code",
+      "source": "% Exact dispersion around an offset well beyond binary64 integer precision.\ntensor<bigint,3,2> observations=tensor((\n    bigint(\"2^100\"),bigint(\"2^100+1\"),bigint(\"2^100+2\"),\n    bigint(4),bigint(4),bigint(4)),[3,2],\"bigint\");\ntensor<rational,2> population=tensor_reduce(observations,\"variance\",1);\ntensor<rational,2> samples=tensor_reduce(observations,\"sample_variance\",1);\nassert(population(1)==rational(\"2/3\") && population(2)==0);\nassert(samples(1)==1 && samples(2)==0);\nmathdisplay(population(1));\nmathdisplay(samples(1));"
+    }
+  ]
+}

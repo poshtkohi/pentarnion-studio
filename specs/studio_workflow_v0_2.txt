@@ -2,7 +2,7 @@ CURRENT GUI CONTRACT -31 OCTOBER2026
 specs/desktop_shell_v0_2.txt supersedes the older OpenGL/readiness/native-move
 preview rendering requirements below. The running-command, safe-source and
 language layout contracts remain. Historical acceptance is not acceptance of
-the rebuilt renderer. Current execution evidence belongs in docs/VALIDATION.md.
+the rebuilt renderer. Current execution evidence belongs in HANDOFF.txt.
 
 STUDIO WORKFLOW REFINEMENTS - 26 OCTOBER 2026
 Authority: user requests; language.txt L19/L20/L62; F02/F25/F74.
@@ -20,6 +20,25 @@ the same cancellation path. A ready prompt returns after the latest worker resul
 including errors/cancel, never merely because cancellation was requested.
 Idle Ctrl+C preserves the existing selection-copy/abandon-input behavior.
 
+IN-RUN RESET COMMANDS
+Studio checks the source before evaluating statements. During evaluation, clear
+removes bindings from the active workspace before the next statement. clc
+immediately clears the Command Window transcript and discards earlier buffered
+output from the current run or worksheet group. Output produced after clc is retained.
+close("all") immediately closes the live figures from scripts and submitted
+commands. In a worksheet, it clears the running group's live figure preview
+within that worksheet's scope. Later statements can create figures in the same
+run. Cancellation still restores the prior workspace.
+
+FOREGROUND SCRIPT INPUT
+While a foreground run waits at input(prompt), the Command Window displays the
+prompt with one editable reply line. Enter submits that line and the same worker
+resumes the current run. A reply does not enter command history. Numeric replies
+accept one finite decimal or scientific-notation value, with invalid input
+retrying the prompt. A literal second argument "s" selects text, including an
+empty line or surrounding spaces. Ctrl+C and Stop cancel the waiting run. See
+language.txt L62 for the types, host support and execution restrictions.
+
 Cancellation is cooperative, not arbitrary thread termination. In native PDE
 reaction evaluation or on-demand JIT, the shared cancellation token classifies
 the resulting exception as R1006/Cancelled, preserving transactional workspace
@@ -34,6 +53,26 @@ Only filenames in the same folder are accepted by this UI. Unsafe names, collisi
 and project changes reject with nonmodal feedback. The service retains filesystem/
 manifest rollback, dirty-document contents, tab identity and external-change
 protections. Tree double-click still opens sources. Root/folder rename is unchanged.
+
+PROJECT FILE ACTIONS
+The Project pane shows ordinary project files and folders, including empty
+folders, exported figures, movies, and reference data. New branches are
+collapsed by default. Hidden entries, links, and project manifests are excluded
+from the filesystem listing. Double-click a supported image, movie, or PDF to
+open it in the system viewer. Source actions require registered project membership.
+The Project context menu offers New Source File and, when enabled, New Worksheet
+File. Enter a name and Studio supplies .p or .pw according to the action. The
+file is created in the clicked folder, beside the clicked file, or at the
+project root. Studio registers it with the project and opens its editor.
+Delete confirms the selection and moves it to the system Recycle Bin or Trash
+after protecting affected open buffers. On success, registered entries in the
+selection are removed from the manifest. The active project root and manifest
+are protected. Create ZIP saves the archive beside the selected item using the
+saved file or directory contents. If the archive name is taken, Studio uses
+the next numbered name. Compression can be cancelled.
+Show in Explorer selects the item in Windows Explorer, and other desktop builds
+can open the item location in the system file manager. Refresh rebuilds the
+current Project tree while keeping surviving selection and expanded folders.
 
 FIGURE TILE LAYOUTS
 Studio Tile buttons have dropdowns; floating figure Tile menus offer both targets.
@@ -53,7 +92,7 @@ tests/gui/inline_rename_tests.cpp checks commit/Escape/F2, basename selection,
 manifest/tab/dirty text preservation, unsafe names/collisions and source-only scope.
 tests/figures/tile_layout_tests.cpp checks presets/custom validation, cancellation,
 empty cells, floating lifetimes and existing language layout behavior.
-Actual results/deployment belong in docs/VALIDATION.md; native Linux is unverified.
+Actual results/deployment belong in HANDOFF.txt; native Linux is unverified.
 
 IDLE AND WINDOW RESPONSIVENESS -31 OCTOBER2026
 Windows with Qt6.12+ keeps the editor/console main window on raster composition. The figure
@@ -64,6 +103,12 @@ Existing non-Windows and older-Qt rendering paths are unchanged.
 File notifications share one bounded100ms check deadline without postponement
 under sustained activity; unchanged file/directory watches stay registered and
 atomic replacement reinstalls dropped file watches.
+The Project pane refreshes automatically when files or folders are added,
+renamed, or removed on disk. Deleted and renamed directories
+are tracked through their surviving ancestor so the watches can be restored.
+A missing registered source is marked missing and can be removed from the
+project list. Its path stays in the manifest until an explicit project edit.
+Notifications preserve open buffers, expansion, and surviving selection.
 Recovery checkpoints are rewritten only after source/encoding/path/project/cursor
 or saved-file metadata changes. Failures retry, missing checkpoints are recreated,
 and foreign records retain the existing ownership validation. Cursor-driven UI

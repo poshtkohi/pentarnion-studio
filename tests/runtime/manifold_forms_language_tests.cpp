@@ -9,6 +9,6 @@ run("native function matrix<2,2> metric(real r,real theta){return [1,0;0,r*r];}n
 run("record a=dform(2,1,[1,0]);record b=hodge(a);assert(b.format==\"PentarnionRealForm-v1\");assert(b.coefficients==[0,1]);record d=codifferential(a);assert(d.coefficients(1)==0);");
 runtime::InterpreterSession restoredSession;run("load(\"form.pws\");",&restoredSession);run("record restored=codifferential(a);assert(abs(restored.coefficients(1)+.5)<1e-12);",&restoredSession);
 #ifdef PENTA_SOURCE_DIR
-std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/intrinsic-geometry/varying-metric-differential-forms.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
+std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-and-physical-models/intrinsic-geometry/varying-metric-differential-forms.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
 #endif
 std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" manifold forms language checks, "<<failures<<" failures\n";return failures?1:0;}

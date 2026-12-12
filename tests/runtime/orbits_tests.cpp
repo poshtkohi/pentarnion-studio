@@ -117,7 +117,7 @@ void runtime(const std::filesystem::path& temporary){
     run("ode f(t,real x,real y){x'=y;y'=-x;}record x=periodicorbit(f,[1,0],options(typo=1));",false);
     run("record x=periodicorbit([1,0],[1,0]);",false);
 #ifdef PENTA_SOURCE_DIR
-    for(const auto* file:{"main.p","equilibrium_fold.p"}){const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"periodic-orbits"/file;std::ifstream stream(path);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"meaningfully named runnable orbit example exists");const auto result=run(source);expect(!result.figureActions.empty(),"orbit example retains reproducible figure actions");}
+    for(const auto* file:{"main.p","equilibrium_fold.p"}){const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"dynamics-and-bifurcations/periodic-orbits"/file;std::ifstream stream(path);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"meaningfully named runnable orbit example exists");const auto result=run(source);expect(!result.figureActions.empty(),"orbit example retains reproducible figure actions");}
 #endif
 }
 #endif

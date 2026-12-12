@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-dual-algebra-isomorphism",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "The imported algebra uses the shifted basis (1,1+epsilon). Verify an exact isomorphism from the usual dual basis and exhibit a failed ordered product for the identity map."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Compare dual numbers in the usual basis with a table in the shifted basis.\nuse_algebra(\"A_gamma\",gamma=1);\nalgebra Dual=builtin_algebra(\"dual\");\nalgebra Shifted=import_algebra(\"shifted-dual-table.json\");\nsymbolic_matrix T=symexactmatrix(\"[1,-1;0,1]\");\nrecord iso=symstructure(\"verify_isomorphism\",Dual,Shifted,T);\nassert(iso.has_value==1);\nassert(iso.outcome==\"certified_isomorphism\");\nassert(iso.products_verified==4);\nassert(iso.unit_check==\"both_declared_units_checked\");\nassert(symzero(iso.inverse(1,2)-1)==\"proved\");\ndisplay(iso.text);\nmathdisplay(iso.inverse);\n\n% An invertible change of coordinates can still fail multiplication.\nrecord bad=symstructure(\"verify_isomorphism\",Dual,Shifted,symexactmatrix(\"[1,0;0,1]\"));\nassert(bad.invertible==1);\nassert(bad.has_value==0);\nassert(bad.outcome==\"candidate_not_multiplicative\");\nassert(bad.first_failed_left==2);\nassert(bad.first_failed_right==2);\nassert(symzero(bad.witness(1,1)-1)==\"proved\");\nassert(symzero(bad.witness(2,1)+2)==\"proved\");\nmathdisplay(bad.witness);"
+    }
+  ]
+}

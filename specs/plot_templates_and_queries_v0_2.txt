@@ -25,6 +25,16 @@ remain in metadata. Whole figure/subplot, explicit pixel size/DPI/overwrite,
 layout/point/output/cancellation limits and atomic publication apply. Unsupported
 mathematics/labels or missing capabilities fail before replacing output files.
 
+Use exportgraphics("figure.png",options(width_cm=28,height_cm=14.5,dpi=180,
+layout="compact")) to reduce spacing in a PNG export in Studio or headless
+execution. The requested dimensions set the initial rendering size. For a
+single 2D figure, compact layout removes excess white space around the
+rendered content and retains up to 2 mm of outer margin per edge. For subplot
+grids, it removes excess completely white rows or columns at eligible joins.
+Titles, axis labels, legends and colorbars count as content. The resulting
+PNG can be smaller than the requested render size, with the plotted pixels
+and DPI preserved. The default layout ("default") keeps the full canvas.
+
 fieldprobe(field,points) spatially interpolates retained structured FD fields at
 explicit1D/2D points, at every stored time. fieldslice(field,"x"/"y",position)
 returns a directly animatable1D slice of a retained2D field. Coordinates must lie
@@ -34,6 +44,6 @@ algebra/basis metadata. Raw fields declare components and node_coefficients layo
 Animation's coefficient selector/ranges cover every retained coefficient,
 including16-coordinate sedenions. Mesh probing/slicing has separate meshquery APIs.
 
-Examples: examples/reusable-plot-styles-and-probes/project.pprj.
+Examples: examples/visualization/reusable-plot-styles-and-probes/project.pprj.
 Acceptance: plot_template_roundtrip, native_vector_exports, spatial_field_queries,
 publication_plot_controls, native_math_annotations and exposed3D camera checks.

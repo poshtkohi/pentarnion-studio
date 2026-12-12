@@ -12,7 +12,7 @@ TCLTK_URL='https://www.python.org/ftp/python/3.14.10/amd64/tcltk.msi'
 TCLTK_SHA='9642593510b188aa35dcdf1995cbe2b3c3c07446a0ac1dd0c1d1958bf25526f5'
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def fetch(url,target,expected=None):
-    request=urllib.request.Request(url,headers={'User-Agent':'Pentarnion-Installer-Build/0.2'})
+    request=urllib.request.Request(url,headers={'User-Agent':'Pentarnion-Installer-Build/1.0'})
     with urllib.request.urlopen(request,timeout=90) as stream,target.open('wb') as output:
         while data:=stream.read(1024*1024):output.write(data)
     actual=sha(target)

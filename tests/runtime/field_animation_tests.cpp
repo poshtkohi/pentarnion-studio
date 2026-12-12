@@ -1,4 +1,5 @@
 #include "plotting/field_animation.hpp"
+#include "plotting/movie_recording.hpp"
 #include "runtime/interpreter.hpp"
 #include <chrono>
 #include <filesystem>
@@ -34,11 +35,64 @@ int main(){using namespace penta;using namespace penta::plotting;const auto fold
         auto stop=output;stop.image.cancellation=std::make_shared<std::atomic_bool>(true);reject([&]{(void)exportFieldFrames(data,folder/"cancelled",stop);},"native frame export obeys cancellation");expect(!std::filesystem::exists(folder/"cancelled"/"field-000001.png"),"cancelled sequence leaves no partial frame");
         auto prefix=output;prefix.prefix="../escape";reject([&]{(void)exportFieldFrames(data,folder/"prefix",prefix);},"frame prefix cannot escape chosen directory");
 
+        {
+            // Native API fixtures use one tiny field-rendered panel as ordinary figure
+            // geometry. A progress callback injects failure/cancellation deterministically.
+            auto a=std::make_shared<MovieFrame>();
+            auto b=std::make_shared<MovieFrame>();
+            a->panels.push_back(first);b->panels.push_back(second);
+            const std::vector<MovieClip::Frame> complete{a,b};
+            const auto avi=folder/"general.avi";
+            const auto png=folder/"general-frames";
+            VideoExportOptions settings;
+            settings.fps=12;
+            settings.image.width=481;
+            settings.image.height=300;
+            const auto baselineAvi=exportMovie(complete,avi,"avi",settings);
+            const auto baselinePng=exportMovie(complete,png,"png",settings);
+            const auto priorMovie=read(avi);
+            const auto priorManifest=read(baselinePng.manifest);
+            const auto priorFrame=read(png/"frame-0001.png");
+            expect(priorMovie.size()==baselineAvi.bytes&&!priorManifest.empty()&&!priorFrame.empty(),
+                "general export reports complete AVI and PNG outputs");
+            reject([&]{exportMovie(complete,png,"png",settings);},"general PNG no-clobber");
+            settings.image.overwrite=true;
+            settings.image.cancellation=std::make_shared<std::atomic_bool>(false);
+            settings.progress=[&](std::size_t frame,std::size_t){if(frame==1)settings.image.cancellation->store(true);};
+            reject([&]{exportMovie({b,a},avi,"avi",settings);},"general AVI mid-export cancellation");
+            expect(read(avi)==priorMovie,"cancelled movie preserves the complete prior AVI");
+            settings.image.cancellation->store(false);
+            reject([&]{exportMovie({b,a},png,"png",settings);},"general PNG mid-export cancellation");
+            expect(read(baselinePng.manifest)==priorManifest&&read(png/"frame-0001.png")==priorFrame,
+                "cancelled replacement preserves original PNG manifest and frames");
+            settings.image.cancellation->store(false);
+            settings.progress=[](std::size_t,std::size_t){throw ExportError("injected export failure");};
+            reject([&]{exportMovie({b,a},png,"png",settings);},"general PNG cleans its staged failure");
+            std::ofstream(png/"unrelated.txt")<<"keep";
+            settings.progress={};
+            reject([&]{exportMovie({b,a},png,"png",settings);},"general PNG declines replacement of unrelated data");
+            expect(read(png/"unrelated.txt")=="keep","unrelated file survives overwrite request");
+            std::filesystem::remove(png/"unrelated.txt");
+            exportMovie({b,a},png,"png",settings);
+            expect(read(png/"frame-0001.png")!=priorFrame,"retry publishes the new PNG sequence");
+            const auto malformed=folder/"size-error.avi";
+            settings.maximumBytes=1024;
+            reject([&]{exportMovie(complete,malformed,"avi",settings);},"general AVI preflights byte estimate");
+            expect(!std::filesystem::exists(malformed),"preflighted AVI error produced no output");
+        }
         runtime::ExecutionOptions options;options.dataDirectory=folder;options.nativeFigureExport=true;
         auto run=[&](const std::string& source,bool good=true){const auto result=runtime::execute(source,{},options);if(result.ok()!=good){for(const auto& d:result.analysis.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';for(const auto& d:result.runtimeDiagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';}expect(result.ok()==good,"field animation language has expected result");return result;};
         const std::string field="record f=options(dimension=1,x=[0,0.5,1],t=[0;0.1;0.2],values=[1,0,1;0.5,0,0.5;0.25,0,0.25]);";
         const auto result=run(field+"animatefield(f,options(fps=60.0));animationframe(2);playanimation(\"off\");exportgraphics(\"selected-frame.png\",options(width_cm=8.0,height_cm=6.0,dpi=100));record out=exportframes(f,\"language-frames\",options(width=480,height=320,prefix=\"heat\",create_directory=1,max_bytes=10000000));assert(out.frames==3);assert(out.status==\"exported\");");
         expect(result.figureActions.size()==3&&result.figureActions.front().animation&&result.figureActions.front().animation->values.size()==9,"language actions share an immutable original frame payload");expect(std::filesystem::is_regular_file(folder/"selected-frame.png"),"selected animation frame exports through the headless scene");
+        if (result.ok()) {
+            plotting::NativeFigureScene scene;
+            scene.ingest(result.figureActions);
+            const auto panels = scene.panels();
+            expect(panels.size() == 1 && panels.front().algebraId == "real_coordinates" &&
+                panels.front().context.find("\xCE\xB3=") == std::string::npos,
+                "Scalar field animation has sample information without the default Pentarnion context");
+        }
         const auto raw=run("record f=options(dimension=1,x=[0,0.5,1],t=[0;0.1],gamma=0.25,value_layout=\"node_coefficients\",components=5,values=[0,1,2,3,4,10,11,12,13,14,20,21,22,23,24;100,101,102,103,104,110,111,112,113,114,120,121,122,123,124]);animatefield(f,options(component=4));");
         expect(raw.ok()&&raw.figureActions.front().animation->components==5&&raw.figureActions.front().animation->values.size()==30&&raw.figureActions.front().gamma==.25&&raw.figureActions.front().animation->gamma==.25,"raw PDE ensemble snapshots preserve full coefficients and recorded run gamma instead of the current workspace context");
         run(field+"animatefield(f,options(component=1));",false);

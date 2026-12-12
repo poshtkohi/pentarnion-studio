@@ -41,4 +41,4 @@ new default FigureGroupHost is the old tab widget.
 
 This note records source changes only. No build, test executable, application,
 desktop graphics or GPU activity was executed by the migrating agent. Actual
-acceptance results and any additional skips belong in docs/VALIDATION.md.
+acceptance results and any additional skips belong in HANDOFF.txt.

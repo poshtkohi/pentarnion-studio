@@ -9,9 +9,11 @@
 #include <QImage>
 #include <QLabel>
 #include <QMainWindow>
+#include <QMenu>
 #include <QPointer>
 #include <QRegion>
 #include <QTabWidget>
+#include <QToolButton>
 #include <QWindow>
 #include <algorithm>
 
@@ -51,6 +53,7 @@ private slots:
     void draggingATiledTitleOutsideFloatsTheSameView();
     void independentFramesKeepCaptionButtonsAndRestoreCustomTitles();
     void closeAllIncludesFloatingFigures();
+    void arrangementMenuReleasesPreviousSubmenus();
     void selectionBordersFollowClicksWithoutChangingPlotState();
     void selectionFollowsTabsGroupsAndIndependentFrames();
 };
@@ -109,6 +112,27 @@ void FigureDockingWorkflowTests::closeAllIncludesFloatingFigures(){
     FigureManager manager(nullptr,false);populate(manager);QString error;QVERIFY(manager.undockFigure(1,&error));
     QPointer<QWidget> one=FigureDockingWorkflowTestAccess::host(manager)->figureWidget(1),two=FigureDockingWorkflowTestAccess::host(manager)->figureWidget(2);
     auto* action=manager.findChild<QAction*>("figuresCloseAll");QVERIFY(action&&action->isEnabled());action->trigger();QCOMPARE(manager.figureCount(),0);QVERIFY(one.isNull()&&two.isNull());QVERIFY(!action->isEnabled());QApplication::processEvents();
+}
+void FigureDockingWorkflowTests::arrangementMenuReleasesPreviousSubmenus(){
+    FigureManager manager(nullptr,false);
+    populate(manager);
+    auto* arrange=manager.findChild<QToolButton*>(QStringLiteral("figureArrangeButton"));
+    QVERIFY(arrange&&arrange->menu());
+    auto* menu=arrange->menu();
+    auto* closeAll=manager.findChild<QAction*>(QStringLiteral("figuresCloseAll"));
+    QVERIFY(closeAll);
+
+    QVERIFY(QMetaObject::invokeMethod(menu,"aboutToShow",Qt::DirectConnection));
+    QCOMPARE(menu->findChildren<QMenu*>().size(),5);
+    const auto actionCount=menu->findChildren<QAction*>().size();
+    for(int open=0;open<30;++open){
+        QPointer<QMenu> retired=menu->findChild<QMenu*>();
+        QVERIFY(QMetaObject::invokeMethod(menu,"aboutToShow",Qt::DirectConnection));
+        QVERIFY(retired.isNull());
+        QCOMPARE(menu->findChildren<QMenu*>().size(),5);
+        QCOMPARE(menu->findChildren<QAction*>().size(),actionCount);
+        QVERIFY(menu->actions().contains(closeAll));
+    }
 }
 void FigureDockingWorkflowTests::selectionBordersFollowClicksWithoutChangingPlotState(){
     FigureManager manager(nullptr,false);populateSubplots(manager);QString error;QVERIFY(manager.tileStudio(1,2,&error));QApplication::processEvents();

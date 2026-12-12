@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Manufactured nonassociative Caputo problem",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "check-five-smooth-coordinate-errors.p",
+    "check-five-smooth-coordinate-errors.pw"
+  ]
+}

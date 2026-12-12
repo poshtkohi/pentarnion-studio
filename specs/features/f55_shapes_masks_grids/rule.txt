@@ -14,5 +14,5 @@ Pentarnion inner product. Considered higher-dimensional storage remains deferred
 
 Authority: language.txt L42 and specs/foundations_v0_2.txt section 6.
 Acceptance: foundation_numerics_tests, language_tools_tests, array suites and
-examples/array-shapes/project.pprj. Verify reshape order, orientation, masked alias
-preservation, errors and bounded allocation. Actual test status: docs/VALIDATION.md.
+examples/core-programming/array-shapes/project.pprj. Verify reshape order, orientation, masked alias
+preservation, errors and bounded allocation. Actual test status: HANDOFF.txt.

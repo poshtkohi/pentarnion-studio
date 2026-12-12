@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-svd",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "The input columns differ only at order 10^−45. Use exact entries and compare numerical rank and the economy factors at two working precisions."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Keep the three rows exact before requesting two different MPFR precisions.\nsymbolic_matrix a=symexactmatrix(\"[1,1;1,1+1e-45;1,1-2e-45]\");\nrecord coarse=mpsvd(a,30);\nrecord refined=mpsvd(a,100);\nassert(coarse.estimated_numerical_rank==1);\nassert(refined.estimated_numerical_rank==2);\nassert(refined.outcome==\"factorized\");\nassert(refined.evidence==\"numerical_residual_checked\");\nassert(abs(evalf(refined.relative_residual_inf))<1e-96);\nassert(abs(evalf(refined.u_orthogonality_defect_inf))<1e-96);\nassert(abs(evalf(refined.v_orthogonality_defect_inf))<1e-96);\nassert(evalf(coarse.reciprocal_condition_estimate)==0);\nassert(evalf(refined.reciprocal_condition_estimate)>0);\nmathdisplay(refined.reciprocal_condition_estimate);\ndisplay(refined.text);\nmathdisplay(refined.singular_values);\nmathdisplay(refined.u);\nmathdisplay(refined.v);"
+    }
+  ]
+}

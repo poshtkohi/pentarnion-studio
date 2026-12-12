@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Exact polynomials, root isolation and first integrals",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "native-exact-symbolics.p",
+    "native-exact-symbolics.pw",
+    "exact-determinants-and-balls.p",
+    "exact-determinants-and-balls.pw"
+  ]
+}

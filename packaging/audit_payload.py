@@ -2,10 +2,11 @@
 from pathlib import Path
 import argparse,hashlib,json,os,re,stat
 from pe_imports import pe_imports
+from stage_payload import NATIVE_EXTENSION_EXAMPLES, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION
 
 SYSTEM={'advapi32.dll','bcrypt.dll','bcryptprimitives.dll','cabinet.dll','cfgmgr32.dll','comctl32.dll','comdlg32.dll','crypt32.dll','cryptbase.dll','cryptsp.dll','dbghelp.dll','dnsapi.dll','dwmapi.dll','dwrite.dll','dxgi.dll','d3d11.dll','d3d12.dll','d3dcompiler_47.dll','faultrep.dll','gdi32.dll','glu32.dll','hid.dll','imm32.dll','iphlpapi.dll','kernel32.dll','kernelbase.dll','mpr.dll','msimg32.dll','msvcrt.dll','mswsock.dll','ncrypt.dll','netapi32.dll','normaliz.dll','ntdll.dll','ntdsapi.dll','ole32.dll','oleacc.dll','oleaut32.dll','opengl32.dll','powrprof.dll','propsys.dll','psapi.dll','rpcrt4.dll','secur32.dll','setupapi.dll','shell32.dll','shlwapi.dll','user32.dll','userenv.dll','usp10.dll','ucrtbase.dll','uxtheme.dll','version.dll','wevtapi.dll','winhttp.dll','wininet.dll','winmm.dll','winnsi.dll','winspool.drv','wintrust.dll','wldap32.dll','ws2_32.dll','wsock32.dll','wtsapi32.dll'}
 SOURCE={'.cpp','.c','.cc','.cxx','.hpp','.h','.hxx','.inc','.py','.ps1','.cmake','.a','.o','.obj','.lib','.pdb'}
-SYSTEM.update({'authz.dll','d3d9.dll','mscms.dll','shcore.dll','xmllite.dll'})
+SYSTEM.update({'authz.dll','d3d9.dll','imagehlp.dll','mscms.dll','shcore.dll','xmllite.dll'})
 def digest(file):
     h=hashlib.sha256()
     with file.open('rb') as stream:
@@ -16,6 +17,15 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--payload',type=Path,required=True);p.add_argument('--source',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();root=a.payload.resolve()
     sdk=json.loads((root/'runtime-sdk/distribution-sdk.json').read_text(encoding='utf-8-sig'))
     public={('runtime-sdk/'+name).replace('\\','/') for name in sdk['files']}
+    sample_sources={
+        'share/pentarnion-studio/'+name:name for name in sorted(NATIVE_EXTENSION_EXAMPLES)}
+    sample_sources.update({
+        'bin/sdk/native-extensions/include/'+name:'sdk/native-extensions/include/'+name
+        for name in NATIVE_EXTENSION_HEADERS})
+    public_sources={
+        installed:digest(a.source/source) for installed,source in sample_sources.items()
+        if (a.source/source).is_file()}
+    public.update(public_sources)
     # This one readable first-party utility is deliberately installed with the
     # confirmed Apache source release. It only attaches licence companions.
     helper_name='tools/export-with-notices.py';helper=a.source/helper_name
@@ -65,6 +75,7 @@ def main():
             if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:failures.append({'file':relative,'reason':'reparse file'});continue
             h=digest(item);files.append({'path':relative,'size':info.st_size,'sha256':h})
             if relative in public_helpers and h!=public_helpers[relative]:failures.append({'file':relative,'reason':'public licence utility source identity mismatch'})
+            if relative in public_sources and h!=public_sources[relative]:failures.append({'file':relative,'reason':'public native extension source identity mismatch'})
             if h in private:failures.append({'file':relative,'reason':'exact private source match','source':private[h]})
             vendor=relative.startswith(('toolchain/','licenses/','provenance/'))
             if item.suffix.lower() in SOURCE and not vendor and relative not in public:failures.append({'file':relative,'reason':'unexpected first-party implementation/developer artifact'})
@@ -87,7 +98,7 @@ def main():
         if digest(root/'runtime-sdk'/name)!=expected:failures.append({'file':'runtime-sdk/'+name,'reason':'SDK input identity mismatch'})
     report={'format':'Pentarnion installer source and dependency audit','files':len(files),'pe_imports':len(imports),'failures':failures,'inventory':files,'imports':imports,'private_implementation_sources':len(private),'private_body_fingerprints':len(snippets),'exact_public_glue_exceptions':sorted(public_glue),'exact_public_licence_utilities':public_helpers,'status':'passed' if not failures else 'failed'}
     a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(report,indent=2),encoding='utf-8')
-    (a.out.parent/'installation-manifest.json').write_text(json.dumps({'format':'Pentarnion Studio offline Windows x64 installation','version':'0.2','files':files},indent=2),encoding='utf-8')
+    (a.out.parent/'installation-manifest.json').write_text(json.dumps({'format':'Pentarnion Studio offline Windows x64 installation','version':PRODUCT_VERSION,'files':files},indent=2),encoding='utf-8')
     print(json.dumps({k:report[k] for k in ('status','files','pe_imports','failures')}))
     if failures:raise SystemExit(1)
 

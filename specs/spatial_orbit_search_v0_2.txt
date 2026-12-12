@@ -1,0 +1,69 @@
+PENTARNION STUDIO 0.2
+BOUNDED SPATIAL ORBIT SEARCH AND LEAST-PERIOD PROOF
+
+The optional native symbolic FLINT/Arb module searches autonomous rational
+vector fields in three to six states:
+
+  sympoly("search_spatial_orbits", F, X,
+      options(section=N, offset=C, lower=L, upper=U))
+
+F and X are exact symbolic columns. N and C specify the affine section
+N^T X = C, with C defaulting to zero. The first largest |N_i| selects the
+eliminated coordinate. L and U are columns with n-1 free state coordinates
+in the order they appear in X, followed by the strictly positive period
+bounds. For fractional values use exact expressions like symexact("1/10").
+Coverage concerns only this given affine-section and positive period box.
+Representatives are (section state, period) pairs. The same orbit can meet
+the section more than once or close at different integer multiples of its
+least period.
+
+The search bounds intermediate shooting states by validated propagation
+forward and backward from the return section over each cell. This limits
+the interval growth from long shots. A separated coordinate at the middle
+shooting time can exclude every return in that cell. Otherwise the
+method uses the validated multiple-shooting system.
+A residual enclosure excluding zero or a Krawczyk image separated from its
+box excludes every return in the cell. Strict Krawczyk inclusion and
+contraction establish existence and uniqueness inside the cell, and a
+nonzero normal velocity at the solution certifies a transverse orbit.
+If these checks fail, the algorithm bisects the widest coordinate in the
+given coordinate units. Children are closed intervals with a shared face.
+A certified root must lie in the strict interior of its cell, so classified
+roots in different cells cannot duplicate the same (state, period) pair.
+A root exactly on a shared face may leave adjacent cells unresolved.
+Parameter or domain guards are honored. Potential poles, a tangent root,
+insufficient interval resolution, or a work limit can lead to an open cell.
+
+The result includes root_count, excluded_boxes, unresolved_boxes,
+boxes_examined, steps_attempted and coverage_complete. proof_report is
+JSON with the exact search box, split history, terminal roots, excluded
+leaves and unresolved leaves. Each terminal leaf preserves its exact
+box, binary subdivision path, and reason. A complete search has no unresolved leaves.
+An incomplete search retains every unprocessed leaf and its reason.
+A found root remains valid even when other boxes or its least period
+are unresolved.
+
+Search controls: max_boxes (1..255, default 31), max_depth (0..24, default
+8), and a shared max_steps (1..32768, default 4096). The usual shooting
+controls bits (64..512), segments (2..16), pieces (2..96), order (3..8)
+are documented in validated_spatial_orbit_discovery_v0_2.txt. The search
+constructs its intermediate boxes, so nodes and node_radius are not
+accepted. The search reads exact geometry and polls for cancellation.
+
+The least-period proof defaults to enabled for search_spatial_orbits.
+It can also be requested for discover_spatial_orbit with least_period=1.
+least_period_pieces (8..512, default 96) controls resolution. The algorithm
+rules out every return to the initial state up to one half of the upper
+period bound. At first the section normal velocity has a fixed strict
+sign on the continuous flow tubes. Across all later slabs the tube is
+disjoint from the initial state box in at least one coordinate. The
+nonstationary periodic trajectory has a least positive period, and every
+other period is an integer multiple of it. An earlier repeat would
+therefore occur by T/2. If the nonreturn test succeeds, the certified
+period bounds also bound the least period. If it fails, the original
+period certificate remains valid. A loose enclosure or an actual earlier
+return can both cause failure, so the report marks this proof unresolved.
+
+See examples/validated-dynamics/bounded-spatial-orbit-search for a coupled spatial orbit
+and an exhaustive exclusion by subdivision, in script and worksheet
+form.

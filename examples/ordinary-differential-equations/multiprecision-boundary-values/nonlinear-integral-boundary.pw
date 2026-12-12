@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "nonlinear-integral-boundary",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve nonlinear and integral boundary conditions in MPFR and continue across two parameter values."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% q(1) integrates x over [0,1]. The nonlinear boundary uses x(0)*q(1).\nsyms x q t xl ql xr qright target real;\nsymbolic_model model=symode([0;x],[x;q],t);\nsymbolic_matrix start=symexactmatrix(\"[7/5;0]\");\nrecord branch=mpbvpsolve(model,start,[0;1/2;1],\n    options(boundary=[ql;xl*qright-target],left_state=[xl;ql],right_state=[xr;qright],\n            digits=85,tolerance=\"1e-44\",atol=\"1e-55\",\n            continuation_parameter=\"target\",continuation_values=[2;3]));\nassert(branch.outcome==\"converged\" && branch.verified==1 && branch.continuation_completed==2);\nassert(abs(evalf(vpa(branch.continuation_initial(1,1)-symexact(\"sqrt(2)\"),80)))<1e-40);\nassert(abs(evalf(vpa(branch.continuation_initial(2,1)-symexact(\"sqrt(3)\"),80)))<1e-40);\nassert(abs(evalf(vpa(branch.boundary_residual,80)))<1e-43);\nmathdisplay(branch.continuation_initial);"
+    }
+  ]
+}

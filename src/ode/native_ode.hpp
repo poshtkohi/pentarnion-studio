@@ -7,9 +7,11 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace penta::ode {
@@ -53,6 +55,11 @@ struct SolveOptions {
     std::function<void(double,const double*,double*)> stateHessian;
 };
 
+struct ProjectLibraryOptions {
+    // Absolute document identity. Tool hosts can also supply a separate bundle identity.
+    std::filesystem::path identity;
+};
+
 struct NativeOptions {
     std::filesystem::path cacheDirectory;
     std::shared_ptr<std::atomic_bool> cancellation;
@@ -70,14 +77,50 @@ struct NativeOptions {
     // Optional host observation on the invoking worker after a retained sample.
     // Borrowed full state; observer exceptions are contained and never change a solve.
     std::function<void(double,std::span<const double>)> sampleObserver;
+    std::optional<ProjectLibraryOptions> projectLibrary;
+    std::string projectModelSlot;
+    // Complete runs reconcile only their own source scope. Worksheet groups
+    // share a document library and retain independent membership.
+    std::string projectMemberOwner;
+    std::string projectSourceRevision;
+    std::optional<std::vector<std::string>> projectWorksheetOwners;
+    std::size_t projectCompileJobs = 1;
+    // A relink consumes compiler wall time without compiling an ODE source.
+    std::function<void(double)> projectLinkFinished;
 };
+
+struct ProjectOdeDefinition {
+    std::string slot;
+    language::OdeDefinition definition;
+};
+
+// Definition identity is stable across body edits. Fingerprints and evidence
+// still use the normalized native body, independently of bundle generations.
+[[nodiscard]] std::string projectOdeSlot(const language::OdeDefinition&);
+
+// An authoritative snapshot can remove vanished definitions. Partial batches
+// update the supplied slots and keep the members of other project files.
+// Pass completeSource only when every ODE declaration from that whole source
+// has been checked and supplied, including when the source declares none.
+[[nodiscard]] std::vector<std::pair<std::string, bool>> prepareProjectLibrary(
+    const std::vector<ProjectOdeDefinition>&, const NativeOptions&, bool replaceMembership = false,
+    const std::filesystem::path& completeSource = {});
+
+// Generated evaluators report a mathematical domain rejection separately from
+// host and configuration failures. Only the mathematical case may be damped.
+enum class FailureOrigin { Other, MathematicalDomain };
+inline constexpr int nativeMathDomainStatus = -2;
 
 class OdeError final : public std::runtime_error {
 public:
-    OdeError(std::string code, const std::string& message, language::SourceSpan span = {});
+    OdeError(std::string code, const std::string& message, language::SourceSpan span = {},
+             FailureOrigin origin = FailureOrigin::Other);
+    [[nodiscard]] bool recoverableMath() const noexcept { return origin_ == FailureOrigin::MathematicalDomain; }
     std::string code;
     language::SourceSpan span;
     std::vector<language::DiagnosticFrame> frames{};
+private:
+    FailureOrigin origin_;
 };
 
 struct Statistics {

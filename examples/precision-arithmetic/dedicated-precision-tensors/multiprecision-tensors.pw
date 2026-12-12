@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dedicated-multiprecision-tensors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Precision per tensor cell"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "mpreal origin = mpreal(\"1e90\",135);\ntensor<mpreal,2> anchors = tensor(origin, [2]);\ntensor<mpreal,2> perturbed = anchors + 1;\ntensor<mpreal,2> offsets = perturbed - anchors;\nassert(sum(offsets) == 2 && offsets(2) == 1);\n\nmpcomplex seed = mpcomplex(\"2+1e-90*I\",145);\ntensor<mpcomplex,2> complex_cells = tensor(seed,[2]);\ncomplex_cells(2) = mpcomplex(\"1\",150);\nassert(imagpart(sum(complex_cells)) > 0);\nassert(realpart(sum(complex_cells)) == 3);\nassert(complex_cells(2) == mpcomplex(\"1\",50));\nmathdisplay(sum(complex_cells));"
+    }
+  ]
+}

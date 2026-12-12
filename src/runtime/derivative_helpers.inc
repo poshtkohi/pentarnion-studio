@@ -1,12 +1,14 @@
 #include "dependency_pattern_helpers.inc"
     native_functions::Options derivativeNativeOptions(SourceSpan span) {
         if(options_.odeCacheDirectory.empty()&&options_.dataDirectory.empty())fail("N2002","Native numerical callbacks require a project/source cache directory.",span);
-        native_functions::Options native;
-        native.build.cacheDirectory=options_.odeCacheDirectory.empty()?options_.dataDirectory/".penta-cache"/"callbacks":options_.odeCacheDirectory.parent_path()/"callbacks";
-        native.build.cancellation=options_.cancellation;
+        auto native=nativeFunctionOptions("callbacks");
         native.build.cacheStatus=nativeCacheStatus();
         native.build.compilationFinished=[this](double seconds){recordCompilation(seconds);};
-        native.chargeOperations=[this,span](std::size_t count){chargeNumericWork(count,span);};
+        native.build.chargeOperations=taskNativeWorkCharge(span);
+        native.chargeOperations=[this,span,account=native.build.chargeOperations](std::size_t count) {
+            if(account)account(count);
+            chargeNumericWork(count,span);
+        };
         return native;
     }
     struct DerivativeInput {
@@ -115,7 +117,7 @@
         const std::set<std::string> allowed{"method","step","wrt","parameters","threads","order","tolerance"};
         if(fields)for(const auto& [key,value]:*fields){(void)value;if(!allowed.contains(key))fail("N2001","Unknown derivative option: "+key,span);}
         const auto input=derivativeInput(arguments[0],arguments[1],fields,span);
-        native_functions::DerivativeRequest request;request.order=name=="hessian"||name=="hvp"?2:1;request.requestedThreads=parallel_.settings.threads;
+        native_functions::DerivativeRequest request;request.order=name=="hessian"||name=="hvp"?2:1;request.requestedThreads=legacyWorkerRequest(parallel_.settings.threads);
         request.active.resize(input.variableCoordinates);std::iota(request.active.begin(),request.active.end(),0);
         if(fields){
             if(name!="derivative_check"&&(fields->contains("order")||fields->contains("tolerance")))fail("N2001","order and tolerance options apply only to derivative_check.",span);

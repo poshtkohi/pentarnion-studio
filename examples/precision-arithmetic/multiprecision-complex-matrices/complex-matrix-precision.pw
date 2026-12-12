@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-matrix-precision",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Construct exact complex matrices, evaluate their coordinates with MPC, and retain a small product residual that binary64 loses."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Both matrices store real and imaginary coordinates at 180 working digits.\nsymbolic_matrix a=vpa(symexactmatrix(\"[1+1e-70*I, I]\",\"complex\"),180);\nsymbolic_matrix b=vpa(symexactmatrix(\"[1-1e-70*I;0]\",\"complex\"),180);\nsymbolic_matrix product=vpa(a*b,180);\n\n% The real residual is of order 10^-140. Input or output conversion to\n% binary64 before the multiplication would erase it.\nsymbolic real_difference=vpa(realpart(product(1,1))-1,180);\ncomplex observed=evalf(real_difference);\nassert(abs(realpart(observed)/1e-140-1)<1e-14);\nassert(imagpart(observed)==0);\nmathdisplay(real_difference);\n\n% Matrix indices keep the declared complex scalar domain.\ncomplex second=evalf(a(1,2));\nassert(realpart(second)==0 && imagpart(second)==1);\nmathdisplay(a);"
+    }
+  ]
+}

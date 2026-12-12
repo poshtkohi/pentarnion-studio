@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "discover-hamiltonians-and-reduce-flows",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Rank-two Poisson synthesis, rational integrals, and nonlinear reductions"
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Find a Hamiltonian and rank-two Poisson tensor for a nonlinear 4D field.\nsyms x y z w s real;\nsymbolic_matrix field=[x*y;0;0;0];\nrecord generated=sympoly(\"poisson_synthesize\",field,[x;y;z;w],\n    options(rank_two=1,hamiltonian_degree=1,frame_degree=1));\nassert(generated.synthesis_status==\"verified\" && generated.hamiltonian_status==\"matched\");\nmathdisplay(generated.hamiltonian);\n\n% The supplied frame does not commute, but its span with the field is involutive.\nrecord supplied=sympoly(\"poisson_synthesize\",field,[x;y;z;w],\n    options(rank_two=1,hamiltonian=y,frame=[0;y;0;0]));\nassert(supplied.synthesis_status==\"verified\" && supplied.poisson_status==\"verified\");\nassert(symzero(supplied.value(1,2)-x*y)==\"proved\");\n\n% The Darboux factors x and y have the same cofactor, giving the integral y/x.\nrecord quotient_integrals=sympoly(\"discover_rational_integrals\",[x^2;x*y],[x;y]);\nassert(quotient_integrals.outcome==\"verified_integrals\" && quotient_integrals.factor_count==2);\nassert(symzero(quotient_integrals.value(1)-y/x)==\"proved\");\nmathdisplay(quotient_integrals.value);\n\n% The parabola is invariant and its induced scalar field is s'=1.\nrecord parabola=sympoly(\"restrict_polynomial_flow\",[1;2*x],[x;y],\n    options(chart=s,embedding=[s;s^2],projection=x));\nassert(parabola.outcome==\"verified\" && parabola.inverse_verified==1);\nassert(symzero(parabola.value(1)-1)==\"proved\");\nrecord bad=sympoly(\"restrict_polynomial_flow\",[1;3*x],[x;y],\n    options(chart=s,embedding=[s;s^2],projection=x));\nassert(bad.outcome==\"not_invariant\");\nmathdisplay(parabola.value);\n\n% Search rational point generators with a common polynomial denominator.\nsyms t real;\nsymbolic_matrix moving_field=[y;0];\nrecord rational_symmetry=sympoly(\"search_time_symmetries\",moving_field,[x;y],\n    options(time=t,degree=0,denominator=y));\nassert(rational_symmetry.verification==\"algebraic_certificate_verified\" && rational_symmetry.basis_dimension==2);\nassert(symzero(rational_symmetry.denominator-y)==\"proved\");\n"
+    }
+  ]
+}

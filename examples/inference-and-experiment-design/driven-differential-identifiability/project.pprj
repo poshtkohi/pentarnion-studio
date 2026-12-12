@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Driven differential identifiability and excitation",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "verify-excitation-and-rank.p",
+    "verify-excitation-and-rank.pw"
+  ]
+}

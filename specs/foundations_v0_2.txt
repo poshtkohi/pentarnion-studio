@@ -2,7 +2,7 @@ PENTARNION LANGUAGE 0.2 — SCIENTIFIC FOUNDATIONS
 Authorized extension: 26 October 2026. Feature rules F50-F58.
 This contract extends language.txt L39-L46 and supersedes earlier exclusions
 only for the features explicitly described here. Validation status is recorded
-in docs/VALIDATION.md; Windows is the validation target. Native Linux execution remains
+in HANDOFF.txt; Windows is the validation target. Native Linux execution remains
 unverified until its build, numerical and graphics acceptance checks are run.
 
 1. CALLBACKS AND CAPTURES (F50)
@@ -85,15 +85,14 @@ Complex is a separate two-real scalar type. Integer/real values embed into it.
 Pentarnion basis i retains its published meaning; no implicit Complex/Pentarnion
 mixing is permitted. Supported complex arithmetic includes +,-,*,/,^ and equality,
 with finite-result/domain checks. abs gives magnitude and norm2 squared magnitude.
-Scalar complex sqrt, sin, cos, exp, sinh, cosh, tan, asin, acos, atan, tanh, asinh,
-acosh, atanh, log, log10 and log2 are available. Complex dense arrays, FFT,
-eigenvalue/Floquet analysis and symbolic complex algebra remain future features.
-
-Additional real functions: expm1, log1p, erf, erfc, hypot and sign. Real log1p
-requires x>-1. Existing finite-result/domain diagnostics apply. Whole-Pentarnion
-sin/cos/exp/sinh/cosh continue to use the published one-element calculus, never
-coefficientwise substitution. Other functions require their documented real or
-complex input type until a whole-Pentarnion definition is implemented.
+language.txt L18 lists the supported real and complex elementary functions,
+including reciprocal and inverse trigonometric/hyperbolic functions. Real log1p
+requires x>-1. Complex analytic functions use principal branches. Built-in
+Pentarnions, Hamilton quaternions and octonions evaluate the trigonometric and
+hyperbolic families in the whole element's slice. Unsupported algebra/function
+combinations produce a diagnostic.
+This section covers scalar evaluation. Later specifications describe arrays and
+formal symbolic types.
 
 5. CACHED NATIVE SCALAR FUNCTIONS (F54)
   native function real cube(real x){return x*x*x;}
@@ -274,10 +273,10 @@ This implements the numerical-module foundation only, not all proposed optional
 libraries, module management GUI, performance-memory survey or PDE architecture.
 
 RUNNABLE ACCEPTANCE EXAMPLES
-  examples/language-foundations/project.pprj: callbacks/outputs/options/imports/native scalars.
-  examples/array-shapes/project.pprj: reshape/diag/grids/logical indexing/dot/norm.
-  examples/numerical-calculus/project.pprj: interpolation/quadrature/derivatives/ODE deval.
-  examples/parallel-vectors/project.pprj: real and ordered Pentarnion parallel vectors.
+  examples/core-programming/language-foundations/project.pprj: callbacks/outputs/options/imports/native scalars.
+  examples/core-programming/array-shapes/project.pprj: reshape/diag/grids/logical indexing/dot/norm.
+  examples/symbolic-calculus-and-series/numerical-calculus/project.pprj: interpolation/quadrature/derivatives/ODE deval.
+  examples/parallel-computing/parallel-vectors/project.pprj: real and ordered Pentarnion parallel vectors.
 Each includes a README with expected values; timings/worker participation vary.
 Integrated suites: foundation_language_tests, foundation_numerics_tests,
 foundation_parallel_tests, calculus_kernel_tests, native_function_tests, plus

@@ -1,0 +1,10 @@
+symbolic_matrix generator=symexactmatrix("[0,-1;1,0]");
+record rotation=mpexpm(generator,90);
+assert(rotation.outcome=="evaluated");
+assert(abs(evalf(vpa(rotation.value(1,1)-cos(symexact("1")),130)))<1e-86);
+assert(abs(evalf(vpa(rotation.value(2,1)-sin(symexact("1")),130)))<1e-86);
+symbolic_matrix nilpotent=symexactmatrix("[0,1,0;0,0,2;0,0,0]");
+record triangular=mpexpm(nilpotent,90);
+assert(evalf(vpa(triangular.value(1,3)-1,120))==0);
+mathdisplay(rotation.value);
+mathdisplay(triangular.value);

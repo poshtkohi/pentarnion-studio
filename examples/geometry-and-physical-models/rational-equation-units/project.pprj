@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact rational equation dimensions and ODE scale diagnostics",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "fractional-state-dimensions-and-scales.p",
+    "fractional-state-dimensions-and-scales.pw"
+  ]
+}

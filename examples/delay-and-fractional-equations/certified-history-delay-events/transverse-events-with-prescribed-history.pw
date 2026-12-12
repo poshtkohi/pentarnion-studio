@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-history-delay-events",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify state-dependent history crossings using validated flow from the prescribed polynomial history."
+    },
+    {
+      "id": "events",
+      "kind": "code",
+      "source": "syms x z t real;\n% The unknown trajectory solves x'=-history(t-lag(t,x)).\nrecord delayed_ode=sympoly(\"certified_history_delay_events\",-z,x,options(\n    time=t,delayed=z,history=1+t,lag=4/5+x/10,history_lower=-2,\n    upper=rational(\"1/5\"),sources=rational(\"-4/5\")));\nassert(delayed_ode.coverage_complete==1 && delayed_ode.event_count==1);\nassert(symzero(delayed_ode.value(1,4)-1)==\"proved\");\nmathdisplay(delayed_ode.value);\n\n% Two crossings hidden by equal signs at the endpoints of [0,0.4].\n% The solver encloses x(t) using the RHS and history, then checks each segment.\nrecord hidden=sympoly(\"certified_history_delay_events\",x,x,options(\n    time=t,delayed=z,history=1,lag=t+1+(x-6/5)^2-1/400,\n    history_lower=-2,upper=rational(\"2/5\"),sources=-1,max_depth=12,max_steps=1024));\nassert(hidden.coverage_complete==1 && hidden.event_count==2);\nassert(symzero(hidden.value(1,4)-1)==\"proved\" && symzero(hidden.value(2,4)+1)==\"proved\");\nmathdisplay(hidden.value);"
+    }
+  ]
+}

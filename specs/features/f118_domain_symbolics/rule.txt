@@ -9,4 +9,4 @@ is implied. Checked native export preserves assumption guards and uses cached
 typed code generation; unsupported source/native contracts fail explicitly.
 Authority: language.txt L106; specs/domain_symbolics_v0_2.txt.
 Acceptance: tests/runtime/cas_kernel_tests.cpp and cas_language_tests.cpp,
-plus examples/domain-aware-symbolics/project.pprj. Record actual test evidence.
+plus examples/symbolic-calculus-and-series/domain-aware-symbolics/project.pprj. Record actual test evidence.

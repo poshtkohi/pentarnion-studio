@@ -1,0 +1,61 @@
+{
+  "format": "PentarnionNativeExtension",
+  "version": 1,
+  "id": "org.pentarnion.examples.ordered_fields",
+  "release": "1.0.0",
+  "library": {"windows": "ordered_fields.dll", "linux": "libordered_fields.so"},
+  "algebra": "A_gamma_v1",
+  "gamma": {"minimum": 0.0, "maximum": 1.0},
+  "functions": [
+    {
+      "name": "rhs",
+      "summary": "Evaluate the ordered Pentarnion bracketing field.",
+      "role": "ode_rhs",
+      "parameters": [
+        {"name": "p", "type": "pentarnion"},
+        {"name": "A", "type": "pentarnion"},
+        {"name": "B", "type": "pentarnion"},
+        {"name": "eta", "type": "real"}
+      ],
+      "returns": [{"name": "value", "type": "pentarnion"}]
+    },
+    {
+      "name": "jacobian",
+      "summary": "Evaluate the analytic coordinate Jacobian of the field.",
+      "role": "ode_jacobian",
+      "parameters": [
+        {"name": "p", "type": "pentarnion"},
+        {"name": "A", "type": "pentarnion"},
+        {"name": "B", "type": "pentarnion"},
+        {"name": "eta", "type": "real"}
+      ],
+      "returns": [{"name": "value", "type": "matrix", "shape": [5, 5]}]
+    },
+    {
+      "name": "batch",
+      "summary": "Evaluate the field at every state in a column-major matrix.",
+      "role": "batch",
+      "parameters": [
+        {"name": "states", "type": "pentarnionmatrix"},
+        {"name": "A", "type": "pentarnion"},
+        {"name": "B", "type": "pentarnion"},
+        {"name": "eta", "type": "real"}
+      ],
+      "returns": [{"name": "values", "type": "pentarnionmatrix"}]
+    },
+    {
+      "name": "value_and_jacobian",
+      "summary": "Evaluate the field and analytic Jacobian in a single call.",
+      "parameters": [
+        {"name": "p", "type": "pentarnion"},
+        {"name": "A", "type": "pentarnion"},
+        {"name": "B", "type": "pentarnion"},
+        {"name": "eta", "type": "real"}
+      ],
+      "returns": [
+        {"name": "value", "type": "pentarnion"},
+        {"name": "jacobian", "type": "matrix", "shape": [5, 5]}
+      ]
+    }
+  ]
+}

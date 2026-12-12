@@ -63,7 +63,15 @@ Result Module::solve(penta_fit_request_v1 request,const std::shared_ptr<std::ato
     result.solution.resize(n);result.residual.resize(m);result.jacobian.resize(n*m);result.covariance.resize(n*n);result.history.resize(static_cast<std::size_t>(request.history_capacity)*5);
     result.report.struct_size=sizeof(result.report);result.report.solution=result.solution.data();result.report.solution_capacity=n;result.report.residuals=result.residual.data();result.report.residual_capacity=m;result.report.jacobian=result.jacobian.data();result.report.jacobian_capacity=n*m;result.report.covariance_matrix=result.covariance.data();result.report.covariance_capacity=n*n;result.report.history=result.history.data();result.report.history_capacity=result.history.size();
     Context context{cancellation,operationCharge,{},observer};penta_fit_host_v1 host{sizeof(host),PENTA_FIT_ABI_V1,&context,cancelled,charge,observer?output:nullptr};char error[2048]{};if(observer&&!(api().capabilities&PENTA_ITERATION_CAPABILITY_V1))throw Error(PENTA_FIT_VERSION,"Loaded module does not support OutputFcn snapshots.");
-    int status=0;runtime::ThreadBudget::instance().withReservation([&]{const bool automatic=request.threads==0;request.threads=static_cast<uint32_t>(runtime::ThreadBudget::backendThreadLimit(request.threads));if(automatic&&request.dimension*request.residual_count<32768)request.threads=1;request.threads=static_cast<uint32_t>(std::min<uint64_t>(request.threads,request.residual_count));status=api().solve(&host,&request,&result.report,error,sizeof(error));});
+    const auto limit=runtime::ThreadBudget::backendThreadLimit(request.threads);
+    const auto chosen=request.threads==0&&request.dimension*request.residual_count<32768
+        ?std::size_t(1):std::min<std::size_t>(limit,request.residual_count);
+    int status=0;
+    const auto admission=runtime::ThreadBudget::instance().withReservation(chosen,cancellation,[&](std::size_t granted){
+        request.threads=static_cast<uint32_t>(granted);
+        status=api().solve(&host,&request,&result.report,error,sizeof(error));
+    });
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(PENTA_FIT_CANCELLED,"Fitting cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(status,error[0]?error:"Native fitting failed.");
     result.history.resize(static_cast<std::size_t>(result.report.history_rows)*5);result.report.solution=nullptr;result.report.residuals=nullptr;result.report.jacobian=nullptr;result.report.covariance_matrix=nullptr;result.report.history=nullptr;return result;

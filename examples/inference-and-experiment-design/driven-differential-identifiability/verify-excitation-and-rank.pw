@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "driven-differential-identifiability",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check how known input derivatives and a known clock change generic identifiability. Compare insufficient derivative data with an ambiguity that persists at all orders."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% A varying measured input distinguishes both unknown coefficients.\nsyms x a b drive drive_d1 drive_d2 clock real;\nsymbolic_matrix jets=[drive,drive_d1,drive_d2];\nrecord excited=sympoly(\"differential_identifiability\",[a+b*drive;x],x,\n    options(parameters=[a;b],input_jets=jets));\nassert(excited.closure==1 && excited.closure_reason==\"full_rank\");\nassert(excited.input_count==1 && excited.input_jet_columns==3);\nassert(excited.unknown_count==3 && excited.identified_parameters==2);\nassert(symzero(excited.value(3,1)-b*drive_d1)==\"proved\");\ndisplay(\"Excitation conditions\",excited.regularity_conditions);\n\n% An input value and first derivative do not supply order two.\nrecord limited=sympoly(\"differential_identifiability\",[a+b*drive;x],x,\n    options(parameters=[a;b],input_jets=[drive,drive_d1]));\nassert(limited.closure==0 && limited.closure_reason==\"input_jet_limit\");\nassert(limited.derivative_order==1 && limited.identified_parameters==0);\n\n% Excitation cannot separate coefficients which always occur as a sum.\nrecord pair=sympoly(\"differential_identifiability\",[(a+b)*drive;x],x,\n    options(parameters=[a;b],input_jets=jets,combinations=[a+b;a]));\nassert(pair.closure==1 && pair.closure_reason==\"lie_closed\");\nassert(pair.identified_parameters==0 && pair.identified_combinations==1);\nassert(pair.ambiguous_combinations==1);\ndisplay(pair.combination_statuses);\n\n% Time advances independently and does not add an unknown.\nrecord timed=sympoly(\"differential_identifiability\",[a;clock*x],x,\n    options(parameters=a,time=clock));\nassert(timed.has_explicit_clock==1 && timed.unknown_count==2 && timed.closure==1);\nassert(symzero(timed.value(2,1)-x-clock*a)==\"proved\");\nmathdisplay(timed.value);"
+    }
+  ]
+}

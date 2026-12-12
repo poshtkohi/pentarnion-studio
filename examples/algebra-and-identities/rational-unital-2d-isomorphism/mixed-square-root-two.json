@@ -1,0 +1,71 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "Square root of two in a mixed basis",
+  "dimension": 2,
+  "basis": [
+    "u_plus_w",
+    "u_minus_w"
+  ],
+  "coefficient_domain": "rational",
+  "unit": null,
+  "omitted_products": "zero",
+  "products": [
+    {
+      "left": 0,
+      "right": 0,
+      "terms": [
+        [
+          0,
+          "5/2"
+        ],
+        [
+          1,
+          "1/2"
+        ]
+      ]
+    },
+    {
+      "left": 0,
+      "right": 1,
+      "terms": [
+        [
+          0,
+          "-1/2"
+        ],
+        [
+          1,
+          "-1/2"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 0,
+      "terms": [
+        [
+          0,
+          "-1/2"
+        ],
+        [
+          1,
+          "-1/2"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 1,
+      "terms": [
+        [
+          0,
+          "1/2"
+        ],
+        [
+          1,
+          "5/2"
+        ]
+      ]
+    }
+  ]
+}

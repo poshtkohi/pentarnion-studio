@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-tensor-ode",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Integrate the exact shear flow with dedicated precision tensors. The clock interval is smaller than binary64 can resolve at its starting time."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Integrate x'=y and y'=0 over a clock interval lost in binary64.\nsyms x y t real;\nsymbolic_model shear_model=symode([y;0*x],[x;y],t);\ntensor<bigint,2> initial=tensor(bigint(1),[2]);\ninitial(1)=bigint(\"2^100\");\nmpreal clock_origin=mpreal(\"1e30\",120);\nmpreal separation=mpreal(\"1e-12\",120);\ntensor<mpreal,2> sample_times=tensor(clock_origin,[2]);\nsample_times(2)=clock_origin+separation;\n\nrecord flow=mpodesolve(shear_model,initial,sample_times,options(tangent=1,atol=\"1e-47\",rtol=\"1e-45\"));\nassert(flow.execution==\"completed\" && flow.digits==120);\nassert(flow.has_tensor_values==1 && flow.has_tensor_tangent==1 && flow.has_tensor_growth_rates==1);\nmpreal delta_t=flow.t_tensor(2)-flow.t_tensor(1);\nmpreal delta_x=flow.values_tensor(2,1)-flow.values_tensor(1,1);\nassert(delta_t>0 && abs(delta_t-separation)<mpreal(\"1e-85\",120));\nassert(abs(delta_x-delta_t)<mpreal(\"1e-85\",120));\nassert(flow.values_tensor(2,2)==1 && flow.tangent_tensor(2,1,1)==1);\nassert(abs(flow.tangent_tensor(2,1,2)-delta_t)<mpreal(\"1e-85\",120));\nassert(flow.tangent_tensor(2,2,1)==0);\nmathdisplay(delta_x);\nmathdisplay(flow.tangent_tensor(2,1,2));"
+    }
+  ]
+}

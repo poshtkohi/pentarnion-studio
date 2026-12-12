@@ -1,11 +1,8 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',
+param([string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
       [string]$LockFile = '',
       [string]$MsysRoot = $(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}))
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $third=Join-Path ([IO.Path]::GetFullPath($ProjectRoot)) 'third-party'
 if (!$LockFile) {$LockFile=Join-Path $third 'sundials.lock.json'}
 $lock=Get-Content -LiteralPath $LockFile -Raw | ConvertFrom-Json
@@ -30,7 +27,7 @@ $env:PATH="$prefix\bin;$MsysRoot\ucrt64\bin;$previousPath"
 try {
     & $cmake -S $source -B $build -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DCMAKE_INSTALL_PREFIX=$prefix" "-DCMAKE_C_COMPILER=$MsysRoot/ucrt64/bin/gcc.exe" '-DBUILD_SHARED_LIBS=OFF' '-DBUILD_STATIC_LIBS=ON' '-DSUNDIALS_ENABLE_CVODE=ON' '-DSUNDIALS_ENABLE_ARKODE=ON' '-DSUNDIALS_ENABLE_CVODES=ON' '-DSUNDIALS_ENABLE_IDA=OFF' '-DSUNDIALS_ENABLE_IDAS=OFF' '-DSUNDIALS_ENABLE_KINSOL=ON' '-DSUNDIALS_ENABLE_C_EXAMPLES=OFF' '-DSUNDIALS_ENABLE_CXX_EXAMPLES=OFF' '-DSUNDIALS_EXAMPLES_INSTALL=OFF' '-DSUNDIALS_ENABLE_MPI=OFF' '-DSUNDIALS_ENABLE_OPENMP=OFF' '-DSUNDIALS_ENABLE_FORTRAN=OFF' '-DSUNDIALS_INDEX_SIZE=64' '-DSUNDIALS_PRECISION=double'
     if ($LASTEXITCODE -ne 0) {throw 'SUNDIALS configure failed.'}
-    & $cmake --build $build --parallel $buildJobs
+    & $cmake --build $build --parallel 4
     if ($LASTEXITCODE -ne 0) {throw 'SUNDIALS build failed.'}
     & $cmake --install $build
     if ($LASTEXITCODE -ne 0) {throw 'SUNDIALS install failed.'}

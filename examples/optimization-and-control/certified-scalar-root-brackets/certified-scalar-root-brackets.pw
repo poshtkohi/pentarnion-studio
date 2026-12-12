@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-scalar-root-brackets",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use exact rational input and interval arithmetic to compare a proved unique root, a proved root-free interval, and an interval containing a forbidden pole."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Certify the only real root of exp(x)-2 in [0,1] and refine its exact bracket.\nuse_algebra(\"A_gamma\",gamma=1);\nsyms x real;\nrecord root_certificate=sympoly(\"certify_root\",exp(x)-2,x,options(lower=0,upper=1,bits=192,bisections=64));\nassert(root_certificate.outcome==\"unique_root\");\nassert(root_certificate.root_count==1);\nassert(root_certificate.verification==\"interval_certified\");\nassert(evalf(root_certificate.value(2,1)-root_certificate.value(1,1))<1e-18);\ndisplay(root_certificate.text);\nmathdisplay(root_certificate.value);\n\n% Same-sign endpoint values yield a rigorous exclusion once monotonicity is proved.\nrecord excluded=sympoly(\"certify_root\",x*(x-1)+1,x,options(lower=\"3/4\",upper=5));\nassert(excluded.outcome==\"excluded\");\nassert(excluded.root_count==0);\nassert(excluded.proof==\"monotone_equal_endpoint_signs\");\n\n% A denominator exclusion prevents a false intermediate-value argument.\nrecord pole=sympoly(\"certify_root\",1/x,x,options(lower=-1,upper=1));\nassert(pole.outcome==\"inconclusive\");\nassert(pole.has_value==0);\ndisplay(pole.diagnostic);"
+    }
+  ]
+}

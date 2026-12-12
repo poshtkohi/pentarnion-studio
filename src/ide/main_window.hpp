@@ -6,6 +6,7 @@
 
 #include <QHash>
 #include <QDateTime>
+#include <QFont>
 #include <QKeySequence>
 #include <QMainWindow>
 #include <QMargins>
@@ -28,6 +29,7 @@ class QLineEdit;
 class QPlainTextEdit;
 class QSettings;
 class QTabWidget;
+class QProcess;
 class QTimer;
 class QPrinter;
 class QTextDocument;
@@ -36,7 +38,7 @@ class QTreeWidgetItem;
 
 namespace penta {
 
-namespace desktop {class DesktopShell;class StudioWorkspaceLayout;class SnapshotController;class ParallelPoolIndicator;class FigureDockController;class WorkerActivityMonitor;}
+namespace desktop {class LocationBar;class DesktopShell;class StudioWorkspaceLayout;class SnapshotController;class ParallelPoolIndicator;class FigureDockController;class WorkerActivityMonitor;class BackgroundJobsPanel;}
 namespace assistant {class AssistantController;struct SourceSnapshot;}
 namespace workbook {class WorkbookDocument;}
 
@@ -44,8 +46,11 @@ class Document;
 class EditorWidget;
 class CommandWindow;
 class FigureManager;
+class InteractivePanelWidget;
 class FindReplaceBar;
 class FindReplaceDialog;
+class WorksheetEditor;
+class MathResultsView;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -57,7 +62,7 @@ public:
 
     bool createProjectAt(const QString& parent, const QString& name,
                          QString* error = nullptr);
-    bool openProjectPath(const QString& manifest, QString* error = nullptr);
+    bool openProjectPath(const QString& manifest, QString* error = nullptr, bool restoreWorksheetTabs = true);
     bool openSourcePath(const QString& path, QString* error = nullptr);
     bool addSource(const QString& relative, QString* error = nullptr);
     bool saveCurrentDocument(QString* error = nullptr);
@@ -68,6 +73,7 @@ public:
                              QString* error = nullptr);
     bool removeProjectSource(const QString& relative, bool deleteFile = false,
                              QString* error = nullptr);
+    bool deleteProjectItem(const QString& relative, QString* error = nullptr);
     const Project* activeProject() const;
     Document* currentDocument() const;
     EditorWidget* currentEditor() const;
@@ -93,6 +99,8 @@ public:
     FigureManager* figureManager() const { return m_figures; }
     void configureAutosave(bool enabled, int periodicMilliseconds = 60000);
     bool openWorkbook(const QString& path,QString* error=nullptr);
+    bool openWorksheet(const QString& path, QString* error = nullptr);
+    WorksheetEditor* currentWorksheet() const;
     bool closeAllDocuments();
     workbook::WorkbookDocument* currentWorkbook()const;
     desktop::DesktopShell* desktopShell()const{return m_desktop;}
@@ -117,13 +125,33 @@ private:
     };
     void buildUi();
     void initializeDesktop();
+    void buildBackgroundJobsDock();
+    void showBackgroundJobs();
+    void applyArchivedJobRestore(const WorkResult&);
+    void updateWorksheetBackgroundJobs();
+    bool isBackgroundOriginCurrent(const runtime::BackgroundJobSnapshot&) const;
+    void openBackgroundJobSource(const runtime::BackgroundJobSnapshot&);
+    QString currentFolder() const;
+    void setCurrentFolder(const QString& folder);
     void refreshWorkerActivity();
     QMainWindow* dockHost(QDockWidget*)const;
     void showSourceWorkspace();
     void requestOpenWorkbook();
     void requestNewWorkbook();
     bool saveWorkbookInteractive(workbook::WorkbookDocument*,bool saveAs=false);
+    bool prepareCloseWorkbook(workbook::WorkbookDocument*);
     bool prepareCloseWorkbooks();
+    void requestNewWorksheet();
+    void attachWorksheet(WorksheetEditor*);
+    void rememberWorksheet(const QString&);
+    bool saveWorksheetInteractive(WorksheetEditor*, bool saveAs = false);
+    bool prepareCloseWorksheet(WorksheetEditor*);
+    bool prepareCloseWorksheets();
+    void disposeWorksheet(WorksheetEditor*);
+    bool runWorksheet(WorksheetEditor*, bool all, QString* error, bool throughCursor = false);
+    void applyWorksheetResult(const WorkResult&);
+    void buildMathematicsDock(QDockWidget* commandDock);
+    void appendMathematics(const FileWorkResult&);
     bool closeWorkspacePage(int index);
     assistant::SourceSnapshot assistantSnapshot()const;
     bool applyAssistantSource(const assistant::SourceSnapshot&,const QString&,QString*);
@@ -137,7 +165,9 @@ private:
     void updateUi();
     void refreshTree();
     void refreshWatchers();
+    void scheduleExternalCheck();
     void checkExternalChanges();
+    void checkExternalSourceChanges();
     QByteArray diskFingerprint(const QString& path) const;
     void snapshotRecovery();
     void acknowledgeRecovery(const Tab& tab);
@@ -153,18 +183,24 @@ private:
     void showError(const QString& title, const QString& message);
     void requestNewProject();
     void requestOpenProject();
-    void requestNewSource();
+    void requestNewProjectDocument(ProjectDocumentKind kind, const QString& cppSuffix = {});
     void requestOpenSource();
     void requestAddExistingSource();
     void requestNewFolder();
     void requestRenameSource();
     void requestRemoveSource(bool deleteFile);
+    void requestTrashProjectItem(const QString& relative);
+    void requestZipProjectItem(const QString& relative);
+    void revealProjectItem(const QString& relative);
+    bool canDeleteProjectItems() const;
     void requestCloseProject();
     void showFindReplace();
     void showLanguageReference();
     void showAbout();
     void readSettings();
     void writeSettings();
+    void writeProjectWorksheetSession();
+    void restoreProjectWorksheetSession();
     void rememberProject(const QString& manifest);
     void rebuildRecentMenu();
     QString selectedRelativeSource() const;
@@ -175,6 +211,19 @@ private:
     bool snapshotIsCurrent(const SourceSnapshot& snapshot) const;
     bool importSnapshotsAreCurrent(const SourceSnapshot& snapshot) const;
     void applyWorkResult(const WorkResult& result);
+    void appendExecutionOutput(const std::vector<std::string>& lines,
+        const std::vector<runtime::OutputEvent>& events, const std::vector<std::size_t>& warnings,
+        std::size_t first = 0);
+    QWidget* createSavedInteractivePanel(WorksheetEditor*, const runtime::UiPanelSnapshot&);
+    InteractivePanelWidget* createInteractivePanel(const runtime::UiPanelSnapshot&, const SourceSnapshot&,
+        WorksheetEditor*, QWidget* host, bool resumeOnInput=false);
+    void acceptInteractivePanels(const FileWorkResult&);
+    void applyInteractiveResult(const InteractiveWorkResult&);
+    WorksheetEditor* interactiveWorksheet(const QString&) const;
+    bool interactiveSourceCurrent(const SourceSnapshot&) const;
+    void removeInteractivePanel(std::uint64_t id, bool retire);
+    void retireInteractivePanels(const QString& worksheet={}, quint64 documentId=0);
+    void pruneInteractivePanels();
     void appendProblems(const SourceSnapshot& source,
                         const std::vector<language::Diagnostic>& diagnostics);
     void appendConsoleDiagnostics(const SourceSnapshot& source,
@@ -186,6 +235,8 @@ private:
     void appendCommandOutput(const QString& text);
     void refreshCommandContext();
     bool scheduleCurrentRun(QString* error, bool showMarker);
+    bool startCppWork(int index, bool buildLibrary, QString* error);
+    void showCppDiagnostics(const SourceSnapshot&, const QString& directory, const QByteArray& log);
     bool runScriptImpl(const QString& path, QString* error, bool showMarker);
     void rememberCommand(const QString& command);
     void showCalculationError(const QString& error);
@@ -194,10 +245,14 @@ private:
     void autosavePendingDocuments();
     void autosaveNamedDocuments();
     void tryAutosave(Document* document);
+    void autosaveWorksheets();
+    void tryAutosaveWorksheet(WorksheetEditor* sheet);
     void showAutosaveSettings();
+    void showEditorFontSettings();
+    void applyEditorFont(const QFont&);
+    void saveEditorFont();
     QPrinter* sourcePrinter();
-    void requestPrintSource();
-    void requestPrintPreview();
+    void requestPrintDocument(bool preview);
     void requestPageSetup();
 
     bool m_persistenceEnabled = true;
@@ -205,7 +260,7 @@ private:
     bool m_closing = false;
     bool m_printDialogActive = false;
     std::unique_ptr<QPrinter> m_sourcePrinter;
-    int m_fontSize = 11;
+    QFont m_editorFont;
     std::optional<Project> m_project;
     QVector<Tab> m_documents;
     QHash<Document*, QByteArray> m_observedDisk;
@@ -226,7 +281,9 @@ private:
     QTabWidget* m_workspaceTabs = nullptr;
     QWidget* m_sourceSurface = nullptr;
     desktop::DesktopShell* m_desktop = nullptr;
+    desktop::LocationBar* m_locationBar = nullptr;
     desktop::StudioWorkspaceLayout* m_workspaceLayout = nullptr;
+    desktop::BackgroundJobsPanel* m_backgroundJobsPanel = nullptr;
     desktop::SnapshotController* m_snapshots = nullptr;
     desktop::ParallelPoolIndicator* m_workerIndicator = nullptr;
     desktop::FigureDockController* m_figureFrame = nullptr;
@@ -241,6 +298,10 @@ private:
     QTreeWidget* m_tree = nullptr;
     QFileSystemWatcher* m_watcher = nullptr;
     QTimer* m_externalChangeTimer = nullptr;
+    QSet<QString> m_projectWatchDirectories;
+    QSet<QString> m_sourceWatchDirectories;
+    bool m_projectTreeRefreshPending = false;
+    bool m_externalSourceCheckPending = false;
     QTimer* m_recoveryTimer = nullptr;
     QLabel* m_documentStatus = nullptr;
     QLabel* m_contextStatus = nullptr;
@@ -251,6 +312,9 @@ private:
     QHash<quint64,ConsoleDiagnostic> m_consoleDiagnostics;
     quint64 m_nextConsoleDiagnostic=0;
     FigureManager* m_figures = nullptr;
+    struct InteractiveView { QPointer<QWidget> widget; SourceSnapshot source; std::string savedKey; };
+    std::uint64_t m_nextSavedPanel = std::uint64_t{1} << 63;
+    std::map<std::uint64_t,InteractiveView> m_interactivePanels;
     bool m_figureRenderingEnabled = true;
     QString m_calculationStatus;
     QString m_figureError;
@@ -263,8 +327,11 @@ private:
     ExecutionCoordinator* m_execution = nullptr;
     quint64 m_nextDocumentId = 0;
     quint64 m_latestRequest = 0;
+    quint64 m_scriptInputRequest = 0;
+    quint64 m_scriptInputPrompt = 0;
     WorkKind m_latestKind = WorkKind::CheckFile;
     bool m_workPending = false;
+    QProcess* m_cppCompiler = nullptr;
     bool m_returnToCommandPrompt = false;
     std::optional<SourceSnapshot> m_lastRunSnapshot;
     struct AnalysedContext { quint64 revision; QString algebraId; double gamma; QString version; };

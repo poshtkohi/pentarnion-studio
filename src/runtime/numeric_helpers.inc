@@ -5,7 +5,7 @@
     };
     void chargeNumericWork(std::size_t count,SourceSpan span) {
         tick(span);
-        if(count>1){if(count-1>options_.maxOperations-result_.operations)fail("R1005","Numerical work exceeds the configured operation budget.",span);result_.operations+=count-1;}
+        if(count>1)chargeTaskWork(count-1,span);
     }
     NumericArray numericArray(const Value& original,SourceSpan span) {
         const Value value=rangeMatrix(original,span);NumericArray result;

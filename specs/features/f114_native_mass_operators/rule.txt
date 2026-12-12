@@ -6,4 +6,4 @@ partition; later partition changes and nonregular/higher-index residuals fail.
 Do not report numerical local index-one acceptance as a global index proof.
 Authority: language.txt L102; specs/mass_operators_v0_2.txt.
 Acceptance: native_array_language_tests mass cases and
-examples/state-dependent-mass/project.pprj; record actual acceptance evidence.
+examples/differential-algebraic-equations/state-dependent-mass/project.pprj; record actual acceptance evidence.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-rectangular-enclosures",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify the principal complex square root, reuse the exact rectangle endpoints, and compare with a box that crosses the branch cut."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Enclose a complex square root on an exact negative real point.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix negative=symexactmatrix(\"[-2,-2;0,0]\");\nrecord upper_root=symadvanced(\"complex_enclosure\",negative,options(function=\"sqrt\",bits=160));\nassert(upper_root.has_value==1);\nassert(upper_root.evidence==\"interval_certified\");\nassert(upper_root.outcome==\"enclosed\");\ndisplay(upper_root.text);\n\n% Reuse the exact endpoints in another certified operation.\nrecord squared=symadvanced(\"complex_enclosure\",upper_root.value,options(function=\"mul\",rhs=upper_root.value,bits=160));\nassert(squared.has_value==1);\nsymbolic lower=squared.value(1,1);\nsymbolic upper=squared.value(1,2);\nassert(symtruth(sympredicate(\"le\",lower+2))==\"true\");\nassert(symtruth(sympredicate(\"ge\",upper+2))==\"true\");\n\n% A box crossing the cut cannot be certified on a single smooth branch.\nsymbolic_matrix crossing=symexactmatrix(\"[-2,-1;-1/100,1/100]\");\nrecord unresolved=symadvanced(\"complex_enclosure\",crossing,options(function=\"sqrt\"));\nassert(unresolved.has_value==0);\nassert(unresolved.outcome==\"inconclusive\");\ndisplay(unresolved.diagnostic);"
+    }
+  ]
+}

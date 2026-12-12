@@ -27,6 +27,7 @@
             if(entryName=="real")entry=Type::Real;
             else if(entryName=="complex")entry=Type::Complex;
             else if(entryName=="pentarnion")entry=Type::Pentarnion;
+            else if(const auto type=precisionScalarKind(entryName);type!=Type::Invalid)entry=type;
             else {const auto found=m_bindings.find(std::string(entryName));
                 if(found==m_bindings.end()||found->second.type!=Type::Algebra||!found->second.schema||!found->second.schema->algebra)
                     add("E2550","A tensor entry type requires real, complex, pentarnion or a prior immutable algebra binding.",entryToken.span);
@@ -40,7 +41,10 @@
                 add("E2550","A fixed tensor type requires1..8 positive literal extents and at most one million elements.",dimension.span);
             else {shape.push_back(static_cast<std::size_t>(*count));cells*=shape.back();}
         }while(match(","));
-        expect(">");m_lastDeclaredSchema=tensorSchema(entry,std::move(shape),std::move(definition));return Type::Tensor;
+        expect(">");
+        if(precisionScalarType(entry)&&cells>4096)
+            add("E2550","A dedicated precision tensor supports up to 4096 entries.",current().span);
+        m_lastDeclaredSchema=tensorSchema(entry,std::move(shape),std::move(definition));return Type::Tensor;
     }
     Statement tensorDeclaration() {
         const auto beginning=current();(void)declaredTypeName();const auto declared=m_lastDeclaredSchema;
@@ -92,6 +96,24 @@
         const auto& a=value->children[left==Type::Tensor?0:1];const auto schema=a->schema;
         if(!schema){add("E2550","Tensor arithmetic requires a resolved shape and entry type.",value->span);return Type::Invalid;}
         const bool pair=left==Type::Tensor&&right==Type::Tensor;const auto& op=value->text;
+        if(precisionScalarType(schema->tensorEntryType)) {
+            const auto second=pair?value->children[1]->schema:nullptr;
+            const auto other=pair?(second?second->tensorEntryType:Type::Invalid):(left==Type::Tensor?right:left);
+            const auto promoted=precisionTensorArithmeticType(schema->tensorEntryType,other,op);
+            const bool equalShape=!pair||(second&&(schema->shape.empty()||second->shape.empty()||
+                                                   schema->shape==second->shape));
+            if(promoted!=Type::Invalid&&equalShape) {
+                if(pair&&(op=="=="||op=="!="||op=="~="))return Type::Integer;
+                if(op=="+"||op=="-"||op==".*"||op=="./"||(!pair&&op=="*")||
+                   (!pair&&left==Type::Tensor&&op=="/")) {
+                    const auto& shape=pair&&schema->shape.empty()?second->shape:schema->shape;
+                    value->schema=tensorSchema(promoted,shape);
+                    return Type::Tensor;
+                }
+            }
+            add("E2550","Use compatible precision tensors of equal shape, or a precision scalar, with +, -, .*, ./, a supported scalar operator or tensor equality.",value->span);
+            return Type::Invalid;
+        }
         if(pair){
             if(!compatibleSchema(schema,value->children[1]->schema)){add("E2550","Tensor operands must have identical shapes and entry algebras.",value->span);return Type::Invalid;}
             if(op=="=="||op=="!="||op=="~=")return Type::Integer;
@@ -120,14 +142,35 @@
             auto definition=source->schema?source->schema->algebra:algebra::universal::DefinitionPtr{};
             if(count==3){const auto& kind=value->children[2];
                 if(kind->type==Type::Algebra&&kind->schema&&kind->schema->algebra){entry=Type::Element;definition=kind->schema->algebra;}
+                else if(kind->kind==ExprKind::StringLiteral&&precisionScalarKind(kind->text)!=Type::Invalid){entry=precisionScalarKind(kind->text);definition.reset();}
                 else if(kind->kind==ExprKind::StringLiteral&&(kind->text=="complex"||kind->text=="pentarnion"||kind->text=="real")){entry=kind->text=="complex"?Type::Complex:kind->text=="pentarnion"?Type::Pentarnion:Type::Real;definition.reset();}
                 else {add("E2550","Explicit tensor entries require a literal real/complex/pentarnion kind or immutable algebra binding.",kind->span);return Type::Invalid;}
+            }
+            if(precisionScalarType(entry)) {
+                std::size_t entries=1;
+                for(const auto extent:shape)entries*=extent;
+                const bool reshape=source->type==Type::Tensor&&source->schema&&source->schema->tensorEntryType==entry;
+                const bool tuple=source->type==Type::Tuple&&source->schema&&source->schema->elements.size()==entries&&
+                    std::all_of(source->schema->elements.begin(),source->schema->elements.end(),
+                        [&](const auto& cell){return precisionScalarAssignable(cell.type,entry);});
+                if(entries>4096||!(reshape||tuple||precisionScalarAssignable(source->type,entry))) {
+                    add("E2550","Use a compatible scalar, matching tuple, or same-kind tensor to initialize up to 4096 precision entries.",source->span);
+                    return Type::Invalid;
+                }
+                value->schema=tensorSchema(entry,shape);
+                return Type::Tensor;
             }
             if(entry!=Type::Real&&entry!=Type::Pentarnion&&entry!=Type::Complex&&entry!=Type::Element){add("E2550","Tensor values require real, complex or complete algebra coefficients.",source->span);return Type::Invalid;}
             value->schema=tensorSchema(entry,shape,std::move(definition));return Type::Tensor;
         }
         if(!count||value->children.front()->type!=Type::Tensor)return {};
         const auto schema=value->children.front()->schema;if(!schema)return Type::Invalid;
+        if(precisionScalarType(schema->tensorEntryType)&&
+           (name=="tensorvalues"||name=="tensorcoords"||name=="coeff"||name=="norm"||
+            name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh"||name=="conj")) {
+            add("E2550","This tensor operation requires packed binary64 entries. Extract individual precision entries for scalar operations.",value->span);
+            return Type::Invalid;
+        }
         if(name=="tensorvalues"||name=="tensorcoords"){if(count!=1){add("E2550","Use tensorvalues(T).",value->span);return Type::Invalid;}if(!schema->shape.empty()){std::size_t cells=1;for(const auto extent:schema->shape)cells*=extent;value->schema=universalArraySchema({}, {cells,coordinateWidth(schema->tensorEntryType,schema)});}return Type::RealMatrix;}
         if(name=="tensorinfo"){
             if(count!=1){add("E2550","Use tensorinfo(T).",value->span);return Type::Invalid;}
@@ -142,7 +185,8 @@
         }
         if(name=="sum"||name=="mean"){
             if(count!=1&&(count!=2||value->children[1]->kind!=ExprKind::StringLiteral||value->children[1]->text!="all")){add("E2550","Tensor reductions currently sum all entries; use sum/mean(T[,\"all\"]).",value->span);return Type::Invalid;}
-            value->schema=schema->tensorEntryType==Type::Element?tensorSchema(Type::Real,{},schema->algebra):std::shared_ptr<const ValueSchema>{};return schema->tensorEntryType;
+            value->schema=schema->tensorEntryType==Type::Element?tensorSchema(Type::Real,{},schema->algebra):std::shared_ptr<const ValueSchema>{};
+            return name=="mean"&&schema->tensorEntryType==Type::BigInteger?Type::Rational:schema->tensorEntryType;
         }
         if(name=="norm"){if(count>2||(count==2&&(value->children[1]->kind!=ExprKind::StringLiteral||value->children[1]->text!="fro"))){add("E2550","Use norm(T[,\"fro\"]).",value->span);return Type::Invalid;}return Type::Real;}
         if(name=="coeff"){

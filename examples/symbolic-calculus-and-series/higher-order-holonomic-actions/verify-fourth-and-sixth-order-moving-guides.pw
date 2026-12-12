@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-fourth-and-sixth-order-moving-guides",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Higher-order holonomic actions\nVerify exact fourth- and sixth-order constrained equations, their moving-guide prolongations, and local analytic existence through compatible lower jets."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A second-order action and the moving holonomic guide q=t^4.\nsyms q v a jerk snap fifth sixthjet t real;\nrecord fourth=sympoly(\"variational_jets\",(a^2+v^2)/2+t*q,[q,v,a,jerk,snap],\n    options(time=t,constraints=q-t^4,constraint_anchor=symexact([1;4;12;24;1])));\nassert(fourth.constraint_highest_order==4 && fourth.constraint_anchor_verified==1);\nassert(symzero(fourth.constraint_anchor_highest_jets(1,1)-24)==\"proved\");\nassert(symzero(fourth.constraint_anchor_multipliers(1,1)+13)==\"proved\");\nmathdisplay(fourth.constraint_prolongations);\n\n% A third-order action retains jets through order six.\nrecord sixth=sympoly(\"variational_jets\",jerk^2/2+t*q,[q,v,a,jerk,snap,fifth,sixthjet],\n    options(time=t,constraints=q-t^6,constraint_anchor=symexact([1;6;30;120;360;720;1])));\nassert(sixth.derivative_order==3 && sixth.constraint_anchor_verified==1);\nassert(symzero(sixth.constraint_anchor_highest_jets(1,1)-720)==\"proved\");\nassert(symzero(sixth.constraint_anchor_multipliers(1,1)-719)==\"proved\");\nmathdisplay(sixth.constraint_prolongations);\n\n% A faulty third initial derivative violates the guide's contact conditions.\nrecord incompatible=sympoly(\"variational_jets\",(a^2+v^2)/2+t*q,[q,v,a,jerk,snap],\n    options(time=t,constraints=q-t^4,constraint_anchor=symexact([1;4;12;23;1])));\nassert(incompatible.constraint_anchor_status==\"lower_constraints_inconsistent\");\nmathdisplay(incompatible.constraint_anchor_residuals);\n"
+    }
+  ]
+}

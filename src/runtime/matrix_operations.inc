@@ -147,30 +147,34 @@
     }
     MatrixValue writeIndex(const MatrixValue& source,const std::vector<language::ExprPtr>& selectors,
                            const Expr& replacement,SourceSpan span,std::size_t depth) {
+        auto result=std::make_shared<Matrix>(*source);
+        writeIndexInto(*result,selectors,replacement,span,depth);
+        return result;
+    }
+    void writeIndexInto(Matrix& target,const std::vector<language::ExprPtr>& selectors,
+                        const Expr& replacement,SourceSpan span,std::size_t depth) {
         if(selectors.empty()||selectors.size()>2)fail("R1901","Use one linear selector or two row/column selectors.",span);
-        const auto first=indexSelection(selectors[0],selectors.size()==1?source->values.size():source->rows,depth,selectors.size()==1);
+        const auto first=indexSelection(selectors[0],selectors.size()==1?target.values.size():target.rows,depth,selectors.size()==1);
         IndexSelection second;
-        if(selectors.size()==2)second=indexSelection(selectors[1],source->columns,depth);
+        if(selectors.size()==2)second=indexSelection(selectors[1],target.columns,depth);
         const Value right=rangeMatrix(evaluate(replacement,depth+1),span);
         const auto* array=std::get_if<MatrixValue>(&right);
         const auto rows=first.positions.size(),columns=selectors.size()==1?1:second.positions.size();
         if(array&&((*array)->values.size()!=rows*columns || (selectors.size()==2&&((*array)->rows!=rows||(*array)->columns!=columns))))
             fail("R1901","Slice assignment requires matching dimensions or one numeric scalar.",span);
-        if(!source->pentarnion&&((array&&(*array)->pentarnion)||std::holds_alternative<P>(right)))
+        if(!target.pentarnion&&((array&&(*array)->pentarnion)||std::holds_alternative<P>(right)))
             fail("R1901","A real array cannot receive Pentarnion entries.",span);
-        auto result=std::make_shared<Matrix>(*source);
         for(std::size_t column=0;column<columns;++column)for(std::size_t row=0;row<rows;++row) {
             tick(span);const auto selected=first.positions[row];
-            const auto target=selectors.size()==1?(selected%source->rows)*source->columns+selected/source->rows
-                :selected*source->columns+second.positions[column];
+            const auto address=selectors.size()==1?(selected%target.rows)*target.columns+selected/target.rows
+                :selected*target.columns+second.positions[column];
             if(array) {
                 const auto offset=selectors.size()==1?(row%(*array)->rows)*(*array)->columns+row/(*array)->rows
                     :row*columns+column;
-                result->values[target]=(*array)->values[offset];
-            }else result->values[target]=source->pentarnion?element(right,span):P::scalar(context_,real(right,span));
-            if(source->logical)result->values[target]=P::scalar(context_,result->values[target].coefficients()[0]!=0?1:0);
+                target.values[address]=(*array)->values[offset];
+            }else target.values[address]=target.pentarnion?element(right,span):P::scalar(context_,real(right,span));
+            if(target.logical)target.values[address]=P::scalar(context_,target.values[address].coefficients()[0]!=0?1:0);
         }
-        return MatrixValue(std::move(result));
     }
     Value matrixLiteral(const Expr& expression,std::size_t depth) {
         // Literal cells may themselves be scalar, range or array values. Expand
@@ -385,7 +389,24 @@
         }
         if(name=="rng") {
             if(const auto* text=std::get_if<std::string>(&arguments.at(0))) {
-                if(*text!="default")fail("R1903","rng accepts a nonnegative integer seed or \"default\".",span);
+                if(*text=="shuffle") {
+                    static std::atomic_uint64_t sequence{0};
+                    // Keep a clock and a per-process counter as the fallback
+                    // on hosts where random_device does not provide entropy.
+                    auto bits=static_cast<std::uint64_t>(
+                        std::chrono::system_clock::now().time_since_epoch().count());
+                    bits+=sequence.fetch_add(1,std::memory_order_relaxed);
+                    try {
+                        std::random_device entropy;
+                        const auto upper=static_cast<std::uint64_t>(entropy());
+                        bits^=(upper<<32)^static_cast<std::uint64_t>(entropy());
+                    } catch(const std::exception&) {}
+                    constexpr auto replaySeedLimit=(std::uint64_t{1}<<53)-1;
+                    const auto seed=1+bits%replaySeedLimit;
+                    random_.engine.seed(seed);
+                    return Value(static_cast<I>(seed));
+                }
+                if(*text!="default")fail("R1903","rng accepts a nonnegative integer seed, \"default\", or \"shuffle\".",span);
                 random_.engine.seed(Random::defaultSeed);
             } else {
                 const I seed=integer(arguments.at(0),span);if(seed<0)fail("R1903","rng seed must be nonnegative.",span);
@@ -456,10 +477,7 @@
         }
         if(arguments.empty() || !std::holds_alternative<MatrixValue>(arguments[0]))return {};
         if(name=="coeff" || name=="conj" || name=="scalar" || name=="pure" || name=="norm2" ||
-           name=="sin" || name=="cos" || name=="exp" || name=="sinh" || name=="cosh" ||
-           name=="sqrt" || name=="tan" || name=="asin" || name=="acos" || name=="atan" || name=="tanh" ||
-           name=="asinh" || name=="acosh" || name=="atanh" || name=="log" || name=="log10" || name=="log2" ||
-           name=="abs" || name=="floor" || name=="ceil" || name=="round") {
+           algebra::scalar_math::hasRealUnary(name)) {
             const auto& matrix=*std::get<MatrixValue>(arguments[0]);
             const bool pentarnion=expression.type==Type::PentarnionMatrix;
             auto result=newMatrix(matrix.rows,matrix.columns,pentarnion,span);

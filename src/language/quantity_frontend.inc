@@ -1,7 +1,30 @@
     std::optional<Type> checkQuantityCall(const ExprPtr& value){
         if(value->text=="unitcheck"){
-            if(value->children.size()!=2||(value->children[0]->type!=Type::Function&&value->children[0]->type!=Type::OdeModel)||value->children[1]->type!=Type::Record){add("E2521","Use unitcheck(callback_or_ode,options(parameter_name=\"SI_unit\",...)).",value->span);return Type::Invalid;}
-            auto schema=std::make_shared<ValueSchema>();schema->fields.push_back({"valid",Type::Integer,{}});for(const auto* field:{"name","dimension_order","derivative_order","status","contract"})schema->fields.push_back({field,Type::String,{}});for(const auto* field:{"result_dimensions","parameter_dimensions","jacobian_dimensions"})schema->fields.push_back({field,Type::RealMatrix,{}});value->schema=schema;return Type::Record;
+            const auto& children=value->children;
+            const auto count=children.size();
+            if((count!=2&&count!=3)||(children[0]->type!=Type::Function&&children[0]->type!=Type::OdeModel)||
+               children[1]->type!=Type::Record||(count==3&&(children[0]->type!=Type::OdeModel||children[2]->type!=Type::Record))){
+                add("E2521","Use unitcheck(callback_or_ode,options(parameter_name=\"unit\",...)). Add scale options as the third argument for ODEs.",value->span);
+                return Type::Invalid;
+            }
+            auto schema=std::make_shared<ValueSchema>();
+            schema->fields.push_back({"valid",Type::Integer,{}});
+            for(const auto* field:{"name","dimension_order","derivative_order","status","contract"})
+                schema->fields.push_back({field,Type::String,{}});
+            for(const auto* prefix:{"result","parameter","jacobian"})
+                for(const auto* suffix:{"_dimensions","_numerators","_denominators"})
+                    schema->fields.push_back({std::string(prefix)+suffix,Type::RealMatrix,{}});
+            if(count==3){
+                auto advice=std::make_shared<ValueSchema>();
+                for(const auto* field:{"state_scales","derivative_scales","absolute_tolerance_targets"})
+                    advice->fields.push_back({field,Type::RealMatrix,{}});
+                for(const auto* field:{"relative_tolerance","time_scale","conservative_scalar_atol"})
+                    advice->fields.push_back({field,Type::Real,{}});
+                advice->fields.push_back({"advice",Type::String,{}});
+                schema->fields.push_back({"scale_advice",Type::Record,std::move(advice)});
+            }
+            value->schema=std::move(schema);
+            return Type::Record;
         }
         const auto& name=value->text;static const std::set<std::string> names{"quantity","unitconvert","unitadd","unitsub","unitmul","unitdiv","unitpow","unitvalues","unitcompatible","unitinfo"};if(!names.contains(name))return {};
         bool valid=true;auto require=[&](bool okay,const char* message){if(!okay){add("E2520",message,value->span);valid=false;}};require(m_options.languageVersion=="0.2","Explicit SI quantities require language0.2.");require(!hasNamedArguments(value),"SI quantity APIs use positional arguments.");const auto count=name=="unitinfo"||name=="unitvalues"?1u:2u;require(value->children.size()==count||(name=="unitpow"&&value->children.size()==3),"Incorrect SI quantity argument count.");if(value->children.size()<count)return Type::Invalid;

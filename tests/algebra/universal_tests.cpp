@@ -47,6 +47,88 @@ void importer(){
     auto nonunital=Json::parse(dual);nonunital["unit"]=nullptr;const auto nu=u::fromJson(nonunital.dump());reject([&]{(void)u::Element::scalar(nu,1);},"Nonunital definitions reject real-unit embedding.");
     auto nonassoc=Json::parse(u::builtin("sedenion")->json());const auto ns=u::fromJson(nonassoc.dump());expect(ns->properties().associative.evidence==u::Evidence::Failed&&ns->properties().alternative.evidence==u::Evidence::Failed,"Imported sedenion table fails complete polarized associativity/alternativity checks.");
 }
+void quadraticImport(){
+    using Json=nlohmann::json;
+    auto data=Json::parse(R"JSON({
+        "format":"StudioAlgebraDefinition",
+        "version":1,
+        "name":"Quadratic dual basis test",
+        "basis":["one","u"],
+        "dimension":2,
+        "coefficient_domain":"quadratic",
+        "field":{"radicand":2,"embedding":"positive_real"},
+        "omitted_products":"error",
+        "unit":["1",["0","0"]],
+        "conjugation":[["1","0"],["0","-1"]],
+        "metric":[["1","0"],["0",["1","1/3"]]],
+        "properties":{"unital":true,"commutative":true,"associative":true},
+        "products":[
+            {"left":0,"right":0,"terms":[[0,"1"]]},
+            {"left":0,"right":1,"terms":[[1,"1"]]},
+            {"left":1,"right":0,"terms":[[1,["1","0"]]]},
+            {"left":1,"right":1,"terms":[[0,["6/4","-2/4"]]]}
+        ]
+    })JSON");
+    const auto definition=u::fromJson(data.dump());
+    const auto field=definition->quadraticField();
+    expect(field&&field->radicand==2&&field->embedding=="positive_real","Quadratic field metadata survives checked import.");
+    expect(definition->properties().unital.evidence==u::Evidence::ProvedExact&&
+        definition->properties().associative.evidence==u::Evidence::ProvedExact&&
+        definition->properties().conjugation.evidence==u::Evidence::ProvedExact,"Quadratic algebra identities are checked in the exact field.");
+    const auto embedded=u::Element::basis(definition,1);
+    const auto square=u::multiply(embedded,embedded);
+    expect(std::abs(square.coefficients()[0]-(3-std::sqrt(2.0))/2)<1e-14&&square.coefficients()[1]==0,
+        "Numerical multiplication uses the positive real square root.");
+    expect(definition->terms().back().exact=="(3/2)+(-1/2)*sqrt(2)","Retained exact product is a reduced rational pair.");
+    const auto canonical=Json::parse(definition->json());
+    expect(canonical["products"][3]["terms"][0][1]==Json::array({"3/2","-1/2"})&&
+        canonical["unit"][0]==Json::array({"1","0"})&&canonical["field"]==data["field"],
+        "Canonical table stores exact pairs and field identity.");
+    const auto reloaded=u::fromJson(definition->json());
+    expect(reloaded->hash()==definition->hash()&&reloaded->terms().back().exact==definition->terms().back().exact,
+        "Canonical quadratic table round trip preserves its hash and exact coefficients.");
+    auto malformed=data;
+    malformed["products"][3]["terms"][0][1][1]=0.5;
+    reject([&]{(void)u::fromJson(malformed.dump());},"Decimal JSON is rejected in an exact coefficient pair.");
+    malformed=data;
+    malformed["products"][3]["terms"][0][1]=Json::array({"1"});
+    reject([&]{(void)u::fromJson(malformed.dump());},"Incomplete quadratic coefficient pair is rejected.");
+    malformed=data;
+    malformed["field"]["embedding"]="negative_real";
+    reject([&]{(void)u::fromJson(malformed.dump());},"An unsupported real field embedding is rejected.");
+    malformed=data;
+    malformed.erase("field");
+    reject([&]{(void)u::fromJson(malformed.dump());},"A quadratic table requires explicit field metadata.");
+
+    auto nearEqual=data;
+    nearEqual.erase("unit");nearEqual.erase("conjugation");nearEqual.erase("metric");nearEqual.erase("properties");
+    nearEqual["products"][1]["terms"][0][1]=Json::array({"1","1/1208925819614629174706176"});
+    const auto separated=u::fromJson(nearEqual.dump());
+    expect(separated->coefficient(0,1,1)==separated->coefficient(1,0,1)&&
+        separated->properties().commutative.evidence==u::Evidence::Failed,
+        "Two coefficients that round to the same double still fail an exact commutativity check.");
+    const auto plain=u::fromJson(u::builtin("dual")->json());
+    expect(!plain->quadraticField()&&plain->coefficientDomain()=="rational","The rational import path stays compatible.");
+
+    auto cancelling=data;
+    cancelling["products"][3]["terms"][0][1]=Json::array({"46292552162781456490001","-32733777552734744709300"});
+    const auto tiny=u::fromJson(cancelling.dump())->coefficient(1,1,0);
+    const double reciprocal=1.0/(static_cast<double>(46292552162781456490001.0L)+
+                                  static_cast<double>(32733777552734744709300.0L)*std::sqrt(2.0));
+    expect(tiny>0&&std::abs(tiny/reciprocal-1)<1e-14,
+        "Opposite-sign large rational parts retain their small nonzero positive embedding.");
+
+    auto floating=Json::parse(u::builtin("dual")->json());
+    floating["coefficient_domain"]="floating";
+    for(auto& entry:floating["unit"])entry=std::stod(entry.get<std::string>());
+    for(auto& row:floating["conjugation"])for(auto& entry:row)entry=std::stod(entry.get<std::string>());
+    for(auto& row:floating["metric"])for(auto& entry:row)entry=std::stod(entry.get<std::string>());
+    for(auto& product:floating["products"])for(auto& term:product["terms"])term[1]=std::stod(term[1].get<std::string>());
+    const auto approximate=u::fromJson(floating.dump());
+    expect(approximate->coefficientDomain()=="floating"&&approximate->properties().associative.evidence==u::Evidence::NumericalEvidence,
+        "The floating import path retains its numerical evidence scope.");
+}
+
 void elementary(){
     const auto h=u::builtin("quaternion");const u::Element q(h,{.3,.4,0,0});const std::complex<double> z(.3,.4);
     const auto compare=[&](const u::Element& actual,std::complex<double> expected,const char* label){expect(near(actual,u::Element(h,{expected.real(),expected.imag(),0,0})),label);};
@@ -66,7 +148,30 @@ void elementary(){
     const auto sed=u::builtin("sedenion");expect(near(u::exponential(u::scale(u::Element::basis(sed,10),.4)),u::add(u::Element::scalar(sed,std::cos(.4)),u::scale(u::Element::basis(sed,10),std::sin(.4)))),"Sedenion one-element exponential preserves its quadratic calculus despite zero divisors.");
     const auto matrix=u::builtin("matrix2");const u::Element upper(matrix,{.3,.7,0,.3});expect(near(u::exponential(upper),u::Element(matrix,{std::exp(.3),.7*std::exp(.3),0,std::exp(.3)})),"General associative exponential handles a Jordan block and composite unit.");
     const auto tiny=u::exponential(u::Element(matrix,{0,1e-300,0,0}));expect(tiny.coefficients()[0]==1&&tiny.coefficients()[1]==1e-300&&tiny.coefficients()[3]==1,"Tiny nilpotent coordinates survive negligible intermediate Taylor terms.");
-    const auto imported=u::fromJson(matrix->json());expect(near(u::sine(u::Element(imported,{.3,.7,0,.3})),u::Element(imported,{std::sin(.3),.7*std::cos(.3),0,std::sin(.3)})),"Imported exact associative table supports a whole-element sine.");
+    const auto imported=u::fromJson(matrix->json());expect(near(u::sine(u::Element(imported,{.3,.7,0,.3})),u::Element(imported,{std::sin(.3),.7*std::cos(.3),0,std::sin(.3)})),"The internal associative one-element sine remains available.");
+    const u::Element multi(h,{.4,-.3,.6,.4});
+    const auto radius=std::hypot(.3,.6,.4);
+    const auto checkedSlice=[&](std::string_view name, std::complex<double> expected) {
+        const auto output=u::trigonometric(multi,name);
+        const double d=expected.imag()/radius;
+        expect(output.definition()==h && near(output,u::Element(h,{expected.real(),-.3*d,.6*d,.4*d})),
+            "Hamilton slice evaluation preserves the immutable algebra and the full pure direction.");
+    };
+    const std::complex<double> slice(.4,radius);
+    checkedSlice("tanh",std::tanh(slice));
+    checkedSlice("atanh",std::atanh(slice));
+    checkedSlice("sech",1.0/std::cosh(slice));
+    checkedSlice("asec",std::acos(1.0/slice));
+    reject([&]{(void)u::trigonometric(u::Element::scalar(h,0.5),"acosh");},"A real Hamilton input cannot pick a pure inverse direction.");
+    reject([&]{(void)u::trigonometric(u::Element::scalar(imported,0.5),"sin");},"The preset slice interface rejects imported tables.");
+    const auto octonion=u::builtin("octonion");
+    const auto octonionAxis=u::Element::basis(octonion,7);
+    const auto octonionInput=u::add(u::Element::scalar(octonion,z.real()),u::scale(octonionAxis,z.imag()));
+    const auto expectedSinh=std::sinh(z);
+    expect(near(u::trigonometric(octonionInput,"sinh"),
+                u::add(u::Element::scalar(octonion,expectedSinh.real()),u::scale(octonionAxis,expectedSinh.imag()))),
+           "Octonion sinh agrees with the slice generated by a pure octonion basis vector.");
+    reject([&]{(void)u::trigonometric(u::Element::scalar(sed,0.5),"sinh");},"The preset slice interface rejects sedenions.");
     const auto jordan=u::builtin("jordan_sym2");expect(near(u::exponential(u::Element(jordan,{0,.4,0})),u::Element(jordan,{std::cosh(.4),std::sinh(.4),std::cosh(.4)})),"Certified Jordan one-element exponential is evaluated in its generated associative subalgebra.");
     const auto cl=u::builtin("clifford",{1,1});const auto c=u::add(u::scale(u::Element::basis(cl,1),.3),u::scale(u::Element::basis(cl,2),.4));const auto norm=std::sqrt(.07);expect(near(u::exponential(c),u::add(u::Element::scalar(cl,std::cos(norm)),u::scale(c,std::sin(norm)/norm))),"Clifford scaled-series exponential agrees with its particular quadratic element.");
     const auto dq=u::builtin("dual_quaternion");expect(near(u::exponential(u::Element(dq,{0,0,0,0,0,.2,.3,.4})),u::Element(dq,{1,0,0,0,0,.2,.3,.4})),"Dual-quaternion nilpotent exponential retains every dual coordinate.");
@@ -76,4 +181,4 @@ void elementary(){
 }
 void solve(){const auto h=u::builtin("quaternion");const u::Element a(h,{2,1,-.2,.4}),x(h,{1,-2,3,.5});const auto left=u::solveLeft(a,u::multiply(a,x)),right=u::solveRight(a,u::multiply(x,a));expect(left.solution&&near(*left.solution,x)&&right.solution&&near(*right.solution,x),"Left/right real-coordinate solves preserve operand placement.");expect(near(u::multiply(a,u::inverse(a)),u::Element::scalar(h,1)),"Quaternion inverse verifies a two-sided identity.");const auto dual=u::builtin("dual_quaternion");u::Element d(dual,{1,.2,-.1,.3,.2,1,2,3});expect(near(u::multiply(d,u::inverse(d)),u::Element::scalar(dual,1)),"Dual quaternion inverse respects ordered primal/dual products.");}
 }
-int main(){try{builtins();importer();solve();elementary();const auto real=u::builtin("real");const auto scaled=u::solveLeft(u::Element(real,{1e308}),u::Element(real,{1e-308}));expect(scaled.status==u::SolveStatus::NonFinite&&!scaled.solution,"Scaling cannot turn an unrepresentable nonzero solution into a successful zero solution.");const auto h=u::builtin("quaternion");const auto huge=u::Element(h,{1e308,1e308,0,0});expect(near(u::multiply(huge,u::inverse(huge)),u::Element::scalar(h,1)),"Canonical reciprocals retain huge finite arguments without overflowing their norm intermediates.");}catch(const std::exception& error){++failures;std::cerr<<error.what()<<'\n';}std::cout<<checks<<" universal algebra checks, "<<failures<<" failures\n";return failures?1:0;}
+int main(){try{builtins();importer();quadraticImport();solve();elementary();const auto real=u::builtin("real");const auto scaled=u::solveLeft(u::Element(real,{1e308}),u::Element(real,{1e-308}));expect(scaled.status==u::SolveStatus::NonFinite&&!scaled.solution,"Scaling cannot turn an unrepresentable nonzero solution into a successful zero solution.");const auto h=u::builtin("quaternion");const auto huge=u::Element(h,{1e308,1e308,0,0});expect(near(u::multiply(huge,u::inverse(huge)),u::Element::scalar(h,1)),"Canonical reciprocals retain huge finite arguments without overflowing their norm intermediates.");}catch(const std::exception& error){++failures;std::cerr<<error.what()<<'\n';}std::cout<<checks<<" universal algebra checks, "<<failures<<" failures\n";return failures?1:0;}

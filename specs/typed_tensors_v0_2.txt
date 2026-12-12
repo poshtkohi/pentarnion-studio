@@ -94,11 +94,11 @@ algebra JSON/hash/provenance. Solution/series state metadata carries the same
 identity. Corrupted dimensions, coefficient counts and hashes reject before
 workspace replacement. Equal-width different-shape/algebra targets reject.
 
-Examples: examples/native-tensors/column_major_fields.p;
-          examples/native-tensors/typed_tensor_decay.p.
+Examples: examples/linear-algebra-and-tensors/native-tensors/column_major_fields.p;
+          examples/linear-algebra-and-tensors/native-tensors/typed_tensor_decay.p.
 Regression sources: typed_tensor_storage_tests.cpp and
                     typed_tensor_language_tests.cpp.
-Executed acceptance results belong to docs/VALIDATION.md, not the specification.
+Executed acceptance results belong to HANDOFF.txt, not the specification.
 
 Native temporary/resource identity clarification
 Every native tensor expression, including an unnamed constructor temporary, is

@@ -1,7 +1,7 @@
 FEATURE F37: Dense real and Pentarnion matrices and vectors
 Version: current profile 0.2 extension
 Authority: language.txt L30-L31; user request, 26 October 2026
-Status: implemented; actual validation recorded in docs/VALIDATION.md
+Status: implemented; actual validation recorded in HANDOFF.txt
 
 F37-R1: Preserve explicit realmatrix/pentarnionmatrix types, inferred matrix/vector
 declarations and scalar/array separation. Validate rectangular scalar literals.
@@ -14,4 +14,4 @@ F37-R5: Support real vector coordinate plot/plot3; preserve canonical projection
 F37-R6: Reject determinant, matrix inverse, matrix equation solves, slicing and
 arrays/random inside ODE models. Scalar inv(p) remains unchanged.
 Acceptance: frontend/lexer, matrix runtime references, alias/bounds/cancel cases,
-legacy fixtures and native figure checks. See docs/VALIDATION.md for actual results.
+legacy fixtures and native figure checks. See HANDOFF.txt for actual results.

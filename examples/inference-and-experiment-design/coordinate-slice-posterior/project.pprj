@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Coordinate slice posterior sampling",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "sample-a-correlated-non-gaussian-posterior.p",
+    "sample-a-correlated-non-gaussian-posterior.pw"
+  ]
+}

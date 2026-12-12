@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Higher-order rational differential operators",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "recover-higher-order-right-factors.p",
+    "recover-higher-order-right-factors.pw"
+  ]
+}

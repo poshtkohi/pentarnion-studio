@@ -17,14 +17,21 @@ double finite(long double value){
 std::size_t slot(std::size_t n,std::size_t i,std::size_t j,std::size_t k){return (i*n+j)*n+k;}
 void finishDefinition(Definition::Data& d){
     using Json=nlohmann::json;Json products=Json::array();
+    const auto coefficient=[&](double value,const std::string& exact)->Json{
+        if(exact.empty())return value;
+        if(d.quadraticField)return quadraticParts(exact);
+        return exact;
+    };
     std::size_t currentLeft=std::numeric_limits<std::size_t>::max(),currentRight=currentLeft;
     for(const auto& term:d.terms){
         if(term.left!=currentLeft||term.right!=currentRight){products.push_back({{"left",term.left},{"right",term.right},{"terms",Json::array()}});currentLeft=term.left;currentRight=term.right;}
-        products.back()["terms"].push_back(Json::array({term.output,term.exact.empty()?Json(term.coefficient):Json(term.exact)}));
+        products.back()["terms"].push_back(Json::array({term.output,coefficient(term.coefficient,term.exact)}));
     }
-    auto vector=[&](const std::vector<double>& values,const std::vector<std::string>& exact){Json out=Json::array();for(std::size_t i=0;i<values.size();++i)out.push_back(exact.empty()?Json(values[i]):Json(exact[i]));return out;};
-    auto matrix=[&](const std::vector<double>& values,const std::vector<std::string>& exact){if(values.empty())return Json(nullptr);Json rows=Json::array();for(std::size_t i=0;i<d.dimension;++i){Json row=Json::array();for(std::size_t j=0;j<d.dimension;++j){const auto k=i*d.dimension+j;row.push_back(exact.empty()?Json(values[k]):Json(exact[k]));}rows.push_back(std::move(row));}return rows;};
-    const Json canonical={{"format","StudioAlgebraDefinition"},{"version",1},{"name",d.name},{"dimension",d.dimension},{"basis",d.basis},{"coefficient_domain",d.coefficientDomain},{"unit",d.unit.empty()?Json(nullptr):vector(d.unit,d.unitExact)},{"omitted_products","zero"},{"products",products},{"conjugation",matrix(d.conjugation,d.conjugationExact)},{"metric",matrix(d.metric,d.metricExact)},{"convention",d.convention}};
+    auto vector=[&](const std::vector<double>& values,const std::vector<std::string>& exact){Json out=Json::array();for(std::size_t i=0;i<values.size();++i)out.push_back(coefficient(values[i],exact.empty()?std::string{}:exact[i]));return out;};
+    auto matrix=[&](const std::vector<double>& values,const std::vector<std::string>& exact){if(values.empty())return Json(nullptr);Json rows=Json::array();for(std::size_t i=0;i<d.dimension;++i){Json row=Json::array();for(std::size_t j=0;j<d.dimension;++j){const auto k=i*d.dimension+j;row.push_back(coefficient(values[k],exact.empty()?std::string{}:exact[k]));}rows.push_back(std::move(row));}return rows;};
+    Json canonical={{"format","StudioAlgebraDefinition"},{"version",1},{"name",d.name},{"dimension",d.dimension},{"basis",d.basis},{"coefficient_domain",d.coefficientDomain},{"unit",d.unit.empty()?Json(nullptr):vector(d.unit,d.unitExact)},{"omitted_products","zero"},{"products",products},{"conjugation",matrix(d.conjugation,d.conjugationExact)},{"metric",matrix(d.metric,d.metricExact)},{"convention",d.convention}};
+    if(d.quadraticField)canonical["field"]={{"radicand",d.quadraticField->radicand},
+        {"embedding",d.quadraticField->embedding}};
     d.hash=sha256(canonical.dump());d.canonical=canonical.dump(2);
 }
 }
@@ -38,6 +45,7 @@ const std::string& Definition::sourceJson()const noexcept{return data_->sourceJs
 const std::string& Definition::builtinKind()const noexcept{return data_->builtinKind;}
 const std::string& Definition::convention()const noexcept{return data_->convention;}
 const std::string& Definition::coefficientDomain()const noexcept{return data_->coefficientDomain;}
+const std::optional<QuadraticField>& Definition::quadraticField()const noexcept{return data_->quadraticField;}
 std::size_t Definition::dimension()const noexcept{return data_->dimension;}
 const std::vector<std::string>& Definition::basis()const noexcept{return data_->basis;}
 const std::vector<Term>& Definition::terms()const noexcept{return data_->terms;}
@@ -49,6 +57,7 @@ std::size_t Definition::retainedBytes()const noexcept{
     const auto& d=*data_;std::size_t bytes=sizeof(Definition)+sizeof(Data);
     for(const auto* text:{&d.name,&d.id,&d.hash,&d.sourceHash,&d.sourceJson,&d.builtinKind,&d.convention,&d.coefficientDomain,&d.canonical})bytes+=text->capacity()+1;
     for(const auto* list:{&d.basis,&d.unitExact,&d.conjugationExact,&d.metricExact}){bytes+=list->capacity()*sizeof(std::string);for(const auto& text:*list)bytes+=text.capacity()+1;}
+    if(d.quadraticField)bytes+=d.quadraticField->embedding.capacity()+1;
     bytes+=d.terms.capacity()*sizeof(Term);for(const auto& term:d.terms)bytes+=term.exact.capacity()+1;
     for(const auto* list:{&d.table,&d.unit,&d.conjugation,&d.metric})bytes+=list->capacity()*sizeof(double);
     for(const auto* property:{&d.properties.unital,&d.properties.commutative,&d.properties.associative,&d.properties.alternative,&d.properties.powerAssociative,&d.properties.conjugation,&d.properties.positiveMetric,&d.properties.division})bytes+=property->detail.capacity()+1;

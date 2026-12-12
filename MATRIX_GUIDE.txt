@@ -67,6 +67,6 @@ vectors, with the existing figure/subplot/LaTeX/export tools.
 
 Arrays are bounded and cannot be ODE states or parameters in this revision.
 See language.txt L30-L31 and specs/matrices_v0_2.txt for the exact contract.
-See docs/VALIDATION.md for the tests actually executed and remaining platform limits.
+See HANDOFF.txt for the tests actually executed and remaining platform limits.
 
 L34/F43 now extends slicing, ranges, end and reductions. See LANGUAGE_TOOLS_GUIDE.txt for the current contract.

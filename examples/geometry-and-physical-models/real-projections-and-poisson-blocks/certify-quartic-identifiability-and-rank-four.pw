@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-quartic-identifiability-and-rank-four",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact real parameter projection and nonlinear Poisson blocks"
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Distinct positive quartic parameters cannot produce the same analytic trajectory.\nsyms x a xr ar real;\nsymbolic_matrix model=[a^4;x];\nrecord identified=sympoly(\"trajectory_identifiability\",model,x,\n    options(parameters=a,replica=[xr;ar],initial_positive=a,real_projection=1));\nassert(identified.outcome==\"global_identification_verified\" && identified.identified_parameters==1);\ndisplay(identified.parameter_statuses);\n\n% Independent nonlinear rank-two blocks synthesize a rank-four Poisson tensor.\nsyms y z w real;\nsymbolic_matrix nonlinear_field=[x*y;0;z*w;0];\nsymbolic_matrix block_labels=symexact([1;1;2;2]);\nrecord synthesis=sympoly(\"poisson_synthesize\",nonlinear_field,[x;y;z;w],\n    options(blocks=block_labels,hamiltonian_degree=1,frame_degree=0));\nassert(synthesis.synthesis_status==\"verified\" && synthesis.generic_rank==4);\nassert(synthesis.block_count==2 && synthesis.hamiltonian_status==\"matched\");\nassert(symzero(synthesis.value(1,3))==\"proved\");\nmathdisplay(synthesis.hamiltonian);\n"
+    }
+  ]
+}

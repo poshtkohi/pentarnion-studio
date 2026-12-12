@@ -1,14 +1,10 @@
 param(
-    [string]$ProjectRoot='',
     [string]$CMake="cmake",[string]$Ninja="ninja",
     [string]$Cxx=$(if($env:PENTA_MSYS2_ROOT){Join-Path $env:PENTA_MSYS2_ROOT 'ucrt64/bin/g++.exe'}else{'C:/msys64/ucrt64/bin/g++.exe'}),
-    [ValidateRange(0,1024)][int]$Jobs=$(if($env:PENTA_BUILD_JOBS){$env:PENTA_BUILD_JOBS}else{1})
+    [ValidateRange(1,64)][int]$Jobs=2
 )
 $ErrorActionPreference="Stop"
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$Jobs=Get-PentaBuildJobs "$Jobs"
-$projectRoot=[IO.Path]::GetFullPath($ProjectRoot)
+$projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $dependencyRoot=Join-Path $projectRoot 'third-party'
 $archive=Join-Path $dependencyRoot 'mfem-4.10-d964264.zip'
 $source=Join-Path $dependencyRoot 'mfem-source-4.10'

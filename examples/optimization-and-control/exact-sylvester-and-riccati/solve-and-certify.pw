@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-sylvester-and-riccati",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve exact Sylvester equations and separately check a rational continuous-time algebraic Riccati candidate and the stability of its closed loop."
+    },
+    {
+      "id": "matrix-equations",
+      "kind": "code",
+      "source": "% Exact rectangular Sylvester equation A*X + X*B = C.\nsymbolic_matrix A=symexactmatrix(\"[1,2;0,3]\");\nsymbolic_matrix B=symexactmatrix(\"[-2,1,0;0,0,2;0,0,4]\");\nsymbolic_matrix C=symexactmatrix(\"[7,13,31;4,19,52]\");\nrecord unique=symadvanced(\"sylvester\",A,B,C);\nassert(unique.solution_kind==\"unique\" && unique.operator_rank==6 && unique.free_count==0);\nassert(symzero(unique.value(2,3)-6)==\"proved\");\nmathdisplay(unique.value);\n\n% Resonance admits an affine family only when the target is compatible.\nsymbolic_matrix S=symexactmatrix(\"[1,0;0,2]\");\nrecord affine=symadvanced(\"sylvester\",S,-1,symexactmatrix(\"[0;3]\"));\nassert(affine.solution_kind==\"affine_family\" && affine.free_count==1);\nassert(symzero(affine.value(2)-3)==\"proved\");\nassert(symzero(affine.directions(1)-1)==\"proved\" && symzero(affine.directions(2))==\"proved\");\nrecord impossible=symadvanced(\"sylvester\",S,-1,symexactmatrix(\"[1;3]\"));\nassert(impossible.solution_kind==\"inconsistent\" && impossible.has_value==0);\nassert(symzero(impossible.inconsistency_witness(1)-1)==\"proved\");\nassert(symzero(impossible.witness_pairing-1)==\"proved\");\n\n% Verify a rational CARE candidate with singular Q and positive definite R.\nsymbolic_matrix dynamics=symexactmatrix(\"[0,1;-1,-1]\");\nsymbolic_matrix control=symexactmatrix(\"[0;1]\");\nsymbolic_matrix Q=symexactmatrix(\"[0,0;0,5/2]\");\nsymbolic_matrix P=symexactmatrix(\"[1,0;0,1]\");\nrecord stable=symadvanced(\"verify_continuous_riccati\",dynamics,control,\n    options(weight=Q,control_weight=2,candidate=P));\nassert(stable.outcome==\"stabilizing_solution\" && stable.solution_verified==1);\nassert(stable.stability==\"hurwitz_certified\" && symzero(stable.value(2,2))==\"proved\");\nassert(symzero(2*stable.gain(1,2)-1)==\"proved\");\nassert(symzero(2*stable.closed_loop(2,2)+3)==\"proved\");\nmathdisplay(stable.lyapunov);\n\n% Algebraic solution, stabilizing solution, and failed residual are distinct.\nrecord unstable=symadvanced(\"verify_continuous_riccati\",0,1,\n    options(weight=4,control_weight=1,candidate=-2));\nassert(unstable.outcome==\"nonstabilizing_solution\" && unstable.solution_verified==1);\nrecord invalid=symadvanced(\"verify_continuous_riccati\",0,1,\n    options(weight=4,control_weight=1,candidate=1));\nassert(invalid.outcome==\"residual_nonzero\" && invalid.stability==\"not_checked\");\nassert(symzero(invalid.value(1)-3)==\"proved\");"
+    }
+  ]
+}

@@ -27,3 +27,9 @@ OpenAI uses store=false by default and re-sends instructions on every turn;
 saved previous_response_id continuation is explicit opt-in. Gemini's current
 streamGenerateContent schema also includes store for per-request logging control;
 the inherited store=false field is retained. Model IDs are supplied by the user.
+
+Anthropic uses the official streaming Messages API with Studio-managed history.
+The transport consumes text deltas and provider usage, including cache read and
+write counters. Provider fixtures use synthetic keys and run offline.
+https://platform.claude.com/docs/en/api/messages/create
+https://platform.claude.com/docs/en/build-with-claude/streaming

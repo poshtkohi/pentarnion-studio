@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rational approximation and exact input errors",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "bounded-rational-approximation.p",
+    "bounded-rational-approximation.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-embedded-periodic-curve",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Prove a nonplanar periodic orbit by checking the field in all three coordinates."
+    },
+    {
+      "id": "ambient-proof",
+      "kind": "code",
+      "source": "% Validate an ambient 3D cycle, not a planar projection alone.\nsyms x y z real;\nsymbolic orbit_graph=x^2-y^2;\nsymbolic graph_error=z-orbit_graph;\nsymbolic radial_flow=1-x^2-y^2;\nsymbolic turn_rate=2+x/3;\nsymbolic ambient_x=radial_flow*x-turn_rate*y+graph_error/8;\nsymbolic ambient_y=radial_flow*y+turn_rate*x-graph_error/8;\nsymbolic ambient_z=2*x*ambient_x-2*y*ambient_y-3*graph_error;\nrecord cycle=sympoly(\"certify_periodic_curve\",[ambient_x;ambient_y;ambient_z],[x;y;z],\n    options(graph=orbit_graph));\nassert(cycle.orbit_exists==1 && cycle.invariance_verified==1 && cycle.nonplanar_proved==1);\nassert(cycle.ambient_dimension==3 && cycle.stability==\"hyperbolic_attractor\");\nreal analytic_period=6*acos(-1)/sqrt(35);\nassert(cycle.has_binary64_period==1 && cycle.period_lower<=analytic_period && cycle.period_upper>=analytic_period);\ndisplay(cycle.text);\ndisplay([cycle.period_lower,cycle.period_upper]);\n\n% Preserving a circular projection does not ensure ambient invariance.\nrecord comparison=sympoly(\"certify_periodic_curve\",[-y;x;z-z],[x;y;z],options(graph=orbit_graph));\nassert(comparison.orbit_exists==0 && comparison.outcome==\"invariance_disproved\");\ndisplay(comparison.text);\n\n% A shifted 4D curve uses one graph component for each additional state.\nsyms w real;\nsymbolic normalized_c=(x-1)/2;\nsymbolic normalized_s=(y+2)/2;\nsymbolic lifted_z=normalized_c^2-normalized_s^2-(z-normalized_c*normalized_s);\nsymbolic lifted_w=-3*normalized_c^2*normalized_s-(w-normalized_c^3);\nrecord shifted=sympoly(\"certify_periodic_curve\",[-(y+2);x-1;lifted_z;lifted_w],[x;y;z;w],\n    options(graph=[x*y;x^3],center=symexact([1;-2]),radius=\"2\",prove_stability=0));\nassert(shifted.orbit_exists==1 && shifted.ambient_dimension==4 && shifted.nonplanar_proved==1);\nreal circle_period=2*acos(-1);\nassert(shifted.has_binary64_period==1 && shifted.period_lower<=circle_period && shifted.period_upper>=circle_period);\ndisplay([shifted.period_lower,shifted.period_upper]);"
+    }
+  ]
+}

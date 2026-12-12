@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-trapping-region",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a rational inward-pointing vector field with Arb. Compare the proof with an outward witness and an input that retains a source denominator after cancellation."
+    },
+    {
+      "id": "region",
+      "kind": "code",
+      "source": "% A coupled rational field on [-1,1] by [0,1].\nsyms x y real;\nsymbolic_matrix lower=symexact([-1;0]);\nsymbolic_matrix upper=symexact([1;1]);\nsymbolic_matrix field=[-x*(y^2-y+symexact(\"1/3\"));symexact(\"1/2\")-y+x/8];\nrecord proof=sympoly(\"certify_trapping_region\",field,[x;y],options(lower=lower,upper=upper));\nassert(proof.outcome==\"strictly_inward\" && proof.evidence==\"interval_certified\");\nassert(proof.certified_faces==4 && proof.visited_cells>5);\ndisplay(proof.text);\ndisplay(proof.face_report);\n\n% A positive x rate on the upper face disproves forward invariance.\nrecord escape=sympoly(\"certify_trapping_region\",[x;-y],[x;y],\n    options(lower=symexact([-1;-1]),upper=symexact([1;1])));\nassert(escape.outcome==\"outward_witness\" && escape.outward_faces==2);\n\n% Cancellation in the input must preserve the original pole y=0.\nsymbolic cancelled=(y/y)*(-x);\nrecord pole=sympoly(\"certify_trapping_region\",[cancelled;-y],[x;y],\n    options(lower=symexact([-1;-1]),upper=symexact([1;1]),max_cells=32));\nassert(pole.outcome==\"domain_unresolved\");"
+    }
+  ]
+}

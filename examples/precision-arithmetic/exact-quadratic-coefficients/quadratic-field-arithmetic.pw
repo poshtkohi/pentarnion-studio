@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "quadratic-field-arithmetic",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact quadratic fields\nChoose an embedding of a nonsquare rational radical. Study exact arithmetic, linear systems, polynomial division, and the ordered Pentarnion multiplication table."
+    },
+    {
+      "id": "quadratic-example",
+      "kind": "code",
+      "source": "% Exact arithmetic, dense linear systems and polynomial division over Q(sqrt(d)).\nuse_algebra(\"A_gamma\",gamma=1);\nsyms r x real;\n\nrecord arithmetic=sympoly(\"quadratic_field\",[1/(1+r);r^2-2;sqrt(8)+r],r,\n    options(radicand=\"2\",embedding=\"positive_real\"));\nassert(arithmetic.evidence==\"exact_identity_checked\");\nassert(symzero(arithmetic.value(1,1)+1)==\"proved\");\nassert(symzero(arithmetic.value(1,2)-1)==\"proved\");\nassert(symzero(arithmetic.value(3,2)-3)==\"proved\");\ndisplay(\"Exact coefficient pairs in the basis (1, r), r = sqrt(2)\");\nmathdisplay(arithmetic);\n\nrecord other_embedding=sympoly(\"quadratic_field\",[sqrt(8)+r;r^2],r,\n    options(radicand=\"2\",embedding=\"negative_real\"));\nassert(symzero(other_embedding.value(1,2)+1)==\"proved\");\ndisplay(\"The same principal radical with r = -sqrt(2)\");\nmathdisplay(other_embedding);\n\nrecord imaginary=sympoly(\"quadratic_field\",[r^2;1/(1+r)],r,\n    options(radicand=\"-3\",embedding=\"negative_imaginary\"));\nassert(symzero(imaginary.value(1,1)+3)==\"proved\");\nassert(symzero(imaginary.value(2,1)-symexact(\"1/4\"))==\"proved\");\nassert(symzero(imaginary.value(2,2)+symexact(\"1/4\"))==\"proved\");\ndisplay(\"Exact rational coefficient pairs with r = -I*sqrt(3)\");\nmathdisplay(imaginary);\n\nrecord solved=sympoly(\"quadratic_linsolve\",[1,r;r,1],r,\n    options(radicand=\"2\",embedding=\"positive_real\",dimension=2,rhs=symexact([1;0])));\nassert(symzero(solved.value(1,1)+1)==\"proved\");\nassert(symzero(solved.value(2,2)-1)==\"proved\");\ndisplay(\"Solve [1,r;r,1] * u = [1;0]\");\nmathdisplay(solved);\n\nrecord factors=sympoly(\"quadratic_polydivide\",x^2-2,[r;x],\n    options(radicand=\"2\",embedding=\"positive_real\",rhs=x-r));\nassert(symzero(factors.value(1,2)-1)==\"proved\");\nassert(symzero(factors.value(2,1)-1)==\"proved\");\nassert(symzero(factors.value(1,3)+factors.value(1,4)+factors.value(2,3)+factors.value(2,4))==\"proved\");\ndisplay(\"Ascending degree rows, two quotient columns followed by two remainder columns\");\nmathdisplay(factors);\n\n% At gamma=1, the exact table gives i*j = r/2 * (k+ell).\npentarnion typed_i=i+0*r;\npentarnion typed_j=j+0*r;\npentarnion ordered_product=typed_i*typed_j;\nsymbolic_matrix source_coordinates=symcomponents(ordered_product);\nrecord projected=sympoly(\"quadratic_field\",source_coordinates,r,\n    options(radicand=\"2\",embedding=\"positive_real\"));\nassert(symzero(projected.value(4,2)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(projected.value(5,2)-symexact(\"1/2\"))==\"proved\");\ndisplay(\"Exact coordinates of the ordered Pentarnion product i*j, gamma=1\");\nmathdisplay(projected);"
+    }
+  ]
+}

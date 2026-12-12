@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-differential-prime-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact differential prime decomposition\nFor x' = y² − 1 and y' = 0, the constraint x = 0 forces y = ±1. The result table lists each component index beside one of its generators. The following examples keep parameters constant, preserve excluded denominators, and show how an exhausted closure budget is reported."
+    },
+    {
+      "id": "proof",
+      "kind": "code",
+      "source": "% Differentiate the constraint x=0 along the flow to obtain y^2=1.\nsyms x y a real;\nrecord split=sympoly(\"differential_decompose\",[y^2-1;0],[x;y],options(constraint=x));\nassert(split.outcome==\"decomposed\" && split.complete==1 && split.component_count==2);\nmathdisplay(split.value);\n\n% A parameter is a constant of the derivation, so both x and a must vanish.\nrecord parameter_branch=sympoly(\"differential_decompose\",a,x,options(constraint=x,parameters=a));\nassert(parameter_branch.complete==1 && parameter_branch.component_count==1);\nmathdisplay(parameter_branch.value);\n\n% The original rational input excludes x=-1 even when poles cancel.\nrecord guards=sympoly(\"differential_decompose\",(x-1)*(x+1)/(x+1),x,options(constraint=x^2-1));\nassert(guards.component_count==1 && guards.discarded_count==1);\nassert(symzero(guards.domain_factor-x-1)==\"proved\");\nrecord excluded=sympoly(\"differential_decompose\",(x-1)*(x+1)/(x+1),x,options(constraint=x^2-1,nonzero=x-1));\nassert(excluded.outcome==\"no_admissible_branch\");\n\n% A restricted closure budget gives an explicit partial result.\nrecord limited=sympoly(\"differential_decompose\",[y^2-1;0],[x;y],options(constraint=x,max_closure=0));\nassert(limited.complete==0 && limited.unresolved_count==1);\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "symmetric-high-order-differentials",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare symmetric storage, a specified mixed partial and two repeated direction rows at order 132."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic F=x^128*y^4;\nsymbolic_matrix compact=symfrechet(F,[x;y],options(order=132,symmetric=1));\nsymbolic_matrix selected=symfrechet(F,[x;y],options(order=132,indices=[128,4;127,5]));\nsymbolic grouped=symfrechet(F,[x;y],options(directions=symexactmatrix(\"[1,0;0,1]\"),repeats=[128,4]));\nsymbolic expected=symexact(\"9254891576701930121656249582163127374819834630165366166691881678632961661803973045456468046124176676816721243993413992342212150374299972586386758925880944586240831473022701944619894046720000000000000000000000000000000\");\nassert(symzero(grouped-expected)==\"proved\");\nassert(symzero(compact(1,5)-expected)==\"proved\");\nassert(symzero(selected(1,2))==\"proved\");\nassert(symzero(selected(1,1)-compact(1,5))==\"proved\");\nmathdisplay(grouped);\n"
+    }
+  ]
+}

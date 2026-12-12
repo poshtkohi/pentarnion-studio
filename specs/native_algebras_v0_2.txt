@@ -9,7 +9,7 @@ in a file. Neither a matching name nor a matching dimension establishes type
 compatibility: elements must carry the same normalized definition hash.
 
   algebra H=builtin_algebra("quaternion");
-  element<H> q=1+2*H.i-H.j;
+  element<H> q=1+2*i-j;
   element r=element(H,[1,2,-1,0]);
   element s=element(H,1,2,-1,0);
   algebra A=import_algebra("definition.json");
@@ -22,7 +22,12 @@ Real/integer scalar embedding uses the entire validated unit vector, which need
 not be the first basis vector. Embedding is rejected for a nonunital algebra.
 Real scaling and addition of elements do not presume a multiplicative unit.
 Algebra/member names and literal imports/signatures are known during checking.
-H.i creates a basis element of H; unqualified i remains the Pentarnion basis.
+H.i creates a basis element of H. In a declaration initializer whose explicit
+element<A> type names the Hamilton quaternion preset, i, j and k resolve against
+that descriptor when a lexical binding does not apply. This is independent of
+the spelling of A and also applies to typed local declarations in native
+functions. Unbound ell is invalid in that initializer. Outside the initializer,
+bare basis references keep their existing Pentarnion meaning.
 
 2. NATIVE PRESETS AND CONVENTIONS
 real(1), complex(2), quaternion(4), octonion(8), sedenion(16), dual(2),
@@ -83,14 +88,14 @@ use explicit coefficients. norm2 uses an explicitly supplied positive metric;
 it does not imply a multiplicative composition norm. algebra_norm is always the
 Euclidean coordinate norm. A missing conjugation/metric is not invented.
 
-sin,cos,exp,sinh,cosh use whole-element one-element calculus. Their capability
-requires a validated unit and proved_exact positive power-associativity evidence.
-Builtins use their family construction; exact imported associative/alternative
-tables can establish this property. Declared,unknown or merely numerically checked
-properties do not authorize elementary calculus or associative native shortcuts.
-Canonical quadratic presets use closed forms; other admitted cases use bounded,
-scaled power series. Nonfinite/unrepresentable/out-of-range results raise errors.
-Other real/complex functions are not implicitly extended coefficient by coefficient.
+In scripts, worksheets and the Command Window, the real and complex presets
+accept the respective functions in language.txt L18. The Hamilton quaternion
+and octonion presets accept the trigonometric and hyperbolic families via their
+one-element slice and use the same principal-branch and pole rules. Other
+native algebras report an unsupported-function diagnostic for these families.
+Legacy exp still accepts a validated unit and proved_exact positive
+power-associativity evidence. Quadratic presets use closed forms. Other admitted
+exponentials use bounded, scaled power series.
 
 algebra_info(A_or_element) returns name,id,hash,source_hash,builtin,convention,
 coefficient_domain,basis_labels,dimension,terms,has_unit,has_conjugation,has_metric,
@@ -198,8 +203,8 @@ Core, language/runtime, cache/native derivative and example checks must establis
 the actual implemented behavior. Mathematical tests include Hamilton signs,
 octonion associators, sedenion zero divisors, non-e0 unit vectors, equation-solve
 statuses and data-only table validation. Actual commands/results and deployment
-status belong in docs/VALIDATION.md. Windows evidence does not establish Linux execution.
-Examples: examples/native-algebras/project.pprj.
+status belong in HANDOFF.txt. Windows evidence does not establish Linux execution.
+Examples: examples/algebra-and-identities/native-algebras/project.pprj.
 
 NUMERICAL CORRECTNESS CLARIFICATIONS -27 OCTOBER2026
 Real scalar division forms each coefficient quotient directly; it does not

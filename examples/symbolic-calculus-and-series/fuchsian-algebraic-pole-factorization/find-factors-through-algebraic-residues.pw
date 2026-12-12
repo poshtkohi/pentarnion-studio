@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "find-factors-through-algebraic-residues",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Rational factors with complex singularities\nUse the exact residue field of a finite pole to discover or exclude a rational first-order factor."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% The two finite poles are conjugate roots of x^2+1.\n% Their residues in the pole field are -a/2, giving the rational rate 1/(x^2+1).\nsyms x real;\nsymbolic_matrix L=[2*x-1;0;(x^2+1)^2];\nrecord factorization=sympoly(\"operator_factor\",L,x,options(search=\"fuchsian_algebraic_rank_one\"));\nassert(factorization.outcome==\"exact_factor\" && factorization.rank_one_search_complete==1);\nassert(symzero(factorization.remainder(1))==\"proved\");\ndisplay(factorization.fuchsian_data);\nmathdisplay(factorization.right_factor);\n\n% The local exponents of this operator need sqrt(2), which is absent from Q(i).\nsymbolic_matrix incompatible=[1;0;(x^2+1)^2];\nrecord excluded=sympoly(\"operator_factor\",incompatible,x,options(search=\"fuchsian_algebraic_rank_one\"));\nassert(excluded.outcome==\"no_rational_rank_one_factor\" && excluded.rank_one_search_complete==1);\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "couple-vector-drivers-and-algebra-paths",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare two coupled Brownian drivers, evaluate path-event probabilities, and propagate a typed quaternion state."
+    },
+    {
+      "id": "solution",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\n% Two projections of a two-driver affine diffusion both have standard Brownian marginals.\nrecord additive=sdesolve_ito_system([0;0],[1,0;1,1],[0;0],\n    options(duration=1,fine_steps=16,paths=1024,seed=13,event_normals=[1,0;-1,1],event_levels=[1;1]));\nassert(additive.coordinates==2 && additive.drivers==2);\nassert(additive.paired_norm(2)<1e-14);\nassert(abs(additive.bridge_summary(1,1)-0.3173105079)<0.07);\nassert(additive.event_summary(1,3)<=additive.bridge_summary(1,1));\ndisplay(\"Grid hits and bridge probabilities\",additive.event_summary,additive.bridge_summary);\n\n% Diagonal diffusion fields commute. Automatic derivatives produce their Milstein correction.\nnative function [real dx,real dy] zero_pair(real time,real x,real y) {return 0.0,0.0;}\nnative function [real dx,real dy] noise_x(real time,real x,real y) {return 0.5*x,0.0;}\nnative function [real dx,real dy] noise_y(real time,real x,real y) {return 0.0,0.5*y;}\nrecord refined=sdesolve_ito_system(@zero_pair,(@noise_x,@noise_y),[1;2],\n    options(duration=1,fine_steps=16,paths=192,seed=21,method=\"milstein_commutative\"));\nassert(refined.paired_norm(1)>refined.paired_norm(2) && refined.paired_norm(2)>0);\nassert(refined.paired_order_available==1 && refined.paired_order>0.5);\ndisplay(\"Paired terminal RMS differences\",refined.paired_rms);\n\n% A typed quaternion state uses the same callback calculus on four real coefficients.\nalgebra H=builtin_algebra(\"quaternion\");\nnative function element<H> zero_h(real time,element<H> state) {return 0.0*state;}\nnative function element<H> spin_h(real time,element<H> state) {return 0.25*(H.i*state);}\nelement<H> initial_h=H.j;\nrecord rotated=sdesolve_ito_system(@zero_h,@spin_h,initial_h,\n    options(duration=0.25,fine_steps=8,paths=8,seed=9,method=\"milstein\"));\nassert(rotated.coordinates==4 && rotated.drivers==1 && rotated.state_kind==\"declared_algebra\");\nelement<H> terminal_h=rotated.terminal_algebra(1,1);\ndisplay(\"Sample quaternion terminal\",terminal_h);\n\nnative function pentarnion zero_penta(real time,pentarnion state) {return 0.0*state;}\nnative function pentarnion noise_penta(real time,pentarnion state) {return i;}\npentarnion y_penta=1;\nrecord penta_paths=sdesolve_ito_system(@zero_penta,@noise_penta,y_penta,\n    options(duration=1,fine_steps=8,paths=3,seed=12));\nassert(penta_paths.coordinates==5 && penta_paths.state_kind==\"pentarnion\");\nassert(penta_paths.terminal_fine(1,1)==1);\nassert(abs(penta_paths.terminal_fine(1,2)-penta_paths.brownian_terminal(1,1))<1e-14);\npentarnion penta_terminal=penta_paths.terminal_algebra(1,1);\ndisplay(\"Sample Pentarnion terminal\",penta_terminal);"
+    }
+  ]
+}

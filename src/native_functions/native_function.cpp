@@ -1,6 +1,8 @@
 #include "native_function.hpp"
+#include "callback_generator.hpp"
 #include "resident_cache.hpp"
 #include "algebra/elementary.hpp"
+#include "algebra/scalar_elementary.hpp"
 #include "ode/native_internal.hpp"
 #include "ode/native_build_config.hpp"
 #include <algorithm>
@@ -9,11 +11,14 @@
 #include <cstring>
 #include <exception>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <locale>
 #include <map>
 #include <mutex>
 #include <sstream>
+#include <tuple>
+#include <string_view>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -29,6 +34,27 @@ using language::Type;using language::Expr;using language::ExprKind;using languag
 using P=algebra::Pentarnion;
 bool scalar(Type t){return t==Type::Real||t==Type::Integer;}
 std::size_t width(Type t){if(t==Type::Real)return 1;if(t==Type::Pentarnion)return 5;throw ode::OdeError("N1001","Native function parameters/results currently require real or pentarnion type.");}
+
+// These IDs are part of the generated function's host ABI. Keep the original
+// operations at 1 through 7 and append any new names without reordering them.
+constexpr std::uint32_t firstPentarnionElementary = 8;
+constexpr std::uint32_t firstRealElementary = 64;
+constexpr std::string_view extraTrigHyperbolic[]{
+    "tan", "asin", "acos", "atan", "sec", "csc", "cot", "asec", "acsc", "acot",
+    "tanh", "asinh", "acosh", "atanh", "sech", "csch", "coth", "asech", "acsch", "acoth"
+};
+constexpr std::string_view extraRealElementary[]{
+    "sec", "csc", "cot", "asec", "acsc", "acot", "sech", "csch", "coth", "asech", "acsch", "acoth",
+    "cbrt", "fix", "trunc", "sign", "ln"
+};
+
+template<std::size_t N>
+std::uint32_t elementaryOperation(std::string_view name, const std::string_view (&names)[N],
+                                  std::uint32_t first) {
+    const auto found = std::find(std::begin(names), std::end(names), name);
+    return found == std::end(names) ? 0 : first + static_cast<std::uint32_t>(found - names);
+}
+
 struct Host {std::uint32_t abi=1;void* context=nullptr;
     int(*charge)(void*,std::size_t,char*,std::size_t)=nullptr;
     int(*math)(void*,std::uint32_t,const double*,std::int64_t,double*,char*,std::size_t)=nullptr;};
@@ -41,11 +67,24 @@ int charge(void* context,std::size_t count,char* error,std::size_t capacity){try
     return 0;
 }catch(const std::exception& failure){static_cast<Invocation*>(context)->failure=std::current_exception();errorText(error,capacity,failure.what());return -1;}catch(...){static_cast<Invocation*>(context)->failure=std::current_exception();errorText(error,capacity,"Native function was interrupted.");return -1;}}
 int elementary(void* context,std::uint32_t operation,const double* input,std::int64_t auxiliary,double* output,char* error,std::size_t capacity){try{
+    if (operation >= firstRealElementary && operation - firstRealElementary < std::size(extraRealElementary)) {
+        output[0] = algebra::scalar_math::evaluateReal(extraRealElementary[operation - firstRealElementary],
+                                                       input[0]);
+        std::fill_n(output + 1, 4, 0.0);
+        return 0;
+    }
     const auto& call=*static_cast<Invocation*>(context);algebra::Coefficients coefficients{};std::copy_n(input,5,coefficients.begin());const P value(algebra::Context(call.gamma),coefficients);
     P result;
     switch(operation){case 1:result=algebra::sine(value);break;case 2:result=algebra::cosine(value);break;case 3:result=algebra::exponential(value);break;
     case 4:result=algebra::hyperbolicSine(value);break;case 5:result=algebra::hyperbolicCosine(value);break;case 6:result=algebra::power(value,auxiliary);break;
-    case 7:result=algebra::inverse(value);break;default:throw std::runtime_error("Invalid native elementary operation.");}
+    case 7:result=algebra::inverse(value);break;
+    default:
+        if (operation < firstPentarnionElementary ||
+            operation - firstPentarnionElementary >= std::size(extraTrigHyperbolic))
+            throw std::runtime_error("Invalid native elementary operation.");
+        result = algebra::trigonometric(value, extraTrigHyperbolic[operation - firstPentarnionElementary]);
+        break;
+    }
     std::copy(result.coefficients().begin(),result.coefficients().end(),output);return 0;
 }catch(const std::exception& failure){errorText(error,capacity,failure.what());return -1;}catch(...){errorText(error,capacity,"Native elementary function failed.");return -1;}}
 struct Binding {Type type;std::string code;};
@@ -100,9 +139,21 @@ class Generator {
                 const auto a=promote(*value.children.at(0),child(0));code=name=="scalar"?"("+a+").c[0]":name=="inv"?"host_math("+a+",7,0,host)":(name=="conj"?"conjugate":name)+"("+a+")";}
             else if(name=="commutator"||name=="associator"){code=name+"(";for(std::size_t n=0;n<value.children.size();++n){if(n)code+=",";code+=promote(*value.children[n],child(n));}code+=",gamma)";}
             else {const std::map<std::string,int> whole{{"sin",1},{"cos",2},{"exp",3},{"sinh",4},{"cosh",5}};
-                if(value.children.size()==1&&value.children[0]->type==Type::Pentarnion){const auto found=whole.find(name);if(found==whole.end())invalid("This native elementary function has no whole-Pentarnion definition.",value.span);code="host_math("+child(0)+","+std::to_string(found->second)+",0,host)";}
+                if(value.children.size()==1&&value.children[0]->type==Type::Pentarnion){
+                    const auto found=whole.find(name);
+                    const auto operation=found!=whole.end()?static_cast<std::uint32_t>(found->second)
+                        :elementaryOperation(name,extraTrigHyperbolic,firstPentarnionElementary);
+                    if(!operation)invalid("This native elementary function has no whole-Pentarnion definition.",value.span);
+                    code="host_math("+child(0)+","+std::to_string(operation)+",0,host)";
+                }
                 else {const std::vector<std::string> unary{"sin","cos","exp","sinh","cosh","tan","asin","acos","atan","tanh","asinh","acosh","atanh","log","log10","log2","sqrt","abs","floor","ceil","round","expm1","log1p","erf","erfc"};
-                    if(std::find(unary.begin(),unary.end(),name)!=unary.end()&&value.children.size()==1&&scalar(value.children[0]->type))code="checked(std::"+name+"("+child(0)+"))";
+                    if(value.children.size()==1&&scalar(value.children[0]->type)){
+                        if(std::find(unary.begin(),unary.end(),name)!=unary.end())
+                            code="checked(std::"+name+"("+child(0)+"))";
+                        else if(const auto operation=elementaryOperation(name,extraRealElementary,firstRealElementary))
+                            code="host_math(lift<S>("+child(0)+"),"+std::to_string(operation)+",0,host).c[0]";
+                        else invalid("Unsupported call in native function: "+name+".",value.span);
+                    }
                     else if((name=="hypot"||name=="atan2")&&value.children.size()==2&&scalar(value.children[0]->type)&&scalar(value.children[1]->type))code="checked(std::"+name+"("+child(0)+","+child(1)+"))";
                     else invalid("Unsupported call in native function: "+name+".",value.span);}}
             break;}
@@ -155,38 +206,78 @@ template<class S>Pent<S> host_math(const Pent<S>& p,std::uint32_t op,std::int64_
         if(definition.result==Type::Real)result.source+="out[0]=binary64(value);";else result.source+="for(unsigned n=0;n<5;++n)out[n]=binary64(value.c[n]);";
         result.source+="return 0;}catch(const std::exception& e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}}\nFN_EXPORT int penta_model_evaluate(double,double,const double*,const double*,double*,double*,char*,std::size_t){return -1;}\n";return result;}
 };
-struct Cached {std::unique_ptr<ode::detail::Model> model;Entry entry=nullptr;};
+struct Cached {std::shared_ptr<ode::detail::Model> model;Entry entry=nullptr;};
 detail::ResidentCache<Cached> cache;
 }
-void validate(const language::FunctionDefinition& definition){(void)Generator(definition).run();}
+namespace detail {
+ode::detail::Generated generateFunction(const language::FunctionDefinition& definition) {
+    auto generated = Generator(definition).run();
+    generated.projectExports = {"penta_function_evaluate"};
+    return generated;
+}
+}
+void validate(const language::FunctionDefinition& definition){(void)detail::generateFunction(definition);}
 std::string functionFingerprint(const language::FunctionDefinition& definition){
     if(definition.body.empty())throw ode::OdeError("N1001","A function prototype has no native body to prepare.",definition.span);
-    const auto generated=Generator(definition).run();return ode::detail::sha256(generated.normalized+generated.source);
+    const auto generated=detail::generateFunction(definition);return ode::detail::sha256(generated.normalized+generated.source);
 }
 std::pair<std::string,bool> prepare(const language::FunctionDefinition& definition,const Options& options){
-    auto model=ode::detail::compile(Generator(definition).run(),options.build);
-    return {model->key,model->cacheHit};
+    const auto generated = detail::generateFunction(definition);
+    if (options.build.projectLibrary) {
+        const auto [model, hit] = detail::loadDocumentKernel(definition, detail::NativeKernelKind::Function, generated, options);
+        return {model->key, options.build.cacheStatus ? options.build.cacheStatus(model->key, hit) : hit};
+    }
+    auto model = ode::detail::compile(generated, options.build);
+    return {model->key, model->cacheHit};
 }
 Result evaluate(const language::FunctionDefinition& definition,double gamma,const std::vector<Value>& arguments,const Options& options){
     if(arguments.size()!=definition.parameters.size())throw ode::OdeError("N1001","Native function argument count mismatch.",definition.span);
-    auto generated=Generator(definition).run();std::vector<double> flat;flat.reserve(generated.parameters);
+    auto generated=detail::generateFunction(definition);std::vector<double> flat;flat.reserve(generated.parameters);
     for(std::size_t n=0;n<arguments.size();++n){if(arguments[n].type!=definition.parameters[n].type)throw ode::OdeError("N1001","Native function argument type mismatch.",definition.span);
         const auto count=width(arguments[n].type);for(std::size_t c=0;c<count;++c){const auto value=arguments[n].coefficients[c];if(!std::isfinite(value))throw ode::OdeError("N1001","Native function inputs must be finite.",definition.span);flat.push_back(value);}}
     if(!std::isfinite(gamma)||std::abs(gamma)>1e6)throw ode::OdeError("N1001","Invalid native function algebra parameter.",definition.span);
-    const auto directory=options.build.cacheDirectory.u8string();const auto identity=std::string(directory.begin(),directory.end())+":"+ode::detail::sha256(generated.normalized+generated.source);
-    std::shared_ptr<Cached> compiled;bool memoryHit=false;
-    auto resident=cache.lookupOrMakeRoom(identity);if(!resident.available)throw ode::OdeError("N1002","The session native function module limit was reached (128 models are still referenced).",definition.span);compiled=std::move(resident.model);memoryHit=bool(compiled);
-    if(!compiled){auto candidate=std::make_shared<Cached>();candidate->model=ode::detail::compile(generated,options.build);
-#ifdef _WIN32
-        const auto symbol=GetProcAddress(static_cast<HMODULE>(candidate->model->library),"penta_function_evaluate");
-        static_assert(sizeof(symbol)==sizeof(candidate->entry));std::memcpy(&candidate->entry,&symbol,sizeof(symbol));
-#else
-        candidate->entry=reinterpret_cast<Entry>(dlsym(candidate->model->library,"penta_function_evaluate"));
-#endif
-        if(!candidate->entry)throw ode::OdeError("N1002","Native function export is missing.",definition.span);
-        auto admitted=cache.publish(identity,candidate);if(!admitted.first)throw ode::OdeError("N1002","The session native function module limit was reached (128 models are still referenced).",definition.span);compiled=std::move(admitted.first);memoryHit=!admitted.second;
+    const bool bundled = options.build.projectLibrary.has_value();
+    std::string identity;
+    std::shared_ptr<Cached> compiled;
+    bool hit = false;
+    if (!bundled) {
+        const auto directory = options.build.cacheDirectory.u8string();
+        identity = std::string(directory.begin(), directory.end()) + ":" +
+            ode::detail::sha256(generated.normalized + generated.source);
+        auto resident = cache.lookupOrMakeRoom(identity);
+        if (!resident.available)
+            throw ode::OdeError("N1002", "The session native function module limit was reached (128 models are still referenced).", definition.span);
+        compiled = std::move(resident.model);
+        hit = bool(compiled);
     }
-    Invocation invocation{gamma,&options,{}};Host host{1,&invocation,charge,elementary};Result result;result.value.type=definition.result;result.key=compiled->model->key;result.cacheHit=memoryHit||compiled->model->cacheHit;
+    if (!compiled) {
+        auto candidate = std::make_shared<Cached>();
+        auto entryName = std::string(generated.projectExports.front());
+        if (bundled) {
+            std::tie(candidate->model, hit) = detail::loadDocumentKernel(definition, detail::NativeKernelKind::Function, generated, options);
+            entryName = ode::detail::projectSymbol(entryName, candidate->model->key);
+        } else {
+            candidate->model = ode::detail::compile(generated, options.build);
+        }
+#ifdef _WIN32
+        const auto symbol = GetProcAddress(static_cast<HMODULE>(candidate->model->library), entryName.c_str());
+        static_assert(sizeof(symbol) == sizeof(candidate->entry));
+        std::memcpy(&candidate->entry, &symbol, sizeof(symbol));
+#else
+        candidate->entry = reinterpret_cast<Entry>(dlsym(candidate->model->library, entryName.c_str()));
+#endif
+        if (!candidate->entry) throw ode::OdeError("N1002", "Native function export is missing.", definition.span);
+        if (bundled) {
+            compiled = std::move(candidate);
+        } else {
+            auto admitted = cache.publish(identity, candidate);
+            if (!admitted.first)
+                throw ode::OdeError("N1002", "The session native function module limit was reached (128 models are still referenced).", definition.span);
+            compiled = std::move(admitted.first);
+            hit = !admitted.second || compiled->model->cacheHit;
+        }
+    }
+    Invocation invocation{gamma,&options,{}};Host host{1,&invocation,charge,elementary};Result result;result.value.type=definition.result;result.key=compiled->model->key;result.cacheHit=hit;
     if(options.build.cacheStatus)result.cacheHit=options.build.cacheStatus(result.key,result.cacheHit);
     std::array<char,1024> error{};
     if(compiled->entry(gamma,flat.data(),result.value.coefficients.data(),&host,error.data(),error.size())){

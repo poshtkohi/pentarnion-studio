@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "quantified-real-parameter-regions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "guide",
+      "kind": "narrative",
+      "source": "Project a real polynomial relation onto one parameter. Read the certified interval endpoints, compare two orders of quantifiers and visualize one sample per sign cell. This example uses FLINT."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% Project a real solution set to the parameter x.\nsyms x y z real;\nrecord fibre=sympredicate(\"eq\",y^2,x^2-2);\nrecord exterior=symfeasible(fibre,options(),options(parameter=x,exists=y));\nassert(exterior.coverage==\"complete_real_quantifier_projection\");\nassert(exterior.projection_complete==1 && exterior.region_count==2);\ndisplay(\"The existential set has two closed endpoints at the roots of x^2-2.\");\ndisplay(exterior.regions);\n\n% Reversing the nested quantifiers changes the result.\nrecord relation=sympredicate(\"eq\",z^2,y^2+x);\nrecord first=symfeasible(relation,options(),options(parameter=x,outer=options(forall=y),inner=options(exists=z)));\nrecord reversed=symfeasible(relation,options(),options(parameter=x,outer=options(exists=z),inner=options(forall=y)));\nassert(first.projection_complete==1 && first.regions==\"[0, +inf)\");\nassert(reversed.projection_complete==1 && reversed.status==\"contradictory\");\ndisplay(first.regions);\n\n% This chart shows one representative per exact CAD cell, including boundaries.\n% The horizontal coordinate is rounded for the plot. The certified endpoints are in exterior.data.\nmatrix samples=exterior.region_samples;\nfigure(1,\"Name\",\"Truth at exact projected cell samples\");\nbar(samples(:,1),samples(:,2),options(width=0.15));\nxlabel(\"Free parameter x\");\nylabel(\"Projected truth\");\ntitle(\"Existence of a real y with y squared equal to x squared minus 2\");\n\n% Project the unit sphere to the (x,y) plane and certify the disk's connectivity.\nrecord sphere=sympredicate(\"eq\",x^2+y^2+z^2,1);\nrecord disk=symfeasible(sphere,options(),options(parameters=[x;y],exists=z));\nassert(disk.parameter_dimension==2 && disk.projection_complete==1);\nassert(disk.region_connectivity_complete==1 && disk.region_count==1);\ndisplay(disk.regions);\ndisplay(\"Representative parameter plane cells (x, y, projected truth):\");\ndisplay(disk.region_samples);\n"
+    }
+  ]
+}

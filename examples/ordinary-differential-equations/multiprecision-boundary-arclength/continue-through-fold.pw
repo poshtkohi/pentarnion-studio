@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "continue-through-fold",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use an interior integral condition and follow a nonlinear boundary-value branch through a fold in MPFR."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% This nonlinear condition uses a genuine interior knot and an integral state.\nsyms x q t xl ql xm qm xr qright real;\nsymbolic_model integral_model=symode([0;x],[x;q],t);\nsymbolic_matrix seed=symexactmatrix(\"[7/5;0]\");\nrecord interior=mpbvpsolve(integral_model,seed,[0;1/2;1],\n    options(boundary=[ql;xm*qm-1],node_symbols=[xl,ql;xm,qm;xr,qright],\n            digits=85,tolerance=\"1e-44\",atol=\"1e-55\"));\nassert(interior.verified==1);\nassert(abs(evalf(vpa(interior.node_states(2,2)-symexact(\"sqrt(2)/2\"),80)))<1e-40);\n\n% A constant state p is free during correction, so the branch crosses x=0.\nsyms p pl pr real;\nsymbolic_matrix zero_rhs=symexactmatrix(\"[0;0]\");\nsymbolic_model fold_model=symode(zero_rhs,[x;p],t);\nsymbolic_matrix before_fold=symexactmatrix(\"[1/4,1/16;1/4,1/16]\");\nsymbolic_matrix near_fold=symexactmatrix(\"[1/8,1/64;1/8,1/64]\");\nsymbolic_matrix initial=symexactmatrix(\"[1/8;1/64]\");\nrecord fold=mpbvpsolve(fold_model,initial,[0;1],\n    options(boundary=xl^2-pl,node_symbols=[xl,pl;xr,pr],\n            arclength_previous=before_fold,arclength_current=near_fold,\n            arclength_coordinate=2,arclength_steps=3,arclength_step=\"1/5\",\n            digits=85,tolerance=\"1e-44\",atol=\"1e-55\"));\nassert(fold.verified==1 && fold.arclength_completed==3);\nassert(evalf(fold.arclength_initial(5,1)) < -0.2);\nmathdisplay(fold.arclength_initial);"
+    }
+  ]
+}

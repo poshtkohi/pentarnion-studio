@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-affine-linear-flow",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify an affine two-state oscillator-free flow for every initial state and time in the supplied boxes. Its exact reachable extrema are 3 and 9 for the first coordinate and 2 and 3 for the second."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Certify all affine trajectories in an initial box over a time interval.\nsymbolic_matrix A=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix initial_box=symexactmatrix(\"[0,1;2,3]\");\nsymbolic_matrix forcing=symexactmatrix(\"[1;0]\");\nsymbolic_matrix times=symexactmatrix(\"[1;2]\");\nrecord flow=symadvanced(\"certify_linear_flow\",A,options(initial=initial_box,time=times,forcing=forcing,bits=192));\nassert(flow.evidence==\"interval_certified\" && flow.state_count==2);\nassert(symtruth(sympredicate(\"le\",flow.value(1,1)-3))==\"true\");\nassert(symtruth(sympredicate(\"ge\",flow.value(1,2)-9))==\"true\");\nassert(symtruth(sympredicate(\"le\",flow.value(2,1)-2))==\"true\");\nassert(symtruth(sympredicate(\"ge\",flow.value(2,2)-3))==\"true\");\nmathdisplay(flow.value);"
+    }
+  ]
+}

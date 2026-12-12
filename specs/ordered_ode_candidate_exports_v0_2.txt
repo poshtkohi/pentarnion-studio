@@ -1,0 +1,70 @@
+SIX-WORD PENTARNION ODE CANDIDATE EXPORT 0.2
+
+newcandidaterun("results") creates a fresh run directory under a single
+relative folder in the current project and returns its relative path. Folder
+components can contain letters, digits, hyphens and underscores.
+
+exportodecandidate(model,evidence,evidence_row,candidate_id,run_folder
+    [, "flat"[, options(width=...,height=...,trajectory_samples=...,
+                        trajectory_projection=...,show_lyapunov=0|1)]])
+takes the original checked six-word ODE with one Pentarnion state and two
+Pentarnion parameters. Row and case ID are one-based integers. Export accepts
+an accepted periodic or chaotic candidate from the final verification tier
+and requires the source experiment and compiled model identities to match.
+The five-argument form saves model.p, validation.json, time-series.png and
+trajectory-3d.png in a candidate directory and returns that relative directory.
+With "flat", it saves candidate-000001.p, candidate-000001-validation.json,
+candidate-000001-time-series.png and candidate-000001-trajectory-3d.png
+directly inside the run directory and returns the relative .p file path.
+Supplying the image options after "flat" enables lossless PNG compression
+and sets the pixel dimensions for both plots, with 920 by 620 as the defaults.
+The opt-in plots use mathematical typography when the vector module is available.
+Width must be an integer from 160 to 16000 and height from 120 to 16000.
+The image area is limited to 16000000 pixels. The optional trajectory_samples
+must be an integer from 2 to 100000 within the retained-coordinate budget.
+It sets the count of samples over the full replay interval, including endpoints.
+The validation JSON records the compressed plot dimensions, actual replay
+sample count, number of 3D trajectory points and points per time-series trace.
+
+Export creates the files directly on disk without opening a Studio Figure
+or creating a progress checkpoint. The runnable source retains the ordered word, binary64 coefficients,
+initial value and verified solver settings. Validation metadata records the
+original run, tier, fingerprints and numerical diagnostics. The time series
+shows all five post-transient coefficients, and the trajectory uses three
+original basis coordinates. The plotting integration
+uses the recorded inputs and tolerances. With trajectory_samples supplied,
+the 3D plot uses every post-transient sample. If needed the time series uses
+local minima and maxima from consecutive buckets and retains both endpoints
+to show at most 2000 points per coordinate. Omitting trajectory_samples
+retains the original replay of at most 2000 samples.
+The images represent a finite-time replay from the original initial point.
+Set show_lyapunov=1 to put the largest finite-time Lyapunov exponent from
+the accepted verification row in the 3D trajectory heading. The heading
+reports when the estimate is unavailable. The time-series plot and the
+full-precision value and availability flag in validation JSON retain
+their usual format. The default show_lyapunov=0 preserves the original
+trajectory heading.
+
+A case is staged before publication. Existing case IDs are protected across
+both layouts. Flat export publishes the validation JSON last, after the three
+other complete files have been created without overwriting existing output.
+
+
+When the verification opted into chaos_search, the JSON includes the growth
+threshold, persistent Lyapunov estimate and separately recorded shooting period,
+seed distance and match flag. It also records the original screen's minimum,
+mean and qualifying window count when that row has tangent-screen evidence.
+
+trajectory_projection="fixed" preserves the (i,j,k) plot and default camera.
+trajectory_projection="auto" chooses three original basis coordinates and an
+oblique viewing angle from post-transient covariance. A comma-separated
+selection such as trajectory_projection="1,j,ell" assigns x, y and z in
+the given order and fits the camera to those coordinates. Each axis must
+be distinct and use a name from 1, i, j, k or ell, with l and ℓ accepted
+as aliases for ell. Spaces around the names are allowed. The exported
+points stay in the original coordinate units.
+Both auto and explicit selections record plot_projection and
+trajectory_geometry in the JSON.
+The geometry reports variance fractions, the number of resolved spread
+directions and the chosen camera. These are visualization diagnostics.
+Motion at the numerical noise floor does not create extra axes of variation.

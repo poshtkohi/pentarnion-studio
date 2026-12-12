@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "Dedicated exact and multiprecision scalar types",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-scalars.p",
+    "exact-scalars.pw",
+    "multiprecision-real.p",
+    "multiprecision-real.pw",
+    "multiprecision-complex.p",
+    "multiprecision-complex.pw"
+  ]
+}

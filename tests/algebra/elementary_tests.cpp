@@ -1,4 +1,6 @@
 #include "algebra/elementary.hpp"
+#include "algebra/elementary_capabilities.hpp"
+#include "algebra/universal.hpp"
 #include <array>
 #include <cmath>
 #include <complex>
@@ -22,7 +24,173 @@ std::complex<double> reference(std::complex<double> z,std::size_t n) {
     case 3:return std::sinh(z);default:return std::cosh(z);
     }
 }
+void sliceTrigonometry() {
+    using Complex = std::complex<double>;
+    struct Check {
+        const char* name;
+        Complex (*reference)(const Complex&);
+    };
+    constexpr std::array referenceCases{
+        Check{"sin", [](const Complex& z) { return std::sin(z); }},
+        Check{"cos", [](const Complex& z) { return std::cos(z); }},
+        Check{"sinh", [](const Complex& z) { return std::sinh(z); }},
+        Check{"cosh", [](const Complex& z) { return std::cosh(z); }},
+        Check{"tan", [](const Complex& z) { return std::tan(z); }},
+        Check{"tanh", [](const Complex& z) { return std::tanh(z); }},
+        Check{"asin", [](const Complex& z) { return std::asin(z); }},
+        Check{"acos", [](const Complex& z) { return std::acos(z); }},
+        Check{"atan", [](const Complex& z) { return std::atan(z); }},
+        Check{"asinh", [](const Complex& z) { return std::asinh(z); }},
+        Check{"acosh", [](const Complex& z) { return std::acosh(z); }},
+        Check{"atanh", [](const Complex& z) { return std::atanh(z); }},
+        Check{"sec", [](const Complex& z) { return 1.0 / std::cos(z); }},
+        Check{"csc", [](const Complex& z) { return 1.0 / std::sin(z); }},
+        Check{"cot", [](const Complex& z) { return 1.0 / std::tan(z); }},
+        Check{"sech", [](const Complex& z) { return 1.0 / std::cosh(z); }},
+        Check{"csch", [](const Complex& z) { return 1.0 / std::sinh(z); }},
+        Check{"coth", [](const Complex& z) { return 1.0 / std::tanh(z); }},
+        Check{"acot", [](const Complex& z) { return std::atan(1.0 / z); }},
+        Check{"asec", [](const Complex& z) { return std::acos(1.0 / z); }},
+        Check{"acsc", [](const Complex& z) { return std::asin(1.0 / z); }},
+        Check{"asech", [](const Complex& z) {
+            // Evaluate the cut analytically since some libraries lose its signed zero.
+            if (z.imag() == 0.0 && std::abs(z.real()) >= 1.0)
+                return Complex{0.0, std::copysign(std::acos(1.0 / z.real()), -z.imag())};
+            return std::acosh(1.0 / z);
+        }},
+        Check{"acsch", [](const Complex& z) { return std::asinh(1.0 / z); }},
+        Check{"acoth", [](const Complex& z) { return std::atanh(1.0 / z); }}
+    };
+    static_assert(referenceCases.size() == 24);
+    for (const auto& check : referenceCases) {
+        for (const auto z : {Complex{0.4, 0.9}, Complex{-0.8, -0.6}, Complex{2.0, 0.0}, Complex{2.0, -0.0}}) {
+            const auto expected = check.reference(z);
+            const auto actual = scalar_math::evaluateComplex(check.name, z);
+            require(std::abs(actual - expected) <= 2e-12 * (1 + std::abs(expected)), check.name);
+        }
+    }
+
+    namespace u = penta::algebra::universal;
+    const std::vector<double> fullDirection{0.4, -0.3, 0.6, 0.4, -0.5, 0.2, -0.7, 0.1};
+    for (const auto preset : {"quaternion", "octonion"}) {
+        const auto algebra = u::builtin(preset);
+        auto coordinates = fullDirection;
+        coordinates.resize(algebra->dimension());
+        const u::Element value(algebra, coordinates);
+        double radius = 0;
+        for (std::size_t i = 1; i < coordinates.size(); ++i)
+            radius = std::hypot(radius, coordinates[i]);
+        for (const auto& check : referenceCases) {
+            const auto expected = check.reference({coordinates[0], radius});
+            require(elementary::supportsUniversal(preset, check.name), "Missing slice function capability");
+            const auto actual = u::trigonometric(value, check.name);
+            require(actual.definition() == algebra, "Slice function lost its algebra definition");
+            require(std::abs(actual.coefficients().front() - expected.real()) <=
+                    2e-12 * (1 + std::abs(expected.real())), check.name);
+            for (std::size_t i = 1; i < coordinates.size(); ++i) {
+                const double expectedCoordinate = expected.imag() * coordinates[i] / radius;
+                require(std::abs(actual.coefficients()[i] - expectedCoordinate) <=
+                        2e-12 * (1 + std::abs(expectedCoordinate)), check.name);
+            }
+        }
+
+        // Values on opposite sides of an inverse cut use their supplied pure
+        // direction, including a direction outside the quaternion subalgebra.
+        const auto direction = algebra->dimension() - 1;
+        for (const double signedDistance : {-1e-7, 1e-7}) {
+            std::vector<double> acrossCut(algebra->dimension());
+            acrossCut.front() = 2.0;
+            acrossCut[direction] = signedDistance;
+            const auto actual=u::trigonometric(u::Element(algebra, acrossCut), "acos");
+            const auto expected=std::acos(Complex{acrossCut.front(), signedDistance});
+            require(std::abs(actual.coefficients()[0] - expected.real()) <= 2e-12,
+                    "Wrong real part near the inverse cosine cut");
+            require(std::abs(actual.coefficients()[direction] - expected.imag()) <= 2e-12,
+                    "Inverse cosine selected the wrong pure direction");
+            for (std::size_t i = 1; i < direction; ++i)
+                require(actual.coefficients()[i] == 0, "Inverse cosine introduced an unrelated pure direction");
+        }
+
+        const auto acotZero = u::trigonometric(u::Element::scalar(algebra, 0), "acot");
+        require(acotZero.coefficients().front() == std::acos(0.0), "Inverse cotangent at zero changed branches");
+        for (std::size_t i = 1; i < algebra->dimension(); ++i)
+            require(acotZero.coefficients()[i] == 0, "A real result acquired a pure direction");
+    }
+
+    for (double gamma : {0.0, 0.37, 1.0}) {
+        const Context context(gamma);
+        const Coefficients coefficients{0.4,-0.3,0.6,0.4,-0.5};
+        const Pentarnion q(context, coefficients);
+        const double r = std::hypot(std::hypot(coefficients[1],coefficients[2]),
+                                    std::hypot(coefficients[3],coefficients[4]));
+        for (const auto& check : referenceCases) {
+            const auto expected = check.reference({coefficients[0], r});
+            Coefficients result{expected.real()};
+            for (std::size_t i = 1; i < result.size(); ++i)
+                result[i] = expected.imag() * coefficients[i] / r;
+            const auto actual = trigonometric(q, check.name);
+            near(actual, result);
+            require(actual.context().gamma() == gamma, "Slice function lost gamma");
+        }
+        near(trigonometric(trigonometric(q, "acot"), "cot"), coefficients);
+        near(trigonometric(Pentarnion::scalar(context, 0), "acot"), {std::acos(0.0),0,0,0,0});
+        near(trigonometric(Pentarnion(context,{0,10000,0,0,0}), "tan"), {0,1,0,0,0});
+        near(trigonometric(Pentarnion(context,{10000,0.2,0,0,0}), "tanh"), {1,0,0,0,0});
+        bool realBranchRejected = false;
+        try {(void)trigonometric(Pentarnion::scalar(context, 0.5), "acosh");}
+        catch (const AlgebraError& error) {
+            realBranchRejected = error.code == "R3011" && std::string_view(error.what()).find("direction") != std::string_view::npos;
+        }
+        require(realBranchRejected, "Real-axis inverse was assigned an arbitrary pure direction");
+        bool poleRejected = false;
+        try {(void)trigonometric(Pentarnion::scalar(context, 0), "csc");}
+        catch (const AlgebraError& error) {
+            poleRejected = error.code == "R3011" &&
+                std::string_view(error.what()).find("direction") == std::string_view::npos;
+        }
+        require(poleRejected, "Cosecant at zero did not reject its pole");
+    }
+}
+
+void sliceTrigonometryDomains() {
+    namespace u = penta::algebra::universal;
+    const auto expectUniversalError = [](const u::Element& input, const char* function,
+                                        std::string_view code, bool needsDirection = false) {
+        bool rejected = false;
+        try { (void)u::trigonometric(input, function); }
+        catch (const u::Error& error) {
+            const auto message = std::string_view(error.what());
+            rejected = error.code == code && (message.find("direction") != std::string_view::npos) == needsDirection;
+        }
+        require(rejected, function);
+    };
+    for (const auto preset : {"quaternion", "octonion"}) {
+        const auto algebra = u::builtin(preset);
+        const auto zero = u::Element::scalar(algebra, 0);
+        for (const auto name : {"csc", "cot", "csch", "coth", "asec", "acsc", "asech", "acsch"})
+            expectUniversalError(zero, name, "A4030");
+        expectUniversalError(u::Element::scalar(algebra, 1), "atanh", "A4030");
+        expectUniversalError(u::Element::basis(algebra, algebra->dimension() - 1), "atan", "A4030");
+        expectUniversalError(u::Element::scalar(algebra, 2), "acos", "A4030", true);
+        expectUniversalError(u::Element::scalar(algebra, 0.5), "acosh", "A4030", true);
+        expectUniversalError(u::Element::scalar(algebra, 1000), "cosh", "A4002");
+    }
+    for (const auto preset : {"split_complex", "sedenion"}) {
+        require(!elementary::supportsUniversal(preset, "tan"), "Unapproved algebra reports tangent support");
+        expectUniversalError(u::Element::scalar(u::builtin(preset), 1), "tan", "A4030");
+    }
+
+    bool complexPoleRejected = false;
+    try { (void)scalar_math::evaluateComplex("csch", std::complex<double>{}); }
+    catch (const std::domain_error&) { complexPoleRejected = true; }
+    require(complexPoleRejected, "Complex hyperbolic cosecant accepted zero");
+    const auto branch = scalar_math::evaluateComplex("acos", std::complex<double>{2, 0});
+    require(branch.imag() < 0, "Complex inverse cosine lost its real-axis branch");
+}
+
 void tests() {
+    sliceTrigonometryDomains();
+    sliceTrigonometry();
     // Independent recurrence with the actual algebra product, not the slice
     // closed form: compare all five entire functions to their defining series.
     for(double gamma:{0.,0.37,1.}) {

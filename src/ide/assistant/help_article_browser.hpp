@@ -2,6 +2,7 @@
 #pragma once
 #include "copilot_knowledge.hpp"
 #include <QTextBrowser>
+#include <QFont>
 #include <QHash>
 #include <QImage>
 class QTimer;
@@ -15,14 +16,20 @@ protected:
     QMimeData* createMimeDataFromSelection()const override;
     void resizeEvent(QResizeEvent*)override;
 private:
+    struct MathImage {
+        QImage image;
+        QString source;
+        QFont inlineFont;
+        bool display;
+    };
     void render(bool preserveView);
+    void alignInlineMath();
     QString inlineHtml(const QString&);
     QString bodyHtml(const QString&);
     QString mathHtml(const QString&,bool display=false);
     CopilotReference m_reference;
     QList<CopilotReference> m_catalogue;
-    QHash<QString,QImage> m_images;
-    QHash<QString,QString> m_sources;
+    QHash<QString,MathImage> m_images;
     QTimer* m_resize=nullptr;
     qint64 m_imageBytes=0;
 };

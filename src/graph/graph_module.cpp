@@ -89,7 +89,8 @@ Result Module::execute(penta_graph_request_v1 request,std::size_t outputCapacity
     request.struct_size=sizeof(request);Host context{&cancellation,&charge,{}};
     const penta_graph_host_v1 host{sizeof(host),PENTA_GRAPH_ABI_V1,&context,Host::cancelled,Host::account};
     char error[1024]{};int status=0;
-    runtime::ThreadBudget::instance().withReservation([&]{status=api().execute(&host,&request,&result.report,error,sizeof(error));});
+    const auto admission=runtime::ThreadBudget::instance().withReservation(1,cancellation,[&](std::size_t){status=api().execute(&host,&request,&result.report,error,sizeof(error));});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"Graph operation cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(status,error[0]?error:"Native graph operation failed.");
     if(result.report.output_count>result.values.size())throw Error(PENTA_NUMERIC_VERSION,"Graph module returned an invalid output count.");

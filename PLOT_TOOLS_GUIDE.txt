@@ -1,6 +1,9 @@
 PENTARNION STUDIO — PLOT CONTROLS
 26 October 2026
 
+The Figures pane starts hidden and opens when code creates a figure.
+You can also open it from View.
+
 Every plot/subplot has its own compact icon toolbar. Hover over an icon for its
 name. Controls work in docked figures and floating figure windows.
 
@@ -8,6 +11,30 @@ Zoom in / Zoom out: select the magnifying-glass icon, then click the position to
 zoom around. The mouse wheel also zooms. Each subplot keeps its own camera.
 Pan: select the Pan icon and drag with the left mouse button.
 Reset / fit: restore all of the plot's data after zooming or panning.
+Legend: drag its key with the left mouse button to place it in a subplot.
+Double-click the legend to restore its default position. Automatic legends flow
+within their own band below the title and above the plot. Live placement is
+retained on resize and included in the Studio image and vector exports.
+Use plotstyle(options(legend_font_size=14)) for a larger legend, or add
+options(font_size=14) as the final argument of legend(). Put math labels such
+as "$i$" and "$\\ell$" between dollar signs.
+Caption: right-click the caption or algebra context footer and choose
+Move Caption. Click or drag to its new position. Press Esc to cancel.
+Right-click again and choose Reset Caption Position to restore the footer.
+The chosen position follows the subplot when resized and is included in
+figure exports.
+Use legend("Initial","Exact","Computed",options(location="eastoutside",columns=1))
+for a vertical legend beside the axes. Use 0 for automatic columns or 1..12 for an explicit
+column count. The corresponding plotstyle property is legend_columns. Supply
+an explicit final label to include a single-color mesh after the vector and curve entries.
+Use plotstyle(options(title_near_axes=true)) for tighter 2D title spacing.
+The legend columns and title spacing are preserved in plot templates.
+Use title("Kerr propagation ($\\rho={}$)", "Value", rho) to insert a real or
+integer value in a title. The same property works for axis labels and captions.
+
+Use plotstyle(options(context_visible=0)) to hide the automatic coordinates
+and algebra footer in the active subplot and its exports. Use 1 to show it
+again. Captions added with caption(...) have their own text and position.
 Rotate: select the Rotate icon, then drag a 3D plot with the left mouse button.
 This control is disabled for 2D plots.
 Data cursor: select the crosshair and click near a saved sample. The tip gives

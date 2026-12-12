@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-matrix-functions-and-mixed-derivatives",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "guide",
+      "kind": "narrative",
+      "source": "Check two complex matrix functions on a nilpotent matrix. Compare a mixed third exponential derivative with the analytic sum of the six noncommuting direction orderings. This worksheet uses MPFR and MPC."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% N^2=0 leaves only two terms of each matrix series.\ntensor<gaussian_rational,2,2> N=tensor((0,0,gaussian_rational(\"I\"),0),[2,2],\"gaussian_rational\");\nmpreal tol=mpreal(\"1e-86\",90);\nrecord wave=mpmatrixfun(N,\"sin\",90);\nrecord phi=mpmatrixfun(N,\"phi3\",90);\nassert(wave.outcome==\"evaluated\" && phi.outcome==\"evaluated\");\nassert(abs(wave.value_tensor(1,2)-gaussian_rational(\"I\"))<tol);\nassert(abs(phi.value_tensor(1,2)-gaussian_rational(\"I/24\"))<tol);\nassert(abs(phi.value_tensor(1,1)-rational(\"1/6\"))<tol);\n\n% At zero the mixed third derivative sums the six orderings of E, F, G.\n% E and F do not commute. The complex third direction also selects MPC output.\nsymbolic_matrix A=symexactmatrix(\"[0,0;0,0]\");\nsymbolic_matrix E=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix F=symexactmatrix(\"[0,0;1,0]\");\ntensor<gaussian_rational,2,2> G=tensor((gaussian_rational(\"I\"),0,0,gaussian_rational(\"I\")),[2,2],\"gaussian_rational\");\nrecord third=mpmatrixfun(A,\"third_frechet_exp\",90,E,F,G);\nassert(third.derivative_order==3 && third.outcome==\"evaluated\");\nassert(abs(third.value_tensor(1,1)-gaussian_rational(\"I/2\"))<tol);\nassert(abs(third.value_tensor(2,2)-gaussian_rational(\"I/2\"))<tol);\nassert(abs(third.value_tensor(1,2))<tol && abs(third.value_tensor(2,1))<tol);\nmathdisplay(third.value);\n"
+    }
+  ]
+}

@@ -9,6 +9,6 @@ run("record mesh=meshplane([0,1],[0,1],options(nx=5,ny=5));matrix v=mesh.vertice
 run("algebra H=builtin_algebra(\"quaternion\");record mesh=meshplane([0,1],[0,1],options(nx=3,ny=3));matrix v=mesh.vertices;element<H> u0=1+H.i+2*H.j+3*H.k;matrix u=ones(9,1);matrix<H,9,1> field=u*u0;record q=meshprobe(mesh,[.2,.3,1],field);assert(q.field_components==4);assert(norm(q.values-[1,1,2,3],\"fro\")<1e-12);");
 run("record sphere=meshsphere(1,options(refinements=1));record q=meshcontains(sphere,[0,0,0;2,0,0]);assert(q.classification==[1;0]);record r=meshray(sphere,[2,0,0],[-1,0,0]);assert(r.classification(1)==1);assert(abs(r.parameters(1)-1)<1e-12);");
 #ifdef PENTA_SOURCE_DIR
-for(const auto* name:{"probe-and-slice-fields.p","closed-solid-and-rays.p"}){std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-queries"/name);run(std::string((std::istreambuf_iterator<char>(input)),{}));}
+for(const auto* name:{"probe-and-slice-fields.p","closed-solid-and-rays.p"}){std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-and-physical-models/geometry-queries"/name);run(std::string((std::istreambuf_iterator<char>(input)),{}));}
 #endif
 std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" mesh query language checks, "<<failures<<" failures\n";return failures?1:0;}

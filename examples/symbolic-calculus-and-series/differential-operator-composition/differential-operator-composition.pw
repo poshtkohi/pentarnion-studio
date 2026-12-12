@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "differential-operator-composition",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact differential operator composition\nVerify the multiplication–differentiation commutator and the second-order Leibniz coefficients. Apply the result to a cubic and check the answer exactly."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Differential and multiplication operators do not commute.\nuse_algebra(\"A_gamma\",gamma=1);\nsyms x real;\nsymbolic_matrix derivative=symexact([0;1]);\nsymbolic_matrix second_derivative=symexact([0;0;1]);\nrecord dx=sympoly(\"operator_compose\",derivative,x,options(right=x));\nrecord xd=sympoly(\"operator_compose\",x,x,options(right=derivative));\nassert(dx.verification==\"algebraic_certificate_verified\");\nassert(dx.result_order==1);\nassert(symzero(dx.value(1)-xd.value(1)-1)==\"proved\");\nassert(symzero(dx.value(2)-xd.value(2))==\"proved\");\n% D^2 composed with multiplication by x^2 gives 2+4*x*D+x^2*D^2.\nrecord product_operator=sympoly(\"operator_compose\",second_derivative,x,options(right=x^2));\nassert(product_operator.result_order==2);\nassert(symzero(product_operator.value(1)-2)==\"proved\");\nassert(symzero(product_operator.value(2)-4*x)==\"proved\");\nassert(symzero(product_operator.value(3)-x^2)==\"proved\");\nrecord acted=sympoly(\"operator_apply\",product_operator.value,x,options(argument=x^3));\nassert(acted.verification==\"algebraic_certificate_verified\");\nassert(symzero(acted.value-20*x^3)==\"proved\");\nmathdisplay(product_operator.value);\nmathdisplay(acted.value);\n"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #pragma once
 #include "ide/assistant/copilot_knowledge.hpp"
 #include <QDialog>
+#include <QHash>
 #include <atomic>
 class QLineEdit;
 class QListWidget;
@@ -9,6 +10,9 @@ class QAction;
 class QLabel;
 class QComboBox;
 class QTimer;
+class QTabWidget;
+class QTreeWidget;
+class QTreeWidgetItem;
 namespace penta::assistant {
 class HelpArticleBrowser;
 struct HelpSearchResult {CopilotReference reference;QString snippet;int score=0;};
@@ -28,12 +32,22 @@ public:
     void refreshIndex();
     void openLanguageReference(){openTopic(QStringLiteral("PENTA-language"));}
     QString currentTopicId()const{return currentTopic_;}
+signals:
+    void worksheetExampleRequested(const QString& relativePath);
 private:
     void populate(const QString&);
+    void populateContents();
+    void populateExamples(const QList<CopilotReference>&);
+    void setSearchView(bool results);
     void display(const QString& id,bool remember=true);
     void navigate(int delta);
     QLineEdit* query_;
     QListWidget* topics_;
+    QTabWidget* sidebar_;
+    QTreeWidget* contents_;
+    QTreeWidgetItem* exampleRoot_;
+    QStringList exampleTopicIds_;
+    QHash<QString,QTreeWidgetItem*> contentsById_;
     HelpArticleBrowser* article_;
     QLabel *summary_,*provenance_;
     QComboBox* category_;

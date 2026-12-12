@@ -1,4 +1,5 @@
 #include "build_plan.hpp"
+#include "callback_generator.hpp"
 #include "third_callback.hpp"
 #include "universal_native.hpp"
 #include "ode/native_internal.hpp"
@@ -14,13 +15,34 @@
 
 namespace penta::native_functions {
 namespace {
+// Planner owners can always prepare a unit inline. Additional preparation
+// threads borrow one process-wide allowance and actual compiler subprocesses
+// have their own admission limit, including on-demand compilation.
+std::atomic_size_t extraPlannerSlots{7};
+
+class PlannerGrant {
+public:
+    explicit PlannerGrant(std::size_t desired) {
+        auto available = extraPlannerSlots.load(std::memory_order_relaxed);
+        do { extras_ = std::min(available, desired - 1); }
+        while (!extraPlannerSlots.compare_exchange_weak(available, available - extras_, std::memory_order_relaxed));
+    }
+    ~PlannerGrant() { extraPlannerSlots.fetch_add(extras_, std::memory_order_relaxed); }
+    PlannerGrant(const PlannerGrant&) = delete;
+    PlannerGrant& operator=(const PlannerGrant&) = delete;
+    std::size_t participants() const noexcept { return extras_ + 1; }
+
+private:
+    std::size_t extras_ = 0;
+};
 using Clock=std::chrono::steady_clock;
 struct Job {std::shared_ptr<const language::FunctionDefinition> function;
     std::shared_ptr<const language::OdeDefinition> model;bool callback=false,direct=false,third=false;};
 class Collector {
     using Definition=std::shared_ptr<const language::FunctionDefinition>;
     struct Scope {std::map<std::string,Definition> functions,aliases;std::map<std::string,std::shared_ptr<const language::Program>> imports;};
-    std::set<std::string> seen;
+    std::set<std::string> seen, projectSlots;
+    bool project_ = false;
     std::map<std::string,std::vector<Definition>> available;
     static bool compatible(const language::FunctionDefinition& a,const language::FunctionDefinition& b){
         if(a.name!=b.name||a.result!=b.result||a.results!=b.results||a.parameters.size()!=b.parameters.size())return false;
@@ -60,17 +82,38 @@ class Collector {
     }
 public:
     std::vector<Job> jobs;
-    explicit Collector(const std::vector<Definition>& functions){for(const auto& function:functions)if(function&&!function->body.empty())available[function->name].push_back(function);}
+    std::vector<ode::ProjectOdeDefinition> projectModels;
+    bool projectSourceComplete = true;
+    explicit Collector(const std::vector<Definition>& functions,bool project):project_(project){for(const auto& function:functions)if(function&&!function->body.empty())available[function->name].push_back(function);}
     void function(Definition definition,bool callback,bool direct=false,bool third=false){
         if(!definition||definition->body.empty()||!definition->captureNames.empty()||jobs.size()>=256)return;
+        // The interpreter binds dynamic matrix dimensions before requesting
+        // this member, so a source-only eager plan has no ABI to compile yet.
+        if(direct&&hasRuntimeNativeArrayParameters(*definition))return;
         try {const auto identity=third?"third:"+thirdFingerprint(*definition):std::string(direct?"direct:":"callback:")+(callback?"ad:":"scalar:")+(callback?callbackFingerprint(*definition):functionFingerprint(*definition));
             if(seen.insert(identity).second)jobs.push_back({std::move(definition),{},callback,direct,third});
         }catch(...){/* Unsupported speculative bodies retain their call-site diagnostic. */}
     }
-    void model(std::shared_ptr<const language::OdeDefinition> definition){
-        if(!definition||jobs.size()>=256)return;
-        try{const auto generated=ode::detail::generate(*definition);const auto identity="model:"+ode::detail::sha256(generated.normalized+generated.source);if(seen.insert(identity).second)jobs.push_back({{},std::move(definition),false,false});}
-        catch(...){/* Preserve normal ODE construction diagnostics. */}
+    void model(std::shared_ptr<const language::OdeDefinition> definition,bool declaredInSource=false){
+        if(!definition)return;
+        if(jobs.size()>=256||(project_&&projectModels.size()>=256)) {
+            if(declaredInSource)projectSourceComplete=false;
+            return;
+        }
+        try {
+            const auto generated=ode::detail::generate(*definition);
+            const auto identity="model:"+ode::detail::sha256(generated.normalized+generated.source);
+            if(project_&&projectModels.size()<256) {
+                auto slot=ode::projectOdeSlot(*definition);
+                if(projectSlots.insert(slot.empty()?identity:"slot:"+slot).second)
+                    projectModels.push_back({std::move(slot),*definition});
+            }
+            if(seen.insert(identity).second)jobs.push_back({{},std::move(definition),false,false});
+        }
+        catch(...){
+            if(declaredInSource)projectSourceComplete=false;
+            // Preserve normal ODE construction diagnostics.
+        }
     }
     void expression(const language::ExprPtr& e,const Scope& scope,bool callbackContext=false,bool modelContext=false,bool parameterDerivativeContext=false,bool thirdContext=false){
         if(!e)return;
@@ -90,7 +133,7 @@ public:
         const bool solverRefit=e->text=="odemultistartfit"||e->text=="odeprofilefit"||e->text=="odefitbootstrap"||e->text=="pdemultistartfit"||e->text=="pdeprofilefit"||e->text=="pdefitbootstrap";
         const bool odeRefit=e->text=="odemultistartfit"||e->text=="odeprofilefit"||e->text=="odefitbootstrap";
         const bool chaosWorkflow=e->text=="basins"||e->text=="lyapunovscan";
-        const bool consumer=consumers.contains(e->text)||e->kind==language::ExprKind::OdeSolve||solverRefit||e->text=="pdeimplicit"||e->text=="pdeconverge"||e->text=="masssolve"||e->text=="mechanicsdae"||e->text=="petscroot"||e->text=="propagateprediction"||e->text=="coveragefit"||e->text=="intrinsicgeometry"||e->text=="tensorcovariant"||e->text=="charttransition"||e->text=="chartatlas"||e->text=="atlasgeometry"||e->text=="atlastransition"||chaosWorkflow;
+        const bool consumer=consumers.contains(e->text)||e->kind==language::ExprKind::OdeSolve||solverRefit||e->text=="pdeflux"||e->text=="pdeimplicit"||e->text=="pdeconverge"||e->text=="masssolve"||e->text=="mechanicsdae"||e->text=="petscroot"||e->text=="propagateprediction"||e->text=="coveragefit"||e->text=="intrinsicgeometry"||e->text=="tensorcovariant"||e->text=="charttransition"||e->text=="chartatlas"||e->text=="atlasgeometry"||e->text=="atlastransition"||chaosWorkflow;
         if(e->ode&&e->type==language::Type::OdeModel){
             if(modelContext){model(e->ode);if(parameterDerivativeContext)function(std::make_shared<language::FunctionDefinition>(ode::rhsFunction(*e->ode)),true);}
             else if(callbackContext)function(std::make_shared<language::FunctionDefinition>(ode::rhsFunction(*e->ode)),true);
@@ -105,41 +148,55 @@ public:
         }
         for(const auto& child:e->children)expression(child,scope,callbackContext||consumer,modelContext||modelConsumers.contains(e->text)||odeRefit||chaosWorkflow,parameterDerivativeContext||odeRefit||e->text=="lyapunovscan"||e->text=="refinebifurcation"||e->text=="hybridsolve"||e->text=="hybridadjoint",thirdContext||e->text=="thirdderivative");
     }
-    void statements(const std::vector<language::Statement>& body,const Scope& parent={}){
+    void statements(const std::vector<language::Statement>& body,const Scope& parent={},bool completeSource=false){
         if(body.empty())return;
         Scope scope=parent;
+        if (completeSource) for (const auto& statement : body) model(statement.ode,true);
         for(const auto& statement:body){if(statement.kind==language::StatementKind::FunctionDefinition&&statement.function)scope.functions[statement.function->name]=statement.function;if(statement.module)scope.imports[statement.name]=statement.module;}
         for(const auto& statement:body){
             if(statement.expression&&statement.expression->type==language::Type::Function&&(statement.kind==language::StatementKind::Declaration||statement.kind==language::StatementKind::Assignment))if(const auto definition=resolve(statement.expression,scope))scope.aliases[statement.name]=definition;
-            expression(statement.expression,scope);for(const auto& argument:statement.arguments)expression(argument,scope);statements(statement.body,scope);statements(statement.alternative,scope);if(statement.function)statements(statement.function->body,scope);if(statement.module)statements(statement.module->statements);
+            expression(statement.expression,scope);for(const auto& argument:statement.arguments)expression(argument,scope);statements(statement.body,scope,completeSource);statements(statement.alternative,scope,completeSource);if(statement.function)statements(statement.function->body,scope,completeSource);if(statement.module)statements(statement.module->statements);
         }
     }
 };
 }
 BuildReport prepareProgram(const language::Program& program,const Options& callbackOptions,
     const ode::NativeOptions& modelOptions,std::size_t requestedJobs,
-    const std::vector<std::shared_ptr<const language::FunctionDefinition>>& availableFunctions){
+    const std::vector<std::shared_ptr<const language::FunctionDefinition>>& availableFunctions,
+    const std::filesystem::path& completeProjectSource){
     BuildReport report;report.requestedJobs=requestedJobs;
     if(requestedJobs>64)throw ode::OdeError("N2010","Native compile job maximum must be0..64.");
-    Collector collector(availableFunctions);collector.statements(program.statements);report.translationUnits=collector.jobs.size();
-    // One on-demand unit needs no pool. Empty cache paths retain their normal
-    // call-site diagnostics instead of inventing a speculative cache location.
-    if(collector.jobs.size()<2||callbackOptions.build.cacheDirectory.empty())return report;
+    const bool bundled=modelOptions.projectLibrary.has_value();
+    const bool completeSource=bundled&&(!completeProjectSource.empty()||!modelOptions.projectSourceRevision.empty());
+    Collector collector(availableFunctions,bundled);
+    collector.statements(program.statements,{},completeSource);
+    report.translationUnits=collector.jobs.size();
+    const bool reconcile=completeSource&&collector.projectSourceComplete;
+    // A complete document scope can remove old members even when it has no
+    // native work of its own. An unbundled single job remains on demand.
+    if ((!bundled && collector.jobs.size()<2) ||
+        (bundled && collector.jobs.empty() && !reconcile && collector.projectModels.empty()) ||
+        callbackOptions.build.cacheDirectory.empty()) return report;
     const auto hardware=std::max(1u,std::thread::hardware_concurrency());
-    report.effectiveJobs=std::min({collector.jobs.size(),std::size_t(8),requestedJobs?requestedJobs:std::min<std::size_t>(4,hardware)});
+    const auto desired=std::min({std::max<std::size_t>(collector.jobs.size(),1),std::size_t(8),requestedJobs?requestedJobs:std::min<std::size_t>(4,hardware)});
+    const PlannerGrant planner(desired);
+    report.effectiveJobs=planner.participants();
     std::mutex results;std::atomic_size_t next{0},active{0};
     std::vector<std::pair<Clock::time_point,Clock::time_point>> intervals;
-    auto finished=[&](double seconds){
+    auto observed=[&](double seconds,bool sourceCompile){
         const auto end=Clock::now();const auto start=end-std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
-        std::lock_guard lock(results);intervals.emplace_back(start,end);++report.compilerAttempts;
+        std::lock_guard lock(results);intervals.emplace_back(start,end);if(sourceCompile)++report.compilerAttempts;
     };
+    auto finished=[&](double seconds){observed(seconds,true);};
+    auto linked=[&](double seconds){observed(seconds,false);};
     auto worker=[&]{for(;;){const auto index=next.fetch_add(1);if(index>=collector.jobs.size())return;
         if(modelOptions.cancellation&&modelOptions.cancellation->load())return;
+        const auto& job=collector.jobs[index];
+
         const auto running=active.fetch_add(1)+1;{std::lock_guard lock(results);report.peakJobs=std::max(report.peakJobs,running);}
         try {
             auto native=modelOptions;native.compilationFinished=finished;native.cacheStatus={};
             std::string key;bool hit=false;
-            const auto& job=collector.jobs[index];
             if(job.model){auto binary=ode::detail::compile(ode::detail::generate(*job.model),native);key=binary->key;hit=binary->cacheHit;}
             else{auto options=callbackOptions;options.build.compilationFinished=finished;options.build.cacheStatus={};options.chargeOperations={};
                 if(job.direct)options.build.cacheDirectory=options.build.cacheDirectory.parent_path()/"functions";
@@ -151,10 +208,49 @@ BuildReport prepareProgram(const language::Program& program,const Options& callb
             if(modelOptions.cancellation&&modelOptions.cancellation->load())report.cancelled=true;}
         active.fetch_sub(1);
     }};
-    std::vector<std::thread> workers;workers.reserve(report.effectiveJobs);
-    try{for(std::size_t n=0;n<report.effectiveJobs;++n)workers.emplace_back(worker);}
-    catch(...){for(auto& workerThread:workers)workerThread.join();throw;}
-    for(auto& workerThread:workers)workerThread.join();
+    if (!bundled) {
+        std::vector<std::jthread> workers;workers.reserve(report.effectiveJobs-1);
+        for(std::size_t n=1;n<report.effectiveJobs;++n)workers.emplace_back(worker);
+        worker();
+    }
+    // Compile native members independently, then publish one library for the
+    // checked scope. On-demand members join the same bundle at their call sites.
+    if (bundled && !(modelOptions.cancellation && modelOptions.cancellation->load())) {
+        std::vector<ode::detail::ProjectMember> members;
+        for (const auto& model : collector.projectModels) {
+            members.push_back({model.slot,ode::detail::generate(model.definition)});
+        }
+        for (const auto& job : collector.jobs) {
+            if (!job.function) continue;
+            try {
+                const auto& definition = *job.function;
+                using Kind = detail::NativeKernelKind;
+                const auto kind = job.third ? Kind::ThirdCallback : job.callback ? Kind::Callback : Kind::Function;
+                auto generated = [&] {
+                    switch(kind) {
+                    case Kind::ThirdCallback: return detail::generateThirdCallback(definition);
+                    case Kind::Callback: return detail::generateCallback(definition);
+                    case Kind::Function: return detail::generateFunction(definition);
+                    }
+                    throw std::logic_error("Unknown native member kind.");
+                }();
+                members.push_back({detail::projectCallbackSlot(definition,kind),std::move(generated)});
+            } catch (...) { ++report.failedPreparations; }
+        }
+        try {
+            auto native=modelOptions;
+            native.compilationFinished=finished;
+            native.projectLinkFinished=linked;
+            native.cacheStatus={};
+            native.projectCompileJobs=report.effectiveJobs;
+            if (!reconcile) native.projectSourceRevision.clear();
+            const auto source=reconcile?completeProjectSource:std::filesystem::path{};
+            for(auto& [key,hit]:ode::detail::compileProjectMembers(members,native,false,source)) {
+                if(hit)++report.cacheHits;
+                else report.builtKeys.push_back(std::move(key));
+            }
+        } catch (...) { ++report.failedPreparations; }
+    }
     if(modelOptions.cancellation&&modelOptions.cancellation->load())report.cancelled=true;
     // tic/toc excludes the UNION of compiler intervals, not their summed CPU
     // durations; overlapping jobs must not subtract the same wall time twice.
@@ -163,6 +259,7 @@ BuildReport prepareProgram(const language::Program& program,const Options& callb
     for(const auto& interval:intervals){transitions.emplace_back(interval.first,1);transitions.emplace_back(interval.second,-1);}
     std::sort(transitions.begin(),transitions.end());std::size_t compiling=0;
     for(const auto& transition:transitions){if(transition.second<0){if(compiling)--compiling;}else{++compiling;report.peakCompilerJobs=std::max(report.peakCompilerJobs,compiling);}}
+    report.peakJobs=std::max(report.peakJobs,report.peakCompilerJobs);
     if(!intervals.empty()){auto first=intervals[0].first,last=intervals[0].second;
         for(std::size_t n=1;n<intervals.size();++n){if(intervals[n].first<=last)last=std::max(last,intervals[n].second);
             else{report.compilationWallSeconds+=std::chrono::duration<double>(last-first).count();first=intervals[n].first;last=intervals[n].second;}}

@@ -1,8 +1,5 @@
 #!/bin/sh
 set -eu
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build-support.sh"
-PENTA_BUILD_JOBS=$(penta_build_jobs "${PENTA_BUILD_JOBS:-1}")
-export PENTA_BUILD_JOBS
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 archive="$root/third-party/downloads/sundials-7.9.0.tar.gz"
 source_parent="$root/third-party/sources"
@@ -25,7 +22,7 @@ cmake -S "$source_dir" -B "$build_dir" -G Ninja \
   -DSUNDIALS_ENABLE_CXX_EXAMPLES=OFF -DSUNDIALS_EXAMPLES_INSTALL=OFF \
   -DSUNDIALS_ENABLE_MPI=OFF -DSUNDIALS_ENABLE_OPENMP=OFF \
   -DSUNDIALS_ENABLE_FORTRAN=OFF -DSUNDIALS_INDEX_SIZE=64 -DSUNDIALS_PRECISION=double
-cmake --build "$build_dir" --parallel "${PENTA_BUILD_JOBS:-1}"
+cmake --build "$build_dir" --parallel "${PENTA_BUILD_JOBS:-4}"
 cmake --install "$build_dir"
 mkdir -p "$prefix/share/doc/sundials"
 cp "$source_dir/LICENSE" "$prefix/share/doc/sundials/"

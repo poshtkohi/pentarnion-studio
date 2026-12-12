@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "prime-field-matrices",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Prime-field matrix certificates\r\nCheck the modular row transform and independent right-nullspace basis."
+    },
+    {
+      "id": "prime_field",
+      "kind": "code",
+      "source": "% A row lattice coefficient that vanishes in GF(7).\nsymbolic_matrix A=symexact([7,-3,5;14,1,10]);\nrecord result=symadvanced(\"modular_matrix\",A,options(prime=7));\nassert(result.execution==\"completed\" && result.evidence==\"exact_identity_checked\");\nassert(result.prime==7 && result.rank==1 && result.nullity==2);\nassert(symzero(result.value(1,2)-1)==\"proved\" && symzero(result.value(1,3)-3)==\"proved\");\n\n% Inputs built from the exact residue representatives certify congruences.\nsymbolic_matrix row_residual=result.row_transform*A-result.value;\nsymbolic_matrix kernel_residual=A*result.nullspace;\nsymbolic_matrix inverse_residual=result.row_transform*result.row_transform_inverse-symexact([1,0;0,1]);\nrecord row_check=symadvanced(\"modular_matrix\",row_residual,options(prime=7));\nrecord kernel_check=symadvanced(\"modular_matrix\",kernel_residual,options(prime=7));\nrecord inverse_check=symadvanced(\"modular_matrix\",inverse_residual,options(prime=7));\nassert(row_check.rank==0 && kernel_check.rank==0 && inverse_check.rank==0);\n\ndisplay(\"Reduced row echelon form over GF(7)\");\nmathdisplay(result);\ndisplay(\"Right nullspace basis over GF(7)\");\nmathdisplay(result.nullspace);\n\n% Reduction never converts a large exact coefficient to binary64.\nrecord divisible=symadvanced(\"modular_matrix\",symexact(\"2^200+3\"),options(prime=7));\nassert(divisible.rank==0);\nrecord composite=symadvanced(\"modular_matrix\",A,options(prime=14));\nassert(composite.execution==\"unsupported\" && composite.has_value==0);\n"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+Optional ML toolbox, resident tensors and explicit host conversion
+
+The 0.2 language recognizes mltensor operations in a core installation.
+module_info() and module_info("ml") report catalogue state without opening
+the provider. The Native Modules tab reads the same catalogue. A core
+installation reports ML as missing and gives a toolbox-specific diagnostic
+when execution requests it.
+
+mltensor(value[,options(device=...,dtype=...)]) copies a supported Studio
+value into a resident tensor. Accepted device names are "cpu", "cuda:N"
+for a zero-based CUDA ordinal, and "auto". Omitting the device selects
+CPU. Explicit CUDA requires the requested device. Automatic selection
+reports the resolved device through mlinfo. mldevices() lists device
+capabilities and the automatic choice.
+
+Initial dtypes are float32, float64, int64 and bool. Real coordinate and
+algebra inputs default to float64, integer inputs to int64 and logical
+inputs to bool. Int64 transfers preserve the full signed range. Real
+sources converted to int64 must be finite integral values within the
+range. Bool conversion accepts exact zeros and ones. Bigint tensors can
+transfer to int64 only when their values fit. Other exact and
+higher-precision domains require an explicit supported host conversion.
+Float32 and float64 denote ordinary floating precision.
+
+mlinfo(value) reports logical rank and shape, dtype, resolved device,
+elements, bytes, entry kind and retained algebra information. Rank zero
+represents a scalar. An unknown static rank can describe a value whose
+rank is only available after execution. A variable batch extent is a
+model-binding constraint and is distinct from both.
+
+mladd(a,b), mlmul(a,b), mlscale(a,s) and mlmatmul(a,b) operate on the
+selected device. Binary operations require matching device and dtype.
+Scalar and trailing-axis bias broadcasting use checked extents.
+mlmatmul accepts ordinary floating matrices. Multiplication for matching
+algebra-valued tensors acts on real coefficients. It does not apply whole-
+algebra multiplication. The immutable algebra and basis remain attached.
+
+mlreshape(a,shape), mlsum(a[,axis[,keep_dimension]]) and
+mlmean(a[,axis[,keep_dimension]]) work on logical dimensions. Studio
+indexes and reduction axes start at one. An omitted axis reduces all
+logical entries. A reduction over algebra entries retains coefficients
+individually. mlsync(a) explicitly finishes queued work for a tensor.
+mlto(a,device) transfers the tensor. mlhost(a) reconstructs the separate
+Studio result using the correct logical layout, preserving supported
+entry algebra and exact integer values.
+
+ML tensor limits are independent from native tensor storage limits. ML
+results are process-local immutable handles. Copying a binding may alias
+the same handle. Its storage is released when the final owner drops it.
+
+
+Differentiable ordered algebra
+The algebra provider has a separate versioned ABI. mlalgmul(a,b) consumes
+a floating ordered coefficient table C[i,j,k], with ordinary trailing
+axis broadcasting applied to the logical shapes. Compatible algebra
+means matching immutable definitions or, for A_gamma, the same gamma.
+The trailing basis size of A_gamma remains five at gamma=0. Products
+and gradients use numeric coefficients. Training does not award exact
+evidence or alter or regroup the Studio source expression.
+
+mlcoords returns a resident real view with the basis as the final axis.
+mlwrap(x,witness) takes that exact layout and uses the witness's checked
+algebra. Neither operation copies the result to the host. mlscale(t,a)
+with tensor arguments needs a real rank-zero scale and matching floating
+dtype and device. Plus and minus operate on compatible resident tensors.
+coordinate_mse requires equal logical shapes and averages squared real
+coordinate differences across the whole physical layout.
+
+ML model checkpoints preserve typed input prototypes, parameters,
+constants and optimizer tensors. A version 2 checkpoint includes the
+frozen algebra from Studio's existing persistence format, or gamma for
+A_gamma, and marks algebra coordinates as approximate. Version 1 real
+checkpoints remain readable. See docs/ml-differentiable-algebra.md.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "discover-constant-sector-basis",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Discover a constant irregular normal form from the original matrix coefficients."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The matrices are in reverse coordinate order, so their couplings are below the diagonal.\nsymbolic_matrix blocks=symexactmatrix(\"[0,0,0;1,0,0;0,1,0;0,0,0;0,2,0;0,0,4]\");\nsymbolic_matrix rays=symexactmatrix(\"[1,0;-1,0]\");\nrecord r=symadvanced(\"irregular_auto_connection\",blocks,options(rays=rays,bits=96));\nassert(r.normal_form_outcome==\"verified_constant_flag\" && r.outcome==\"enclosed\");\nassert(symzero(r.gauge_real(3,1)-1)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",r.value(3,1)-symexact(\"1570/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",r.value(3,2)-symexact(\"1571/1000\")))==\"true\");\ndisplay(r.text);\n\n% Both coefficient blocks split, but their only invariant lines differ.\nsymbolic_matrix incompatible=symexactmatrix(\"[0,1;0,0;0,0;1,0]\");\nrecord absent=symadvanced(\"irregular_auto_connection\",incompatible,options(rays=rays));\nassert(absent.normal_form_outcome==\"no_common_flag_over_Qi\");\ndisplay(absent.text);\n"
+    }
+  ]
+}

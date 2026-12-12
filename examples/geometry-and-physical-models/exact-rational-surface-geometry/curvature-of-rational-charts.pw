@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-rational-surface-geometry",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover exact curvature on the stereographic sphere and see how a flat chart retains its immersion singularity."
+    },
+    {
+      "id": "surface",
+      "kind": "code",
+      "source": "% Exact extrinsic geometry from two rational coordinates.\nsyms u v real;\nsymbolic scale=1+u^2+v^2;\nsymbolic_matrix embedding=[2*u/scale;2*v/scale;(u^2+v^2-1)/scale];\nrecord sphere=sympoly(\"surface_geometry\",embedding,[u;v]);\nassert(sphere.surface_status==\"verified_on_regular_domain\");\nassert(symzero(sphere.gaussian_curvature-1)==\"proved\");\nassert(symzero(sphere.mean_curvature_squared-1)==\"proved\");\nmathdisplay(sphere.normal);\nmathdisplay(sphere.mean_curvature_vector);\n\n% This map loses rank at the origin, even though its regular image is flat.\nrecord branch=sympoly(\"surface_geometry\",[u^2-v^2;2*u*v;0],[u;v]);\nassert(branch.surface_status==\"verified_on_regular_domain\");\nassert(symzero(branch.gaussian_curvature)==\"proved\");\nassert(symzero(branch.determinant-16*(u^2+v^2)^2)==\"proved\");\ndisplay(branch.conditions);\n\nrecord collapsed=sympoly(\"surface_geometry\",[u;u^2;0],[u;v]);\nassert(collapsed.surface_status==\"everywhere_singular\" && collapsed.has_value==0);"
+    }
+  ]
+}

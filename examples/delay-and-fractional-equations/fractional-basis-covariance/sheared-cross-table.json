@@ -1,0 +1,20 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "Cross product in a rational sheared basis",
+  "dimension": 3,
+  "basis": ["a", "b", "c"],
+  "coefficient_domain": "rational",
+  "omitted_products": "error",
+  "products": [
+    {"left": 0, "right": 0, "terms": []},
+    {"left": 0, "right": 1, "terms": [[2, "1/2"]]},
+    {"left": 0, "right": 2, "terms": [[0, "1"], [1, "-2"]]},
+    {"left": 1, "right": 0, "terms": [[2, "-1/2"]]},
+    {"left": 1, "right": 1, "terms": []},
+    {"left": 1, "right": 2, "terms": [[0, "5/2"], [1, "-1"]]},
+    {"left": 2, "right": 0, "terms": [[0, "-1"], [1, "2"]]},
+    {"left": 2, "right": 1, "terms": [[0, "-5/2"], [1, "1"]]},
+    {"left": 2, "right": 2, "terms": []}
+  ]
+}

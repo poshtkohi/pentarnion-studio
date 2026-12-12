@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "automatic-wide-spatial-orbit-discovery",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Discover a nonplanar orbit from a wide state box and keep the unresolved regional coverage explicit."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms x y z real;\nsymbolic_matrix field=[x*(1-x^2-y^2)/8-y;\n    y*(1-x^2-y^2)/8+x;\n    x^2-y^2-4*x*y-z];\n\n% The phase, section location, state and period center are all generated from this wide region.\nsymbolic_matrix low=symexactmatrix(\"[-9/8;-9/8;-9/8]\");\nsymbolic_matrix high=symexactmatrix(\"[9/8;9/8;9/8]\");\nrecord result=sympoly(\"scan_spatial_orbits\",field,[x;y;z],options(\n    lower=low,upper=high,period=symexactmatrix(\"[627/100;63/10]\"),\n    region_depth=1,section_boxes=1,section_depth=0,probe_budget=1,\n    probe_radius=rational(\"1/50000000\"),pieces=12,least_period_pieces=48));\nassert(result.probes_certified==1 && result.contained_returns==1);\nassert(result.least_period_verified_count==1);\nassert(result.coverage_complete==0 && result.orbit_excluded==0);\ndisplay(\"Certified contained return and least period\",result.contained_returns,result.least_period_verified_count);\ndisplay(\"Global coverage complete\",result.coverage_complete);"
+    }
+  ]
+}

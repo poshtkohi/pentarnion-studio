@@ -22,5 +22,5 @@ Large copies above 4,194,304 selected UTF-16 characters, or rich HTML above 8 Mi
 fall back to complete plain text. The clipboard text is never truncated to fit a
 rich-format budget. Destination applications control their own paste formatting.
 
-The exact editor contract is language.txt L32 and feature F40. See docs/VALIDATION.md
+The exact editor contract is language.txt L32 and feature F40. See HANDOFF.txt
 for checks actually run; no claim is made that Word itself was automated/tested.

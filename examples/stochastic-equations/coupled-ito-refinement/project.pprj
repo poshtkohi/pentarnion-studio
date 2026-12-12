@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Coupled scalar Ito refinement",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "coupled-euler-and-milstein.p",
+    "coupled-euler-and-milstein.pw"
+  ]
+}

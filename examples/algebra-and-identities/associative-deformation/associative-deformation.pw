@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "associative-deformation",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare a liftable direction for dual numbers with a genuine second-order obstruction on a zero product."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% The dual number basis change I+tS swaps the two directions at first order.\nalgebra Dual=builtin_algebra(\"dual\");\nsymbolic_matrix phi=symexactmatrix(\"[0,0,0,0;1,0,0,2]\");\nrecord correction=symstructure(\"associative_deformation\",Dual,phi);\nassert(correction.outcome==\"second_order_lifted\" && correction.has_correction==1);\nassert(symzero(correction.second_order_defect(2,2)-2)==\"proved\");\ndisplay(correction.text);\nmathdisplay(correction.value);\n\n% On the zero product, every direction satisfies the first-order linear test.\n% This direction itself is not associative, making its second-order lift fail.\nalgebra ZeroProduct=import_algebra(\"zero-product-table.json\");\nsymbolic_matrix nonassociative_direction=symexactmatrix(\"[0,0,0,0;1,0,0,1]\");\nrecord obstruction=symstructure(\"associative_deformation\",ZeroProduct,nonassociative_direction);\nassert(obstruction.outcome==\"second_order_obstructed\" && obstruction.obstruction_verified==1);\nassert(obstruction.has_correction==0 && obstruction.linear_rank==0);\nassert(symzero(obstruction.witness_pairing)==\"disproved\");\ndisplay(obstruction.text);\nmathdisplay(obstruction.left_witness);"
+    }
+  ]
+}

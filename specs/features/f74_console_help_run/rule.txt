@@ -12,7 +12,7 @@ PDE reaction/JIT cancellation must return Cancelled/R1006 and restore prior stat
 genuine PDE errors retain R2100. See specs/studio_workflow_v0_2.txt.
 
 Authority: language.txt L62; specs/research_v0_2.txt.
-Acceptance example: examples/advanced-odes/project.pprj.
+Acceptance example: examples/ordinary-differential-equations/advanced-odes/project.pprj.
 Meaningful native/runtime/GUI acceptance and actual deployment/platform evidence
-are recorded in docs/VALIDATION.md. Linux remains unverified until explicitly validated;
+are recorded in HANDOFF.txt. Linux remains unverified until explicitly validated;
 an unexecuted check is not a passed acceptance test.

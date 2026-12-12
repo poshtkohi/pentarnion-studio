@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "implicit-continuation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Continuation\nContinue a typed implicit solve from a saved in-memory checkpoint. The returned time samples start at the join, while the Caputo integral retains its original lower terminal."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "% The rate is a fixed typed parameter. The original lower terminal is t=2.\node relaxation_model(t, real y; real rate) {\n    y'=-rate*y;\n}\nrecord first=fdesolve(relaxation_model,1,options(alpha=\"1/2\",t0=2,t1=2.5,\n    steps=64,method=\"pi_trapezoid\",parameters=options(rate=1.25),\n    output_stride=4,checkpoint=1));\nassert(first.completed==1 && first.checkpoint_available==1);\nrecord retained=analysisrecord(\"Binary64 Caputo continuation\",options(history=first.checkpoint));\nsaveanalysis(\"binary64-caputo-history.penta-analysis\",retained);\nrecord restored=loadanalysis(\"binary64-caputo-history.penta-analysis\",retained);\nrecord continued=fderesume(relaxation_model,restored.data.history,\n    options(additional_steps=64));\nrecord uninterrupted=fdesolve(relaxation_model,1,options(alpha=\"1/2\",t0=2,t1=3,\n    steps=128,method=\"pi_trapezoid\",parameters=options(rate=1.25)));\nassert(continued.completed==1 && uninterrupted.completed==1);\nassert(continued.lower_terminal==2 && continued.t(1,1)==2.5);\nassert(continued.h==first.h && continued.jacobian==\"native_automatic\");\nassert(abs(continued.values(end,1)-uninterrupted.values(end,1))<1e-12);\ndisplay(\"Method, lower terminal, final time and evidence\");\ndisplay(continued.actual_method,continued.lower_terminal,continued.last_time,continued.evidence);\ndisplay(\"Terminal difference from an uninterrupted integration\");\ndisplay(continued.values(end,1)-uninterrupted.values(end,1));\nfigure(1);\nplot(uninterrupted.t,uninterrupted.values);\ntitle(\"Implicit Caputo relaxation with retained history\");\nxlabel(\"Time\");\nylabel(\"State\");"
+    }
+  ]
+}

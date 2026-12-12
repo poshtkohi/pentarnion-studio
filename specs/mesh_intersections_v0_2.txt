@@ -1,5 +1,5 @@
 F155 / L145: NATIVE TRIANGLE-MESH INTERSECTIONS
-Status: implemented candidate; numerical acceptance is recorded in docs/VALIDATION.md.
+Status: implemented candidate; numerical acceptance is recorded in HANDOFF.txt.
 
 record result=meshintersect(first_mesh,second_mesh[,options]);
 
@@ -47,4 +47,4 @@ oriented-manifold validation and winding semantics.
 
 Acceptance:tests/runtime/mesh_intersection_kernel_tests.cpp and
 mesh_intersection_language_tests.cpp. Example:
-examples/geometry-queries/triangle-pair-intersections.p.
+examples/geometry-and-physical-models/geometry-queries/triangle-pair-intersections.p.

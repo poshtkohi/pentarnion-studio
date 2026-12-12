@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "classify-a-quadratic-deformation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Find every parameter where an affine or quadratic multiplication family is associative, commutative, and preserves its fixed unit."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% The x*x product changes by (t^2-t) times the unit.\nalgebra Truncated=import_algebra(\"truncated-cubic.json\");\nsyms t real;\nsymbolic_matrix first_direction=symexactmatrix(\"[0,0,0,0,-1,0,0,0,0;0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0]\");\nsymbolic_matrix second_direction=symexactmatrix(\"[0,0,0,0,1,0,0,0,0;0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0]\");\nrecord family=symstructure(\"polynomial_multiplication_family\",Truncated,\n    options(parameter=t,first=first_direction,second=second_direction));\nassert(family.associativity_status==\"isolated_real\" && family.associative_root_count==2);\nassert(family.commutativity_status==\"all_real\" && family.unit_status==\"all_real\");\nassert(family.joint_status==\"isolated_real\" && family.first_nonzero_associator_order==1);\nassert(symzero(family.value(1)-t*(t-1))==\"proved\");\nmathdisplay(family.value);\ndisplay(family.data);\n"
+    }
+  ]
+}

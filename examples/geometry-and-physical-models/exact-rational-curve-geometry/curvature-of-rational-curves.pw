@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-rational-curve-geometry",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare a rational circle, a nonplanar cubic and a singular cusp."
+    },
+    {
+      "id": "geometry",
+      "kind": "code",
+      "source": "syms t real;\nsymbolic d=1+t^2;\nrecord circle=sympoly(\"curve_geometry\",[(1-t^2)/d;2*t/d;0],t);\nassert(circle.curve_status==\"verified_on_regular_domain\");\nassert(symzero(circle.curvature_squared-1)==\"proved\");\nmathdisplay(circle.curvature_vector);\n\n% A nonplanar cubic has speed one and squared curvature four at zero.\nrecord cubic=sympoly(\"curve_geometry\",[t;t^2;t^3],t);\nassert(symnumeric(cubic.speed_squared,options(t=0))==1);\nassert(abs(symnumeric(cubic.curvature_squared,options(t=0))-4)<1e-13);\nmathdisplay(cubic.curvature_squared);\n\n% A polynomial cusp exposes the zero-speed guard.\nrecord cusp=sympoly(\"curve_geometry\",[t^2;t^3;0],t);\nassert(cusp.curve_status==\"verified_on_regular_domain\");\nmathdisplay(cusp.curvature_squared);"
+    }
+  ]
+}

@@ -14,6 +14,7 @@
 #include <mutex>
 #include <numeric>
 #include <set>
+#include <tuple>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -24,7 +25,7 @@
 #endif
 namespace penta::native_functions {
 namespace {
-struct Compiled {std::unique_ptr<ode::detail::Model> model;const penta_third_api_v1* api=nullptr;};
+struct Compiled {std::shared_ptr<ode::detail::Model> model;const penta_third_api_v1* api=nullptr;};
 detail::ResidentCache<Compiled> cache;
 struct Invocation {const Options* options;std::exception_ptr failure;};
 int charge(void* raw,uint64_t count,char* error,uint64_t capacity){
@@ -53,24 +54,49 @@ std::string thirdFingerprint(const language::FunctionDefinition& definition){
 ThirdCallback::ThirdCallback(const language::FunctionDefinition& definition,const Options& options){
     if(definition.body.empty())throw ode::OdeError("N2301","A callable prototype has no native third-derivative body.",definition.span);
     auto generated=detail::generateThirdCallback(definition);
-    const auto directory=options.build.cacheDirectory.u8string();
-    const auto identity=std::string(directory.begin(),directory.end())+":"+ode::detail::sha256(generated.normalized+generated.source);
-    std::shared_ptr<Compiled> compiled;bool hit=false;
-    auto resident=cache.lookupOrMakeRoom(identity);if(!resident.available)throw ode::OdeError("N2302","Native third-derivative session module limit reached (128 models are still referenced).",definition.span);compiled=std::move(resident.model);hit=bool(compiled);
-    if(!compiled){
-        auto candidate=std::make_shared<Compiled>();candidate->model=ode::detail::compile(generated,options.build);
-        penta_third_query_v1 query=nullptr;
+    const bool bundled = options.build.projectLibrary.has_value();
+    std::string identity;
+    std::shared_ptr<Compiled> compiled;
+    bool hit = false;
+    if (!bundled) {
+        const auto directory = options.build.cacheDirectory.u8string();
+        identity = std::string(directory.begin(), directory.end()) + ":" +
+            ode::detail::sha256(generated.normalized + generated.source);
+        auto resident = cache.lookupOrMakeRoom(identity);
+        if (!resident.available)
+            throw ode::OdeError("N2302", "Native third-derivative session module limit reached (128 models are still referenced).", definition.span);
+        compiled = std::move(resident.model);
+        hit = bool(compiled);
+    }
+    if (!compiled) {
+        auto candidate = std::make_shared<Compiled>();
+        std::string entryName = "penta_callback_third_query_v1";
+        if (bundled) {
+            std::tie(candidate->model, hit) = detail::loadDocumentKernel(definition, detail::NativeKernelKind::ThirdCallback, generated, options);
+            entryName = ode::detail::projectSymbol(entryName, candidate->model->key);
+        } else {
+            candidate->model = ode::detail::compile(generated, options.build);
+        }
+        penta_third_query_v1 query = nullptr;
 #ifdef _WIN32
-        const auto symbol=GetProcAddress(static_cast<HMODULE>(candidate->model->library),"penta_callback_third_query_v1");
-        static_assert(sizeof(query)==sizeof(symbol));std::memcpy(&query,&symbol,sizeof(query));
+        const auto symbol = GetProcAddress(static_cast<HMODULE>(candidate->model->library), entryName.c_str());
 #else
-        const auto symbol=dlsym(candidate->model->library,"penta_callback_third_query_v1");
-        static_assert(sizeof(query)==sizeof(symbol));std::memcpy(&query,&symbol,sizeof(query));
+        const auto symbol = dlsym(candidate->model->library, entryName.c_str());
 #endif
-        candidate->api=query?query(PENTA_THIRD_CALLBACK_ABI_V1):nullptr;
+        static_assert(sizeof(query) == sizeof(symbol));
+        std::memcpy(&query, &symbol, sizeof(query));
+        candidate->api = query ? query(PENTA_THIRD_CALLBACK_ABI_V1) : nullptr;
         if(!candidate->api||candidate->api->struct_size<sizeof(penta_third_api_v1)||candidate->api->abi_version!=PENTA_THIRD_CALLBACK_ABI_V1||!candidate->api->evaluate||candidate->api->inputs!=generated.parameters||candidate->api->outputs!=generated.coordinates)
             throw ode::OdeError("N2302","Generated module has no compatible third-derivative capability.",definition.span);
-        auto admitted=cache.publish(identity,candidate);if(!admitted.first)throw ode::OdeError("N2302","Native third-derivative session module limit reached (128 models are still referenced).",definition.span);compiled=std::move(admitted.first);hit=!admitted.second||compiled->model->cacheHit;
+        if (bundled) {
+            compiled = std::move(candidate);
+        } else {
+            auto admitted = cache.publish(identity, candidate);
+            if (!admitted.first)
+                throw ode::OdeError("N2302", "Native third-derivative session module limit reached (128 models are still referenced).", definition.span);
+            compiled = std::move(admitted.first);
+            hit = !admitted.second || compiled->model->cacheHit;
+        }
     }
     state_=std::make_shared<State>();state_->compiled=std::move(compiled);state_->options=options;state_->inputs=generated.parameters;state_->outputCount=generated.coordinates;
     state_->outputs=definition.result==language::Type::Tuple?definition.results:std::vector<language::Type>{definition.result};state_->hit=hit;state_->span=definition.span;state_->function=definition.name;state_->origin=definition.origin;

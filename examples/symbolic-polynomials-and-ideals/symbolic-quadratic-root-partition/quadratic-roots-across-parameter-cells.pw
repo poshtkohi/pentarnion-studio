@@ -1,0 +1,117 @@
+{
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Classify the root counts of a parameterized quadratic. The rational pole, degree drop and double root are separate exact cases."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 34,
+        "gamma": 1.0,
+        "sourceHash": "ab28da08f494822bf8c3f3f70a5c570d75d29a05e90765c44e05076131cded3f",
+        "status": "completed"
+      },
+      "id": "workflow",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"451e7ba1550723119da2ce957fa567dd56fb61118d02787b6b10fe6a71430a2d\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Sample -3. Two distinct real roots.\\nUnique parameter root in (-3, -3/5). Excluded by a source domain condition.\\nSample -3/5. Two distinct nonreal roots.\\nUnique parameter root in (-3/5, 3/10). Nonzero constant with no roots.\\nSample 3/10. Two distinct real roots.\\nUnique parameter root in (3/10, 6/5). One real root of multiplicity two.\\nSample 6/5. Two distinct nonreal roots.\",\"views\":[]}],\"version\":1}",
+      "source": "% Classify t*x^2 + (t-1)/(t+1), where x is the root variable.\nsyms t real;\nsymbolic_matrix family=[t;0;(t-1)/(t+1)];\nrecord partition=sympoly(\"quadratic_root_partition\",family,t);\nassert(partition.has_value==1);\nassert(partition.cell_count==7);\n% The ordered boundaries are -1 (excluded), 0 (constant), and 1 (double root).\nassert(symzero(partition.value(2,5))==\"proved\");\nassert(symzero(partition.value(4,1))==\"proved\");\nassert(symzero(partition.value(6,4)-2)==\"proved\");\nassert(symzero(partition.value(3,2))==\"proved\");\nassert(symzero(partition.value(3,3)-2)==\"proved\");\n% Reproduce the root count from an exact open-interval sample.\nrecord check_sample=sympoly(\"quadratic_root_partition\",family,t,options(rhs=partition.rational_samples(3,2)));\nassert(check_sample.specialized==1);\nassert(symzero(check_sample.value(1,2)-partition.value(5,2))==\"proved\");\ndisplay(partition.text);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 35,
+        "gamma": 1.0,
+        "sourceHash": "fa9818f053023a02b1c0f2db6c210c84d0300a7d0f2c04e8a65027b3842f4762",
+        "status": "completed"
+      },
+      "id": "93cc8773-794e-4a57-9f4b-b26cb10327d4",
+      "kind": "code",
+      "math": [
+        "code-lines",
+        [
+          "value",
+          "syms x real;"
+        ],
+        [
+          "diff",
+          [
+            "sequence",
+            [
+              "value",
+              ""
+            ],
+            [
+              "sinh",
+              [
+                "sequence",
+                [
+                  "value",
+                  ""
+                ],
+                [
+                  "cos",
+                  [
+                    "value",
+                    "x"
+                  ]
+                ],
+                [
+                  "value",
+                  ""
+                ]
+              ]
+            ],
+            [
+              "value",
+              ""
+            ]
+          ],
+          [
+            "value",
+            "x"
+          ]
+        ]
+      ],
+      "recorded_output": "{\"context\":\"72220e814d3a97b4e17f45871cc768b3d03ec379a207cc86f352df0a785bbea0\",\"events\":[{\"label\":\"\",\"latex\":\"-\\\\cosh\\\\left(\\\\cos\\\\left(x\\\\right)\\\\right)\\\\,\\\\sin\\\\left(x\\\\right)\",\"math\":true,\"source\":\"syms x real;\\nsymbolic copied_result = symexact(\\\"((-1)*cosh(cos(x))*sin(x))\\\")\\n\",\"text\":\"−cosh(cos(x)) sin(x)\",\"views\":[]}],\"version\":1}",
+      "source": "syms x real;\nmathdisplay(diff(symexact((sinh(((cos((x))))))),x));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 36,
+        "gamma": 1.0,
+        "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "completed"
+      },
+      "id": "168a6771-ccbd-4fcf-bd9a-ff91a5d0487d",
+      "kind": "code",
+      "source": ""
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "quadratic-roots-across-parameter-cells",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "workflow",
+    "cursor_offset": 233,
+    "expanded_symbols": [
+      "expressions",
+      "trigonometry",
+      "hyperbolic",
+      "greekLower",
+      "algebras"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

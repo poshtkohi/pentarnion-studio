@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "special-function-parameter-derivatives",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Enclose an upper Gauss parameter derivative, a Bessel argument derivative and a removable Hurwitz derivative by native complex ball arithmetic."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Each rectangle has a real row and an imaginary row.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix z=symexactmatrix(\"[1/2,1/2;0,0]\");\n% The three parameter rows hold a, b, and c.\nsymbolic_matrix abcs=symexactmatrix(\"[0,0,0,0;1,1,0,0;1,1,0,0]\");\nrecord d=symadvanced(\"special_function_enclosure\",z,\n    options(function=\"hypergeometric_2f1\",parameters=abcs,parameter=1,order=1,bits=192));\nassert(d.evidence==\"interval_certified\" && d.derivative_order==1);\nassert(symtruth(sympredicate(\"gt\",d.value(1,1)-symexact(\"693/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",d.value(1,2)-symexact(\"347/500\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",d.value(1,2)-d.value(1,1)-symexact(\"1/2^140\")))==\"true\");\ndisplay(d.text);\n\n% J_0(z) has second derivative -1/2 at zero.\nsymbolic_matrix origin=symexactmatrix(\"[0,0;0,0]\");\nsymbolic_matrix nu=symexactmatrix(\"[0,0,0,0]\");\nrecord bessel=symadvanced(\"special_function_enclosure\",origin,\n    options(function=\"bessel_j\",parameters=nu,order=2,bits=192));\nassert(bessel.outcome==\"enclosed\");\nassert(symtruth(sympredicate(\"le\",bessel.value(1,1)+symexact(\"1/2\")))==\"true\");\nassert(symtruth(sympredicate(\"ge\",bessel.value(1,2)+symexact(\"1/2\")))==\"true\");\ndisplay(bessel.text);\n\n% The a derivative of Hurwitz zeta(0,a) equals -1.\nsymbolic_matrix a=symexactmatrix(\"[2,2,0,0]\");\nrecord zeroOrder=symadvanced(\"special_function_enclosure\",origin,\n    options(function=\"hurwitz_zeta\",parameters=a,parameter=1,order=1,bits=192));\nassert(zeroOrder.outcome==\"enclosed\");\nassert(symtruth(sympredicate(\"le\",zeroOrder.value(1,1)+1))==\"true\");\nassert(symtruth(sympredicate(\"ge\",zeroOrder.value(1,2)+1))==\"true\");\ndisplay(zeroOrder.text);\n\n% The Gauss principal cut starts at z=1 on the real axis.\nsymbolic_matrix cut=symexactmatrix(\"[2,3;-1/10,1/10]\");\nrecord blocked=symadvanced(\"special_function_enclosure\",cut,\n    options(function=\"hypergeometric_2f1\",parameters=abcs));\nassert(blocked.outcome==\"inconclusive\" && blocked.has_value==0);\ndisplay(blocked.diagnostic);"
+    }
+  ]
+}

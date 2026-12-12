@@ -1,0 +1,27 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Optional FLINT exact determinant and Arb square-root enclosure\nThis worksheet accepts a completed computation in the FLINT-enabled profile or an explicit unavailable-provider report in the native-only profile."
+    },
+    {
+      "id": "flint-determinant",
+      "kind": "code",
+      "source": "record determinant = symadvanced(\"flint_determinant\",symexact([1/2,1/3;1/7,1/5]));\nassert(determinant.execution == \"completed\" || determinant.execution == \"unavailable_provider\");\nif (determinant.execution == \"completed\") {\n    assert(abs(symnumeric(determinant.value)-11/210) < 1e-14);\n}\nmathdisplay(determinant);"
+    },
+    {
+      "id": "flint-ball",
+      "kind": "code",
+      "source": "record enclosure = symadvanced(\"flint_sqrt_ball\",2,options(bits=128));\nassert(enclosure.execution == \"completed\" || enclosure.execution == \"unavailable_provider\");\nif (enclosure.execution == \"completed\") {\n    assert(enclosure.representation == \"rigorous_enclosure\");\n}\nmathdisplay(enclosure);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "advanced-flint-symbolics",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1
+}

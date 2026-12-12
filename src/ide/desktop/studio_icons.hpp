@@ -24,11 +24,19 @@ enum class Kind {
     Font,FontSize,Location,DefaultView,Outline,Project,Command,Distill,
     Sensitivity,Generate,Build,SelectFit,Chart,ZoomIn,ZoomOut,Pointer,Pan,
     DataCursor,Grid,Legend,Styles,Tile,Float,Close,Previous,Next,Apply,Cancel,
-    FitPage,FitWidth,Convert,Options,Statistics,Copilot,Attach,Shuffle,CloseAll,Snapshot
+    FitPage,FitWidth,Convert,Options,Statistics,Copilot,Attach,Shuffle,CloseAll,Snapshot,
+    NewFolder,RenameSource,RemoveFromProject,Trash,Zip,Reveal,Refresh
 };
 inline Kind kind(const QString& text,const QString& objectName){
     auto label=text;label.remove('&');label.remove(QChar(0x2026));label=label.simplified().toLower();
     const auto name=objectName.toLower();const auto key=name+' '+label;
+    if(name=="projectnewfolder")return Kind::NewFolder;
+    if(name=="projectrenamesource")return Kind::RenameSource;
+    if(name=="projectremovesource")return Kind::RemoveFromProject;
+    if(name=="projectdeleteitem"||name=="projectdeletesource")return Kind::Trash;
+    if(name=="projectzipitem")return Kind::Zip;
+    if(name=="projectshowinexplorer")return Kind::Reveal;
+    if(name=="projectrefresh")return Kind::Refresh;
     if(label.startsWith("snapshot")||name=="editsnapshot"||name=="pdfsnapshot")return Kind::Snapshot;
     if(label=="add file"||label=="attach file"||name=="copilotaddfile")return Kind::Attach;
     if(label.startsWith("shuffle"))return Kind::Shuffle;
@@ -130,6 +138,54 @@ inline void draw(QPainter& p,Kind icon){
     case Kind::Shuffle:{pen(teal,1.8);QPainterPath first;first.moveTo(3,6);first.cubicTo(11,6,12,18,21,18);p.drawPath(first);QPainterPath second;second.moveTo(3,18);second.cubicTo(11,18,12,6,21,6);p.drawPath(second);p.drawPolyline(QPolygonF{QPointF(18,3),QPointF(21,6),QPointF(18,9)});p.drawPolyline(QPolygonF{QPointF(18,15),QPointF(21,18),QPointF(18,21)});break;}
     case Kind::NewModel:doc();plus(16,17,green);break;
     case Kind::NewProject:folder();plus(16,16,green);break;
+    case Kind::NewFolder:
+        folder();
+        pen(Qt::white,1);p.setBrush(Qt::white);p.drawEllipse(QPointF(17,17),5.4,5.4);
+        plus(17,17,green);
+        break;
+    case Kind::RenameSource:
+        doc();
+        pen(blue,1.4);p.drawLine(8,11,13,11);p.drawLine(8,14,11,14);
+        pen(ink,1.05);p.setBrush(QColor("#f4cc75"));
+        p.drawPolygon(QPolygonF{QPointF(10,18.5),QPointF(18.5,10),QPointF(21.5,13),
+            QPointF(13,21.5),QPointF(9,22.5)});
+        pen(ink,1.1);p.drawLine(QPointF(17.3,11.2),QPointF(20.3,14.2));
+        break;
+    case Kind::RemoveFromProject:
+        doc();
+        pen(blue,1.4);p.drawLine(8,11,16,11);p.drawLine(8,14,13,14);
+        pen(purple,1.25);p.setBrush(QColor("#eee8f8"));p.drawEllipse(QPointF(17,17.5),5,5);
+        pen(purple,2);p.drawLine(QPointF(14.5,17.5),QPointF(19.5,17.5));
+        break;
+    case Kind::Trash:
+        pen(red,1.6);p.setBrush(QColor("#fbe9e7"));
+        p.drawPolygon(QPolygonF{QPointF(5.5,7.5),QPointF(18.5,7.5),QPointF(17,21),QPointF(7,21)});
+        p.drawLine(QPointF(3.5,7.5),QPointF(20.5,7.5));
+        p.drawPolyline(QPolygonF{QPointF(8.5,7.5),QPointF(8.5,4.5),QPointF(15.5,4.5),QPointF(15.5,7.5)});
+        pen(red,1.45);p.drawLine(QPointF(10,11),QPointF(10.5,17.5));p.drawLine(QPointF(14,11),QPointF(13.5,17.5));
+        break;
+    case Kind::Zip:
+        pen(QColor("#a8782a"),1.35);p.setBrush(QColor("#fff3d5"));p.drawRoundedRect(QRectF(4,3,16,18),2,2);
+        p.fillRect(QRectF(5,4,14,3),QColor("#f4cc75"));
+        pen(ink,1.4);p.drawLine(12,4,12,13);
+        for(int y:{6,10})p.drawLine(9,y,12,y);
+        for(int y:{8,12})p.drawLine(12,y,15,y);
+        pen(ink,1.2);p.setBrush(Qt::white);p.drawRoundedRect(QRectF(10.5,13,3,4),.7,.7);
+        break;
+    case Kind::Reveal:
+        folder();
+        pen(Qt::white,1);p.setBrush(Qt::white);p.drawEllipse(QPointF(17.5,16.5),5.5,5.5);
+        pen(blue,1.8);p.drawLine(QPointF(14.5,19.5),QPointF(21,13));
+        p.drawPolyline(QPolygonF{QPointF(17,13),QPointF(21,13),QPointF(21,17)});
+        break;
+    case Kind::Refresh:{
+        const QRectF ring(4.5,4.5,15,15);
+        pen(teal,2.15);
+        p.drawArc(ring,27*16,116*16);p.drawArc(ring,207*16,116*16);
+        p.drawPolyline(QPolygonF{QPointF(17,5),QPointF(19.2,9),QPointF(21.5,5.5)});
+        p.drawPolyline(QPolygonF{QPointF(7,19),QPointF(4.8,15),QPointF(2.5,18.5)});
+        break;
+    }
     case Kind::OpenModel:doc();arrow(true,blue,16);break;
     case Kind::OpenProject:folder();arrow(true,blue,15);break;
     case Kind::Project:folder();break;

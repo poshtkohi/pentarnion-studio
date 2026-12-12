@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-affine-sdp-witnesses",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check exact primal and dual witnesses for a small affine semidefinite program. Compare a zero-gap optimum, two bounds with a positive gap, and witnesses that fail different checks."
+    },
+    {
+      "id": "witnesses",
+      "kind": "code",
+      "source": "% Minimize x with [x,1;1,x] positive semidefinite.\nsymbolic_matrix blocks=symexactmatrix(\"[0,1;1,0;1,0;0,1]\");\nsymbolic_matrix Z=symexactmatrix(\"[1/2,-1/2;-1/2,1/2]\");\nrecord optimum=symadvanced(\"verify_affine_sdp\",blocks,1,options(primal=1,dual=Z));\nassert(optimum.outcome==\"verified_optimum\" && optimum.complementary==1);\nassert(optimum.primal_feasible==1 && optimum.dual_feasible==1);\nassert(optimum.primal_minors_checked==3 && optimum.dual_minors_checked==3);\nassert(symzero(optimum.duality_gap)==\"proved\");\nassert(symzero(optimum.upper_bound-1)==\"proved\" && symzero(optimum.lower_bound-1)==\"proved\");\nmathdisplay(optimum.primal_slack);\nmathdisplay(optimum.complementarity_product);\n\n% A positive gap certifies two bounds.\nrecord bracket=symadvanced(\"verify_affine_sdp\",blocks,1,options(primal=2,dual=Z));\nassert(bracket.outcome==\"verified_bounds\" && bracket.complementary==0);\nassert(symzero(bracket.duality_gap-1)==\"proved\");\n\n% The false primal witness has a negative two-by-two principal minor.\nrecord lower=symadvanced(\"verify_affine_sdp\",blocks,1,options(primal=0,dual=Z));\nassert(lower.outcome==\"verified_dual_bound\" && lower.primal_feasible==0);\nassert(lower.primal_negative_minor!=\"{}\" && symzero(lower.lower_bound-1)==\"proved\");\ndisplay(lower.primal_negative_minor);\n\n% Positive semidefiniteness alone does not make the dual affine equations hold.\nsymbolic_matrix wrong=symexactmatrix(\"[1,0;0,1]\");\nrecord upper=symadvanced(\"verify_affine_sdp\",blocks,1,options(primal=1,dual=wrong));\nassert(upper.outcome==\"verified_primal_bound\" && upper.dual_status==\"affine_residual_nonzero\");\nassert(symzero(upper.dual_residual(1)-1)==\"proved\");"
+    }
+  ]
+}

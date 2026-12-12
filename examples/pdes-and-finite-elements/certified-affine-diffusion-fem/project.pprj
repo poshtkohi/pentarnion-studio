@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified affine anisotropic volume FEM",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "weighted-anisotropic-energy-bound.p",
+    "weighted-anisotropic-energy-bound.pw"
+  ]
+}

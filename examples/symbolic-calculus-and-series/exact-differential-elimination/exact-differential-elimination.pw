@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-differential-elimination",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Eliminate a hidden state from forced and rational ODEs. The returned polynomial expressions vanish on the declared trajectory domain."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Eliminate a hidden state from a nonlinear observation and forced dynamics.\nsyms x u u1 u2 y y1 y2 real;\nrecord forced = sympoly(\"differential_eliminate\",[u*x;x^2],x,\n    options(jets=[y,y1,y2],input_jets=[u,u1,u2]));\nassert(forced.outcome==\"certified_relations\");\nassert(forced.derivative_order==2);\nrecord forced_check = sympoly(\"reduce\",y2-2*u1*y-4*u^2*y,\n    [u;u1;u2;y;y1;y2],options(rhs=forced.value));\nassert(symzero(forced_check.value)==\"proved\");\nmathdisplay(forced.value);\n\n% The original domain keeps x != 0 and x != 1 despite cancellation.\nrecord pole_report = sympoly(\"differential_eliminate\",[1/x+(x-1)/(x-1)-1;x],x,\n    options(jets=[y,y1]));\nassert(pole_report.outcome==\"certified_relations\");\nrecord rational_check = sympoly(\"reduce\",y*y1-1,[y;y1],options(rhs=pole_report.value));\nassert(symzero(rational_check.value)==\"proved\");\nmathdisplay(pole_report.value);\ndisplay(pole_report.domain_conditions);\n\n% Eliminate all five coefficients of a damped Pentarnion from its squared norm.\nsyms p0 p1 p2 p3 p4 real;\nrecord decay_law = sympoly(\"differential_eliminate\",\n    [-p0;-p1;-p2;-p3;-p4;p0^2+p1^2+p2^2+p3^2+p4^2],\n    [p0;p1;p2;p3;p4], options(jets=[y,y1,y2]));\nassert(decay_law.outcome==\"certified_relations\");\nrecord decay_check = sympoly(\"reduce\",y2-4*y,[y;y1;y2],options(rhs=decay_law.value));\nassert(symzero(decay_check.value)==\"proved\");\nmathdisplay(decay_law.value);"
+    }
+  ]
+}

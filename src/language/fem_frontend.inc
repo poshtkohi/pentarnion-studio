@@ -3,7 +3,22 @@
 #include "fem_mesh_refinement_frontend.inc"
 #include "fem_time_frontend.inc"
 #include "fem_mixed_frontend.inc"
+#include "fem_volume_frontend.inc"
     std::optional<Type> checkFemCall(const ExprPtr& value){
+        if(auto type=checkFemVolumeCall(value))return type;
+        if(value->text=="tetrahedralize_volume") {
+            if(m_options.languageVersion!="0.2"||hasNamedArguments(value)||value->children.size()!=2||
+               value->children[0]->type!=Type::RealMatrix||value->children[1]->type!=Type::RealMatrix) {
+                add("E2215","Use tetrahedralize_volume(vertices,cells) with two real matrices.",value->span);
+                return Type::Invalid;
+            }
+            auto schema=std::make_shared<ValueSchema>();
+            for(const auto* key:{"vertices","tetrahedra","parent_cells","cell_volume"})
+                schema->fields.push_back({key,Type::RealMatrix,{}});
+            schema->fields.push_back({"native_operations",Type::Integer,{}});
+            value->schema=std::move(schema);
+            return Type::Record;
+        }
         if(auto type=checkFemMixedCall(value))return type;
         if(auto type=checkFemTimeDataCall(value))return type;
         if(auto type=checkFemMeshAdaptCall(value))return type;

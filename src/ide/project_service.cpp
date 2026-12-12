@@ -10,9 +10,9 @@
 #include <QJsonParseError>
 #include <QSaveFile>
 #include <QSet>
-#include <QUuid>
 
 #include <cmath>
+#include <utility>
 
 namespace penta {
 namespace {
@@ -56,8 +56,8 @@ bool validRelative(const QString& path, bool source, QString* error)
     const auto parts = path.split('/', Qt::KeepEmptyParts);
     for (const QString& part : parts)
         if (!validComponent(part, error)) return false;
-    if (source && !path.endsWith(".p", Qt::CaseInsensitive))
-        return fail(error, QStringLiteral("Source files must have the .p extension."));
+    if (source && ProjectService::documentKind(path) == ProjectDocumentKind::Unknown)
+        return fail(error, QStringLiteral("Project documents must be Pentarnion scripts, worksheets, or C++ sources and headers."));
     return true;
 }
 
@@ -144,9 +144,9 @@ bool checkedPath(const Project& project, const QString& relative, QString& absol
     }
     const QFileInfo finalInfo(current);
     if (mustExist && (!finalInfo.exists() || (source && !finalInfo.isFile())))
-        return fail(error, QStringLiteral("The source file is missing or is not a regular file: %1").arg(relative));
+        return fail(error, QStringLiteral("The source file is missing or is not a regular file: %1").arg(QDir::toNativeSeparators(relative)));
     if (source && finalInfo.exists() && !finalInfo.isFile())
-        return fail(error, QStringLiteral("The source path is a directory: %1").arg(relative));
+        return fail(error, QStringLiteral("The source path is a directory: %1").arg(QDir::toNativeSeparators(relative)));
     absolute = QDir::cleanPath(current);
     return true;
 }
@@ -155,10 +155,10 @@ bool readBytes(const QString& path, QByteArray& bytes, QString* error)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return fail(error, QStringLiteral("Cannot read %1: %2").arg(path, file.errorString()));
+        return fail(error, QStringLiteral("Cannot read %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
     bytes = file.readAll();
     if (file.error() != QFileDevice::NoError)
-        return fail(error, QStringLiteral("Cannot finish reading %1: %2").arg(path, file.errorString()));
+        return fail(error, QStringLiteral("Cannot finish reading %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
     return true;
 }
 
@@ -184,7 +184,7 @@ QByteArray serialized(const Project& project, const QByteArray& previous)
     return QJsonDocument(object).toJson(QJsonDocument::Indented);
 }
 
-bool saveManifest(Project& project, QString* error)
+bool readEditableManifest(const Project& project, QByteArray& existing, QString* error)
 {
     const QFileInfo manifestInfo(project.manifestPath);
     if (!withinRoot(project.rootPath, manifestInfo.absoluteFilePath()) ||
@@ -192,7 +192,6 @@ bool saveManifest(Project& project, QString* error)
         return fail(error, QStringLiteral("The manifest must remain directly inside the project root."));
     if (manifestInfo.isSymLink())
         return fail(error, QStringLiteral("A symlinked project manifest cannot be replaced."));
-    QByteArray existing;
     if (project.manifestDigest.isEmpty()) {
         if (manifestInfo.exists())
             return fail(error, QStringLiteral("The project manifest already exists; it will not be overwritten."));
@@ -201,12 +200,26 @@ bool saveManifest(Project& project, QString* error)
         if (digest(existing) != project.manifestDigest)
             return fail(error, QStringLiteral("The project manifest changed outside the IDE. Reopen the project before changing its file list."));
     }
-    const QByteArray bytes = serialized(project, existing);
+    return true;
+}
+
+bool writeManifest(Project& project, const QByteArray& bytes, QString* error)
+{
+    const QFileInfo manifestInfo(project.manifestPath);
     QSaveFile file(project.manifestPath);
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
         return fail(error, QStringLiteral("Cannot safely save the project manifest: %1").arg(file.errorString()));
     project.manifestDigest = digest(bytes);
+    return true;
+}
+
+bool saveManifest(Project& project, QString* error, QByteArray* previous = nullptr)
+{
+    QByteArray existing;
+    if (!readEditableManifest(project, existing, error) ||
+        !writeManifest(project, serialized(project, existing), error)) return false;
+    if (previous) *previous = std::move(existing);
     return true;
 }
 
@@ -247,7 +260,7 @@ bool ensureDirectories(const Project& project, const QString& relative,
             if (!info.isDir()) return fail(error, QStringLiteral("A folder path names an existing file."));
         } else {
             if (!QDir(current).mkdir(part))
-                return fail(error, QStringLiteral("Cannot create folder: %1").arg(next));
+                return fail(error, QStringLiteral("Cannot create folder: %1").arg(QDir::toNativeSeparators(next)));
             created.append(next);
         }
         current = next;
@@ -259,7 +272,7 @@ bool writeNewFile(const QString& absolute, const QByteArray& bytes, QString* err
 {
     QFile file(absolute);
     if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
-        return fail(error, QStringLiteral("Cannot create a new source file without overwriting existing content: %1 (%2)").arg(absolute, file.errorString()));
+        return fail(error, QStringLiteral("Cannot create a new source file without overwriting existing content: %1 (%2)").arg(QDir::toNativeSeparators(absolute), file.errorString()));
     if (file.write(bytes) != bytes.size() || !file.flush()) {
         const QString message = file.errorString();
         file.close();
@@ -338,7 +351,7 @@ bool ProjectService::load(const QString& manifest, Project& out, QString* error)
     if (!gammaValue.isDouble() || !std::isfinite(gamma) || gamma < 0 || gamma > 1)
         return fail(error, QStringLiteral("Project gamma must be a finite number in [0,1]."));
     if (!object.value("sources").isArray())
-        return fail(error, QStringLiteral("Project sources must be an array of relative .p paths."));
+        return fail(error, QStringLiteral("Project sources must be an array of relative document paths."));
     Project candidate;
     candidate.manifestPath = physicalPath(info.absoluteFilePath());
     candidate.rootPath = QFileInfo(candidate.manifestPath).absolutePath();
@@ -371,6 +384,24 @@ bool ProjectService::upgradeLanguageVersion(Project& project, const QString& ver
     if (!saveManifest(candidate, error)) return false;
     project = candidate;
     return true;
+}
+
+ProjectDocumentKind ProjectService::documentKind(const QString& path)
+{
+    if (path.endsWith(QLatin1String(".p"), Qt::CaseInsensitive)) return ProjectDocumentKind::Script;
+    if (path.endsWith(QLatin1String(".pw"), Qt::CaseInsensitive)) return ProjectDocumentKind::Worksheet;
+    if (isCppTranslationUnit(path) ||
+        path.endsWith(QLatin1String(".h"), Qt::CaseInsensitive) ||
+        path.endsWith(QLatin1String(".hpp"), Qt::CaseInsensitive) ||
+        path.endsWith(QLatin1String(".hxx"), Qt::CaseInsensitive)) return ProjectDocumentKind::NativeCpp;
+    return ProjectDocumentKind::Unknown;
+}
+
+bool ProjectService::isCppTranslationUnit(const QString& path)
+{
+    return path.endsWith(QLatin1String(".cpp"), Qt::CaseInsensitive) ||
+        path.endsWith(QLatin1String(".cc"), Qt::CaseInsensitive) ||
+        path.endsWith(QLatin1String(".cxx"), Qt::CaseInsensitive);
 }
 
 bool ProjectService::resolveSource(const Project& project, const QString& relative,
@@ -436,6 +467,9 @@ bool ProjectService::renameSource(Project& project, const QString& oldRelative,
     QString oldAbsolute, newAbsolute;
     if (!resolveSource(project, oldRelative, oldAbsolute, error)) return false;
     if (oldRelative == newRelative) return true;
+    if (documentKind(oldRelative) != documentKind(newRelative) ||
+        isCppTranslationUnit(oldRelative) != isCppTranslationUnit(newRelative))
+        return fail(error, QStringLiteral("Renaming must keep the document's file type."));
     if (!resolveSource(project, newRelative, newAbsolute, error, false) ||
         !sourceUnique(project, newRelative, newAbsolute, oldRelative, error)) return false;
     if (QFileInfo::exists(newAbsolute)) return fail(error, QStringLiteral("The destination already exists."));
@@ -453,7 +487,7 @@ bool ProjectService::renameSource(Project& project, const QString& oldRelative,
     candidate.sources[index] = newRelative;
     if (!saveManifest(candidate, error)) {
         if (!QFile::rename(newAbsolute, oldAbsolute))
-            return fail(error, QStringLiteral("Manifest save failed and rename rollback also failed. Your source is preserved at: %1").arg(newAbsolute));
+            return fail(error, QStringLiteral("Manifest save failed and rename rollback also failed. Your source is preserved at: %1").arg(QDir::toNativeSeparators(newAbsolute)));
         removeEmptyDirectories(created);
         return false;
     }
@@ -466,38 +500,111 @@ bool ProjectService::removeSource(Project& project, const QString& relative,
 {
     clearError(error);
     if (!project.sources.contains(relative)) return fail(error, QStringLiteral("The source is not in this project."));
+    if (deleteFile) {
+        QString absolute;
+        if (!resolveSource(project, relative, absolute, error)) return false;
+        return trashDiskItem(project, relative, error);
+    }
     QString absolute;
-    if (!resolveSource(project, relative, absolute, error, deleteFile)) return false;
+    if (!resolveSource(project, relative, absolute, error, false)) return false;
     Project candidate = project;
     candidate.sources.removeAll(relative);
-    if (!deleteFile) {
-        if (!saveManifest(candidate, error)) return false;
-        project = candidate;
-        return true;
-    }
-    // Move just this explicitly selected file aside while committing metadata.
-    // Never recursively delete a folder, and never destroy content before commit.
-    const QString held = absolute + ".penta-delete-" + QUuid::createUuid().toString(QUuid::Id128);
-    if (!QFile::rename(absolute, held))
-        return fail(error, QStringLiteral("Cannot prepare the selected source for deletion; it was retained."));
-    if (!saveManifest(candidate, error)) {
-        if (!QFile::rename(held, absolute))
-            return fail(error, QStringLiteral("Manifest save and rollback failed. The file is preserved at: %1").arg(held));
-        return false;
-    }
-    if (!QFile::remove(held)) {
-        Project restored = project;
-        restored.manifestDigest = candidate.manifestDigest;
-        QString rollbackError;
-        const bool manifestRestored = saveManifest(restored, &rollbackError);
-        const bool fileRestored = QFile::rename(held, absolute);
-        if (!manifestRestored || !fileRestored)
-            return fail(error, QStringLiteral("Deletion failed; recovery was incomplete. Content remains at %1. %2").arg(fileRestored ? absolute : held, rollbackError));
-        project = restored;
-        return fail(error, QStringLiteral("The file could not be deleted. The original project and file were restored."));
-    }
-    project = candidate;
+    if (!saveManifest(candidate, error)) return false;
+    project = std::move(candidate);
     return true;
+}
+
+bool ProjectService::resolveDiskItem(const Project& project, const QString& relative,
+                                     ProjectDiskItem& item, QString* error)
+{
+    clearError(error);
+    if (!validRelative(relative, false, error)) return false;
+    const auto root = physicalPath(project.rootPath);
+    if (!QFileInfo(root).isDir() || identity(root) != identity(project.rootPath))
+        return fail(error, QStringLiteral("The original project directory is unavailable."));
+
+    QString absolute = root;
+    const auto parts = relative.split('/');
+    for (qsizetype index = 0; index < parts.size(); ++index) {
+        absolute = QDir(absolute).filePath(parts[index]);
+        const QFileInfo component(absolute);
+        if (component.isSymLink() || component.isJunction())
+            return fail(error, QStringLiteral("Select an ordinary project file or folder without links."));
+        if (index + 1 < parts.size() && !component.isDir())
+            return fail(error, QStringLiteral("The selected project path is unavailable."));
+    }
+    const QFileInfo selected(absolute);
+    const QString canonical = physicalPath(absolute);
+    if ((!selected.isDir() && !selected.isFile()) || canonical.isEmpty() ||
+        identity(canonical) == identity(root) || !withinRoot(root, canonical))
+        return fail(error, QStringLiteral("The selection is no longer an ordinary file or folder inside the project."));
+    const QString manifest = QDir::cleanPath(QDir::fromNativeSeparators(project.manifestPath));
+    if (identity(canonical) == identity(manifest) ||
+        (selected.isDir() && withinRoot(canonical, manifest)))
+        return fail(error, QStringLiteral("The active project manifest is protected."));
+
+    ProjectDiskItem resolved{canonical, selected.isDir(), {}};
+    const auto containsItem = [&](const QString& rootPath, const QString& candidate) {
+        return resolved.isDirectory ? withinRoot(rootPath, candidate) : identity(rootPath) == identity(candidate);
+    };
+    for (const auto& source : project.sources) {
+        if (containsItem(relative, source)) {
+            resolved.registeredSources.append(source);
+            continue;
+        }
+        // Earlier project versions can contain an in-project alias. If its
+        // target is being trashed, its manifest entry would also become invalid.
+        const auto physicalSource = physicalPath(QDir(root).filePath(source));
+        if (!physicalSource.isEmpty() && containsItem(canonical, physicalSource))
+            resolved.registeredSources.append(source);
+    }
+    item = std::move(resolved);
+    return true;
+}
+
+bool ProjectService::trashDiskItem(Project& project, const QString& relative, QString* error)
+{
+    ProjectDiskItem item;
+    if (!resolveDiskItem(project, relative, item, error)) return false;
+    const bool updateMembership = !item.registeredSources.isEmpty();
+    Project candidate = project;
+    QByteArray previousManifest;
+    if (updateMembership) {
+        for (const auto& source : item.registeredSources) candidate.sources.removeAll(source);
+        if (!saveManifest(candidate, error, &previousManifest)) return false;
+    }
+
+    QString trashError;
+    ProjectDiskItem current;
+    if (resolveDiskItem(project, relative, current, &trashError) &&
+        current.absolutePath == item.absolutePath && current.isDirectory == item.isDirectory &&
+        current.registeredSources == item.registeredSources) {
+        QFile target(item.absolutePath);
+        if (target.moveToTrash()) {
+            const QFileInfo remaining(item.absolutePath);
+            if (!remaining.exists() && !remaining.isSymLink() && !remaining.isJunction()) {
+                if (updateMembership) project = std::move(candidate);
+                return true;
+            }
+            trashError = QStringLiteral("The selected item is still in the project after the system trash operation.");
+        } else {
+            trashError = QStringLiteral("Cannot move %1 to the system trash. %2").arg(QDir::toNativeSeparators(relative), target.errorString());
+        }
+    } else if (trashError.isEmpty()) {
+        trashError = QStringLiteral("The selected project item changed before it could be moved to the system trash.");
+    }
+
+    if (updateMembership) {
+        // Retain the original name for the system restore action. If trashing
+        // fails, restore the exact manifest bytes as long as no one edited them.
+        QByteArray onDisk;
+        QString rollbackError;
+        if (!readEditableManifest(candidate, onDisk, &rollbackError) ||
+            !writeManifest(candidate, previousManifest, &rollbackError))
+            return fail(error, QStringLiteral("%1 The project manifest could not be restored. Reopen the project before editing it. %2")
+                .arg(trashError, rollbackError));
+    }
+    return fail(error, trashError);
 }
 
 bool ProjectService::createFolder(Project& project, const QString& relative, QString* error)

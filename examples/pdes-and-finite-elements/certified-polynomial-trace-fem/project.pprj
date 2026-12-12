@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified adaptive 3D FEM with a quadratic boundary trace",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "quadratic-boundary-energy-bound.p",
+    "quadratic-boundary-energy-bound.pw"
+  ]
+}

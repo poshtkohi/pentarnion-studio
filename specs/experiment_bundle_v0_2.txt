@@ -96,7 +96,7 @@ context-changing transaction rollback. Cancellation after the commit point may
 leave the valid newly committed file; failures before commit preserve the prior
 bundle. C++ capture data are immutable throughout failed/cancelled exports.
 
-Examples: examples/experiment-bundles/*.p.
+Examples: examples/research-tools-and-studio/experiment-bundles/*.p.
 Acceptance tests cover exact non-UTF8/NUL source bytes, recursive imports/all
 locations, stable-vs-runtime identities, user fields not discarded, corruption,
 unknown versions, typed/domain context guards, atomic preservation, path/NTFS

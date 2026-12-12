@@ -1,0 +1,37 @@
+{
+  "format": "PentarnionPlotTemplate",
+  "labels": [
+    "$\\alpha$: retained helical samples",
+    "$x$",
+    "$y$",
+    "$z$",
+    ""
+  ],
+  "latex": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "style": {
+    "color_limits": null,
+    "colors": [],
+    "equal": false,
+    "font_family": "serif",
+    "font_size": 15.0,
+    "hold": false,
+    "legend_box": true,
+    "legend_labels": [],
+    "legend_location": "auto",
+    "legend_visible": true,
+    "limits": [
+      null,
+      null,
+      null
+    ],
+    "line_style": "solid",
+    "line_width": 2.0
+  },
+  "version": 1
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-first-local-return-derivative",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Validated return-map derivatives\nVerify the contraction of the local Poincare map on a transverse section and check that a tangent section remains unresolved."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The radial oscillator has an attracting local Poincare map at y=0.\nsyms x y real;\nsymbolic_matrix field=[x*(1-x^2-y^2)/8-y;y*(1-x^2-y^2)/8+x];\nrecord cycle=sympoly(\"scan_spatial_orbits\",field,[x;y],\n    options(seed=symexact([1;0]),horizon=8,pilot_steps=512,region_depth=0,\n    section_boxes=1,pieces=12,least_period_pieces=48,probe_radius=rational(\"1/1000000\"),\n    probe_rk_pieces=768,probe_budget=1,return_linearization=1));\nassert(cycle.contained_returns==1 && cycle.least_period_verified_count==1);\nassert(cycle.return_map_verified_count==1);\ndisplay(cycle.text);\n\n% The section x=1 is tangent to the same cycle, so no derivative is claimed.\nrecord tangent=sympoly(\"discover_spatial_orbit\",field,[x;y],\n    options(section=symexact([1;0]),offset=1,lower=symexactmatrix(\"[-1/10000;62831/10000]\"),\n    upper=symexactmatrix(\"[1/10000;62833/10000]\"),return_linearization=1));\nassert(tangent.return_map_verified==0 && tangent.return_map_status==\"unresolved\");\nassert(tangent.outcome==\"section_transversality_unproved\");\n"
+    }
+  ]
+}

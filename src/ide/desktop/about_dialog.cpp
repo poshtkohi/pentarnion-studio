@@ -1,6 +1,9 @@
 #include "ide/desktop/about_dialog.hpp"
+#include "penta_studio_product_version.hpp"
+#include "ide/compact_scrollbar.hpp"
 #include "ide/desktop/pane_hover.hpp"
 #include "ide/desktop/studio_icons.hpp"
+#include "ide/feature_browser.hpp"
 #include "ide/studio_branding.hpp"
 
 #include <QApplication>
@@ -9,6 +12,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -38,9 +42,24 @@
 #include <array>
 #include <cmath>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace penta::desktop {
 namespace {
 QString tr(const char* value){return QCoreApplication::translate("PentarnionAbout",value);}
+class AboutLayout final : public QVBoxLayout {
+public:
+    using QVBoxLayout::QVBoxLayout;
+    // Keep tab wrapping inside the viewport. The Windows platform uses this
+    // hint to negotiate the outer window height during a native move.
+    bool hasHeightForWidth() const override { return false; }
+};
+
 class AboutArtwork final:public QWidget {
 public:
     explicit AboutArtwork(QWidget* parent):QWidget(parent) {
@@ -208,15 +227,20 @@ QString studioCopyrightText(int year) {
     const auto years=year==2026?QStringLiteral("2026"):QString::fromUtf8("2026–%1").arg(year);
     return QString::fromUtf8("© %1 Alireza Poshtkohi and Susanne Pumplün").arg(years);
 }
-AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options):QDialog(parent) {
+AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options)
+    : QDialog(parent,Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint |
+                     Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint) {
     auto reading=QFontDatabase::systemFont(QFontDatabase::GeneralFont);const auto families=QFontDatabase::families();
     for(const auto* family:{"Segoe UI","Noto Sans","DejaVu Sans","Arial"})if(families.contains(QString::fromLatin1(family),Qt::CaseInsensitive)){reading.setFamily(QString::fromLatin1(family));break;}
     reading.setStyleHint(QFont::SansSerif);reading.setStretch(QFont::Unstretched);reading.setWeight(QFont::Normal);reading.setPointSizeF(10);setFont(reading);
     setObjectName(QStringLiteral("aboutStudio"));
-    setWindowIcon(studioApplicationIcon());setWindowFlag(Qt::WindowContextHelpButtonHint,false);
-    auto version=options.version;if(version.isEmpty())version=QCoreApplication::applicationVersion();if(version.isEmpty())version=QStringLiteral("0.2");
+    setAttribute(Qt::WA_QuitOnClose,false);
+    setWindowModality(Qt::ApplicationModal);
+    setWindowIcon(studioApplicationIcon());
+    if (options.screen) setScreen(options.screen);
+    auto version=options.version;if(version.isEmpty())version=QCoreApplication::applicationVersion();if(version.isEmpty())version=QStringLiteral(PENTA_STUDIO_PRODUCT_VERSION);
     setWindowTitle(tr("About Pentarnion Studio v%1").arg(version));
-    auto* outer=new QVBoxLayout(this);outer->setContentsMargins(12,12,12,10);outer->setSpacing(9);outer->addWidget(new AboutBanner(version,this));
+    auto* outer=new AboutLayout(this);outer->setContentsMargins(12,12,12,10);outer->setSpacing(9);outer->addWidget(new AboutBanner(version,this));
     auto* tabs=new QTabWidget(this);tabs->setObjectName(QStringLiteral("aboutTabs"));outer->addWidget(tabs,1);
     tabs->tabBar()->setProperty("studioPaneHoverSelectedTabOnly",true);tabs->tabBar()->setProperty("studioPanePersistentSelectedTab",true);
     registerStudioPaneHover(tabs,tabs->tabBar());
@@ -228,6 +252,13 @@ AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options):QDialog(pa
     detail(overview,tr("Figures"),tr("2D/3D · layouts · LaTeX · image/vector export"));
     detail(overview,tr("Desktop"),tr("Classic/Ribbon · Command Window · Help · Copilot · workbooks"));
     tabs->addTab(overview,studioCommandIcon(QStringLiteral("About")),tr("Overview"));
+    tabs->addTab(new FeatureRulesPage(options.referenceRoot, tabs),
+                 studioCommandIcon(QStringLiteral("Help")), tr("Feature Rules"));
+    auto* modules = new NativeModulesPage(options.calculationPending, tabs);
+    tabs->addTab(modules, studioCommandIcon(QStringLiteral("Build")), tr("Native Modules"));
+    connect(tabs, &QTabWidget::currentChanged, modules, [tabs, modules](int index) {
+        if (tabs->widget(index) == modules) modules->refreshModules();
+    });
     auto* libraries=tree(tabs,QStringLiteral("aboutLibraries"),{tr("Component"),tr("Role")});
     for(const auto& row:QList<QPair<QString,QString>>{
         {QStringLiteral("Qt %1").arg(QString::fromLatin1(qVersion())),tr("Desktop interface")},{QStringLiteral("VTK"),tr("Scientific scenes")},
@@ -249,6 +280,9 @@ AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options):QDialog(pa
     detail(build,tr("Compiler"),QStringLiteral("MSVC %1").arg(_MSC_VER));
 #endif
     tabs->addTab(build,studioCommandIcon(QStringLiteral("View")),tr("Build"));
+    for (auto* area : tabs->findChildren<QAbstractScrollArea*>())
+        setCompactScrollBars(*area);
+
     auto* footer=new QHBoxLayout;
     auto* copyright=label(this,QStringLiteral("aboutCopyright"),studioCopyrightText());
     copyright->setWordWrap(true);copyright->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);footer->addWidget(copyright,1);
@@ -259,6 +293,38 @@ AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options):QDialog(pa
     website->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Preferred);footer->addSpacing(10);footer->addWidget(website);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,this);buttons->setObjectName(QStringLiteral("aboutButtons"));
     connect(buttons,&QDialogButtonBox::rejected,this,&QDialog::reject);footer->addWidget(buttons);outer->addLayout(footer);applyStudioButtonIcons(this);
-    resize(720,555);if(auto* target=screen())resize(size().boundedTo(target->availableGeometry().size()-QSize(40,60)));
+    QSize dialogSize(720, 555);
+    if (const auto* target = screen()) {
+        const QSize availableSize = target->availableGeometry().size() - QSize(40, 60);
+        if (!availableSize.isEmpty()) dialogSize = dialogSize.boundedTo(availableSize);
+    }
+    setFixedSize(dialogSize);
 }
+
+void AboutDialog::changeEvent(QEvent* event) {
+    QDialog::changeEvent(event);
+    constexpr auto expanded=Qt::WindowMaximized | Qt::WindowFullScreen;
+    if(event->type()!=QEvent::WindowStateChange || !(windowState() & expanded)) return;
+    // Defer the restore until the window manager finishes applying its state.
+    QMetaObject::invokeMethod(this,[this] {
+        constexpr auto expanded=Qt::WindowMaximized | Qt::WindowFullScreen;
+        if(windowState() & expanded) setWindowState(windowState() & ~expanded);
+    },Qt::QueuedConnection);
+}
+
+#ifdef Q_OS_WIN
+bool AboutDialog::nativeEvent(const QByteArray& eventType,void* message,qintptr* result) {
+    if(eventType==QByteArrayLiteral("windows_generic_MSG")) {
+        const auto* native=static_cast<const MSG*>(message);
+        if(native->message==WM_SYSCOMMAND) {
+            const auto command=native->wParam & 0xfff0;
+            if(command==SC_MAXIMIZE || command==SC_SIZE) {
+                *result=0;
+                return true;
+            }
+        }
+    }
+    return QDialog::nativeEvent(eventType,message,result);
+}
+#endif
 }

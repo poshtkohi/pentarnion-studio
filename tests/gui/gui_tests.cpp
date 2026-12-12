@@ -5,9 +5,11 @@
 #include "command_window.hpp"
 #include "figure_manager.hpp"
 #include "ide/desktop/studio_workspace_layout.hpp"
+#include "ide/compact_scrollbar.hpp"
 #include "project_service.hpp"
 #include "source_printing.hpp"
 #include "syntax_highlighter.hpp"
+#include "worksheet_editor.hpp"
 
 #include <QAction>
 #include <QAbstractTextDocumentLayout>
@@ -25,6 +27,10 @@
 #include <QFileSystemWatcher>
 #include <QFontDatabase>
 #include <QFontMetricsF>
+#include <QGraphicsView>
+#include <QToolBar>
+#include <QToolButton>
+#include <QScopeGuard>
 #include <QMessageBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -57,6 +63,7 @@
 #include <QTreeWidgetItemIterator>
 #include <memory>
 #include <algorithm>
+#include <array>
 
 using namespace penta;
 
@@ -202,11 +209,13 @@ private slots:
     void printingPreviewKeepsCapturedDocumentAndNeverSaves();
     void printingHighDpiTabFixture();
     void printActionAlwaysShowsRenderedPreview();
+    void printingWorksheetKeepsDraftAndResults();
     void projectFoldersStayCollapsedUntilOpened();
     void consoleDiagnosticsNavigateUnicodeAndRejectStale();
     void consoleDiagnosticsNavigateRuntimeAndMultipleFiles();
     void consoleDiagnosticLinksProtectInputAndKeyboard();
 };
+
 
 void GuiTests::printingSnapshotPreservesSyntaxAndEditorState() {
     QTemporaryDir temporary;QVERIFY(temporary.isValid());MainWindow window(false,nullptr,false);QString error;
@@ -317,22 +326,246 @@ void GuiTests::printingPreviewKeepsCapturedDocumentAndNeverSaves() {
 }
 
 void GuiTests::printActionAlwaysShowsRenderedPreview() {
+    const auto previousStyle=qApp->styleSheet();
+    const auto restoreStyle=qScopeGuard([&] { qApp->setStyleSheet(previousStyle); });
+    installStudioScrollBarStyle(*qApp);
+    const auto compact=[](QAbstractScrollArea* area) {
+        if (!area) return false;
+        auto* vertical=area->verticalScrollBar();
+        auto* horizontal=area->horizontalScrollBar();
+        vertical->ensurePolished();
+        horizontal->ensurePolished();
+        return vertical->sizeHint().width()==compactScrollBarExtent &&
+            horizontal->sizeHint().height()==compactScrollBarExtent;
+    };
     QTemporaryDir temporary;QVERIFY(temporary.isValid());MainWindow window(false,nullptr,false);QString error;
     QVERIFY2(window.createProjectAt(temporary.path(),"Print action",&error),qPrintable(error));window.configureAutosave(false);
+    QVERIFY(compact(window.findChild<QTreeWidget*>(QStringLiteral("projectTree"))));
     QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),10000);
     QString source;for(int n=0;n<140;++n)source+=QStringLiteral("real sample_%1 = sin(0.5); %% green comment\n").arg(n);
     replaceEditorText(window.currentEditor(),source);const auto bytes=readBytes(window.currentDocument()->path());
-    bool rendered=false,hasSettings=false,selection=false;QTimer timer;timer.setInterval(30);
+    bool rendered=false,hasSettings=false,selection=false,compactPreview=false;
+    bool hasIconTools=false,navigationWorks=false,zoomWorks=false,themedPreview=false;
+    QString navigationDetails;
+    QTimer timer;timer.setInterval(30);
     connect(&timer,&QTimer::timeout,&window,[&]{auto* dialog=window.findChild<QDialog*>("sourcePrintDialog");if(!dialog)return;
         auto* preview=dialog->findChild<QPrintPreviewWidget*>("sourcePrintPreviewWidget");if(!preview||preview->pageCount()<2)return;
+        compactPreview=compact(preview->findChild<QGraphicsView*>());
         rendered=true;hasSettings=dialog->findChild<QComboBox*>("sourcePrintDestination")&&dialog->findChild<QPushButton*>("sourcePrintSubmit");
         auto* snapshot=dialog->findChild<QTextDocument*>("sourcePrintSnapshot");selection=snapshot&&snapshot->toPlainText()==source;
+        auto* toolbar=dialog->findChild<QToolBar*>("sourcePrintToolbar");
+        auto* pageCount=dialog->findChild<QLabel*>("sourcePrintPageCount");
+        auto* pageView=preview->findChild<QGraphicsView*>();
+        themedPreview=dialog->property("printWorkspace").toBool()&&pageView&&
+            pageView->backgroundBrush().color()==QColor("#e3ddea");
+        if (toolbar && pageCount) {
+            const auto actions=std::array{toolbar->findChild<QAction*>("printPrevious"),
+                toolbar->findChild<QAction*>("printNext"),toolbar->findChild<QAction*>("printZoomIn"),
+                toolbar->findChild<QAction*>("printZoomOut"),toolbar->findChild<QAction*>("printFitPage"),
+                toolbar->findChild<QAction*>("printFitWidth")};
+            hasIconTools=std::all_of(actions.begin(),actions.end(),[toolbar](QAction* action) {
+                if (!action || action->icon().isNull() || action->toolTip().isEmpty()) return false;
+                auto* button=qobject_cast<QToolButton*>(toolbar->widgetForAction(action));
+                return button && button->toolButtonStyle()==Qt::ToolButtonIconOnly &&
+                    button->accessibleName()==action->toolTip();
+            });
+            if (hasIconTools) {
+                const auto [previous,next,zoomIn,zoomOut,fitPage,fitWidth]=actions;
+                const bool atStart=preview->currentPage()==1 && !previous->isEnabled() && next->isEnabled();
+                const QString firstState=QStringLiteral("%1 (previous %2, next %3)")
+                    .arg(pageCount->text()).arg(previous->isEnabled()).arg(next->isEnabled());
+                next->trigger();
+                const bool moved=preview->currentPage()==2 && previous->isEnabled() &&
+                    pageCount->text().startsWith(QStringLiteral("Page 2 of "));
+                const QString nextState=pageCount->text();
+                previous->trigger();
+                navigationWorks=atStart && moved && preview->currentPage()==1 && !previous->isEnabled();
+                navigationDetails=QStringLiteral("%1 → %2 → %3").arg(firstState,nextState,pageCount->text());
+                const qreal before=preview->zoomFactor();
+                zoomIn->trigger();
+                const qreal enlarged=preview->zoomFactor();
+                zoomOut->trigger();
+                zoomWorks=enlarged>before && preview->zoomFactor()<enlarged;
+                fitWidth->trigger();
+                zoomWorks=zoomWorks && preview->zoomMode()==QPrintPreviewWidget::FitToWidth;
+                fitPage->trigger();
+                zoomWorks=zoomWorks && preview->zoomMode()==QPrintPreviewWidget::FitInView;
+            }
+        }
         const QString artifacts=qEnvironmentVariable("PENTA_QA_ARTIFACT_DIR");if(!artifacts.isEmpty()){QDir().mkpath(artifacts);dialog->grab().save(QDir(artifacts).filePath("print-preview.png"));}
         dialog->reject();});
     QTimer watchdog;watchdog.setSingleShot(true);connect(&watchdog,&QTimer::timeout,&window,[&]{if(auto* dialog=window.findChild<QDialog*>("sourcePrintDialog"))dialog->reject();});
     timer.start();watchdog.start(10000);window.findChild<QAction*>("filePrint")->trigger();timer.stop();watchdog.stop();
-    QVERIFY(rendered&&hasSettings&&selection);QCOMPARE(readBytes(window.currentDocument()->path()),bytes);QVERIFY(window.currentDocument()->isModified());
+    QVERIFY(rendered&&hasSettings&&selection);QVERIFY(compactPreview);
+    QVERIFY(hasIconTools);
+    QVERIFY2(navigationWorks,qPrintable(navigationDetails));
+    QVERIFY(zoomWorks);
+    QVERIFY(themedPreview);
+    QCOMPARE(readBytes(window.currentDocument()->path()),bytes);QVERIFY(window.currentDocument()->isModified());
     QVERIFY2(window.saveAllDocuments(&error),qPrintable(error));QVERIFY(window.close());
+}
+
+void GuiTests::printingWorksheetKeepsDraftAndResults() {
+    if (!worksheet::enabled) QSKIP("Worksheet support is disabled.");
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const auto path = temporary.filePath(QStringLiteral("printed-worksheet.pw"));
+    std::string notes;
+    for (int line = 1; line <= 120; ++line)
+        notes += "Methods note " + std::to_string(line) + '\n';
+    const worksheet::Worksheet fixture{"print-test", "0.2", "A_gamma_v1", 1.0, {
+        {"heading", "## A printed worksheet\nResearch notes before the calculation.", worksheet::CellKind::Narrative, {}},
+        {"study", "real x=21413; display(x+410); mathdisplay(symexact(17/5));\n"
+                  "figure(1); plot([0,1],[0,1]); title(\"Worksheet figure\");", worksheet::CellKind::Code, {}},
+        {"notes", notes, worksheet::CellKind::Narrative, {}}
+    }};
+    const auto disk = QByteArray::fromStdString(worksheet::encode(fixture));
+    QVERIFY(writeBytes(path, disk));
+
+    MainWindow window(false, nullptr, false);
+    window.configureAutosave(false);
+    QString error;
+    QVERIFY2(window.openSourcePath(path, &error), qPrintable(error));
+    auto* sheet = window.currentWorksheet();
+    QVERIFY(sheet);
+    auto* print = window.findChild<QAction*>(QStringLiteral("filePrint"));
+    auto* preview = window.findChild<QAction*>(QStringLiteral("filePrintPreview"));
+    auto* pageSetup = window.findChild<QAction*>(QStringLiteral("filePageSetup"));
+    QVERIFY(print && preview && pageSetup);
+    QVERIFY(print->isEnabled() && preview->isEnabled() && pageSetup->isEnabled());
+    QCOMPARE(print->shortcut(), QKeySequence(QKeySequence::Print));
+
+    QSignalSpy execution(&window, &MainWindow::workFinished);
+    QVERIFY(QMetaObject::invokeMethod(sheet, "runRequested", Q_ARG(bool, true)));
+    QTRY_COMPARE_WITH_TIMEOUT(execution.size(), 1, 10000);
+    QCOMPARE(window.problemCount(), 0);
+    QVERIFY(sheet->navigateBackgroundCell(QStringLiteral("notes")));
+    auto* editor = sheet->activeEditor();
+    QVERIFY(editor);
+    editor->insertPlainText(QStringLiteral("Unsaved draft note\n"));
+    QVERIFY(sheet->isModified());
+    const auto version = sheet->sourceRevision();
+    const auto cursor = editor->textCursor().position();
+    const auto console = window.resultsText();
+    const auto snapshot = sheet->printSnapshot();
+    QVERIFY(snapshot);
+    const auto text = snapshot->toPlainText();
+    const auto heading = text.indexOf(QStringLiteral("A printed worksheet"));
+    const auto code = text.indexOf(QStringLiteral("real x=21413;"));
+    const auto result = text.indexOf(QStringLiteral("21823"));
+    const auto draft = text.indexOf(QStringLiteral("Unsaved draft note"));
+    QVERIFY(heading >= 0 && code > heading && result > code && draft > result);
+    QVERIFY(text.contains(QStringLiteral("Methods note 120")));
+
+    int snapshotsWithImages = 0;
+    for (auto block = snapshot->begin(); block.isValid(); block = block.next()) {
+        for (auto item = block.begin(); !item.atEnd(); ++item) {
+            if (item.fragment().charFormat().isImageFormat()) ++snapshotsWithImages;
+        }
+    }
+    QVERIFY2(snapshotsWithImages >= 2, "The worksheet snapshot should include both the formula and figure.");
+
+    const QString artifacts = qEnvironmentVariable("PENTA_QA_ARTIFACT_DIR");
+    if (!artifacts.isEmpty()) QVERIFY(QDir().mkpath(artifacts));
+    const auto pdfName = QStringLiteral("printed-worksheet.pdf");
+    const auto pdf = temporary.filePath(pdfName);
+    const auto showAndCheck = [&](QAction* action, const QString& objectName, bool exportPdf) {
+        int pageCount = 0;
+        bool sameSnapshot = false;
+        bool saving = false;
+        bool fileDialogPrepared = false;
+        int stableSelection = 0;
+        QString exportError;
+        QTimer monitor;
+        monitor.setInterval(25);
+        connect(&monitor, &QTimer::timeout, &window, [&] {
+            auto* dialog = window.findChild<QDialog*>(objectName);
+            if (!dialog) return;
+            if (saving) {
+                for (auto* widget : QApplication::topLevelWidgets()) {
+                    auto* save = qobject_cast<QFileDialog*>(widget);
+                    if (!save || !save->isVisible()) continue;
+                    const QFileInfo destination(pdf);
+                    if (!fileDialogPrepared) {
+                        fileDialogPrepared = true;
+                        save->setDirectory(destination.absolutePath());
+                        save->selectFile(destination.fileName());
+                        return;
+                    }
+                    auto* name = save->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+                    if (name && name->text() != destination.fileName()) {
+                        name->setText(destination.fileName());
+                        stableSelection = 0;
+                        return;
+                    }
+                    const auto selected = save->selectedFiles();
+                    if (selected.size() != 1 || Document::canonicalIdentity(selected.front()) != Document::canonicalIdentity(pdf)) {
+                        stableSelection = 0;
+                        save->selectFile(destination.fileName());
+                        return;
+                    }
+                    if (++stableSelection >= 2)
+                        QMetaObject::invokeMethod(save, "accept", Qt::DirectConnection);
+                    return;
+                }
+                auto* error = dialog->findChild<QLabel*>(QStringLiteral("sourcePrintError"));
+                if (error && !error->text().isEmpty()) {
+                    exportError = error->text();
+                    dialog->reject();
+                }
+                return;
+            }
+            auto* pages = dialog->findChild<QPrintPreviewWidget*>(QStringLiteral("sourcePrintPreviewWidget"));
+            auto* captured = dialog->findChild<QTextDocument*>(QStringLiteral("worksheetPrintSnapshot"));
+            if (!pages || pages->pageCount() < 2 || !captured) return;
+            pageCount = pages->pageCount();
+            sameSnapshot = captured->toPlainText() == text;
+            if (!exportPdf) {
+                dialog->reject();
+                return;
+            }
+            auto* destinations = dialog->findChild<QComboBox*>(QStringLiteral("sourcePrintDestination"));
+            auto* submit = dialog->findChild<QPushButton*>(QStringLiteral("sourcePrintSubmit"));
+            if (!destinations || !submit) return;
+            destinations->setCurrentIndex(0);
+            pageCount = pages->pageCount();
+            saving = true;
+            QTimer::singleShot(0, submit, &QPushButton::click);
+        });
+        QTimer watchdog;
+        watchdog.setSingleShot(true);
+        connect(&watchdog, &QTimer::timeout, &window, [&] {
+            if (auto* active = qobject_cast<QDialog*>(QApplication::activeModalWidget())) active->reject();
+            if (auto* dialog = window.findChild<QDialog*>(objectName)) dialog->reject();
+        });
+        monitor.start();
+        watchdog.start(10000);
+        action->trigger();
+        QVERIFY(pageCount >= 2);
+        QVERIFY(sameSnapshot);
+        if (exportPdf) {
+            const auto bytes = readBytes(pdf);
+            QVERIFY2(bytes.startsWith("%PDF-"), qPrintable(exportError));
+            const QString raw = QString::fromLatin1(bytes);
+            int printedPages = 0;
+            auto matches = QRegularExpression(QStringLiteral("/Type\\s*/Page\\b")).globalMatch(raw);
+            while (matches.hasNext()) { matches.next(); ++printedPages; }
+            QCOMPARE(printedPages, pageCount);
+            int printedImages = 0;
+            auto images = QRegularExpression(QStringLiteral("/Subtype\\s*/Image\\b")).globalMatch(raw);
+            while (images.hasNext()) { images.next(); ++printedImages; }
+            QVERIFY(printedImages >= 2);
+            if (!artifacts.isEmpty()) QVERIFY(writeBytes(QDir(artifacts).filePath(pdfName), bytes));
+        }
+    };
+    showAndCheck(preview, QStringLiteral("worksheetPrintPreview"), false);
+    showAndCheck(print, QStringLiteral("worksheetPrintDialog"), true);
+    QCOMPARE(readBytes(path), disk);
+    QCOMPARE(sheet->sourceRevision(), version);
+    QCOMPARE(editor->textCursor().position(), cursor);
+    QCOMPARE(snapshot->toPlainText(), text);
+    QCOMPARE(window.resultsText(), console);
+    QCOMPARE(execution.size(), 1);
 }
 
 void GuiTests::projectFoldersStayCollapsedUntilOpened() {
@@ -778,10 +1011,17 @@ void GuiTests::studioBrandingAndAuthorHelp() {
     QVERIFY(aboutAction);
     QCOMPARE(aboutAction->text(), QStringLiteral("About Pentarnion Studio…"));
     aboutAction->trigger();
-    auto* about = window.findChild<QDialog*>(QStringLiteral("aboutStudio"));
-    QVERIFY(about);
+    const auto findAbout=[]() -> QDialog* {
+        for (auto* widget:QApplication::topLevelWidgets())
+            if (auto* dialog=qobject_cast<QDialog*>(widget);dialog && dialog->isVisible() &&
+                dialog->objectName()==QStringLiteral("aboutStudio")) return dialog;
+        return nullptr;
+    };
+    QTRY_VERIFY(findAbout());
+    auto* about=findAbout();
     QVERIFY(about->isVisible());
-    QVERIFY(!about->isModal());
+    QVERIFY(about->isModal());
+    QCOMPARE(about->windowModality(),Qt::ApplicationModal);
     QCOMPARE(about->windowTitle(), QStringLiteral("About Pentarnion Studio v0.2"));
     QVERIFY(!window.windowIcon().isNull());
     auto* studioLogo=about->findChild<QLabel*>(QStringLiteral("aboutStudioLogo"));
@@ -802,9 +1042,9 @@ void GuiTests::studioBrandingAndAuthorHelp() {
     QCOMPARE(labelText("aboutAuthor2Affiliation"), QStringLiteral("School of Mathematical Sciences, University of Nottingham, Nottingham NG7 2RD, United Kingdom"));
     QCOMPARE(labelText("aboutAuthor2Email"), QStringLiteral("Susanne.Pumpluen@nottingham.ac.uk"));
     auto* aboutTabs=about->findChild<QTabWidget*>(QStringLiteral("aboutTabs"));
-    QVERIFY(aboutTabs);QCOMPARE(aboutTabs->count(),5);QCOMPARE(aboutTabs->tabText(0),QStringLiteral("Authors"));
+    QVERIFY(aboutTabs);QCOMPARE(aboutTabs->count(),7);QCOMPARE(aboutTabs->tabText(0),QStringLiteral("Authors"));
     QStringList pages;for(int index=0;index<aboutTabs->count();++index)pages.push_back(aboutTabs->tabText(index));
-    for(const auto& page:{QStringLiteral("Overview"),QStringLiteral("Authors"),QStringLiteral("Libraries"),QStringLiteral("Licences"),QStringLiteral("Build")})QVERIFY(pages.contains(page));
+    for(const auto& page:{QStringLiteral("Overview"),QStringLiteral("Authors"),QStringLiteral("Feature Rules"),QStringLiteral("Native Modules"),QStringLiteral("Libraries"),QStringLiteral("Licences"),QStringLiteral("Build")})QVERIFY(pages.contains(page));
     auto* overview=about->findChild<QTreeWidget*>(QStringLiteral("aboutOverview"));QVERIFY(overview);
     QString capabilities;
     for(int index=0;index<overview->topLevelItemCount();++index){
@@ -1914,12 +2154,12 @@ void GuiTests::consoleDiagnosticsNavigateUnicodeAndRejectStale() {
     auto* console=window.commandWindow();QVERIFY(console);
     QVERIFY2(window.resultsText().contains(QStringLiteral("main.p:3:13: Error E1201")),qPrintable(window.resultsText()));
     auto location=console->document()->find(QStringLiteral("main.p:3:13: Error E1201"));QVERIFY(!location.isNull());
-    location.setPosition(location.selectionStart()+3);console->setTextCursor(location);console->centerCursor();
+    location.setPosition(location.selectionStart()+3);console->setTextCursor(location);console->ensureCursorVisible();
     QSignalSpy activated(console,&CommandWindow::diagnosticActivated);QSignalSpy submitted(console,&CommandWindow::commandSubmitted);
     console->setInputText(QStringLiteral("pending_command"));
     location=console->document()->find(QStringLiteral("main.p:3:13: Error E1201"));QVERIFY(!location.isNull());
     location.setPosition(location.selectionStart()+3);
-    console->setTextCursor(location);console->centerCursor();
+    console->setTextCursor(location);console->ensureCursorVisible();
     const QPoint point=console->cursorRect(location).center();QVERIFY(console->viewport()->rect().contains(point));
     // The QWidget overload warps QCursor and may emit no move when Windows
     // already has that position. The QWindow overload always delivers a move
@@ -1935,7 +2175,7 @@ void GuiTests::consoleDiagnosticsNavigateUnicodeAndRejectStale() {
     auto* editor=window.currentEditor();editor->moveCursor(QTextCursor::Start);editor->insertPlainText(QStringLiteral("% changed\n"));
     const auto before=editor->textCursor();const auto revision=window.currentDocument()->revision();
     location=console->document()->find(QStringLiteral("main.p:3:13: Error E1201"));QVERIFY(!location.isNull());
-    location.setPosition(location.selectionStart()+3);console->setTextCursor(location);console->centerCursor();
+    location.setPosition(location.selectionStart()+3);console->setTextCursor(location);console->ensureCursorVisible();
     QTest::mouseClick(console->viewport(),Qt::LeftButton,Qt::NoModifier,console->cursorRect(location).center());
     QCOMPARE(activated.count(),2);QCOMPARE(editor->textCursor().position(),before.position());
     QCOMPARE(window.currentDocument()->revision(),revision);QCOMPARE(readBytes(window.currentDocument()->path()),bytes);
@@ -1954,7 +2194,7 @@ void GuiTests::consoleDiagnosticsNavigateRuntimeAndMultipleFiles() {
     auto* console=window.commandWindow();
     auto click=[console](const QString& needle){
         auto cursor=console->document()->find(needle);if(cursor.isNull())return false;
-        cursor.setPosition(cursor.selectionStart()+2);console->setTextCursor(cursor);console->centerCursor();
+        cursor.setPosition(cursor.selectionStart()+2);console->setTextCursor(cursor);console->ensureCursorVisible();
         QTest::mouseClick(console->viewport(),Qt::LeftButton,Qt::NoModifier,console->cursorRect(cursor).center());return true;
     };
     QVERIFY2(window.resultsText().contains(QStringLiteral("main.p:2:13: Error R1001")),qPrintable(window.resultsText()));
@@ -1970,8 +2210,9 @@ void GuiTests::consoleDiagnosticsNavigateRuntimeAndMultipleFiles() {
     const QByteArray secondSource=QString::fromUtf8("% λ 🙂\r\nreal okay=1;\r\ndisplay(missing_B);\r\n").toUtf8();
     QVERIFY(writeBytes(secondPath,secondSource));
     QVERIFY(window.checkProject(&error));QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),10000);
-    QVERIFY2(window.resultsText().contains(QStringLiteral("second.p:3:9: Error E1201")),qPrintable(window.resultsText()));
-    QVERIFY(click(QStringLiteral("second.p:3:9: Error E1201")));
+    const auto nativeDiagnostic = QDir::toNativeSeparators(secondPath) + QStringLiteral(":3:9: Error E1201");
+    QVERIFY2(window.resultsText().contains(nativeDiagnostic), qPrintable(window.resultsText()));
+    QVERIFY(click(nativeDiagnostic));
     QCOMPARE(window.currentDocument()->path(),secondPath);
     QCOMPARE(window.currentEditor()->textCursor().selectedText(),QStringLiteral("missing_B"));
     QCOMPARE(window.currentEditor()->textCursor().blockNumber(),2);

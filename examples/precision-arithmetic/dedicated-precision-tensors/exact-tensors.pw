@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dedicated-exact-tensors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Column-major exact tensors"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "bigint large = bigint(\"2^100\") + 1;\ntensor<bigint,2,2> exact_cells = tensor(large, [2,2]);\nbigint peeled = exact_cells(2,1) - bigint(\"2^100\");\nassert(peeled == 1);\nexact_cells(:,2) = 3;\nassert(exact_cells(2,2) == 3 && exact_cells(1,1) == large);\ntensor<bigint,2,2> incremented = exact_cells + 1;\nassert(incremented(2,2) == 4);\ntensor<bigint,2,1> second_column = incremented(:,2);\nassert(sum(second_column) == 8 && mean(second_column) == rational(4));\n\ntensor<rational,2,2> fractions = tensor((rational(1,7),rational(2,7),rational(3,7),rational(4,7)), [2,2], \"rational\");\nassert(fractions(1,2) == rational(3,7) && fractions(2,1) == rational(2,7));\ntensor<rational,4> flat = tensor(fractions,[4]);\nassert(flat(3) == rational(3,7));\ntensor<rational,2,2> squares=fractions.*fractions;\nassert(squares(2,2) == rational(16,49));\nmathdisplay(mean(fractions));"
+    }
+  ]
+}

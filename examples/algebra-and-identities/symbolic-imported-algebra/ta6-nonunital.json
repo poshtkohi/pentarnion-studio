@@ -1,0 +1,15 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "TA6 exact nonunital test algebra",
+  "dimension": 2,
+  "basis": ["e0", "e1"],
+  "coefficient_domain": "rational",
+  "omitted_products": "error",
+  "products": [
+    {"left": 0, "right": 0, "terms": [[1, "1"]]},
+    {"left": 0, "right": 1, "terms": []},
+    {"left": 1, "right": 0, "terms": [[0, "1"]]},
+    {"left": 1, "right": 1, "terms": []}
+  ]
+}

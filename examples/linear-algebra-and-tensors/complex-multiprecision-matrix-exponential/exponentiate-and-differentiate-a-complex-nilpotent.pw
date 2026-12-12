@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-multiprecision-matrix-exponential",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare the complex exponential and its noncommuting Fréchet derivative to exact nilpotent series."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% N^2=0 and the two complex block formulas terminate exactly.\ntensor<gaussian_rational,2,2> N=tensor((0,0,gaussian_rational(\"I\"),0),[2,2],\"gaussian_rational\");\nsymbolic_matrix E=symexactmatrix(\"[0,0;1,0]\");\nrecord expN=mpexpm(N,90);\nrecord derivative=mpmatrixfun(N,\"frechet_exp\",90,E);\nassert(expN.outcome==\"evaluated\" && derivative.outcome==\"evaluated\");\nmpreal tol=mpreal(\"1e-86\",90);\nassert(abs(expN.value_tensor(1,2)-gaussian_rational(\"I\"))<tol);\nassert(abs(derivative.value_tensor(1,1)-gaussian_rational(\"I/2\"))<tol);\nassert(abs(derivative.value_tensor(1,2)+rational(\"1/6\"))<tol);\nassert(abs(derivative.value_tensor(2,1)-1)<tol);\nmathdisplay(derivative.value);\n"
+    }
+  ]
+}

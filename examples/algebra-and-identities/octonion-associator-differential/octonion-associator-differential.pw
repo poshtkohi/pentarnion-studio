@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "octonion-associator-differential",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Differentiate the two bracketings of an octonion product. Compare a fixed-direction third differential with the exact coordinate tensor."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Differentiate an explicitly bracketed octonion associator.\nalgebra O=builtin_algebra(\"octonion\");\nsyms u v w real;\na=symfromcomponents([0;u;0;0;0;0;0;0],O);\nb=symfromcomponents([0;0;0;v;0;0;0;0],O);\nc=symfromcomponents([0;0;0;0;w;0;0;0],O);\nF=(a*b)*c-a*(b*c);\nsymbolic_matrix base_components=symcomponents(F);\nassert(symzero(base_components(7)-2*u*v*w)==\"proved\");\n\n% The mixed composition uses fixed directions, so its seventh coordinate is 2.\nmixed=symfrechet(F,[u;v;w],[1;0;0],[0;1;0],[0;0;1]);\nsymbolic_matrix mixed_components=symcomponents(mixed);\nassert(symzero(mixed_components(7)-2)==\"proved\");\n\n% In each row, the last differentiated coordinate varies fastest.\nsymbolic_matrix second=symfrechet(F,[u;v;w],options(order=2));\nsymbolic_matrix third=symfrechet(F,[u;v;w],options(order=3));\nassert(symzero(second(7,2)-2*w)==\"proved\");\nassert(symzero(third(7,6)-2)==\"proved\");\nassert(symzero(third(7,22)-2)==\"proved\");\nassert(symzero(third(7,1))==\"proved\");\n\nmathdisplay(mixed_components);"
+    }
+  ]
+}

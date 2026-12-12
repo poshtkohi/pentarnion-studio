@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Conditional linear systems",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "conditional-linear-systems.p",
+    "conditional-linear-systems.pw"
+  ]
+}

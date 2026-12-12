@@ -1,7 +1,7 @@
 FEATURE F32: Monotonic tic/toc elapsed timing
 Version: additive profile0.2 extension
 Authority: language.txt L27
-Status: implemented; actual verification recorded in docs/VALIDATION.md
+Status: implemented; actual verification recorded in HANDOFF.txt
 
 F32-R1: tic[/()] starts/restarts a single steady wall-clock session timer.
 F32-R2: bare/standalone toc prints seconds; expression toc() returns Real silently.

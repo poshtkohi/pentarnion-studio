@@ -1,5 +1,5 @@
 F150 / L140: NATIVE TRANSIENT HIGH-ORDER FINITE ELEMENTS
-Status: implemented candidate; numerical acceptance is recorded in docs/VALIDATION.md.
+Status: implemented candidate; numerical acceptance is recorded in HANDOFF.txt.
 
 record solution=femtime(native_reaction,tagged_mesh[,options]);
 matrix values=femtimecoeff(solution,zero_based_coefficient);
@@ -69,5 +69,5 @@ Bounds:50000 scalar DOFs,200000 state coordinates,100000 samples,8000000
 retained time coordinates,explicit conservative memory/work/wall-time/cancellation
 limits. No distributed MPI or automatic moving-mesh/atlas assembly is implied.
 Acceptance:tests/runtime/fem_time_kernel_tests.cpp and fem_time_language_tests.cpp.
-Examples:examples/high-order-finite-elements/transient-stiff-cubic.p and
+Examples:examples/pdes-and-finite-elements/high-order-finite-elements/transient-stiff-cubic.p and
 transient-curved-surface.p.

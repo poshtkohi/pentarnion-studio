@@ -2,7 +2,7 @@ PENTARNION STUDIO: HELP, EDITOR AND ABOUT
 GTG workflow refinements, 31 October 2026
 
 This guide describes the desktop implementation. Actual build, test, platform
-and deployment results belong in docs/VALIDATION.md. It does not claim native desktop
+and deployment results belong in HANDOFF.txt. It does not claim native desktop
 acceptance. These presentation changes do not alter the scientific language,
 algebra conventions, solver methods or native callback cache.
 
@@ -12,6 +12,12 @@ Help > Language Reference opens the formatted Help browser, with a language
 contents page, a typed source example and links to the current specification.
 It no longer opens a separate raw-text language-reference window. F1 opens Help
 for the selected word/current editor word; Ctrl+Shift+Space focuses Help search.
+
+Use the Contents tab to browse Getting Started, Scientific Computing,
+Toolboxes, Advanced Research, and Studio Tools. Toolboxes links directly to
+Machine Learning and Parallel Computing. Advanced Research contains the
+A–F guides. Command Reference groups the built-in commands by subject.
+Typing a query opens Search Results. Clear the query to return to Contents.
 
 Search a command such as display, sin, plot3 or odesolve. An exact command name
 is ranked first. Command pages use the same current syntax and descriptions as
@@ -35,7 +41,7 @@ syntax colours, and supported mathematical expressions use Studio's bounded
 native renderer. External web/file resources are not loaded by the Help article.
 
 The browser works without an API key or network connection. It searches built-in
-command topics and bounded installed specifications, guides and examples.
+command topics, text specifications, Markdown guides, and included examples.
 Documentation indexing starts on demand. Help and lookfor in the Command Window
 remain available; Help does not send a question or source to Copilot.
 

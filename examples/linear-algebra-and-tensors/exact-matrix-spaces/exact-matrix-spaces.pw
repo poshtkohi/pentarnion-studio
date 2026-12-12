@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-matrix-spaces",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Exact matrix spaces and certificates\nAnalyse a rank-deficient rational system and a rectangular matrix over the explicitly embedded quadratic field Q(sqrt(2))."
+    },
+    {
+      "id": "spaces",
+      "kind": "code",
+      "source": "% Exact row and column spaces and affine solutions in Q and Q(sqrt(2)).\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix A=symexact([0,2,1;3,6,3;0,4,2]);\nsymbolic_matrix b=symexact([2;9;4]);\nrecord spaces=symadvanced(\"exact_matrix\",A,options(rhs=b));\nassert(spaces.execution==\"completed\");\nassert(spaces.evidence==\"exact_identity_checked\");\nassert(spaces.rank==2 && spaces.nullity==1 && spaces.left_nullity==1);\nassert(spaces.solution_kind==\"affine_family\");\nassert(symzero(spaces.row_basis(2,3)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(spaces.column_basis(2,2)-6)==\"proved\");\nassert(symzero(spaces.nullspace(2,1)+symexact(\"1/2\"))==\"proved\");\nassert(symzero(spaces.particular(1,1)-1)==\"proved\");\ndisplay(\"Rational RREF\");\nmathdisplay(spaces);\ndisplay(\"Column basis, right nullspace, and particular solution\");\nmathdisplay(spaces.column_basis);\nmathdisplay(spaces.nullspace);\nmathdisplay(spaces.particular);\n\nrecord incompatible=symadvanced(\"exact_matrix\",A,options(rhs=symexact([2;9;3])));\nassert(incompatible.solution_kind==\"inconsistent\");\nassert(symzero(incompatible.inconsistency_witness(1,1)+2)==\"proved\");\nassert(symzero(incompatible.inconsistency_witness(1,3)-1)==\"proved\");\ndisplay(\"Row witness for the incompatible right-hand side\");\nmathdisplay(incompatible.inconsistency_witness);\n\nsyms r real;\nsymbolic_matrix B=[1,r,0;r,2,0];\nrecord extension=sympoly(\"quadratic_matrix\", B, r,\n    options(radicand=\"2\",embedding=\"positive_real\",rhs=[3;3*r]));\nassert(extension.execution==\"completed\");\nassert(extension.radicand==\"2\");\nassert(extension.rank==1 && extension.nullity==2 && extension.left_nullity==1);\nassert(symzero(extension.left_nullspace(1,1)+r)==\"proved\");\nassert(symzero(extension.particular(1,1)-3)==\"proved\");\ndisplay(\"Exact quadratic-field RREF with r = sqrt(2)\");\nmathdisplay(extension);\ndisplay(\"Exact nullspace in the declared field\");\nmathdisplay(extension.nullspace);\nrecord reduced_again=sympoly(\"quadratic_matrix\",extension.row_basis,r,\n    options(radicand=\"2\",embedding=\"positive_real\"));\nassert(reduced_again.rank==1);\n"
+    }
+  ]
+}

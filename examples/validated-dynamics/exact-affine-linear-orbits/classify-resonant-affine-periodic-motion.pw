@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "affine-linear-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Periodic families of an affine-linear system\n\nClassify harmonically related modes, separate incommensurate oscillators, and check what affine drift and defective eigenvalues do to periodicity."
+    },
+    {
+      "id": "classify",
+      "kind": "code",
+      "source": "syms x y u v p q real;\n\n% Angular frequencies 1 and 2 are commensurate; sqrt(2) is separate.\nrecord families=sympoly(\"classify_affine_linear_orbits\",[-y;x-1;-2*v;2*u;-2*q;p],[x;y;u;v;p;q]);\nassert(families.coverage_complete==1 && families.equilibrium_exists==1);\nassert(families.frequency_count==3 && families.resonance_class_count==2);\nassert(families.periodic_support_count==4 && families.orbit_excluded==0);\nmathdisplay(families.equilibrium);\nmathdisplay(families.value);\n\n% Adding a constant drift prevents every periodic trajectory.\nrecord drift=sympoly(\"classify_affine_linear_orbits\",[-y;x;1],[x;y;p]);\nassert(drift.equilibrium_exists==0 && drift.orbit_excluded==1);\ndisplay(drift.outcome);\n\n% Generalized Jordan modes do not contribute to periodic motion.\nrecord defective=sympoly(\"classify_affine_linear_orbits\",[-y+u;x+v;-v;u],[x;y;u;v]);\nassert(defective.frequency_count==1 && symzero(defective.value(1,4)-2)==\"proved\");\nmathdisplay(defective.value);"
+    }
+  ]
+}

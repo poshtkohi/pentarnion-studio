@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Primary decomposition via the reduced generic fibre",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "recover-primary-thickenings.p",
+    "recover-primary-thickenings.pw"
+  ]
+}

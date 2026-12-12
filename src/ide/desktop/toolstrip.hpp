@@ -43,9 +43,26 @@ protected:
     void resizeEvent(QResizeEvent*)override;
     void contextMenuEvent(QContextMenuEvent*)override;
 private:
-    struct Group {QString title;QWidget* widget;QHBoxLayout* columns;QGridLayout* compact=nullptr;int compactCount=0;};
-    struct Page {QWidget* contents;QHBoxLayout* layout;std::vector<Group> groups;};
+    struct Group {
+        QString title;
+        QWidget* widget;
+        QHBoxLayout* columns;
+        QToolButton* menuButton;
+        QMenu* menu;
+        QGridLayout* compact=nullptr;
+        int compactCount=0;
+    };
+    struct Page {
+        QWidget* contents;
+        QHBoxLayout* layout;
+        QToolButton* overflowButton;
+        QMenu* overflowMenu;
+        std::vector<Group> groups;
+    };
     Group& ensureGroup(int,const QString&);
+    void queueReflow();
+    void reflowCurrentPage();
+    void resizeHeaderAccessory();
     void placeBody(bool popup);
     void positionPopup();
     void restoreFocus();
@@ -56,10 +73,12 @@ private:
     QStackedWidget* body_=nullptr;QFrame* popup_=nullptr;QVBoxLayout* popupLayout_;
     QWidget* header_;
     QPointer<QWidget> headerAccessory_;
+    int headerAccessoryMaxWidth_=QWIDGETSIZE_MAX;
     QMenu* displayMenu_;QList<QAction*> displayActions_;QAction* toggleRibbon_;
     std::vector<Page> pages_;
     QPointer<QWidget> previousFocus_;
     bool pinned_=true,reparenting_=false,applicationFilter_=false;
+    bool reflowPending_=false;
     RibbonDisplay displayMode_=RibbonDisplay::Expanded;
 };
 }

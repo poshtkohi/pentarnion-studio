@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "principal-spd-matrix-functions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "purpose",
+      "kind": "narrative",
+      "source": "Use certified matrix square roots and logarithms on small real symmetric positive-definite rational matrices. The first matrix has known exact values. The second square-root example has a repeated eigenvalue."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% A has eigenvalues 1 and 9. Its principal root has diagonal 2 and off-diagonal 1.\nsymbolic_matrix A=symexactmatrix(\"[5,4;4,5]\");\nrecord root_bounds=symadvanced(\"complex_matrix_function\",A,options(function=\"sqrt\",bits=160));\nassert(root_bounds.verification==\"interval_certified\");\nassert(symtruth(sympredicate(\"le\",root_bounds.value(1,1)-2))==\"true\");\nassert(symtruth(sympredicate(\"ge\",root_bounds.value(1,2)-2))==\"true\");\nassert(symtruth(sympredicate(\"le\",root_bounds.value(2,1)-1))==\"true\");\nassert(symtruth(sympredicate(\"ge\",root_bounds.value(2,2)-1))==\"true\");\nmathdisplay(root_bounds.value);\n\n% The same matrix has principal logarithm with every entry equal to log(3).\nrecord log_bounds=symadvanced(\"complex_matrix_function\",A,options(function=\"log\",bits=160));\nassert(log_bounds.verification==\"interval_certified\");\nassert(evalf(log_bounds.value(1,1))>1.09861 && evalf(log_bounds.value(1,2))<1.09862);\nmathdisplay(log_bounds.value);\n\n% I+5J has a repeated eigenvalue, and (I+J)^2=I+5J for 3x3 all-ones J.\nsymbolic_matrix repeated=symexactmatrix(\"[6,5,5;5,6,5;5,5,6]\");\nrecord repeated_root=symadvanced(\"complex_matrix_function\",repeated,options(function=\"sqrt\",bits=128));\nassert(repeated_root.verification==\"interval_certified\");\nassert(symtruth(sympredicate(\"le\",repeated_root.value(5,1)-2))==\"true\");\nassert(symtruth(sympredicate(\"ge\",repeated_root.value(5,2)-2))==\"true\");\nmathdisplay(repeated_root.value);\n"
+    }
+  ]
+}

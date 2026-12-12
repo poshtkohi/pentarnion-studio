@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Nonlinear rational box feasibility",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "nonlinear-rational-box-feasibility.p",
+    "nonlinear-rational-box-feasibility.pw"
+  ]
+}

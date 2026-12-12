@@ -49,7 +49,7 @@ assert(fit.successful==0);assert(fit.task_status==[3;3]);
 )",options);
         run("ode d(t,real x;real rate){x'=-rate*x;}record f=odemultistartfit(d,[0.2;0.5],[0,1],[1;0.5],options(parameters=options(rate=0.3)));",options,false);
 #ifdef PENTA_SOURCE_DIR
-        for(const auto* path:{"parallel-solver-refits/ode-multistart-profile-and-bootstrap.p","parallel-solver-refits/pde-parameter-refits-at-an-observed-node.p","parallel-map-ensembles/checkpointed-independent-noise-streams.p","tiered-ode-verification/checkpointed-verification-tiers.p"}){std::ifstream file(std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/path,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(file)),{});if(source.empty())throw std::runtime_error("Missing extension example source.");run(source,options);}
+        for(const auto* path:{"inference-and-experiment-design/parallel-solver-refits/ode-multistart-profile-and-bootstrap.p","inference-and-experiment-design/parallel-solver-refits/pde-parameter-refits-at-an-observed-node.p","parallel-computing/parallel-map-ensembles/checkpointed-independent-noise-streams.p","validated-dynamics/tiered-ode-verification/checkpointed-verification-tiers.p"}){std::ifstream file(std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/path,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(file)),{});if(source.empty())throw std::runtime_error("Missing extension example source.");run(source,options);}
 #endif
     }catch(const std::exception& exception){std::cerr<<exception.what()<<'\n';return 1;}
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" native solver-refit language fixtures passed.\n";

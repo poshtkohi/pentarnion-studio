@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact linear state-space analysis",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "rank-gramians-and-frequency.p",
+    "rank-gramians-and-frequency.pw"
+  ]
+}

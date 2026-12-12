@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dedicated-multiprecision-real",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Retain increments far beyond binary64 precision with a dedicated rounded real type."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "mpreal origin = mpreal(\"1e80\", 160);\nmpreal offset = (origin + 1) - origin;\nassert(offset == 1);\nmpreal square_root = sqrt(mpreal(\"4\", 100));\nassert(square_root == 2);\nmpreal exact_third = mpreal(rational(1, 3), 140);\nassert(exact_third > 0 && exact_third < 1);\nassert(abs(evalf(exact_third) - 1/3) < 1e-15);\nmathdisplay(offset);\nmathdisplay(exact_third);"
+    }
+  ]
+}

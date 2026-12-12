@@ -14,6 +14,7 @@
     }
     nlohmann::json encodeWorkspaceCallback(const FunctionValue& value,SourceSpan span){
         const auto& function=value.definition;
+        if(function&&function->extension)fail("R2001","Save an extension's result or info record instead of its executable namespace or export.",span);
         // Named handles retain a lookup snapshot of the enclosing function names.
         // No environment pointer is serialized: the isolated recheck below proves
         // this numerical body needs only its own declared parameters and builtins.

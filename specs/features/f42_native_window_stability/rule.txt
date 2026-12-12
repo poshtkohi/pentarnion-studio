@@ -17,5 +17,5 @@ headless/no-handle-leak/cancellation contracts. No scientific engine change.
 F42-R5: Only tiny offscreen CPU tests are authorized for this rebuild. GUI test
 mains refuse the desktop platform before QApplication; obsolete native graphics
 acceptance/stress cases skip explicitly. No paper/ODE/desktop movement stress
-test may be used as a substitute. Exact results/limitations are in docs/VALIDATION.md.
+test may be used as a substitute. Exact results/limitations are in HANDOFF.txt.
 The earlier hidden-anchor/native-child/GL-preview requirements are superseded.

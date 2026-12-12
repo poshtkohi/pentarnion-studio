@@ -1,10 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',
+param([string]$ProjectRoot=(Split-Path -Parent $PSScriptRoot),
       [string]$MsysRoot=$(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}))
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $third=Join-Path ([IO.Path]::GetFullPath($ProjectRoot)) 'third-party'
 $lock=Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\third-party\fitting-dependencies.lock.json') -Raw | ConvertFrom-Json
 $cache=Join-Path $third 'downloads';$sourceParent=Join-Path $third 'sources'
@@ -55,7 +52,7 @@ foreach($package in $lock.packages){
         try {
             & $cmake -S $source -B $build -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DCMAKE_INSTALL_PREFIX=$prefix" "-DCMAKE_PREFIX_PATH=$prefix" "-DCMAKE_CXX_COMPILER=$MsysRoot/ucrt64/bin/g++.exe" '-DBUILD_SHARED_LIBS=ON' '-DBUILD_TESTING=OFF' '-DBUILD_EXAMPLES=OFF' '-DMINIGLOG=ON' '-DGFLAGS=OFF' '-DSUITESPARSE=OFF' '-DLAPACK=OFF' '-DUSE_CUDA=OFF' '-DEIGENSPARSE=ON' '-DEIGENMETIS=OFF' '-DCMAKE_POSITION_INDEPENDENT_CODE=ON'
             if($LASTEXITCODE -ne 0){throw 'Ceres configure failed'}
-            & $cmake --build $build --parallel $buildJobs
+            & $cmake --build $build --parallel 4
             if($LASTEXITCODE -ne 0){throw 'Ceres build failed'}
             & $cmake --install $build
             if($LASTEXITCODE -ne 0){throw 'Ceres install failed'}

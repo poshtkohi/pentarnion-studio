@@ -24,8 +24,12 @@ root are deduplicated while retaining each candidate's diagnostics.
 
 Accepted means converged augmented residual, simple isolated critical mode,
 transversality and finite-difference refinement checks; folds additionally need
-a nonzero quadratic coefficient. No Hopf criticality or fundamental orbit period
-is inferred. A fold of cycles requires a different augmented system and is
+a nonzero quadratic coefficient. For a simple transverse Hopf point, the
+markers record has per-row hopf_criticality_computed,
+hopf_first_lyapunov_coefficient, hopf_sign_tolerance, hopf_orbit_parameter_direction,
+and a text list of statuses in hopf_criticality. The coefficient uses native
+AD2 and directional AD3. See the bifurcation refinement specification for the
+normalization and interpretation. A fold of cycles requires a different augmented system and is
 explicitly cycle_fold_not_refined; equilibrium-fold equations are never applied
 to a periodic branch. Refinement failure preserves the completed branch.
 

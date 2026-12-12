@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Reduce an exact Reynolds-number search",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "reynolds-search.p",
+    "reynolds-search.pw"
+  ]
+}

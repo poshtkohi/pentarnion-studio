@@ -17,7 +17,7 @@ uniqueness, PDE/geometry package or no-scripting Map Explorer. Future13+ remain
 separate; mathematical geometry remains item15 and Map Explorer remains item20.
 
 VALIDATION STATUS
-This file defines source contracts, not deployment evidence. docs/VALIDATION.md and the
+This file defines source contracts, not deployment evidence. HANDOFF.txt and the
 release validation folder record actual staged/installed/Code::Blocks/native GUI
 acceptance and dependency packaging. Native Linux execution/graphics remain
 unverified until recorded. CMake and both Code::Blocks wrappers share the graph.
@@ -168,7 +168,7 @@ Native C ABI:1..128 unknown coordinates,1..65536 residual coordinates,<=1048576 
 entries,<=256 starts, native history<=100000 rows. Language additionally preflights
 the returned J against ExecutionOptions.maxMatrixElements(default100000), and
 caps default history to that same output-array budget (five columns).
-Runnable project: examples/least-squares/project.pprj.
+Runnable project: examples/inference-and-experiment-design/least-squares/project.pprj.
 Primary docs: https://ceres-solver.org/nnls_solving.html
 https://ceres-solver.org/nnls_covariance.html
 
@@ -265,7 +265,7 @@ without a concrete workload; that roadmap evaluation remains future.
 Native ABI limits:1..128 unknowns,<=128 outputs for each constraint family,
 <=100000 history rows,<=10000000 callback requests. Language output history uses
 the configured per-matrix element budget(default100000) divided by3.
-Runnable project: examples/optimization/project.pprj.
+Runnable project: examples/optimization-and-control/optimization/project.pprj.
 Primary docs: https://nlopt.readthedocs.io/en/latest/NLopt_Reference/
 https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/
 

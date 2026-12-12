@@ -61,7 +61,8 @@ Result Module::solve(const penta_opt_request_v1& request,const std::shared_ptr<s
     if(request.dimension<1||request.dimension>128||request.inequality_count>128||request.equality_count>128||request.history_capacity>100000)throw Error(PENTA_OPT_ARGUMENT,"Optimization dimensions/history exceed bounded native storage.");
     Result result;result.solution.resize(static_cast<std::size_t>(request.dimension));result.history.resize(static_cast<std::size_t>(request.history_capacity)*3);result.report.struct_size=sizeof(result.report);result.report.solution=result.solution.data();result.report.solution_capacity=result.solution.size();result.report.history=result.history.data();result.report.history_capacity=result.history.size();
     Context context{cancellation,operationCharge,{},observer};penta_opt_host_v1 host{sizeof(host),PENTA_OPT_ABI_V1,&context,cancelled,charge,observer?output:nullptr};char error[2048]{};if(observer&&!(api().capabilities&PENTA_ITERATION_CAPABILITY_V1))throw Error(PENTA_OPT_VERSION,"Loaded module does not support OutputFcn snapshots.");int status=0;
-    runtime::ThreadBudget::instance().withReservation([&]{status=api().solve(&host,&request,&result.report,error,sizeof(error));});
+    const auto admission=runtime::ThreadBudget::instance().withReservation(1,cancellation,[&](std::size_t){status=api().solve(&host,&request,&result.report,error,sizeof(error));});
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(PENTA_OPT_CANCELLED,"Optimization cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(status,error[0]?error:"Native optimization failed.");
     result.history.resize(static_cast<std::size_t>(result.report.history_rows)*3);result.report.solution=nullptr;result.report.history=nullptr;return result;

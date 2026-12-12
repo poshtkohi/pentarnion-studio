@@ -1,4 +1,6 @@
 #include "module_inventory.hpp"
+#include "interactive_toolbox.hpp"
+#include "ml_module.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -25,7 +27,8 @@ constexpr std::array descriptions{
     Description{"bifurcation","penta_bifurcation_query_v1"},Description{"graph","penta_graph_query_v1"},Description{"graph_tools","penta_graph_tools_query_v1"},
     Description{"networks","penta_network_query_v1"},Description{"geometry","penta_geometry_query_v1"},Description{"sensitivity","penta_sensitivity_query_v1"},
     Description{"dae","penta_dae_query_v1"},Description{"mechanics","penta_mechanics_query_v1"},Description{"units","penta_units_query_v1"},
-    Description{"nd","penta_nd_query_v1"},Description{"inference","penta_inference_query_v1"},Description{"evolution","penta_evolution_query_v1"},Description{"science","penta_science_query_v1"},Description{"petsc","penta_petsc_query_v1"},Description{"cas","penta_cas_query_v1"},Description{"vector_plot","penta_vector_plot_query_v1"}};
+    Description{"nd","penta_nd_query_v1"},Description{"inference","penta_inference_query_v1"},Description{"evolution","penta_evolution_query_v1"},Description{"science","penta_science_query_v1"},Description{"petsc","penta_petsc_query_v1"},Description{"cas","penta_cas_query_v1"},Description{"symbolic_workflow","penta_symbolic_workflow_query_v1"},Description{"vector_plot","penta_vector_plot_query_v1"},
+    Description{interactiveToolboxName,interactiveToolboxQuery},Description{"ml","penta_ml_query_v1"},Description{"lean",nullptr}};
 constexpr std::uint32_t expectedAbi=0x00010000u;
 std::mutex mutex;
 std::map<std::filesystem::path,void*> retained;
@@ -42,6 +45,8 @@ std::filesystem::path moduleDirectory(std::filesystem::path directory){
 #endif
 }
 std::filesystem::path modulePath(const std::filesystem::path& directory,const Description& description){
+    if(std::strcmp(description.name,"ml")==0)return detail::mlModulePath(directory);
+    if(!description.query)return directory.parent_path()/"tools/lean/penta-lean.json";
 #ifdef _WIN32
     return directory/(std::string("penta_")+description.name+".dll");
 #else
@@ -72,10 +77,16 @@ std::uint32_t queryAbi(void* handle,const Description& description){
 #endif
     if(!query)return 0;
     const auto* api=query(expectedAbi);if(!api)return 0;
+    if(std::strcmp(description.name,"ml")==0)
+        return detail::validMlApi(static_cast<const penta_ml_api_v1*>(api))?expectedAbi:0;
+    if (std::strcmp(description.name, interactiveToolboxName) == 0)
+        return validInteractiveToolboxApi(static_cast<const penta_interactive_controls_animation_api_v1*>(api)) ?
+            expectedAbi : 0;
     std::uint32_t prefix[2]{};std::memcpy(prefix,api,sizeof(prefix));return prefix[0]>=sizeof(prefix)?prefix[1]:0;
 }
 ModuleInfo inspect(const Description& description,const std::filesystem::path& directory){
     ModuleInfo item;item.name=description.name;item.path=modulePath(directory,description);std::error_code error;item.available=std::filesystem::is_regular_file(item.path,error);
+    if(!description.query){item.status=item.available?"available":"missing";return item;}
     if(auto* handle=opened(item.path,false)){item.loaded=true;item.abi=queryAbi(handle,description);
 #ifndef _WIN32
         release(handle);
@@ -89,6 +100,12 @@ ModuleInfo loadModule(const std::string& name,const std::filesystem::path& reque
     const auto found=std::find_if(descriptions.begin(),descriptions.end(),[&](const auto& item){return name==item.name;});if(found==descriptions.end())throw std::runtime_error("Unknown Studio module name: "+name);
     const auto directory=moduleDirectory(requested);std::lock_guard lock(mutex);auto item=inspect(*found,directory);
     if(item.loaded){if(item.abi!=expectedAbi)throw std::runtime_error("Loaded module has an incompatible catalogue ABI.");return item;}
+    if(name=="ml"){(void)detail::mlModule(directory);return inspect(*found,directory);}
+    if (name == interactiveToolboxName) {
+        (void)requireInteractiveToolbox(directory);
+        return inspect(*found, directory);
+    }
+    if(!found->query)return item;
     if(!item.available)throw std::runtime_error("The selected module is missing from the configured module directory.");
     auto* handle=opened(item.path,true);if(!handle)throw std::runtime_error("The module or one of its native dependencies could not be loaded.");
     if(queryAbi(handle,*found)!=expectedAbi){release(handle);throw std::runtime_error("The module does not expose the expected Studio ABI1 query.");}

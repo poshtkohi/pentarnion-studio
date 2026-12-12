@@ -1,0 +1,74 @@
+EXCEPTION HANDLING AND FILESYSTEM OPERATIONS
+Language 0.2
+
+EXCEPTION HANDLING
+
+    try {
+        throw error("InvalidInput", "Expected a positive value.");
+    } catch (error problem) {
+        display(problem.code, problem.message);
+    }
+
+The error(code,message) constructor creates an immutable error value, which
+can also be assigned to an error binding. A caught error exposes code, message,
+source, line and column. An error created outside a handler has no source
+location until thrown. Code and message are strings; line and column are
+one-based for located failures. An unavailable location is represented by an
+empty source and zero line or column.
+
+Throw a checked error value using throw expression. Inside a catch handler,
+throw; rethrows its original diagnostic, including its source and call frames.
+Try blocks protect ordinary runtime failures from statements and calls in the
+block. The catch binding is local to the handler. Returns and loop control
+retain their usual targets. Cancellation, failed resource limits and static
+diagnostics are handled outside this mechanism. Earlier completed assignments
+and file operations keep their effects. Exceptions work in interpreted scripts,
+worksheet cells, and the Command Window.
+
+PATHS
+
+    path output = fs.project_root().join("results", "run-01");
+    path notes = output.join("notes.txt");
+    string filename = notes.name();
+
+fs.path(text) constructs a path. Path methods join(parts...), parent(), name(),
+stem(), extension(), text(), and is_absolute() perform path operations. The
+extension includes the leading dot. text() gives the native path spelling and
+can be passed to existing data and export commands that accept a string.
+
+Filesystem operations accept either a path or a string. Relative operands
+start in the project directory, or the source directory when no project is
+open. The CLI uses the script's directory. fs.project_root() returns that base.
+fs.absolute(p) makes a path absolute. fs.canonical(p) resolves an existing
+path and its symbolic links.
+
+FILE AND DIRECTORY OPERATIONS
+
+fs.exists(p), fs.is_file(p) and fs.is_directory(p) test a path. fs.stat(p)
+returns a typed record with kind, size and modified_unix_seconds.
+fs.list(p[,recursive=false]) returns a sorted list of paths. Use seq_size and
+seq_get to query it. Recursive listing skips link targets.
+fs.create_directory(p[,parents=true]) creates a directory and can create its
+missing parents.
+
+fs.read_text(p) reads UTF-8. fs.write_text(p,text[,overwrite=false]) writes a
+complete file and fs.append_text(p,text) appends UTF-8. fs.read_bytes(p) reads
+a bounded byte buffer. Use fs.read_bytes(p,offset,count) for a zero-based byte
+range up to the buffer capacity. A read range may end at EOF. Use
+fs.write_bytes(p,buffer[,overwrite=false]) and fs.append_bytes(p,buffer) for
+binary output. Existing byte-buffer commands include bytes_from_hex, bytes_hex,
+seq_get and seq_size.
+
+fs.copy(source,destination[,recursive=false[,overwrite=false]]) copies to the
+exact destination path. It requires recursive=true to copy directory contents.
+fs.move(source,destination[,overwrite=false]) moves or renames the item.
+fs.remove(p[,recursive=false]) deletes a file or an empty directory. Pass
+recursive=true to remove a directory and its contents. The optional overwrite
+flag enables replacement of a regular-file destination. Directory copy and
+move require an available destination and preserve item boundaries. Recursive
+operations do not walk linked directories.
+
+Filesystem errors use the ordinary diagnostic path and can be handled in a
+catch block. Writes and regular-file copies stage their output before
+publication. Append operations add data at the end of a file. File operations
+are subject to the interpreter budget and platform permissions.

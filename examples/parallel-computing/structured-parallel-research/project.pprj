@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "Structured parallel research",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "bounded-measurement-pipeline.p",
+    "bounded-measurement-pipeline.pw",
+    "shared-best-candidate.p",
+    "shared-best-candidate.pw",
+    "condition-and-phased-team.p",
+    "condition-and-phased-team.pw",
+    "precision-and-ordered-folds.p",
+    "precision-and-ordered-folds.pw",
+    "bracketed-algebra-ode-ensemble.p",
+    "bracketed-algebra-ode-ensemble.pw",
+    "concurrent-ode-parameter-fits.p",
+    "concurrent-ode-parameter-fits.pw"
+  ]
+}

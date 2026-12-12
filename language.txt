@@ -24,8 +24,11 @@ Examples:
   p * i;       % Evaluated and discarded in a script; use display(p*i) for output.
 
 L02. LEXICAL RULES
-ASCII identifiers: [A-Za-z_][A-Za-z0-9_]*. Unicode is allowed in comments,
-strings and filesystem names, but not identifiers in versions 0.1/0.2.
+Identifiers in UTF-8 source use Unicode 16 XID_Start or '_' at the start,
+then XID_Continue or subscript digits (₀–₉). Default-ignorable characters
+are excluded. Names are case-sensitive and retain their exact spelling.
+For example, α and alpha are different names. Mathematical operators
+remain separate from identifiers. The ASCII name pi is the exact constant.
 Integer literals: decimal digits, no base prefixes or digit separators.
 Real literals: decimal point and/or exponent, e.g. 1.0, .5, 1., 2e-3.
 Leading +/- are operators, not part of the number token.
@@ -45,7 +48,7 @@ The two-character operator .' is plain transpose. No single-quoted strings exist
 L03. RESERVED NAMES
 Keywords: integer, real, pentarnion, range, use_algebra; profile 0.2 adds ode,
 solution, matrix, vector, realmatrix, pentarnionmatrix, logicalmatrix, string,
-void, if, else, for, while, break, continue, return, function, true, false, end,
+void, if, else, for, while, break, continue, return, function, boolean, true, false, end,
 callback, options, record, tuple, complex, import, as and native.
 algebra and element are contextual type words (L100); existing identifiers and
 functions named algebra/element remain usable outside the declaration syntax.
@@ -163,15 +166,11 @@ The C++ library must expose richer solve status and numerical residuals.
 Do not claim q*inv(q)=1 supplies cancellation across arbitrary third factors.
 
 L11. BUILT-IN SIGNATURES
-sqrt(integer|real) -> real; real nonnegative domain (runtime condition).
-
-sin/cos/exp/sinh/cosh(integer|real) -> real.
-sin/cos/exp/sinh/cosh(pentarnion) -> pentarnion using L18 one-element calculus.
-tan/asin/acos/atan/tanh/asinh/acosh/atanh/log/log10/log2/abs/floor/ceil/round(integer|real) -> real.
-atan2(integer|real, integer|real) -> real, argument order atan2(y,x).
-These additional functions are protected names in profile0.2. They do not have
-Pentarnion overloads except for the five explicitly listed above. No componentwise
-extension is implied. Existing sqrt remains real-only.
+The supported elementary families and types are listed in L18. Unary real
+functions accept Integer or Real and return Real. Complex abs returns Real
+and other unary elementary functions return Complex. The trigonometric and
+hyperbolic families preserve supported algebra types. atan2(y,x) and hypot(x,y)
+require two real scalar arguments. The new names are protected in profile 0.2.
 
 pent([scalar,scalar,scalar,scalar,scalar]) -> pentarnion.
 conj(pentarnion) -> pentarnion.
@@ -293,7 +292,9 @@ No command runs automatically when opening/saving/typing/checking source.
 
 In the Command Window only, the final semicolon is optional. Without it, the
 last expression/assignment/declaration value echoes; with it, no automatic echo.
-display always prints. Scripts still require semicolons. clc clears output and
+display always prints. Use displayprogress(expr[,expr...]) for live plain text
+in the Studio Command Window and penta-run console during a calculation.
+Script statements require semicolons. clc clears output and
 keeps command history/variables; clear keeps algebra context. Changing gamma with
 existing variables is rejected until clear in an earlier command. Reset Workspace
 is a separate UI action that also restores current project context defaults.
@@ -360,8 +361,8 @@ penta-check accepts this syntax without Qt/VTK. penta-run diagnoses that figure
 commands require Studio instead of silently ignoring requested plots.
 
 L18. ELEMENTARY FUNCTIONS AND REAL DOMAINS
-Authority: the project's original algebra research and public algebra contract.
-The implemented one-element slice formulas below preserve that convention.
+Authority: Five_Dimensional_Nonassociativity_preprint.tex, sec:calculus,
+subsections Slice decomposition, Exponential, Sine/Cosine and Hyperbolic functions.
 For p=a+u, r=hypot(u1,u2,u3,u4), the associative one-element slice gives:
  exp(p)  = exp(a)*(cos(r)+(u/r)*sin(r))
  sin(p)  = sin(a)*cosh(r)+(u/r)*cos(a)*sinh(r)
@@ -375,16 +376,39 @@ Context/gamma is preserved. No multielement identities such as exp(p+q)=exp(p)ex
 are assumed. Standard floating approximations, checked finite results and their
 normal representability limits apply; tests are not a symbolic proof.
 
-Real trig angles are radians. asin/acos require -1<=x<=1; acosh requires x>=1;
-atanh requires -1<x<1; sqrt requires x>=0; logarithms require x>0. exp/hyperbolic
-overflow and nonfinite results are explicit runtime failures. floor/ceil/round
-return Real values; round uses nearest integer with halfway cases away from0.
-atan2 uses the host standard math convention, including signed-zero cases.
+Trigonometric angles are in radians. These unary functions are available:
+  sin cos tan cot sec csc asin acos atan acot asec acsc
+  sinh cosh tanh coth sech csch asinh acosh atanh acoth asech acsch
+  exp expm1 log ln log10 log2 log1p sqrt cbrt
+  abs sign floor ceil round fix trunc erf erfc
+Both real and complex scalars support these names. atan2(y,x) and hypot(x,y)
+accept two real arguments. Complex analytic functions use principal branches.
+Complex abs returns real magnitude. Complex sign is z/abs(z) for nonzero z
+and zero at zero. Rounding is componentwise for complex values. fix and trunc
+round towards zero. round rounds halfway cases away from zero. For nonzero
+inputs acot(z) uses atan(1/z). At positive real zero it returns pi/2.
+Real domains are enforced (for example, sqrt needs x>=0, log needs x>0, and
+atanh needs -1<x<1). Poles, overflow and nonfinite results raise diagnostics.
+
+The first two families are also available for the built-in Pentarnion type,
+Hamilton quaternion elements H=builtin_algebra("quaternion") and octonion
+elements O=builtin_algebra("octonion"). For a+u with u nonzero, evaluate
+on the principal complex branch at a+i*norm(u), then lift the imaginary part
+along u/norm(u). An inverse call on a real input reports a domain error if its
+result requires a nonreal direction. Each supported array operation applies
+the whole-element function entry by entry. Unsupported algebras report a
+diagnostic. The existing proof-gated whole-element exp is retained.
+These rules describe ordinary evaluation. Standalone native functions also
+accept the new real and Pentarnion scalar operations. Solver callbacks and
+automatic differentiation retain their specialized operation sets. Formal
+symbolic whole-algebra functions require a concrete numerical value for
+slice evaluation.
 
 L19. SOURCE AUTOSAVING AND CONSOLE INTERACTION (EDITOR, NOT SOURCE SYNTAX)
 The Command Window is one text document containing protected history/output and
-one editable >> input region while ready. During work the prompt/input is hidden
-and a protected Running status appears; Stopping appears after cancellation is
+one editable >> command region while ready. During ordinary work the command
+prompt is hidden and a protected Running status appears. A foreground call to
+input opens a temporary reply region. Stopping appears after cancellation is
 requested. The ready prompt returns only after the worker finishes. Transcript
 scrolling, selection and context-menu Copy remain available. Enter submits; Shift+Enter inserts a newline;
 Up/Down recalls history. clc leaves one fresh prompt, retaining history/variables.
@@ -435,6 +459,17 @@ These affect the selected figure (create/select figure1 when none is active).
 The optional pair "Interpreter","latex" or "Interpreter","none" selects math
 rendering or literal text. Default is latex, supporting mixed plain text and
 $...$ mathematical spans. Empty text clears the corresponding annotation.
+For dynamic numeric figure text, add the property pair "Value", value and
+include one {} placeholder in the text. The value is a checked integer or real
+expression evaluated when the command runs. Interpreter and Value may be combined.
+Use plotstyle(options(title_near_axes=true)) to position a 2D title beside its axes.
+Use legend(...,options(columns=1)) for a vertical legend. Columns 0 (automatic)
+or 1..12 may be set in legend or via the plotstyle legend_columns property.
+Use legend(...,options(position=[x,y])) to centre an inset legend at a
+normalized position measured from the lower-left of the axes. Each value is
+from 0 to 1. The box is moved inward at the edges to fit the available area.
+The plotstyle legend_position property and plot templates preserve the same
+anchor. Set position=[] or select a named location to restore automatic placement.
 Plot replacement preserves annotation overrides; clf clears them. Axis projection
 metadata remains available separately, so a custom label never changes which
 coefficient is plotted. Labels/captions appear in the actual image export.
@@ -466,13 +501,14 @@ commands do not require a source-file save.
 
 
 L23. NATIVE ODE MODELS AND SOLUTIONS (ADDITIVE PROFILE0.2 EXTENSION)
-ode flow(t, pentarnion p; real a, pentarnion b) {
+native ode flow(t, pentarnion p; real a, pentarnion b) {
     p' = b*p-a*p;
 }
 solution s = odesolve(flow, p=p0, a=damping, b=B,
     t0=0,t1=20,sample_step=0.01,method="bdf",
     jacobian="analytic",rtol=1e-8,atol=1e-10);
 
+Both `native ode` and `ode` declare the same compiled model in language 0.2.
 Time is the first untyped identifier and has real type inside the block. Each
 state before ';' and parameter after ';' has an explicit real/pentarnion type.
 The parameter section may be omitted or empty. There must be at least one state.
@@ -546,14 +582,22 @@ its solution summary reports jacobian=not_used. The compiler still emits the sam
 RHS/Jacobian entry points. Changing method or Jacobian mode does not recompile the
 generated native model.
 
-Compile standalone C++20 model code into DLL on Windows/shared library on Linux.
-Use the configured CMake compiler directly with argument lists and cancellation/
-timeout handling, never a user-provided shell command. Both model functions have
-a narrow C ABI; Qt/Eigen/SUNDIALS do not cross the generated-model interface.
-Store generated source, atomic manifest and compiled artifact in an ignored
-.penta-cache/odes directory beside the project manifest, or beside a standalone
-source. The bare projectless console uses application-local storage. No project
-manifest rewrite is required, and cache entries are platform/toolchain specific.
+Compile checked native ODE definitions and numerical callbacks with the
+configured C++20 compiler using argument lists and cancellation/timeout
+handling. The C ABI carries scalar coordinates and metadata. Each source document
+(.p or .pw) has one active generated DLL on Windows or shared object on Linux for
+its native ODE kernels and callbacks, including event and derivative callbacks.
+All code groups of a worksheet share its library.
+
+The library, generated sources, cached object files and atomic manifest live
+in .penta-cache/odes beside the document. An untitled worksheet uses
+application-local cache storage. When one native definition changes, compile
+its new object and relink with the valid unchanged objects. An unchanged run
+reuses the active library without invoking the compiler or linker. A replacement
+is published after successful linking and ABI validation. Running calculations
+can retain an earlier generation until its final handle closes, after which the
+retired generated library can be removed. Cache entries are platform and
+toolchain specific.
 
 Fingerprint the typed ordered model, state/parameter layout, generated support
 code, algebra/backend identity, configured compiler identity and target ABI.
@@ -762,11 +806,10 @@ inv(p) keeps its existing scalar Pentarnion meaning.
 transpose(A) and A.' transpose without conjugation. A' transposes and conjugates
 each Pentarnion entry. Real conjugation leaves values unchanged. conj(A),
 scalar(A), pure(A), norm2(A) and coeff(P,k) operate entrywise; coefficient k is
-still 0..4 and coeff returns a real matrix with the same shape. The five whole
-Pentarnion functions sin/cos/exp/sinh/cosh also apply entrywise to arrays. The
-remaining one-argument real functions (sqrt, tan, asin, acos, atan, tanh, asinh,
-acosh, atanh, log, log10, log2, abs, floor, ceil, round) accept real arrays only.
-Their existing domain/finite checks apply to every entry. atan2 arrays are deferred.
+still 0..4 and coeff returns a real matrix with the same shape. The elementary
+functions in L18 apply the supported scalar operation to each array entry.
+Each entry keeps its own domain and finite-value checks. The two-argument
+atan2 and hypot remain scalar operations.
 
 plot(x,y) and plot3(x,y,z) accept real row/column vectors or sampled real series.
 Coordinate arguments must have equal element counts; full 2D matrices are not
@@ -803,7 +846,9 @@ uniformly in 1..imax; randi(imax,n) and randi(imax,rows,columns) return real arr
 whose entries are integer-valued. imax is an Integer in 1..2^53-1.
 
 rng(seed); resets the Studio stream to a nonnegative signed 64-bit Integer seed.
-rng("default"); resets the default seed, 5489. These are Void calls, not values.
+rng("default"); resets the default seed, 5489. Both calls return Void.
+rng("shuffle") chooses a fresh positive seed and returns it as an Integer.
+Pass that returned seed to rng(seed) to reproduce the sequence.
 The stream uses mt19937_64, a 53-bit uniform conversion, Box-Muller normal samples
 and unbiased bounded integer sampling. The same seed and sequence of Studio
 calls reproduce the same stream within the same build/platform. Normal samples
@@ -930,13 +975,24 @@ for(iterator=values) accepts a finite integer/real range or a real row/column
 vector. Integer-range iterators have Integer type; other iterator values are
 Real. The iterator is local to the loop; any existing same-named variable is
 restored afterwards. break exits the nearest loop; continue starts its next
-iteration. while rechecks its real scalar condition each time. Declarations in
+iteration. while rechecks its boolean or real scalar condition each time. Declarations in
 if/for/while blocks are local to that block; assignment to existing outer
 variables persists. Clear is reserved for top-level workspace management.
 
-Comparison operators: ==, !=, ~=, <, <=, >, >=. Results are Integer 0/1.
-true/false are Integer constants. ! and ~ perform logical not; && and ||
-short-circuit and accept real scalar conditions. Ordered comparisons require
+Declare a logical scalar with `boolean enabled=true;`. Boolean variables,
+function parameters and results hold true or false. They print as true or false
+and keep the boolean type in the workspace and saved workspace values. Assign
+an existing boolean or an Integer expression equal to 0 or 1. A boolean can
+pass to an explicitly Integer variable, parameter or result as 0 or 1.
+The name boolean is contextual in a declaration so existing variables named
+boolean continue to work. The scalar type is available in language 0.2.
+
+Comparison operators: ==, !=, ~=, <, <=, >, >=. Comparisons without boolean
+operands retain their Integer 0/1 results, and true/false remain 1/0
+constants in Integer expressions. A boolean supports equality with another
+boolean or an Integer. Logical operations (!, ~, &&, ||, &, |) and supported
+equality return a boolean when one operand is boolean. && and ||
+short-circuit and accept boolean or real scalar conditions. Ordered comparisons require
 real scalars. Pentarnion equality compares the five coefficients exactly;
 matrix equality compares shape and every coefficient, yielding one scalar.
 String equality is supported. No ordering or truth conversion for Pentarnions
@@ -946,7 +1002,7 @@ function real square(real x){return x*x;}
 function integer factorial(integer n){
   if(n<=1){return 1;}return n*factorial(n-1);
 }
-Function results/parameters may be integer, real, pentarnion, string,
+Function results/parameters may be integer, boolean, real, pentarnion, string,
 matrix/realmatrix or pentarnionmatrix; void is a result type only. matrix
 parameters/results have real entries; use pentarnionmatrix explicitly for
 Pentarnion arrays. Define functions before calling them; self-recursion is
@@ -959,8 +1015,9 @@ are removed by clear like other workspace bindings.
 
 string name="Susanne"; declares an immutable value with ordinary typed
 assignment support. Strings can be compared for equality and passed to
-display, user functions, diagnostics and data IO. String concatenation and
-arrays of strings are not introduced.
+display, user functions, diagnostics and data IO. Use text.concat and typed
+string sequences to build text. The text and regex namespaces support Unicode
+string processing. See specs/advanced_text_processing_v0_2.txt.
 
 assert(condition[,"message"]); errors on a false real scalar condition.
 error("message"); stops execution. warning("message"); writes a warning to
@@ -1077,6 +1134,22 @@ function real gain(real x,options cfg=options(scale=2.0)){return x*cfg.scale;}
 Named arguments reorder declared parameters; positional arguments come first.
 Missing, unknown and duplicate names diagnose explicitly. See F50-F51 and
 specs/foundations_v0_2.txt for callback return-typing conventions and limits.
+Typed collections, named data, tables and indexes are available in Core Programming.
+See specs/core_programming_structures_v0_2.txt for the constructor and operation rules.
+
+Language 0.2 also supports nominal value classes, one base class, explicit
+virtual overrides, abstract classes, multiple implemented interfaces and
+operators declared as instance methods with operator followed by a symbol.
+See specs/object_oriented_programming_v0_2.txt for syntax and dispatch rules.
+
+Scripts and worksheets may handle runtime failures with try/catch and throw
+typed error values. The fs namespace provides typed paths, file and directory
+operations, and UTF-8 text and byte-buffer I/O.
+See specs/exceptions_and_filesystem_v0_2.txt for syntax and failure behavior.
+
+Use the serialize namespace to round-trip typed data and user-defined value
+classes through JSON or versioned binary data. Deserializers take a prototype
+to check the restored type and shape. See specs/serialization_v0_2.txt.
 
 L40. SOURCE IMPORTS AND EXPLICIT COMPLEX SCALARS
 import "helpers.p" as science; then science.square(3.0).
@@ -1089,21 +1162,26 @@ imports, differing algebra contexts, depth above 16 and aggregate source over
 
 complex z=complex(re,im); is separate from Pentarnion i. Real values embed, with
 no implicit Complex/Pentarnion mixing. realpart, imagpart, arg, abs, norm2, conj
-and documented scalar complex elementary functions are available. Complex arrays
-and FFT/eigen/Floquet APIs remain deferred. Additional real expm1, log1p, erf,
-erfc, hypot and sign retain finite/domain checks. Whole-Pentarnion elementary
-functions retain the published one-element calculus. See F52-F53.
+and the scalar complex elementary functions in L18 are available. This paragraph
+describes scalar types. See subsequent sections for array and spectral features.
+Elementary scalar functions enforce their corresponding branch and finite-value
+rules. See F52-F53.
 
-L41. RESTRICTED CACHED NATIVE SCALAR FUNCTIONS
+L41. CHECKED NATIVE FUNCTIONS AND NATIVE EXTENSIONS
 native function real cube(real x){return x*x*x;}
-Real/Pentarnion parameters/results, scalar math, typed locals, assignment, if/else
-and return compile on first Run into a separate structural function cache. Runtime
-parameter changes reuse the kernel. Check validates without compilation. Reject
-loops, arrays, complex values, callbacks, records, imports, IO, captures, helper
-calls and multiple outputs; no silent interpreted fallback or general .p JIT.
-Preserve operand order, grouping, diagnostics and resource limits. A configured
-project/source cache is required. tic/toc excludes native function/ODE compilation.
-See F54 and specs/foundations_v0_2.txt for the accepted scalar subset.
+Checked numeric scalar and array kernels support typed locals, assignment,
+if/else, return, serial integer-range for, while, break and continue. Local
+options records and selected typed sequences are available. Runtime real and
+Pentarnion matrix input shapes select bounded cached specializations. Check
+validates the source before compiling. Native bodies reject plotting, input,
+file operations, and Parallel Computing Toolbox operations. Ordered algebra
+products retain their original grouping and use the active algebra context.
+Source-level native calls and external packages use separate execution paths.
+
+import extension "./ordered-fields.pnx.json" as fields;
+Check reads a local typed manifest without loading its library. Calls run
+through penta-extension-host and preserve typed outputs and binary provenance.
+See specs/native_extensions_v0_2.txt and sdk/native-extensions/README.md.
 
 L42. ARRAY SHAPES, LOGICAL MASKS AND GRIDS
 reshape(A,rows,columns), reshape(A,[rows,columns]) preserve count and column-major
@@ -1189,8 +1267,8 @@ carry endpoint slopes; older files remain loadable. Retained values in captures,
 records, tuples and suspended caller scopes count toward shared-data resource
 budgets. Cancellation restores thread settings/statistics with session state.
 Category 1..4 runnable projects and expected-value READMEs are under
-examples/language-foundations, array-shapes, numerical-calculus and parallel-vectors. Full normative details:
-specs/foundations_v0_2.txt. docs/VALIDATION.md records actual acceptance/platform status.
+examples/core-programming/language-foundations, array-shapes, numerical-calculus and parallel-vectors. Full normative details:
+specs/foundations_v0_2.txt. HANDOFF.txt records actual acceptance/platform status.
 
 L47. PARALLEL MATRIX PRODUCTS AND BATCHES (F59)
 C=A*B preserves existing dense shape rules and ordered Pentarnion entries.
@@ -1347,7 +1425,7 @@ seed, budgets, history and algorithm are runtime options. NLopt is serial under
 the common CPU reservation; requests remain maxima and preserve session settings.
 Reports independently evaluate feasibility and preserve stopping/budget status.
 Finite global searches do not certify a global optimum. See canonical rules and
-examples/optimization for options, qualified stopping semantics and expected values.
+examples/optimization-and-control/optimization for options, qualified stopping semantics and expected values.
 
 L58. NATIVE ODE EVENTS, BACKWARD TIME AND DENSE OUTPUT (F70)
 odesolve retains named bindings. t1<t0 integrates backward with positive sample_step
@@ -1427,6 +1505,19 @@ During work, Ctrl+C requests cooperative cancellation from any Studio child,
 including the editor and selected console text. It shows Stopping until the worker
 has returned; repeated presses do not create prompts or queue commands. Native PDE
 reaction/JIT cancellation remains cancellation, restoring the prior workspace.
+
+Foreground scripts, worksheet groups and submitted commands can call input(prompt)
+to read one finite real number. The prompt is a string expression. Numeric
+replies accept signed decimal or scientific notation and surrounding whitespace.
+A nonnumeric or nonfinite reply prompts again. input(prompt,"s") requires the
+literal mode "s" and returns the reply as text, including spaces or an empty
+line. Replies are data. Each prompt and reply is bounded to 65,536 UTF-8 bytes.
+The Command Window accepts the reply on Enter and the current run resumes.
+During a prompt, Ctrl+C or Stop cancels that run. Native callbacks, parallel work,
+background tasks, and automatic worksheet or control restoration cannot prompt.
+penta-run displays prompts and reads replies from standard input. End of input
+cancels a waiting run. See examples/core-programming/command-window-input.
+
 help topics, help plot, help if,
 help("odefit") and lookfor "words" find builtin/keyword/function-signature guidance.
 Command-style topics are literal names. Ordinary output is black; warnings/errors
@@ -1504,67 +1595,69 @@ Canonical syntax/options/results/limits: specs/iteration_output_v0_2.txt.
 L75. NATIVE ODE EXPERIMENTS AND DISCOVERY (F87)
 Cached prepared RHS/Jacobian kernels, bounded explicit parameter domains, full-coordinate ensembles, stable task IDs and atomic completed-task checkpoints. Finite-time classifications remain candidates.
 Canonical syntax/options/results/limits: specs/research_frontier_v0_2.txt.
-Examples: examples/native-discovery/project.pprj.
+Examples: examples/dynamics-and-bifurcations/native-discovery/project.pprj.
 
 L76. SELECTED NATIVE HEADLESS PNG EXPORTS (F88)
 Explicit run/kind/axis selection, deterministic top-N ordering, resource caps and resumable export ledgers. No images are created when disabled; numerical results survive individual rendering failures.
 Canonical syntax/options/results/limits: specs/research_frontier_v0_2.txt.
-Examples: examples/native-discovery/project.pprj.
+Examples: examples/dynamics-and-bifurcations/native-discovery/project.pprj.
 
 L77. PERIODIC SHOOTING, FLOQUET AND CONTINUATION (F89)
 Native autonomous phase-condition shooting, generated tangent equations and equilibrium/periodic pseudo-arclength continuation. Sampled bifurcation flags do not imply refinement or certified fundamental periods.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/periodic-orbits/project.pprj.
+Examples: examples/dynamics-and-bifurcations/periodic-orbits/project.pprj.
 
 L78. PARALLEL AND IMPLICIT GRID PDES (F90)
 Native shared-budget FD/P1-FE work, consistent FE mass, first-order implicit-diffusion IMEX and regular2D real/Pentarnion fields. Report actual workers; preserve all five coefficients and existing RK4 formulas.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/parallel-pdes/project.pprj.
+Examples: examples/pdes-and-finite-elements/parallel-pdes/project.pprj.
 
 L79. PARAMETRIC METRICS, CURVATURE AND TRANSPORT (F91)
 Cached real/R5 embedding derivatives, explicit induced or supplied metrics, codimension-aware curvature/projectors and native chart-local geodesics/parallel transport. Singular metrics fail; no algebra-derived metric is presumed.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/differential-geometry/project.pprj.
+Examples: examples/geometry-and-physical-models/differential-geometry/project.pprj.
 
 L80. NATIVE MORRIS AND SOBOL WORKFLOWS (F92)
 Deterministic independent-uniform native model experiments, matched Saltelli/Jansen estimates and optional matched-row bootstrap. Estimator/noise/distribution assumptions remain explicit; modelsensitivity adds explicitly defined native ODE/map/PDE summaries; failed solves remain failures. See specs/solver_sensitivity_v0_2.txt.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/global-sensitivity/project.pprj.
+Examples: examples/statistics-and-signal-processing/global-sensitivity/project.pprj.
 
 L81. PROFILES, BOOTSTRAP AND MULTISTART REFITS (F93)
 Cached Ceres curve models, nuisance refits, explicit known-variance deviance or descriptive SSE, dependency-aware bootstrap, rank/failure masks and pointwise fitted-mean bands. Shared workers and completed-task checkpoints apply.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/native-inference-and-refits/project.pprj.
+Examples: examples/inference-and-experiment-design/native-inference-and-refits/project.pprj.
 
 L82. EXACT BASIS-AWARE PENTARNION POLYNOMIALS (F94)
 Declared central real variables, exact rational gamma/radicals, ordered basis expansion, coordinate differentiation/substitution and inspectable checked native source. Preserve source groups and enforce numeric algebra-context compatibility.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/exact-pentarnion-symbolics/project.pprj.
+Examples: examples/algebra-and-identities/exact-pentarnion-symbolics/project.pprj.
 
 L83. NATIVE INDEX-ONE DAES AND RESETS (F95)
 IDAS residuals and compiler Jacobians, explicit algebraic masks/local rank contract, checked or consistent initials and cached native localized event/reset handlers. General index reduction remains later. Explicit ODE saltation/terminal adjoints use the separate L95 contract.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/implicit-daes-and-hybrid-events/project.pprj.
+Examples: examples/differential-algebraic-equations/implicit-daes-and-hybrid-events/project.pprj.
 
 L84. NATIVE REGULAR MECHANICS (F96)
 Explicit q/v/p coordinates, positive-mass Newton forces, regular AD2 Euler-Lagrange equations, canonical Hamiltonian dynamics, restricted Verlet and analytic-Hessian midpoint. Defined energy diagnostics do not imply exact conservation. constrainedmechanics adds constant-SPD-mass holonomic SHAKE/RATTLE with native constraint jets; see specs/constrained_mechanics_v0_2.txt.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/native-mechanics/project.pprj.
+Examples: examples/geometry-and-physical-models/native-mechanics/project.pprj.
 
 L85. BOUNDED N-D AND EXPLICIT COMPLEX FIELDS (F97)
 Versioned column-major real/complex/Pentarnion records with named axes, checked indexing/slicing/broadcasting, native arbitrary-length axis FFTs and cached scalar mapping. Fourier complex units and algebra i remain distinct.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/multidimensional-fields/project.pprj.
+Examples: examples/linear-algebra-and-tensors/multidimensional-fields/project.pprj.
 
 L86. PUBLICATION PLOTTING AND FIELD PLAYBACK (F98)
 Sample-preserving styles/legends/hold/limits, 2D linked axes, physical export dimensions and native PDF. Saved-field playback and explicit bounded PNG-frame/native uncompressed-AVI export perform no simulation on the GUI thread.
+exportvideo can also write H.264 MP4 on hosts with the native encoder, and opt into figure typography with font_family, font_size, title, xlabel, ylabel and zlabel.
+Plots show major grids by default; choose grid("on") or grid("off") per subplot. Use mesh(Z) or mesh(x,y,Z) for a height-coloured wireframe surface.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/field-animation/project.pprj.
+Examples: examples/visualization/field-animation/project.pprj.
 
 L87. DRAWN TILE LAYOUTS, SPANS AND DIVIDERS (F99)
 Visual grid and rectangular-span selection, resizable row/column weights, explicit Studio/Desktop/subplot targets and versioned validated layout save/restore preserve stable figure/panel identities and camera/data state.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/figure-layout/project.pprj.
+Examples: examples/visualization/figure-layout/project.pprj.
 
 L88. NATIVE GRAPHS AND COUPLED-NETWORK EXAMPLES (F100)
 Stable directed/undirected real-weight graphs, algorithms, direct sparse operators,
@@ -1572,22 +1665,22 @@ seeded generators, interactive node/path views and context-safe native coupled
 node dynamics. graphcomponents is unambiguous; optional components alias preserves
 existing array declarations. Graph costs are not ordered whole Pentarnions.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/graph-theory/project.pprj.
+Examples: examples/graphs-and-networks/graph-theory/project.pprj.
 
 L89. CHECKED MATLAB AND PYTHON EXPORTS (F101)
 Typed-AST export with safe target names, source maps, compatibility diagnostics, small runtime and atomic fresh output. Unsupported constructs produce diagnostics. Optional Python SciPy-BDF mapping is explicit and is not CVODES.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/portable-code-export/project.pprj.
+Examples: examples/research-tools-and-studio/portable-code-export/project.pprj.
 
 L90. AUTOMATIC RESEARCH PROVENANCE (F102)
 Capture source/import/native/backend identities and algebra/language/precision separately from execution paths/thread/timing. Versioned typed data-only records remain integrity-checked and atomic; hashes are not signatures.
 Canonical syntax/options/results/limits: specs/research_frontier_v0_2.txt.
-Examples: examples/native-discovery/project.pprj.
+Examples: examples/dynamics-and-bifurcations/native-discovery/project.pprj.
 
 L91. CHECKED RESEARCH EXPLORER WORKFLOWS (F103)
 One docked panel and the existing worker support explicit ODE/chaos/fitting/discovery/PDE/geometry/mechanics runs, script review/save and fresh-result data export/replay. Opening/editing/previewing never executes source. Hashes detect stale submitted snapshots.
 Canonical syntax/options/results/limits: specs/research_modules_v0_2.txt.
-Examples: examples/research-explorer/project.pprj.
+Examples: examples/research-tools-and-studio/research-explorer/project.pprj.
 
 L92. TAGGED SURFACE MESHES AND DIFFERENTIAL FORMS (F104)
 Native real2..5-coordinate mesh primitives/parametric surfaces, transforms,
@@ -1607,7 +1700,7 @@ task IDs, bounded workers and completed-task ledgers. Raw real coefficient recor
 retain each run's gamma; typed replay requires matching context and model identity.
 Commands: pdeensemble/pdeensemble2/pderun/pdeparams/pdesettings/pdereplay.
 Canonical semantics/limits: specs/research_modules_v0_2.txt.
-Examples: examples/parallel-pde-experiments/project.pprj.
+Examples: examples/pdes-and-finite-elements/parallel-pde-experiments/project.pprj.
 
 L94. EXPLICIT REAL SI PHYSICAL QUANTITIES (F106)
 Versioned real quantity records, strict seven-exponent SI dimensions, explicit
@@ -1616,32 +1709,32 @@ with equal shapes/scalar expansion. Native AD/numeric operators never strip unit
 implicitly. Affine temperatures and whole-Pentarnion quantities are unsupported.
 Commands: quantity/unitconvert/unitadd/unitsub/unitmul/unitdiv/unitpow/unitvalues/
 unitcompatible/unitinfo. Canonical contract: specs/physical_quantities_v0_2.txt.
-Examples: examples/physical-quantities/project.pprj.
+Examples: examples/geometry-and-physical-models/physical-quantities/project.pprj.
 
 L95. NATIVE HYBRID SALTATION AND TERMINAL ADJOINTS (F107)
 hybridsolve/hybridval/hybridadjoint use cached native RHS, scalar event, reset and terminal objective bodies. Transverse-event time derivatives, fixed-time saltation and reverse CVODES jumps have separate defined layouts. Cold compilation is excluded from numerical timing and wall limits. General IDAS sensitivities, running/event objectives and moving terminal objectives remain unsupported.
 Canonical syntax/options/results/limits: specs/hybrid_saltation_v0_2.txt.
-Examples: examples/hybrid-event-sensitivities/project.pprj.
+Examples: examples/differential-algebraic-equations/hybrid-event-sensitivities/project.pprj.
 
 L96. BOUNDED REAL HIGH-ORDER ELLIPTIC FINITE ELEMENTS (F108)
 femsolve/femplot use MFEM H1 orders1..4 on tagged real R2 triangular meshes. Native coefficient/forcing/boundary/exact callbacks retain structural cache identity. Authoritative high-order nodal data and sampled visualization are distinct. Actual CG residuals, host work/time/memory/cancel bounds and serialized shared-budget execution apply. Pentarnion and embedded-surface high-order FEM are not implied.
 Canonical syntax/options/results/limits: specs/mfem_v0_2.txt.
-Examples: examples/high-order-finite-elements/project.pprj.
+Examples: examples/pdes-and-finite-elements/high-order-finite-elements/project.pprj.
 
 L97. NATIVE FOLD, HOPF AND PERIOD-DOUBLING REFINEMENT (F109)
-refinebifurcation corrects augmented equilibrium or periodic equations with explicit parameter coordinates and full1..8 real state coordinates. Equilibrium correctors use native AD2; period-doubling correctors explicitly use centered differences of native first-variation flow. Simple-mode, transversality, phase, closure and refinement checks produce numerical candidate evidence. Hopf/flip cubic criticality and certified bifurcations are not inferred.
+refinebifurcation corrects augmented equilibrium or periodic equations with explicit parameter coordinates and full1..8 real state coordinates. Equilibrium correctors use native AD2; period-doubling correctors explicitly use centered differences of native first-variation flow. Simple-mode, transversality, phase, closure and refinement checks produce numerical candidate evidence. Simple Hopf points report a numerical first Lyapunov coefficient from native AD2/AD3 and can seed periodic shooting. An optional curve settings record traces a second parameter with native pseudo-arclength. Flip cubic criticality and certified bifurcations remain separate capabilities.
 Canonical syntax/options/results/limits: specs/bifurcation_refinement_v0_2.txt.
-Examples: examples/bifurcation-point-refinement/project.pprj.
+Examples: examples/dynamics-and-bifurcations/bifurcation-point-refinement/project.pprj.
 
 L98. SAFE SOURCE-AWARE DATA-ONLY EXPERIMENT BUNDLES (F110)
 saveexperiment/loadexperiment/experimentinfo/experimentsource retain typed data, exact current invocation/import bytes and separate scientific/runtime metadata. Integrity, template, context, version and physical project path checks apply. Selected artifact files remain external hashed references. Loading never executes source; prior console history and automatic self-contained replay are not supplied.
 Canonical syntax/options/results/limits: specs/experiment_bundle_v0_2.txt.
-Examples: examples/experiment-bundles/project.pprj.
+Examples: examples/research-tools-and-studio/experiment-bundles/project.pprj.
 
 L99. CACHED ANALYTIC TRILINEAR THIRD DERIVATIVES (F111)
 thirdderivative(function,point,u,v,w[,options(parameters=...)]) evaluates analytic D3f[u,v,w] in one native hyperdual call. All five Pentarnion coefficients and explicit product groups survive. Directions, points, gamma and fixed parameters are runtime data. The optional versioned AD3 entry/cache is distinct from unchanged AD1/AD2. Nonsmooth/domain boundaries reject; no dense third tensor or finite-difference substitution is implied.
 Canonical syntax/options/results/limits: specs/third_derivatives_v0_2.txt.
-Examples: examples/native-third-derivatives/project.pprj.
+Examples: examples/symbolic-calculus-and-series/native-third-derivatives/project.pprj.
 
 L100. NATIVE ALGEBRAS, PROOF-AWARE CALCULUS AND TABLE IMPORTS (F112)
 algebra H=builtin_algebra("quaternion"); element<H> q=1+H.i+H.j;
@@ -1656,7 +1749,7 @@ Typed native callbacks/ODEs/generated Jacobians and workspace persistence preser
 the descriptor. Runtime parameters reuse unchanged compiled bodies; table structure
 changes invalidate them. Generic element arrays/PDE fields are not inferred.
 Canonical syntax, evidence, limits and persistence:specs/native_algebras_v0_2.txt.
-Examples:examples/native-algebras/project.pprj;guide:NATIVE_ALGEBRAS_GUIDE.txt.
+Examples:examples/algebra-and-identities/native-algebras/project.pprj;guide:NATIVE_ALGEBRAS_GUIDE.txt.
 
 ADDITIONAL NATIVE ALGEBRA AND ROADMAP CONTRACTS - 27 OCTOBER2026
 These additive contracts supersede older deferred statements only in their stated
@@ -1667,63 +1760,66 @@ Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/native_arrays_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L102. STATE/TIME-DEPENDENT NATIVE MASS OPERATORS (F114)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/mass_operators_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L103. REGULAR MOVING/NONHOLONOMIC CONSTRAINED MECHANICS (F115)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/general_constrained_mechanics_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L104. EQUATION-LEVEL COHERENT SI VALIDATION (F116)
+unitcheck carries reduced rational dimension exponents through the checked
+AST and exposes exact numerator/denominator matrices. ODE scale options
+provide characteristic derivative and tolerance crossover diagnostics.
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/equation_units_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L105. BATCHED MULTIDIMENSIONAL ORDERED PRODUCTS (F117)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/batched_nd_products_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L106. DOMAIN-AWARE EXACT SYMBOLIC FUNCTIONS AND EQUATIONS (F118)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/domain_symbolics_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L107. NATIVE BATCHED REAL/COMPLEX SOLVE, INVERSE AND LU (F119)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/nd_complex_linalg_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L108. RATIONAL/AFFINE/LOGARITHMIC AND WHOLE-ELEMENT QUANTITIES (F106)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/physical_quantities_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L109. CHECKED MATLAB/PYTHON EXPLICIT TARGET ADAPTERS (F101)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/checked_export_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L110. IMPLICIT NONLINEAR/STIFF PDE INTEGRATION (F120)
 Commands: pdeimplicit,pdeimplicitcoeff,pdeimplicitslice.
@@ -1780,105 +1876,106 @@ Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/solver_refits_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L121. CHECKPOINTED STOCHASTIC MAP ENSEMBLES (F131)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/chaos_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L122. PERSISTENT COMPLETED VERIFICATION TIERS (F132)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/verification_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L123. NATIVE BASIN/LYAPUNOV WORKFLOWS AND DISCOVERY EXPORTS (F133)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/discovery_workflows_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L124. AUTOMATIC CONTINUATION CANDIDATE REFINEMENT (F134)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/continuation_refinement_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L125. NATIVE INFERENCE LIKELIHOODS AND PARAMETRIC BOOTSTRAP (F135)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/inference_uncertainty_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L126. PREDICTION UNCERTAINTY, IDENTIFIABILITY AND COVERAGE (F136)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/inference_uncertainty_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L127. NATIVE DYNAMICAL METRIC AND ADVANCED-MODEL SUMMARIES (F137)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/dynamical_summaries_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L128. STATEFUL EVOLUTION, ISLANDS AND NATIVE FINISHING (F138)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/evolution_sessions_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L129. TYPED RESEARCH ARCHIVES, CATALOGUE AND EXPLICIT REPLAY (F139)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/research_archives_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L130. CHECKED EDITOR ASSISTANCE, SOURCE FRAMES AND MODULE TOOLS (F140)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/editor_assistance_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L131. TYPED MULTIFIELD RESEARCH EXPLORER (F141)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/research_explorer_extended_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L132. REUSABLE PLOTS, LINKED CAMERAS AND VECTOR TYPOGRAPHY (F142)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/plot_templates_and_queries_v0_2.txt. Its named descriptive examples accompany the implementation.
+exportgraphics accepts layout="compact" for PNG subplot grids and single 2D figures.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L133. NATIVE ORDERED ALGEBRA NETWORK OPERATORS (F143)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/ordered_network_operators_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L134. DATA-ONLY NUMERICAL CALLBACK SOURCE SNAPSHOTS (F144)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/source_callback_snapshots_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L140. CONSISTENT-MASS NATIVE TRANSIENT HIGH-ORDER FEM (F150)
 Commands: femtime,femtimecoeff,femtimeslice.
@@ -1895,21 +1992,25 @@ Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/signal_statistics_extensions_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L143. NATIVE PROBABILITY DISTRIBUTIONS AND BAR/HISTOGRAM DISPLAYS (F153)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/signal_statistics_extensions_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
+
+The bayes_discrete(prior,log_likelihood[,candidates][,options]) operation
+updates explicit finite hypothesis weights and reports log evidence and
+weighted moments. See docs/finite-bayesian-posterior.md.
 
 L144. NATIVE CUSTOM STATISTIC AND BLOCK BOOTSTRAP (F154)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/signal_statistics_extensions_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L145. NATIVE TRIANGLE-MESH INTERSECTIONS (F155)
 meshintersect retains deterministic triangle-pair contact points, segments and
@@ -1935,14 +2036,19 @@ Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/higher_index_linear_dae_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
 
 L149. NATIVE HIGHER-INDEX CONSTANT DESCRIPTOR SYSTEMS (F159)
 Canonical syntax, algorithms, output layouts, bounds and numerical limitations:
 specs/higher_index_linear_dae_v0_2.txt. Its named descriptive examples accompany the implementation.
 Preserve complete typed coordinates, ordered products, explicit domain assumptions,
 native callback body/cache semantics and host CPU/resource/cancellation controls.
-Actual integrated/platform acceptance is recorded in docs/VALIDATION.md.
+Actual integrated/platform acceptance is recorded in HANDOFF.txt.
+
+The separate ddesolve_linear(A,B,history,options(delay=...,steps=...))
+operation integrates constant-delay real linear systems. Uniform history
+rows, aligned RK4 steps and diagnostic fields are specified in
+docs/linear-delay-systems.md.
 
 L150. SHARED NATIVE BLAS CONFIGURATION (F160)
 Linear algebra and PETSc share one lazy support-library configuration epoch.
@@ -1957,7 +2063,7 @@ Tensor rank1..8 literal-positive shapes retain real/complex/Pentarnion/immutable
 algebra entries with adjacent full coefficients in column-major entry order.
 See specs/typed_tensors_v0_2.txt for constructor, indexing, arithmetic, native
 AD1/2/3, bounded ODE/state-series and workspace persistence contracts.
-Meaningful runnable examples live in examples/native-tensors/.
+Meaningful runnable examples live in examples/linear-algebra-and-tensors/native-tensors/.
 
 
 STUDIO DESKTOP PRESENTATION -31 OCTOBER2026
@@ -1966,3 +2072,1401 @@ figure/subplot/tilefigures, export, Run/help and native callback commands retain
 their definitions. Classic/Ribbon, interactive figure arrangements, optional
 Copilot and independent workbook document controls are desktop facilities.
 See specs/desktop_shell_v0_2.txt and docs/STUDIO_GUI_GUIDE.txt.
+
+L155. FIRST-CLASS SYMBOLIC WORKFLOWS AND WORKSHEETS
+Optional typed symbolic expressions, element and matrix values, explicit
+component ODEs and regular local coordinate transformations extend language
+0.2. Bare declarations such as pentarnion p, real t, complex z and
+element<H> q introduce formal values. Declare symbolic Pentarnions after
+use_algebra in the source. Define H with builtin_algebra or import_algebra
+before declaring element<H>. An expression derived from a declared
+element inherits its algebra. Complete symbolic statements may echo
+at newline or EOF. Ordinary numerical statements still use semicolons. See specs/symbolic_workflows_v0_2.txt
+and examples/algebra-and-identities/symbolic-algebra-and-odes/ for syntax and runnable examples.
+In graphical worksheet math, integer fractions remain exact and decimal
+or scientific-notation literals are approximate. Enter evalf(expression)
+or right-click a closed exact result and choose Evaluate Numerically.
+evalf uses binary64 precision. Explicit symexact retains exact lifting.
+
+L156. EXPLICIT PRECISION AND RESEARCH RESULTS
+symexact("0.1") constructs the exact decimal fraction, and
+exactbinary(0.1) recovers the exact stored binary64 fraction. vpa(value,digits)
+and vpa(value,digits,options(bindings)) use an optional MPFR backend for real
+point evaluation at 2 to 1000 working digits. Explicit evalf continues to use
+binary64. The symbolic workspace payload retains MPFR coefficient precision.
+Native sympoly reports cover bounded parameter cases, exact structure checks,
+MPFR scalar root refinement, Arb equilibrium certification, and exact directional
+compactification. Each report distinguishes execution, scope and evidence.
+symtransform can retain a positive physical clock via options(clock_rate=...,time=...).
+discover and discoverplan accept parameter_rows, one complete native coordinate row
+per joint design point. searchrows produces reproducible seeded joint designs.
+See docs/precision-and-advanced-research.md for capabilities and examples.
+
+L157. COMPLEX MULTIPRECISION, MPFR ODES, AND BOUNDED RESEARCH OPERATIONS
+With the optional native GNU MPC backend, vpa also accepts declared complex
+expressions and closed source using I. mpodesolve uses explicit sample times
+and returns MPFR state arrays, optional analytic tangents and finite-time
+growth rates for a bounded real-coordinate nonstiff model. mplinsolve returns
+MPFR solutions, conditioning estimates and residual checks for dense real systems.
+A supplied rational Lyapunov metric can be checked during Arb certification.
+Native sympoly adds bounded conditional matrix cases, quadratic-field operations,
+homogeneous planar rational integrals, coordinate flow searches and directional
+compactification. refinerows proposes reproducible refinements of a labelled
+joint design for the existing discovery scheduler.
+
+
+symadvanced("gauss_series",a,b,c[,options(order=N)]) returns exact
+Gauss hypergeometric Taylor coefficients at zero for rational parameters.
+Rows give ascending powers. Compatible resonances have particular and
+free-direction columns. Incompatible resonances report a verified
+obstruction. A terminating polynomial receives an exact degree and
+complete differential-equation verification when fully included.
+
+L158. EXACT FOUNDATIONS AND REUSABLE CERTIFICATES
+ratapprox(value, maximum_denominator) returns the nearest rational and its
+exact absolute error for the supplied real rational or stored point. It
+reports the input domain and keeps the exact fraction of a stored value.
+symadvanced("exact_matrix", A[, options(rhs=b)]) and
+sympoly("quadratic_matrix", A, r, options(radicand="2",embedding="positive_real"))
+return native RREF, row/column bases, both nullspaces and optional exact
+solution evidence. symstructure("basis_change", A, T) certifies rational
+basis changes by all ordered basis products. The operation
+symstructure("verify_isomorphism", A, B, T) checks a rational candidate
+map with source basis columns in target coordinates. It verifies both
+inverse identities, every ordered product, and any declared unit.
+symstructure also supports
+generated_subalgebra and generated_left_ideal, generated_right_ideal and
+generated_two_sided_ideal for rational multiplication tables.
+symadvanced("dimensionless_groups", D) uses a verified exact nullspace of
+the declared dimension matrix. sympoly("certify_range", f, variables,
+options(lower=...,upper=...,bits=...)) uses the optional native FLINT adapter
+to bound the whole real image on a supported box.
+sympoly("certify_root", f, x, options(lower=...,upper=...[,bits=...]
+[,bisections=...])) uses the optional Arb adapter to verify continuity,
+endpoint signs and a derivative range over an exact rational interval.
+Certified existence returns exact rational bracket endpoints. The outcome
+distinguishes a unique root, verified existence, exclusion and inconclusive
+results. See docs/pre-ml-native-foundations.md for limits and paired examples.
+
+
+L159. EXACT MATRICES AND RELEASE A LINEAR ALGEBRA
+symexactmatrix("[a,b;c,d]"[, "real" or "complex"]) constructs a symbolic
+matrix from closed exact scalar entries. Large integers and decimal
+fractions retain exact source digits. Complex symbolic matrices support
+indexing, ordinary transpose (.'), conjugate transpose (') and explicit
+multiprecision evaluation through vpa when GNU MPC is enabled.
+symoperator(p,"left") represents p*x, and symoperator(p,"right") represents
+x*p, using the exact coefficients of a symbolic algebra element.
+sympredicate builds exact real comparisons and Boolean combinations.
+symtruth reports true, false or unknown. sympiecewise describes ordered
+scalar branches and symselect specializes the first established match.
+symfeasible(predicate[, options(bindings...)]) checks feasibility over at
+most one unbound real variable for exact rational-function comparisons.
+It returns a rational or isolated-root witness, contradiction evidence,
+or unknown when the formula lies outside that domain.
+sympredicate("defined", expression) checks the exact real domain of a
+symbolic expression. sympredicate("algebra_property", A, "associative")
+uses immutable algebra evidence. Exact proofs and rational counterexamples
+are decisive, while floating checks and declarations yield unknown.
+sympoly("quadratic_root_partition", [a;b;c], t[, options(rhs=sample)])
+partitions an exact rational one-parameter family into real intervals and
+isolated parameter points. The summary records real and complex root counts,
+leading-coefficient drops, repeated roots, and excluded points.
+mplstsq(A,B,digits) uses MPFR column-pivoted QR for least squares with
+full-column-rank tall or square input. Real matrices support up to 16
+rows, and complex matrices up to 8 rows via MPC and real-block QR.
+Guard-precision QR and stationarity checks are separate from the fit
+residual. Precision tensors preserve their column or matrix shape.
+Numerical rank failure or unresolved checks return diagnostics.
+mpqr(A,digits) uses native MPFR for column-pivoted Householder QR and
+separately checks residuals and column orthogonality.
+symadvanced("hermite_form", A) returns the row Hermite normal form and a
+verified exact unimodular transform. symadvanced("modular_matrix", A,
+options(prime=p)) returns verified RREF, rank and a right nullspace over
+the declared prime field. See docs/pre-ml-release-a.md.
+
+L160. EXACT COEFFICIENT FIELDS, ORDERED REWRITES AND MPFR SPECTRA
+
+sympoly("algebraic_system_cases",A,a,options(modulus=f,lower=l,upper=u,
+parameters=X[,rhs=b][,point=p])) builds exact rank and solve charts over the
+selected real number field, subject to original source denominator exclusions.
+Univariate chart feasibility is decided by ordered field Sturm sequences.
+Multivariate chart feasibility can remain unresolved. A point in the declared
+number field returns exact specialization and unscaled solution columns.
+For an exact point in a containing real number field, use
+specialization_field=options(generator=b,modulus=g,lower=l,upper=u[,image=e]).
+Studio verifies that the source generator maps to the selected source root
+and performs the specialized solve in the containing field.
+See docs/algebraic-parameter-rank-loci.md and docs/algebraic-rank-extension-points.md.
+
+sympoly("algebraic_field", expressions, a, options(modulus=coefficients))
+reduces exact rational expressions modulo a verified irreducible polynomial
+of degree 2 to 32. Each input entry yields one row of power-basis coefficients.
+Exact rational lower and upper options can isolate a real embedding.
+sympoly("algebraic_invariants", E, a, options(modulus=f)) returns exact trace,
+norm and minimal degree in the three value columns plus ascending coefficient
+rows in minimal_polynomials and characteristic_polynomials.
+sympoly("algebraic_embed", E, a, options(modulus=f,
+    target=options(generator=b,modulus=g[,image=p]))) verifies a number field
+map and transports one input element per target power-basis row. Supply a
+generator image for formal embeddings between different monic moduli. With
+both roots isolated, omit the image to search and verify it exactly within
+the work bound. An exact sum-degree obstruction for the selected roots gives
+embedding_status="selected_roots_not_contained". An unresolved search gives
+partial execution with embedding_status="unresolved".
+sympoly("algebraic_compositum", E, a, options(modulus=f,lower=l,upper=u,
+    target=options(generator=b,modulus=g,lower=v,upper=w))) computes exact
+mixed-field arithmetic on the two selected generators. Use a complex_box
+instead of lower and upper for either nonreal root. The value, source_image
+and target_image contain ascending power-basis coefficients in the exact
+joint field. The modulus and exact root selector (lower/upper or complex_box)
+can be reused. Its degree is bounded to 32, with input degree product at most
+64. An unavailable primitive element is reported as partial.
+See docs/exact-number-field-composita.md for the supported contract.
+sympoly("algebraic_matrix", A, a, options(modulus=coefficients[,rhs=b]))
+computes verified exact matrix spaces and optional solutions in that field.
+Both operations use the optional native FLINT backend.
+sympoly("rational_field", A, [x;y;...]) returns reduced exact fractions of
+declared real parameters and preserves input denominator exclusions.
+sympoly("rational_matrix", A, [x;y;...][,options(rhs=b)]) returns generic
+matrix certificates and their specialization conditions. A failed pivot
+condition requires reanalysis of the specialized input. Two to four
+independent parameters require optional FLINT.
+symrule(pattern, replacement[,options(name=...,when=...,requires=...)])
+creates a user rewrite with $wildcard operands. symrewrite(value, rule...,
+options(max_steps=...,bindings=options(...))) matches and replaces exact
+typed algebra expressions in order, preserving operand order and explicit
+grouping. Outputs include applied steps and guard evidence. A user rule is
+an explicit transformation. Verification remains unchecked.
+mpsvd(A,digits) and mpeigsym(A,digits) use optional MPFR for small dense
+real SVD and real symmetric eigenanalysis. Check outcome and verification
+before using the returned numerical factors. Use exact source and raise
+working digits to investigate sensitivity. See docs/pre-ml-release-a.md.
+
+symadvanced("complex_enclosure", B, options(function=f[,bits=n][,rhs=C]))
+uses optional FLINT ACB to enclose selected operations on complex rectangles.
+B and C are exact real 2 by 2 matrices with [lower,upper] rows for the real
+and imaginary coordinates, respectively. Certified output carries exact
+dyadic endpoint bounds. A box that cannot be proved to avoid a pole or
+remain on a single principal branch returns an inconclusive result.
+The adapter also supports tan, tanh, asin, acos, atan, asinh, acosh,
+atanh, gamma, loggamma, erf and erfc under their supported domains.
+
+symstructure("quadratic_basis_change", A, T, options(radicand=d,
+embedding="positive_real"[,generator=a])) transforms an exact rational
+multiplication table into the ordered basis whose columns are T.
+The embedding can also be "negative_real". T is exact over the declared
+real quadratic field. The resulting symbolic coefficient matrix has
+closed radical entries, with both inverse identities and all ordered
+products verified exactly.
+
+L161. POINT ROUNDING, CERTIFIED DOMAINS AND EXCEPTIONAL RANKS
+vpa(expression,digits[,options(bindings)][,rounding]) applies nearest_even,
+toward_zero, down, or up throughout the supported MPFR/MPC point DAG.
+Mixed stored inputs enter at their recorded precision.
+mpexpm(A,digits) computes an MPFR matrix exponential with a guard-precision
+refinement diagnostic for closed real matrices of order 1 to 6.
+symadvanced("smith_form",A) returns exact integer Smith data and both
+verified unimodular transformations.
+symfeasible(predicate[,options(bindings)]) checks bounded exact rational
+Boolean predicates in one free real variable.
+sympoly("rational_system_cases",A,x,options(rows=...,columns=...))
+reports real rank strata of supported exact rational one-parameter systems,
+retaining exceptional values and original pole exclusions.
+
+L162. CLASSIFICATION, DIFFERENTIAL WORKFLOWS AND MODEL CLASSES
+sympoly("factor",E,X) factors supported exact rational multivariate
+polynomials and checks reconstruction. The multivariate gcd and
+squarefree routes use the same optional native FLINT backend.
+sympoly("quadratic_root_partition",[a;b;c],t) reports real parameter
+cells, coefficient degree drops, repeated roots, and pole exclusions.
+symstructure("verify_isomorphism",A,B,T) verifies a supplied rational map
+from A to B on every ordered basis product and checks invertibility.
+sympoly("observable_ode",[F;h],X,options(max_order=N)) searches for a
+constant-coefficient relation in the derivatives of observation h and
+checks the relation by exact substitution into the polynomial field F.
+symadvanced("gauss_series",a,b,c,options(order=N)) returns verified
+rational series coefficients and classifies recurrence resonance at zero.
+sympoly("certify_root",f,x,options(lower=...,upper=...)) reports exactly
+what optional FLINT Arb has certified over the supplied real interval.
+symadvanced("linear_lyapunov",A[,options(weight=Q)]) solves the exact
+rational continuous-time Lyapunov equation for matrices of order 1 to 4.
+sympoly("nondimensional_ode",F,X,options(state_scales=...,time_scale=...))
+uses exact positive scales and retains transformed domain conditions. Optional
+boundary_left, boundary_right and boundary_residuals carry exact polynomial
+two-point boundary conditions through the same verified inverse scaling.
+Optional boundary_clock and boundary_times transform endpoint time symbols and
+oriented exact times.
+symform accepts interior and lie with options(degree=k,vector=V) for
+exact real form contraction and Lie differentiation.
+pod(X,k[,options(center=0 or 1)]) performs deterministic real POD on
+columns of X and returns a basis, scores and reconstruction diagnostics.
+sympoly("ito_transform",drift,states,options(diffusion=B,map=Phi)) transports
+exact rational polynomial Itô drift, independent Brownian diffusion and
+covariance. Coefficients remain expressed in the original state variables.
+ddesolve_linear takes current and delayed linear matrices, a uniform
+sampled history, and a constant-delay options record.
+ddesolve_variable(@rhs,history,options(delay_schedule=...,step=...))
+uses prescribed piecewise-linear positive lag with strictly increasing
+delayed time. ddesolve_neutral(A,B,C,history,history_derivatives,options(...))
+uses a constant neutral delay with compatible derivatives and ||C||inf<1.
+ddesolve_state(@rhs,@lag,history,options(duration=...,step=...,min_delay=...,max_delay=...))
+uses strictly retarded lags depending on real time and current state.
+Supply one native lag handle with scalar bounds, or a tuple of up to
+eight handles with one entry per lag in min_delay and max_delay.
+The RHS receives time, current state and one delayed state per callback
+in tuple order. Each stage checks every lag against its own bounds.
+The history spans t0 minus the greatest upper bound through t0.
+The step cannot exceed the least lower bound. The output lags has one
+row per sample and one column per callback. Use align_events=1 to split
+at numerically detected history knots, t0 and propagated breakpoint
+crossings. Optional event_tolerance and event_scan_substeps adjust root
+bracketing; events records physical event time, lag index and source time.
+sympoly("certified_history_delay_events",F,X,options(time=t,delayed=Z,
+    history=H,lag=L,history_lower=A,upper=B,sources=S)) validates a
+one-lag polynomial state-dependent DDE while its delayed time remains
+in prescribed history [A,0]. The result classifies transverse crossings
+and retains unresolved cells. Set propagate=1 to continue past prescribed
+history using interval-certified solution slabs and a Picard contraction
+test. Accepts up to three lags and uses lag-major delayed state symbols.
+Source times may be positive and post_zero_slabs counts slabs with at
+least one lag querying strictly positive time throughout. Multiple lags
+add a fifth event column for the one-based lag number. The optional
+FLINT/Arb module is required.
+
+With alignment enabled, event_search="stationary" probes extrema using
+native lag derivatives and the current state derivative. Use a positive
+event_contact_tolerance to control the contact residual threshold. The
+matching event_evidence rows carry an evidence code (0 sampled landing,
+1 numerical sign bracket, 2 numerical stationary contact candidate),
+absolute residual and final bracket width. event_rate_evaluations counts
+directional derivative probes. This search has finite scan resolution.
+sympoly("certified_delay_events",lag,t,options(lower=...,upper=...,sources=...))
+certifies the isolated events and continuous contacts of exact rational
+polynomial lag maps along a supplied exact trajectory on a closed time
+interval. Its value matrix retains rational bounds and multiplicities.
+See docs/certified-delay-events.md.
+sympoly("certified_polynomial_delay_events",F,X,options(time=t,delayed=Z,
+    history=H,continuation=P,lag=L,history_lower=A,upper=B,sources=S))
+verifies a supplied exact polynomial DDE continuation for one to three
+positive lags and one to three states within an eight-symbol limit.
+Use lag-major delayed state blocks and supply delayed_derivatives for
+a neutral equation. Studio checks continuity at the history junction
+(with matching derivatives in the neutral case) and every reachable
+joint branch before isolating all requested events with multiplicities.
+The same operation covers post-zero crossings and grazing.
+See docs/certified-polynomial-delay-events.md.
+sympoly("certify_neutral_delay", F, X, options(time=t, delayed=Z,
+    delayed_derivatives=R, history=H, lag=L, history_lower=T0, upper=T1, step=h))
+certifies a classical nonlinear neutral solution for rational fields, lag maps
+and compatible piecewise rational history. Give delayed state and delayed
+derivative symbols in lag-major order. Up to eight states and eight lags
+are supported. Dense expressions use checked interval evaluation of the
+polynomial source tree. Use explicit
+rhs_denominator, lag_denominator and history_denominator for rational models
+and history_knots for interior history boundaries. Each accepted causal
+slab encloses state and derivative coordinates. See docs/certified-neutral-delay-bounds.md.
+
+ddesolve_neutral_native(@rhs,lags,history,history_derivatives,options(...))
+supports nonlinear dependence on delayed derivatives at one to eight
+positive constant or bounded state-dependent lags. The RHS takes time,
+present state, all delayed states and then all delayed derivatives in lag
+order. Use duration and step with aligned state and derivative history
+rows or a smooth native history callback followed by "automatic" for
+compiled time-derivative sampling.
+The sampled gain limit in [0,1) applies to automatic derivatives of the
+RHS with respect to delayed slopes. See docs/nonlinear-neutral-delays.md.
+See docs/extended-delay-systems.md and docs/state-dependent-delay.md.
+ddesolve(@rhs,history,options(delay=...,steps=...)) uses a compiled
+(real time, scalar current, scalar delayed) callback for the same
+declared real, complex, Pentarnion or algebra scalar domain. Supply
+uniform history rows or a compiled history function with the same
+return type. The finite delay must be positive and the fixed grid
+must align with the history knots. Results retain real state
+coordinates and native callback provenance.
+sde_passage(time,paths,threshold[,options(direction=...,confidence=...)])
+summarizes inclusive threshold hits on a common time grid. It reports first
+sampled hits and right-censoring per path, and a Wilson interval assuming
+independent identically distributed path columns. The interval concerns the
+supplied sample grid.
+sdesolve_linear uses explicitly seeded coupled Euler-Maruyama paths in
+the scalar affine real Ito model with constant additive diffusion.
+bayes_discrete updates an explicit finite prior using supplied
+log-likelihoods and returns posterior weights and evidence.
+See docs/pre-ml-catalogue-implementation.md for supported scopes.
+
+L163. EXACT COEFFICIENT TABLES, ASSUMPTIONS AND MATRIX CERTIFICATES
+sympoly("algebraic_table",products,a,options(modulus=f,...)) verifies an
+ordered coefficient table over an explicit irreducible field of degree
+2 to 16. symstructure("algebraic_basis_change",A,T,options(generator=a,
+modulus=f)) transforms an existing rational table over that field.
+The optional FLINT backend retains exact field coefficients and verifies
+the basis and its inverse.
+symfeasible additionally checks supported multivariable affine rational
+Boolean predicates with strict inequalities and original pole exclusions.
+symfeasible(P,bindings,options(box=options(x=options(lower=a,upper=b),...)))
+can also certify bounded nonlinear rational conditions in 1 to 4 free
+real coordinates. An exact rational witness certifies feasibility. Complete
+exclusion applies only to the supplied box; unresolved cells remain unknown.
+Without a box, necessary nonlinear equalities that define a verified
+polynomial graph allow exact multivariable feasibility in two to five
+coordinates. Sturm signs classify the remaining real parameter; an
+isolated_algebraic_tuple witness gives exact coordinate polynomials and
+a root interval. Multivariable rational_system_cases uses the same route
+for supported exceptional rank and compatibility branches.
+See docs/certified-polynomial-graph-feasibility.md.
+Without a box, a two-variable exact rational predicate can also use the FLINT
+bivariate projection and lifting route. It covers the whole real plane within
+a degree-four input limit and bounded exact work, including irrational sections.
+The report distinguishes feasible, contradictory and unknown and preserves
+each original source guard. See docs/certified-bivariate-feasibility.md.
+symadvanced("rational_canonical",A) returns verified rational companion
+blocks, similarity transforms and invariant factors for order 1 to 8.
+symadvanced("complex_spectrum",A[,options(imaginary=B,bits=n,max_bits=m,vectors=1)])
+certifies eigenvalue rectangles and multiplicities for supported real or
+complex rational matrices of order 1 to 12 using optional FLINT ACB.
+Each output row contains the two real bounds, the two imaginary bounds
+and the eigenvalue count within the rectangle. With vectors=1, a simple
+spectrum may additionally give jointly normalized left and right
+eigenvectors. Check has_eigenvectors for availability. The symbolic
+matrices left_eigenvectors and right_eigenvectors each hold one row
+per matrix entry in row-major order, with four exact dyadic bounds.
+symadvanced("complex_matrix_function",A,options(function=f,imaginary=B,bits=n))
+certifies supported real or complex matrix functions by directed bounds.
+Use f="invsqrt" for the principal inverse square root of an exact real
+symmetric positive-definite matrix. The runtime may report inconclusive
+when the certified spectral interval is too wide for Taylor evaluation.
+sympredicate("algebra_property_family",T,t,property) builds exact
+one-parameter rational identity conditions. The ordered symstructure
+operations product_tensor, commutator_tensor and associator_tensor
+construct and contract exact tensors on a declared algebra.
+See docs/pre-ml-release-a.md for domains, limits and examples.
+
+L164. EXACT RESEARCH WORKFLOWS AND BALANCED REDUCTION
+symadvanced("multilinear_words",degree[,options(permutations=...,identities=...)])
+enumerates fully bracketed multilinear words for integer degrees 1 to 5.
+Leaf labels x1 through xN are permuted in lexical order by default.
+The "fixed" mode keeps their original order. Optional identities must
+be an exact rational matrix with one column per enumerated word. The
+verified projection quotients the row span at that degree. Identity
+relations and ambient words are each limited to 64 for the quotient.
+symstructure("associative_deformation",A,Phi) checks a rational first-order
+bilinear direction and solves its second-order associativity condition.
+The base table has dimension 1 to 3. Phi is exact rational with rows for
+outputs and columns for ordered inputs, the right index varying fastest.
+The report contains an exact second-order correction or an obstruction.
+It imposes associativity without a prescribed unit or higher-order lift.
+symstructure("subspace_closure",A,options(chart=B,pivots=P,kind=...))
+returns exact closure equations for an n-by-k chart of an exact rational
+algebra of dimension up to six. The selected pivot rows must be the
+identity. The equations are necessary and sufficient for subalgebra or
+chosen ideal closure on the admitted domain. The operation does not
+solve the resulting parameter conditions.
+symstructure("coordinate_spaces",A,options(dimension=k,kind=...))
+classifies spans of k vectors from the supplied basis of an exact rational
+algebra of dimension 1 through 10. Kinds are subalgebra, left_ideal,
+right_ideal and two_sided_ideal. All candidates are checked by exact ordered
+basis pairs. It returns a 0/1 membership column per closed coordinate space
+and an exact rejecting product for each excluded coordinate space.
+symstructure("search_isomorphism",A,B,options(scope="signed_permutation"))
+searches a bounded family of exact signed coordinate permutations.
+For two unital exact rational two-dimensional tables, use
+options(scope="rational_unital_2d") to decide isomorphism under every
+rational invertible basis change. An undeclared unit is recovered and
+checked exactly. The report contains the square classes as evidence.
+sympoly("operator_closure",A,x,options(right=B,operation="sum")) or
+operation="product" returns an exact polynomial annihilator for two
+homogeneous scalar differential operators of order one through four.
+The report retains exclusions from the input leading coefficients.
+sympoly("operator_transform",A,x,options(operation=...)) constructs an
+annihilator for the derivative, an arbitrary antiderivative, or the
+polynomial pullback of solutions of an exact scalar univariate ODE.
+For operation="polynomial_pullback" supply the exact polynomial map.
+sympoly("variational_jets",L,J[,options(time=t,parameters=P)]) gives
+exact first- or second-order polynomial variations and verifies the
+energy balance. First-order actions accept holonomic constraints with
+constraints=G and report exact accelerations, multipliers, reaction work
+and energy identities under a nonzero KKT determinant. Constrained
+Noether charges also require exact constraint tangency.
+Jet rows order symbols from position through derivative
+2 or 4, respectively. The native rational polynomial limit is 8 symbols.
+Optional generator=Q and boundary=B verify a vertical point symmetry.
+The polynomial Q is a column in positions, explicit time and parameters.
+The boundary term may use derivatives through order one less than L.
+The report gives the exact noether_defect. If it is zero, noether_verified
+is 1 and noether_charge is conserved along solutions.
+
+symstructure("basis_dimensions",A,D) gives exact SI dimensions required
+by each nonzero ordered structure constant. D has one rational exponent
+row per basis element in the order m, kg, s, A, K, mol, cd. Each result
+row starts with one-based left, right and output basis indices.
+
+sympoly("ideal_syzygies",F,X) returns exact polynomial coefficient rows
+whose dot products with the original ideal generator column vanish.
+The rows generate the relation module over the rational polynomial ring.
+
+sympoly("reconstruct_recurrence",samples,n,options(max_order=...,max_degree=...,holdout=...))
+fits polynomial recurrence coefficients to an exact rational series prefix.
+It verifies the candidate on a held-out tail and reports finite-sample
+evidence. The value is [P0;...;Pr] for sum(Pk(n)*a[n+k])=0.
+sympoly("operator_series_recurrence",A,[x;n]) derives that coefficient
+recurrence from an exact scalar polynomial differential operator.
+It shifts the first regular coefficient equation to n=0 and retains
+the earlier equations in initial_constraints.
+
+sympoly("integrating_factors",F,[x;y],options(degree=d)) and
+sympoly("inverse_jacobi_multipliers",F,[x;y],options(degree=d)) compute
+exact rational polynomial bases up to degree d (0 to 6) for a nonzero
+planar polynomial field F of degree at most 12. Reciprocal use requires
+the chosen polynomial to be nonzero. The potentials table contains
+one-based basis indices and polynomial first integrals, when verified.
+An empty basis is a degree-bounded exclusion.
+
+sympoly("match_rational_ansatz",A,X,options(target=T[,relations=R,word_labels=S]))
+matches ordered rational dictionary columns to T by exact coefficient
+matching. A has at most eight rows and sixteen columns in one to four
+declared auxiliary variables. Equality is checked after denominator clearing
+and modulo optional polynomial relations, with nonzero guards retained.
+Value gives one particular solution then a basis of directions. Each output
+row retains one original dictionary column, including redundant words.
+
+symadvanced("fuchsian_monodromy",path,poles) certifies closed-path
+continuation for y'=sum_j r_j/(z-p_j)*y. Path rows are exact rational
+[real,imaginary] vertices, including a repeated endpoint. Pole rows are
+exact rational [real,imaginary,residue]. Value is the exact phase in turns
+in [0,1). Winding numbers, the unwrapped sum and the root-of-unity order
+are also exact. A pole contact is reported with its pole and edge indices.
+
+sympoly("search_diagonal_lyapunov",F,X,options(...)) checks a finite
+family of exact diagonal quadratic candidates on a rational box in up
+to five states. Provide 1 to 32 positive rational weight rows, one
+column per state, with equilibrium, lower, upper, level,
+positive_margin and decrease_margin. Monomial squares and greedy
+pairings with symmetric box generators supply witnesses to the exact
+regional verifier. The first verified row is selected. An exhausted
+finite search leaves stability unresolved. The counts, attempt log and
+verified certificate options accompany the report.
+
+sympoly("differential_eliminate",[F;H],X,options(jets=J,time=t))
+retains a declared clock and includes its partial derivative in the
+total derivative. The optional verify_relations scalar or column has
+one to four polynomials in retained symbols. Exact substitution
+reports verified identities, nonzero algebraic residuals, or a branch
+with no admissible domain.
+
+sympoly("restrict_affine_flow",F,X,options(coordinates=U,embedding=B,
+offset=b,projection=C)) verifies C*B=I and derives G=C*F(B*U+b)
+when F(B*U+b)=B*G exactly. The report retains both coordinate maps,
+the verified rank, tangency residual and parameter-only conditions.
+
+sympoly("verify_lie_symmetry",F,X,options(time=t,generator=Xi))
+checks a supplied point generator for a rational real ODE. Optional
+time_component supplies the infinitesimal clock direction. The kernel
+compares the prolongation and evolutionary residuals exactly and
+retains the original source domain.
+
+sympoly("operator_adjoint",A,x) returns an exact formal adjoint over
+rational polynomials. Each a_k D^k contributes (-D)^k a_k, with
+coefficients normalized on the left. The self_adjoint field compares the
+formal operators. Operator domains and boundary conditions are separate.
+sympoly("operator_compose",A,x,options(right=B)) and
+sympoly("operator_apply",A,x,options(argument=f)) take exact rational
+coefficient columns in ascending derivative order in one variable.
+Composition applies B first and checks every Leibniz coefficient.
+symadvanced("hypergeometric_series",upper,lower[,options(order=N)])
+checks generalized hypergeometric power coefficients over the rationals.
+sympoly("certify_integral",f,x,options(lower=...,upper=...,panels=...))
+bounds a proper real integral on a finite interval using optional FLINT.
+sympoly("metric_geometry",G,X) returns checked exact connections and
+curvature for supported rational-function metrics, under their
+reported domain exclusions.
+balanced_truncation(A,B,C,rank) reduces a stable minimal real
+continuous-time system of order 1 to 8 with numerical residual checks.
+
+L165. ORDINARY POINT OPERATIONS AND CERTIFIED BOUNDED WORKFLOWS
+Closed ordinary expressions with a vpa point use the highest point
+precision among operands. Equally precise operands with different
+rounding modes use nearest_even. Stored binary64 values contribute
+their native bits and immediate exact symbolic source retains its digits.
+Explicit vpa sets its own precision. Point values and policy persist
+through ordinary symbolic assignment, indexing and workspace archives.
+Exact algebraic field operations accept complex_box with exact rational
+real and imaginary endpoint pairs for an isolated nonreal generator.
+Multivariable rational_system_cases computes exact rank loci with
+separate feasibility outcomes for supported parameter conditions.
+symfrechet supports exact coordinate differentials and fixed-direction
+contractions through order 256. Use up to 16 positional directions or pass a
+matrix of direction rows in options(directions=D[,repeats=R]). The total
+order across positive repetitions must be at most 256. Use symmetric=1
+with order to list each distinct multi-index once. A dense tensor
+retains the last-index-fastest
+order and at most 4096 coefficients. Use options(order=k,indices=M) to select
+partials. Each row of M contains one nonnegative integer derivative count per
+coordinate. Each row sums to k and becomes one output column. The selected
+coefficient evaluates the corresponding partial derivative without factorial
+normalization. Pass direction columns separately for a contraction. Direction
+weights that depend on the differentiated coordinates are held fixed.
+sympoly("certify_planar_hopf",F,X,options(parameter=mu,point=x0,parameter_value=a))
+checks a nondegenerate local Hopf bifurcation of a planar rational
+polynomial field at the supplied rational point and parameter value.
+See docs/exact-planar-hopf-certificate.md.
+The FLINT matrix function supports principal sqrt and log for bounded
+real symmetric positive-definite matrices.
+sympoly("modular_primary_decompose",F,X,options(prime=p)) verifies primary
+components of finite quotients over a prime field. It supports p up to
+257, quotient dimension up to 24 and up to four variables.
+The stable Frobenius kernel finds nilpotents. Orthogonal projectors from
+Frobenius-fixed elements split the local primary components.
+Positive-dimensional branches can be certified when a reduced basis has
+disjoint finite and monomial blocks. This includes polynomial extensions,
+pure monomial ideals and embedded coordinate primes. Read krull_dimension
+for the whole quotient and fibre_dimension for its finite block.
+See docs/finite-prime-primary-decomposition.md.
+sympoly("modular_eliminate",F,X,options(prime=p,eliminate=k)) removes the
+first k lexicographic variables. sympoly("modular_saturate",F,X,
+options(prime=p,factor=s)) eliminates the inverse relation u*s-1.
+Certificate row i recombines the original generators for result row i.
+For saturation, the recombined value equals s^k times that generator;
+read saturation_exponents for each k.
+sympoly modular_groebner and modular_normal_form verify supported ideal
+operations over the declared prime field.
+sympoly ode_taylor verifies truncated exact polynomial ODE coefficients.
+The optional constraints column contains one to four exact real
+polynomials to be set to zero along the formal solution. The report
+returns their ascending coefficients through degree and records the
+first nonzero order and one-based constraint index. A zero prefix
+establishes compatibility only through the requested degree.
+sympoly differential_eliminate verifies finite input-output jet relations
+for supported exact polynomial and rational differential systems.
+Use branch in its options to supply up to four state or parameter
+polynomial equalities. Exact localized ideal membership verifies branch
+invariance and the resulting conditional input-output relations.
+sympoly("dae_decompose",F,X,options(velocities=V)) certifies regular
+first jets and prolonged polynomial or rational jet graphs for supported
+exact DAEs. Declared polynomial nonzero restrictions are carried through
+each prolongation. Rational graphs require certified nonzero pivots.
+Guarded coupled affine velocity blocks may retain free smooth controls
+when the stabilized jet basis is equivalent to the solved chart.
+An identically zero tangent determinant or rectangular residual column
+can trigger repeated velocity elimination and tangency checks. The
+result carries prolongation_rounds, jet_graph_verified and
+free_velocity_count. Use time for an explicit clock, parameters for
+fixed quantities and nonzero for polynomial domain restrictions.
+Regular square charts expose acceleration numerators and a determinant
+denominator. Singular candidates can be split and certified by a
+persistent jet graph or by a polynomial extension of a regular first-jet
+vector field across rank loss. Read regular_component_count,
+singular_component_count, and singular_status. Unresolved branches retain
+a partial status. See docs/exact-dae-decomposition.md.
+
+sympoly differential_decompose closes a rational ODE with one to four
+polynomial constraints and verifies localized minimal differential
+primes. Use constraint for one equation or constraints for a column.
+An optional declared clock contributes the ordinary derivative with
+respect to time. Optional control_fields supplies up to four exact
+rational control-affine input columns with one row per state. The
+decomposition then checks closure under the drift and each input
+field, and control_count records the number of input fields.
+Verified ordinary primary decomposition can refine
+nonlinear stabilized closures. Explicit nonzero options and source
+poles are retained. See docs/differential-ideal-decomposition.md.
+Multigenerator seeds may lose repeated factors only after exact
+factor-power reconstruction. The radical and source restrictions
+are preserved. The report includes the verified seed replacements.
+symadvanced fuchsian_matrix_monodromy uses exact path and pole coordinates
+and stacked square rational residues of order 2..4. It certifies the
+normalized continuation when they commute and the winding sum is
+nilpotent. value and imaginary_value are the real and imaginary parts.
+See docs/fuchsian-matrix-monodromy.md.
+sympoly differential_identifiability certifies generic local initial-state,
+parameter and combination recovery for bounded exact rational ODEs.
+Use time for an optional known clock, and input_jets for one row of
+consecutive derivatives per known input, starting with its value. Rank
+holds the clock and all known input jets fixed. The result distinguishes
+finite-jet limits from all-order closure and retains original and witness
+domain conditions.
+symadvanced certify_linear_flow encloses real affine dynamics over exact
+time and initial ranges, with an exact constant forcing column if supplied.
+bayes_design compares finite experimental likelihood tables by expected
+information gain in nats. bayes_adaptive_design(prior,likelihoods,outcomes,horizon[,options])
+returns the best outcome-dependent policy over a finite horizon of up to six.
+Use repeat=1 to allow repeat experiments conditional on a fixed hypothesis.
+See docs/adaptive-bayesian-experiment-design.md.
+
+L166. DEDICATED SCALARS AND EXTENDED RESEARCH WORKFLOWS
+bigint and rational retain exact integer and rational source values.
+mpreal and mpcomplex store runtime-selected points with explicit
+precision and rounding. See docs/pre-ml-release-a.md for constructors,
+mixed arithmetic, conversion rules and archive behaviour. Fixed-shape
+typed tensors can store dedicated scalars in column-major order.
+sympoly ideal_decompose verifies primary components of a bounded rational
+multigenerator ideal. It covers finite quotients and supported positive-
+dimensional factor-saturation splits, graph charts, polynomial extensions and
+generic fibres over Q(parameters). The generic route verifies its finite
+algebra, primary contractions and exceptional closed branches. Optional
+generic_first=1 gives generic fibres priority over other localization routes.
+The monic Laurent tower route recognizes torsion-free and finite torsion
+Smith quotients. It checks cyclotomic prime contractions for cyclic
+and noncyclic torsion. The separated monic route uses coprime residue
+degrees to certify supported finite and positive-dimensional quotients.
+A larger finite rational quotient can use sparse_radical_projector_lift
+when its reduced support fits the 24-dimensional separating-form kernel.
+It verifies nilpotent coordinate relations and lifts the reduced
+idempotents in the original Groebner quotient. It retains exact component
+dimensions and lengths without enumerating the full quotient basis.
+See docs/multigenerator-ideal-decomposition.md and
+docs/monic-laurent-primary-decomposition.md.
+max_fibre_dimension defaults to 16 and accepts 1 to 32. Larger quotients
+can use a verified cyclic basis or a sparse nilradical certificate with a
+separating projection of the reduced algebra. generic_certificate identifies
+the method. Sparse noncyclic reports give generic_component_dimensions
+and generic_component_lengths in data, in generic factor order.
+For a generic fibre above the full enumeration limit, coordinate
+elimination can also expose distinct exact factors. The
+coordinate_elimination_factor_split certificate verifies their ambient
+saturation and closed split and retains the primary proofs of both
+branches, including components on exceptional parameter loci.
+max_projections defaults to 4 and accepts 1 to 16 base choices per
+recursive call.
+Read complete before using the returned primary components as an intersection.
+See docs/generic-fibre-primary-decomposition.md.
+sympoly principal_primary decomposes one exact rational polynomial ideal in
+1 to 4 variables into primary powers using optional FLINT. Each value row
+lists a prime generator and its powered primary generator. The report
+retains multiplicities and the radical generator. See
+  docs/principal-primary-decomposition.md
+sympoly primary_univariate returns certified rational primary components,
+a Bezout identity, and Chinese remainder projectors using optional FLINT.
+sympoly certify_nonlinear_flow uses optional FLINT to verify local flow
+enclosures for bounded exact real rational differential systems. The
+report distinguishes completed time coverage from a certified prefix.
+sympoly poisson_structure tests skew symmetry, the Jacobi identity,
+Hamiltonian fields and Casimirs for supplied exact rational tensors.
+sympoly poisson_synthesize reconstructs a constant skew tensor for an
+exact polynomial Hamiltonian and vector field, or in three variables
+a polynomial multiple of the cross-product tensor of a supplied Casimir.
+It verifies the resulting tensor and reports uniqueness within the family.
+sympoly curve_geometry takes [X;Y;Z] and a single declared parameter. It
+returns exact velocity (value), acceleration, squared speed, curvature vector
+and squared curvature on the regular domain. Input poles and zero speed are
+reported as exclusions. A constant curve reports everywhere_singular.
+sympoly surface_geometry computes the exact fundamental forms and
+curvatures of a rational chart in three coordinates on its regular domain.
+sympoly verify_regional_lyapunov checks supplied rational polynomial
+positivity and decrease witnesses on a closed box.
+symadvanced("reduce_dimensionless_search",D,C) partitions a finite candidate
+matrix C using exact dimensionless combinations from the rational dimension
+matrix D. Both matrices use the same quantity columns. Candidate rows must
+be positive exact rationals. Value rows give the one-based class and first
+representative row. group_exponents and group_values give the exact signature
+formulas and the group values for the representatives. Reuse representatives
+for objectives expressed only in these groups.
+symstructure("solve_left",A,options(multiplier=p,rhs=b)) solves p*x=b
+over a supplied exact rational structure table. Use "solve_right" for x*p=b.
+Read solve_kind, has_solution and nullspace for the full affine set. For an
+inconsistent target, left_witness has nonzero pairing with b and annihilates
+the ordered multiplication image.
+
+sympoly("cubic_root_partition",[a;b;c;d],t[,options(rhs=point)])
+classifies the distinct real and complex roots of a*x^3+b*x^2+c*x+d
+over the exact real parameter t. Projection cells retain source domain
+exclusions, degree drops and double or triple roots. Admitted rational
+samples are independently checked using exact Sturm counts.
+For either root partition, replacing t with an ordered column of two to
+four parameters gives exact disjoint polynomial sign guards. An optional
+rhs column selects one region using a closed exact rational specialization.
+The guarded cover is exhaustive even if the feasibility of some regions
+remains unresolved. See docs/multivariate-root-regions.md.
+sympoly("regular_chains",F,X) searches for triangular regular chains
+from an exact rational polynomial ideal in the supplied lexicographic
+coordinate order. It checks initial regularity, chain saturation and
+intersection reconstruction. Read complete before using the returned
+chains alone. Unresolved branches are reported explicitly.
+symadvanced("shapley_finite",X,options(weights=w,response=y))
+computes exact conditional-variance Shapley effects for a finite joint
+distribution with tabulated rational responses. Exact variance_contributions
+sum to response_variance. The normalized effects are defined when
+has_effects equals one.
+
+sympoly shapley_gaussian_polynomial assigns exact response variance
+contributions for rational Gaussian parameters and polynomial responses
+of degree at most four in 1..5 coordinates, up to 96 expanded terms.
+Supply covariance and an optional exact mean column. A constant response
+has zero absolute contributions and undefined normalized effects.
+
+sympoly shapley_student_t assigns exact conditional-variance Shapley
+effects for a degree-at-most-two response in 1..5 inputs. Supply the
+exact positive-definite scatter matrix, rational dof greater than four
+and an optional exact mean column. Its conditional variance includes
+dependence induced by a common scale even with diagonal scatter.
+explained_variances uses binary subset mask order.
+See docs/exact-student-t-shapley.md.
+
+symadvanced dimension_scales selects verified rational characteristic
+scales from exact dimension vectors and supplied positive anchors.
+Supply anchor_lower and anchor_upper in place of anchor_scales for an
+exact positive anchor box. value and reciprocal_scales then give one
+[lower,upper] row per quantity, with relative outward dyadic root
+brackets at optional root_bits=8..96. Each column's exponent vector
+still retains its dependence on the shared anchors.
+femsolve3(subdivisions,@forcing[,options]) solves scalar 3D elliptic
+problems on hexahedral boxes. Vector options dirichlet_faces and
+neumann_flux use x-min, x-max, y-min, y-max, z-min, z-max face order.
+The result retains volume connectivity, nodal values and residuals.
+femsolve3(vertices,tetrahedra,@forcing[,options]) instead accepts an
+unstructured conforming tetrahedral mesh with vertex rows [x,y,z] and
+one-based tetrahedron rows [v1,v2,v3,v4]. Boundary rows [v1,v2,v3,group]
+tag exterior triangles. The options dirichlet_groups and neumann_flux
+specify essential groups and constant outward flux by group, respectively.
+Inspect tetrahedra and boundary_faces in the result.
+For unstructured P1 meshes, adaptive_tolerance enables conforming
+residual-marked edge bisection. Set max_refinements, max_elements and
+mark_fraction to control refinement. Read adaptive_status, adaptive_history
+and has_adaptive_indicator for the outcome and diagnostics.
+See docs/pre-ml-catalogue-implementation.md for scope and examples.
+
+L167. NATIVE SOLVERS WITH PRECISION TENSORS
+mplu(A,decimal_digits) returns complete-pivot MPFR factors l and u.
+A(row_permutation,column_permutation) reconstructs as l*u. The
+one-based permutations, working numerical rank and guard-precision
+residual describe the returned factors. Read factors_valid separately
+from rank. Square real order 1 to 16 is supported.
+
+mpsparsecg(I,J,V,b,decimal_digits[,options(...)]) solves a real symmetric
+sparse system with native MPFR conjugate gradients. Supply unique one-based
+coordinates including both halves of the matrix and every positive diagonal.
+The solver checks diagonal dominance and one strict row per connected
+component. Available options are max_iterations, atol, rtol and
+preconditioner ("jacobi" or "none"). Read converged and input_residual_inf
+before using value. One RHS column is supported.
+
+mpsparsegmres(I,J,V,b,digits[,options(...)]) uses native restarted MPFR
+GMRES for nonsymmetric real or complex sparse systems.
+mpoperatorgmres(F,X,b,digits[,options(...)]) instead uses a checked homogeneous
+linear expression from vector coordinates X to vector F. Complex operators
+use paired real and imaginary coordinates. Matrix-free complex actions can
+include conjugation when the resulting action is linear over the reals.
+The working and guard-precision expression tapes use live MPFR values.
+Set restart to 1..64, max_iterations to 1..10000, and choose explicit
+atol/rtol when needed. Both sparse and matrix-free inputs allow Jacobi or
+no preconditioner. Matrix-free complex Jacobi inverts exact-expression
+diagonal blocks in paired real coordinates at working and guard precision.
+mpsparsebicgstab and mpoperatorbicgstab use the same inputs with stabilized
+biconjugate gradients. The restart setting is its residual refresh interval.
+
+tensor_weighted_reduce(T,W,"mean" or "variance",axes) computes a
+weighted mean or population variance. W is a rank-one bigint or rational
+tensor with nonnegative weights and positive total. The same normalized
+weights apply to each slice in column-major order across the selected
+axes. Gaussian rational means and population variances retain exact
+rational coordinates.
+Read converged and input_residual_inf. Complex residuals use the maximum
+complex modulus, and restart_dimension counts real Arnoldi directions.
+Complex GMRES requires the optional MPC backend. A precision RHS tensor also
+gives a point value_tensor compatible with the other precision routines.
+Complex ODE fields support tan, cot, sec, csc, tanh, coth, sech and csch with
+denominator guards, and principal log10 off the nonpositive real cut.
+
+Rank-one or rank-two dedicated precision tensors can supply
+mplinsolve, mpqr, mpsvd, mpeigsym and mpexpm. Rank-one input is
+treated as a column. If has_tensor_outputs is 1, the result's
+matrix fields also have rank-two point-tensor forms with a
+_tensor suffix. mplinsolve accepts complex inputs up to order
+eight and uses native MPC/MPFR for the real block solve.
+mpodesolve accepts rank-one real precision tensors for the
+initial coordinates and sample times. With tensor output
+enabled, its reported trajectory and tangent are MPFR tensors.
+symadvanced("dimensionless_groups",D,options(lattice=1)) returns a
+verified saturated basis for all integer exponent vectors in the
+kernel of an exact rational dimension matrix.
+sympoly("shape_position",F,X) verifies bounded rational lexicographic
+triangular systems and reports exact point counts in supported cases.
+
+sdesolve_geometric(rate,volatility,initial,options(duration=...,
+steps=...,paths=...,seed=...)) samples exact scalar multiplicative Itô
+transitions. Times index rows of values and paths index columns.
+Analytical and sample terminal moments are reported separately.
+For details, see docs/geometric-ito.md.
+
+L168. EXTENDED PRECISION, CERTIFICATE AND BOUNDARY WORKFLOWS
+mpodesolve and mpcomplexodesolve select fifth-order Radau IIA with
+method="radau" or seventh-order Radau IIA with method="radau7".
+Each uses precision-native analytic collocation stages, an independently
+compared half-step pair for local error control, and up to twelve real
+or six complex states subject to trajectory and work bounds.
+Set mass=M in either multiprecision ODE solver to integrate M y'=f.
+M is closed, constant and square in the ordered state coordinates.
+The mass factorization acts on the forcing and on each analytic
+Jacobian column. An unresolved numerical rank or conditioning check
+rejects the supplied mass. See docs/multiprecision-constant-mass-ode.md.
+Principal complex log and sqrt in ODE fields require each evaluated
+argument to lie off the nonpositive real cut. Branch predicates use
+the real MPFR coordinates at integration evaluations.
+mpcomplexodesolve lowers supported complex symbolic ODEs to paired
+real coordinates and returns packed multiprecision states.
+Both MP ODE solvers accept a vector of bound symbols in sensitivity to
+return analytic parameter sensitivities evaluated by the native solver.
+See docs/multiprecision-ode-parameter-sensitivity.md.
+matmul(A,B) accepts compatible rank-two dedicated precision tensors.
+tensor_contract(A,B,left_axes,right_axes) contracts equal extents of
+dedicated precision tensors along one-based axes paired in the supplied
+vectors. Scalar axis selectors are accepted for a single pair. The result
+keeps the uncontracted axes of A then B in column-major order. A complete
+contraction returns a rank-one tensor of length one. Ordered accumulation
+uses exact bigint/rational or the inherited MPFR/MPC point precision.
+tensor_moment(T,order,axes) computes the population central moment
+mean((T - mean(T))^order) for each group of real values. Use bigint, rational
+or mpreal and order 2..8. For mpcomplex, orders 2, 4, 6 and 8 compute real
+radial moments mean(abs(T - mean(T))^order). Output retains unselected
+one-based axes, or shape [1] after a full reduction.
+gaussian_rational(source) and gaussian_rational(re,im) construct an exact
+complex scalar with two rational coordinates. Use I inside exact source text.
+Closed field arithmetic, integer powers, equality, conj, realpart and imagpart
+stay exact. tensor<gaussian_rational,...> supports exact mixed operations,
+contractions, Hermitian covariance and even radial moments. The workspace saves
+rational coordinates without requiring a point backend.
+tensor_quantile(T,p,axes) accepts real precision entries and an exact rational
+p in [0,1]. It interpolates at rank (n-1)*p within each sorted group and keeps
+the unselected axes. For real tensors, tensor_reduce supports min, max, range
+and median as well. Integer medians and quantiles return rational entries.
+Precision tensor elementwise operations can mix bigint, rational, mpreal and
+mpcomplex on equal shapes. Integer division yields rational values.
+tensor_symmetry(T,[a,b],mode) projects a dedicated precision tensor along
+two distinct one-based axes of equal extent. Use "symmetric" for the half-sum
+of T and its axis swap, or "alternating" for the half-difference. Complex swaps
+use transposition without conjugation. The shape is preserved. Big integers
+and rationals produce exact rational results. mpreal and mpcomplex inherit
+point precision and rounding. The native operation handles up to 4096 cells.
+
+tensor_covariance(T[,mode]) accepts a rank-two precision tensor with
+observations in rows and variables in columns. Mode is "sample" (default,
+divisor n-1) or "population" (divisor n). The result is a square covariance
+matrix with rational entries for bigint/rational input or the inherited point
+precision for mpreal/mpcomplex. Complex covariance conjugates the row
+variable's centered sample, so the matrix is Hermitian.
+
+tensor_reduce(T,"sum",axes) and tensor_reduce(T,"mean",axes) reduce selected
+axes, keeping every unselected axis in source order. A mean of bigint cells
+promotes to rational. Point reductions use the inherited MPFR/MPC policy.
+The operations "variance" and "sample_variance" return a rational tensor
+for exact integer or rational entries, and a real MPFR tensor for point
+entries. Sample variance requires at least two entries per group.
+Complex variance is computed from squared complex magnitudes.
+sympoly zero_dimensional_radical verifies a finite rational radical
+and counts its points. shape_primary_decomposition verifies primary
+components in selected lexicographic shape position. differential_jet_fiber
+checks real states and parameters compatible with exact finite jet data.
+sympoly principal_primary verifies factor-power primary decomposition for
+selected principal polynomial ideals over the rationals.
+sympoly certify_trapping_region proves forward invariance of a supported
+closed rational rectangle by verifying the source domain and strict inward
+speed on all faces with outward-rounded intervals.
+sympoly certify_periodic_curve verifies ambient polynomial tangency to a
+circle graph in 3 to 6 dimensions and bounds its period with Arb.
+An optional transverse contraction proof certifies hyperbolic stability.
+sympoly classify_radial_orbits verifies the full periodic set of radial
+polynomial oscillators with angular rates and hyperbolic matrix lifts
+depending polynomially on squared radius in three to eight real states.
+Supply options(chart=C,inverse=I) to certify a global polynomial conjugacy.
+The report separates stationary radii from periodic radii. It certifies
+the exact least-period formula and period_over_pi_intervals for isolated
+orbits. orbit_embedding gives original coordinates when the rational
+graph fits the symbolic budget. See docs/exact-global-radial-orbits.md.
+
+sympoly scan_spatial_orbits builds coordinate sections automatically in
+a supplied exact rational region and positive-period window in three or
+four autonomous states. It separately reports classification of region
+leaves and section domains, return proofs, least periods, containment,
+and identity evidence. Incomplete coverage does not establish absence.
+See docs/automatic-regional-spatial-orbits.md.
+
+sympoly search_spatial_orbits subdivides an explicit affine-section and
+positive period box. The report lists certified section returns, excluded
+leaves and unresolved leaves. Least-period proof is independent of
+coverage. See specs/spatial_orbit_search_v0_2.txt.
+sympoly discover_spatial_orbit validates multiple-shooting closure of an
+exact rational field in three or four dimensions near a seed section and
+period. The proof covers the stated shooting box and certifies a period.
+See specs/validated_spatial_orbit_discovery_v0_2.txt.
+sympoly discover_periodic_orbit verifies opposite return displacements and
+certifies the continuous planar radial return map over a section interval.
+The result encloses the discovered crossing radius and minimal period,
+with uniqueness or hyperbolicity when the return derivative separates from one.
+sympoly certify_periodic_orbit uses validated normal and angular signs on an
+annulus to prove a periodic orbit for a supported exact planar rational field
+and bound its minimal period. Certified signed divergence yields uniqueness
+in the annulus and hyperbolic stability.
+bvpsolve uses multiple shooting with native ODE sensitivities for
+coupled endpoint constraints or a supplied linear node constraint matrix.
+method="collocation" selects cubic Hermite-Simpson collocation with
+native analytic state derivatives. It refines intervals whose sampled
+ODE defect exceeds defect_tolerance, keeping the original constraint
+knots. The result contains the refined knots, interval_defects,
+mesh_history and any refinement stop. Boundary, collocation and sampled
+defect residuals are numerical diagnostics.
+sympoly certify_improper_integral checks rational half-line convergence
+and uses certified quadrature through exact compactification.
+symadvanced common_linear_lyapunov verifies a common metric across
+rational vertices and their convex hull.
+symadvanced("linear_state_space",A,B,C[,options(feedthrough=D,frequency=w)])
+checks exact controllability and observability ranks of a rational
+continuous-time realization with 1 to 4 states, inputs and outputs.
+A verified Hurwitz matrix permits exact infinite-horizon Gramians.
+Optional rational angular frequency w evaluates a nonsingular complex
+resolvent and gives exact real and imaginary response matrices.
+symadvanced("verify_affine_sdp",stack,c,options(primal=x,dual=Z))
+checks supplied rational affine semidefinite witnesses. Provide at
+least one witness, 1..4 variables and symmetric blocks of order
+1..4. Exact principal minors and dual residuals certify bounds.
+A feasible zero-gap pair with exact complementarity certifies an
+optimum. See docs/exact-affine-sdp-witnesses.md.
+symadvanced("strict_convex_qp",Q,c[,options(inequalities=G,bounds=h)])
+certifies the minimum of x'*Q*x/2+c'*x subject to G*x<=h for exact
+rational Q positive definite, order 1..4, and up to eight inequalities.
+Verified value, multipliers, slacks and the stationarity residual
+constitute the exact optimum certificate. The algorithm reports
+candidate limits and exhausted searches separately.
+symadvanced("sylvester",A,B,C) solves A*X+X*B=C over Q for square
+orders up to four and permits rectangular X. It verifies the solution,
+homogeneous directions or inconsistency witness in matrix coordinates.
+symadvanced("verify_continuous_riccati",A,B,options(weight=Q,
+control_weight=R,candidate=P)) checks the exact continuous Riccati
+residual for supplied P. R must be symmetric positive definite. For
+a zero residual a separate exact Lyapunov check assesses the feedback
+closed loop. The report value is the residual matrix.
+shapley_gaussian(coefficients,covariance) computes variance-based Shapley
+effects for a scalar linear response of up to twelve joint Gaussian inputs.
+It enumerates every coalition using the declared positive-definite covariance.
+See docs/gaussian-shapley-effects.md for formulas and numerical diagnostics.
+bayes_linear_gaussian and bayes_gaussian_design support a continuous
+linear Gaussian prior with correlated observation errors.
+shapley_gaussian(beta,covariance) allocates the variance of a scalar linear
+Gaussian response among up to 12 correlated inputs by full subset enumeration.
+bayes_gaussian_schedule(prior_covariance,H,noise,observation_count)
+numerically ranks all eligible equal-size subsets of observation rows by
+Gaussian information gain, retaining their correlated observation noise.
+bayes_metropolis(@log_density,starts[,options(...)]) uses native
+multiple-chain sampling and optional posterior prediction for a supplied
+finite log target. Use proposal_covariance for a checked full Gaussian
+covariance, or supply proposal_factor or diagonal scales. A proposal_center
+selects fixed independence sampling with a Hastings correction.
+Set proposal_df to an integer from 1 to 64 for a Student t proposal.
+Use proposal_scatter for its checked full scatter matrix.
+Sample summaries and mixing diagnostics are numerical.
+femsolve3_certified supports four diffusion_affine coefficients for scalar
+affine diffusion or a 4-by-6 tensor table. Rows multiply 1, x, y and z.
+Columns are xx, yy, zz, xy, xz, yz. Exact vertex positivity and exact
+weighted energy integration apply to the specified coefficient.
+Use diffusion_quadratic for ten scalar coefficients or a 10-by-6
+symmetric tensor table in the same column order. Rows multiply
+1, x, y, z, x^2, y^2, z^2, xy, xz, yz. The exact Bernstein control
+matrices on each tetrahedron must all be positive definite. A
+direct physical flux uses the inverse control tensors to bound
+the inverse-weighted energy. See specs/certified_tetra_fem_v0_2.txt.
+femsolve3_certified(vertices,tetrahedra,options(equilibrated_flux=...,
+tolerance=...)) adapts conforming quadratic tetrahedra and returns a
+rigorous global energy-error bound for Poisson and screened
+reaction-diffusion with constant scalar, affine tensor or quadratic tensor diffusion.
+Use dirichlet for a constant or dirichlet_lift for a global polynomial of
+total degree at most two. The lift matrix has rows [degree_x,degree_y,degree_z,g].
+For a lift the certified field is the supplied polynomial plus the P2 field
+given by correction_dof_values. The ordinary dof_values are rounded previews.
+Positive reaction requires equilibrated_state along with the flux witness.
+Use physical_flux instead of equilibrated_flux for an independent
+physical flux J of total degree at most five. Its rows are
+[degree_x,degree_y,degree_z,J_x,J_y,J_z] and its load is -div(J)+reaction*q.
+Optional forcing_polynomial checks the submitted load against the exact
+witness before lifting. Its rows are [degree_x,degree_y,degree_z,f]
+of total degree at most four. For mixed boundary data use dirichlet_groups
+and neumann_flux rows [group,s]. The constant s must equal the normal
+component of A times a gradient witness (A=d I for scalar d), or of J
+for a physical-flux witness, on every natural face. Set
+dirichlet_groups=0 for an entirely natural boundary. For Poisson additionally
+set neumann_gauge=1 and omit Dirichlet values. The exact balance holds on
+each connected component. The P2 representative has one zero vertex per
+component and its energy seminorm bound is modulo component constants.
+Polynomial Dirichlet
+lifts remain available for the full Dirichlet boundary.
+
+ADDITIONAL EXACT AND NUMERICAL RESEARCH OPERATIONS
+
+sympoly("verify_rational_connection",F,X,options(parameter=s,path=P,rate=k))
+checks an exact rational connecting trajectory on the full logistic time
+map. Outcomes distinguish homoclinic and heteroclinic paths, invalid source
+domains, and failed physical-time identities. See docs/exact-connecting-orbits.md.
+sympoly("certify_affine_connection",F,X,options(start=A,finish=B[,parameter=s]))
+derives the scalar speed of an affine segment between rational equilibrium
+points, counts interior equilibria exactly, and certifies an oriented
+heteroclinic connection when the open segment has strictly signed speed.
+See docs/exact-connecting-orbits.md.
+
+sympoly("exclude_periodic_orbits",F,X,options(lower=L,upper=U,weight=w))
+certifies a uniform strict directional drift on a rational box.
+method="bendixson" selects planar divergence with an optional polynomial
+multiplier. An unresolved cover leaves orbit_excluded at zero.
+See docs/certified-box-periodic-exclusion.md.
+
+sympoly("geodesic_field",G,X,options(velocities=V)) derives first-order
+geodesic equations for exact real rational metrics in up to two coordinates.
+It retains the metric-domain exclusions and verifies conservation of
+metric speed. See docs/exact-geodesic-field.md.
+
+sdesolve_ito_refine(a,b,x0,options(...)) applies Euler–Maruyama or Milstein
+to three nested grids driven by common Brownian increments. Coefficients
+are in ascending degree, with autonomous scalar polynomial fields.
+The seed and first_path identify reproducible path slices.
+See docs/coupled-ito-refinement.md.
+
+bayes_gaussian_hierarchical(mean,Sigma,local_covariance,experiments[,options(...)])
+conditions the shared and experiment-local effects of a linear Gaussian
+model with known prior and noise covariances. See
+docs/hierarchical-gaussian-experiments.md.
+
+shapley_gaussian_quadratic(mean,covariance,linear,quadratic) attributes
+variance for a quadratic response to correlated Gaussian inputs using
+closed-form subset moments. See docs/quadratic-gaussian-shapley.md.
+
+galerkin_reduce(A,B,C,basis[,options(...)]) projects a real affine
+continuous-time linear model onto a supplied trial space. It supports
+positive state scales, an SPD metric and compatible affine constraints.
+See docs/constrained-galerkin-reduction.md.
+
+sympoly("affine_sdp_line",A,[t],options(objective=c,bits=32)) classifies
+every feasible real point of a symmetric rational affine matrix pencil of
+order 1..4. When the minimum of c*t is finite, value encloses it with exact
+rational bounds. The sign cells and algebraic endpoint certificates are
+retained. See docs/exact-affine-sdp-line.md.
+
+Poisson synthesis also accepts casimir_degree=1..5 in three variables to
+discover an exact Casimir potential with zero constant term, or
+planar_polynomial=1 in dimension two to search all polynomial skew tensors.
+See docs/poisson-tensor-synthesis.md.
+
+sympoly("quartic_sos",f,[x],options(bits=32)) classifies nonnegativity
+for exact rational univariate polynomials through degree four. The
+rational Gram matrix is returned when independently checked.
+
+ENTIRE MP MATRIX FUNCTIONS AND COORDINATE SLICE SAMPLING — 23 NOVEMBER 2026
+mpmatrixfun(A,name,digits) evaluates sin, cos, sinh, cosh and phi1 through phi3
+of a closed real square matrix or precision tensor at 2..220 decimal digits.
+Complex mpexpm supports order 1..3 and complex frechet_exp order 1..2 at
+2..220 digits. They compare the extracted complex blocks after independent
+precision refinement. The remaining phi, trigonometric and hyperbolic modes
+accept real matrices. It preserves matrix coupling and supports singular phi arguments. The input
+order is at most 3 for sin, cos, sinh, cosh and phi1, or 2 for phi2 and phi3.
+Use frechet_exp or frechet_ followed by one of these function names and
+supply a matching real direction. The input order is at most 3 for frechet_exp,
+1 for frechet_phi3 and 2 for the other first Fréchet derivatives. The optional
+native MPFR backend returns reusable matrix/tensor values and independently
+checks extracted blocks at higher precision. Read outcome and evidence.
+
+bayes_slice(@log_density,starts[,options(...)]) uses native coordinate slice
+updates for 1..16 coordinates and 2..16 chains. scales supplies positive bracket
+widths. max_steps_out and max_shrinks bound the stepping-out/shrink operations.
+Native density and prediction callbacks, support flags/bounds, separate seeded
+streams, shared work limits, cancellation and split diagnostics match the
+Metropolis report contract. A shrink-limit failure is a resource error.
+See docs/multiprecision-entire-matrix-functions.md and
+docs/coordinate-slice-posterior.md.
+
+Shared dimension-scale uncertainty also accepts anchor_dependence, an exact
+rational matrix with one row per dimension anchor and 1..16 latent factors.
+anchor_lower and anchor_upper then bound those shared positive factors.
+Studio combines the dependence and dimension exponents before finding extrema.
+The reusable result retains latent_exponents and exact power certificates.
+See docs/shared-dimension-scale-uncertainty.md.
+
+sympoly("exclude_periodic_lyapunov",F,X,options(observable=V,...)) checks
+an exact signed energy balance and Lie-prolonged zero-drift constraints for
+a rational polynomial field in one to six real states. It can exclude all
+nonstationary periodic trajectories in all space or a supplied closed box.
+The report preserves weighted-square and ideal/radical membership identities.
+Stationarity applies to the invariant zero-drift subset after prolongation.
+An unresolved check returns orbit_excluded=0. See
+docs/exact-periodic-lyapunov-exclusion.md.
+
+Analytic neutral-delay certification
+Set analytic=1 in sympoly("certify_neutral_delay",...) to use FLINT Arb
+enclosures for supported sin, cos and exp expressions. Studio checks exact
+history joins and startup identities, including supported nonrational initial
+states. The optional events column requests rigorous transverse crossing
+brackets in present-state and clock expressions. Unresolved event windows
+remain distinct from the verified solution prefix. See
+docs/certified-neutral-delay-bounds.md.
+
+mpmatrixfun(A,"frechet_exp",digits,E) evaluates the Fréchet derivative of
+the matrix exponential in a matching real direction E. It supports
+orders 1..3 and 2..220 decimal digits. Studio retains operator order
+and reports extracted-block numerical refinement evidence.
+See docs/multiprecision-entire-matrix-functions.md.
+
+Neutral-delay grazing certificates
+Set event_grazing=1 with events in sympoly("certify_neutral_delay",...).
+The engine can certify a grazing contact by proving a transverse zero of an
+even-power factor and separation of its cofactor. An optional event_invariants
+column supplies exact polynomial relations checked against the initial history
+and the cleared Lie derivative. The engine verifies each event reduction and
+reports the contact order, side, and event_grazing_count separately from
+transverse crossings. See docs/certified-neutral-delay-bounds.md.
+
+mpmatrixfun(A,"second_frechet_exp",digits,E,F) evaluates the mixed second
+derivative of the matrix exponential in two real directions. Matching
+matrices have order one or two, and precision ranges from 2 to 220 decimal
+digits. Both insertion orders contribute to the derivative. See
+docs/multiprecision-entire-matrix-functions.md.
+
+L169. POLYNOMIAL IDEALS OVER EXACT EXTENSION FIELDS
+Use sympoly("field_ideal",F,a,options(modulus=f,parameters=X,mode=...)).
+F is an exact polynomial scalar or vector in X. The coefficient generator
+a satisfies the declared irreducible modulus. Omit prime for a rational
+number field or specify prime=p for a finite extension of GF(p).
+
+The mode defaults to groebner and accepts lex, grlex and grevlex order.
+Use normal_form with query=G for checked remainders and ideal membership.
+Use lex order with eliminate_count for eliminate, saturator for saturate,
+and other for intersection. GCD, resultant and squarefree are univariate.
+Use factor for checked irreducible factorization over a finite extension.
+See docs/exact-extension-field-ideals.md for supported sizes and examples.
+
+L170. CERTIFIED ALGEBRAIC CLASSIFICATION AND REAL PROJECTIONS
+modular_primary_decompose verifies supported interacting positive-dimensional
+ideals using saturation and graph charts. ideal_decompose accepts exact
+polynomial parameter_maps and map_parameters for a verified prime cover.
+regular_chains verifies supported translated monomial thickenings.
+
+symfeasible(P,bindings,options(parameter=x,exists=y)) projects a supported
+exact real predicate onto x. Use forall=y for universal projection.
+Use outer=options(...),inner=options(...) to declare two ordered
+quantifiers in the supported trivariate layout. For one quantified variable
+and two free coordinates, set parameters=[x;y]. The exact closure links
+certify connected components of the projected plane when available.
+Read projection_complete and the exact region evidence in data. The region_samples matrix is
+intended for display.
+
+search_isomorphism with scope="rational_split_monogenic" classifies
+supported rational power-basis algebras and verifies a full rational basis
+map. Optional factor_order and local_jets choose the map within the
+certified class. Use scope="rational_quadratic_etale" for square-free
+monogenic algebras with rational or quadratic field factors. Optional
+conjugate_factors selects the quadratic conjugation on each factor.
+polynomial_multiplication_family classifies exact
+affine and quadratic one-parameter table families for associativity,
+commutativity and preservation of a declared unit.
+
+L171. DIFFERENTIAL STRUCTURE AND SPECIAL FUNCTIONS
+differential_normal_form accepts a matrix whose rows list a state and its
+successive derivative symbols. Choose orderly or elimination ranking.
+The report supplies exact normal-form and prolongation certificates.
+dae_jet_decompose partitions finite polynomial jets by highest-derivative
+Jacobian rank. Choose keep_order for projection and persistent_rank=1 to
+prolong the conditions of a constant-rank interval.
+discover_invariant_branches searches and verifies polynomial cofactors.
+
+trajectory_identifiability tests whether two admissible trajectories can
+share their outputs and differ in an unknown parameter. It supports a
+prescribed rational input ODE, with exact tangency checks for polynomial input
+constraints. constrained_output_eliminate eliminates states from output jets
+under the same input law. See docs/trajectory-identifiability.md.
+
+poisson_synthesize accepts casimir_degree and multiplier_degree together
+to search for a polynomial Casimir and multiplier in three dimensions with
+a supplied Hamiltonian. integrability_test computes generic functional rank
+for polynomial first integrals. search_time_symmetries finds bounded
+polynomial point symmetries with time components. reduce_integral_level
+returns the exact rational flow on a regular first-integral graph.
+
+ramified_series uses an implicit exact polynomial in [x;y]. Supply leading
+and optional refinements, valuation, ramification, at, and terms. The report
+includes its coalesced exponent grid and exact residual order. operator_factor
+performs right division or an automatic factor search. operator_closure
+accepts operation="common_left_multiple". See docs/exact-flow-structure-and-series.md.
+
+special_function_enclosure evaluates supported special functions and
+parameter derivatives with certified complex balls. fuchsian_matrix_transport
+encloses path-ordered transport for noncommuting residue matrices.
+
+
+L172. IMPLICIT DIFFERENTIAL STRUCTURE AND SINGULAR ENDPOINTS
+differential_characteristic_decompose takes exact implicit polynomial
+equations and a column of consecutive derivatives of one dependent
+variable. It splits on the highest-derivative separant and derives
+lower-order equations on persistent singular branches. An optional time
+declares a clock. In differential_decompose, parameter_maps and
+map_parameters allow an exact check of a proposed radical prime cover.
+
+dae_analytic_lift certifies local existence through a singular DAE jet.
+Use initial_jet for automatic scalar chart search or provide a chart,
+initial coordinates, rates, embedding and optional chart constraints.
+Uniqueness is specific to the verified chart and its supplied dynamics.
+
+trajectory_identifiability and constrained_output_eliminate accept
+input_derivatives and input_residuals for an implicit input law. Input
+constraints may supply determining equations after one differentiation.
+Use input_branch to verify a chosen nonlinear rational rate graph.
+
+fuchsian_singular_connection encloses the connection between two
+Frobenius-normalized bases at regular singular poles. Supply exact
+endpoint eigenbases and exponents, path anchors, poles and residue blocks.
+Commuting integer-gap cases are supported when the eigenspaces are proven
+invariant. See docs/fuchsian-singular-connections.md.
+
+L173. COUPLED DIFFERENTIAL CHARTS AND ADVANCED SYMBOLIC CERTIFICATES
+differential_normal_form accepts weighted orderly derivative rankings.
+differential_characteristic_decompose accepts rows of consecutive jets
+for coupled dependent variables. dae_analytic_lift can search rational
+contact charts for coupled and higher-order models at an exact jet.
+
+trajectory_identifiability accepts initial_positive, witness_search and
+an optional exact witness_grid. Implicit known input laws accept
+input_index_depth to eliminate and differentiate hidden input constraints.
+
+poisson_synthesize with rank_two=1 can verify or discover an involutive
+frame and a polynomial Hamiltonian. discover_rational_integrals uses
+Darboux products. search_time_symmetries accepts a common denominator.
+restrict_polynomial_flow verifies a nonlinear embedding and left inverse.
+
+special_function_enclosure accepts a mixed derivative order column.
+ramified_series accepts automatic Newton refinement and terminal real
+algebraic number fields. operator_factor accepts the rational coefficient
+field or a bounded rational-solution search. operator_closure accepts
+greatest_common_right_divisor. fuchsian_singular_connection computes
+the logarithmic Frobenius frames in supported noncommuting resonances.
+
+L174. FREE-RATE CHARTS, EXTERIOR FACTORS AND SINGULAR CONNECTIONS
+differential_characteristic_decompose certifies supported lower-rank
+coupled charts with arbitrary smooth free rates. Guarded projection can
+eliminate the free jets to discover hidden constraints before chart search.
+dae_analytic_lift can prolong those constraints and verify compatible
+constant free rates at an exact requested initial jet. A verified nonzero
+rate Jacobian minor also permits automatic implicit algebraic rates.
+
+trajectory_identifiability accepts real_projection=1 for exact checks on
+the two parameter copies. poisson_synthesize accepts independent blocks
+and verifies the resulting higher-rank nonlinear Poisson system.
+
+ramified_series can refine a repeated real algebraic root in the current
+embedded coefficient field. operator_factor supports search="exterior_power"
+for exact higher-order right factors in its declared ansatz, and
+search="fuchsian_rank_one" for automatic complete first-order existence
+tests in its supported regular-singular rational-pole class. Select
+search="fuchsian_exterior" to derive higher-order exterior gauges and
+polynomial bounds from the compound indicial roots.
+
+fuchsian_singular_connection accepts left_jordan and right_jordan to verify
+generalized endpoint bases. coupled_stokes_connection encloses logarithmic
+Stokes matrices along two-edge coupling paths and certifies longer paths when
+the internal poles cancel. irregular_polynomial_connection certifies the
+sector connection between decay rays for triangular Laurent couplings with
+polynomial exponential modes. With strict_upper=1 it verifies iterated
+transport through order eight on common strict-decay rays.
+irregular_stokes_connection encloses lateral
+Stokes matrices for the triangular monomial-pullback class.
+
+L175. SINGULAR RATE BRANCHES, ALGEBRAIC POLES AND AUTOMATIC IRREGULAR GAUGES
+dae_analytic_lift checks supported singular rate components using exact
+factorization or verified ideal combinations. It certifies each chart
+against the original residuals and requested jet. regularized_branch_count
+reports the verified components in the returned search certificate.
+
+operator_factor accepts search="fuchsian_algebraic_rank_one" to test
+rational first-order factors at split or irreducible finite Fuchsian poles.
+The field norm and trace pairing give exact pole-field residue candidates.
+
+irregular_auto_connection discovers a constant triangular Gaussian-rational
+basis from Laurent coefficient blocks. It checks the transformed blocks
+and can enclose a connection when compatible decay rays are supplied.
+irregular_riccati_connection discovers nonconstant two-dimensional
+polynomial graph gauges from ordinary rational polynomial coefficients
+in u=1/z. It verifies the gauge and certifies transport on supported rays.
+Set rational_graph=1 to include primitive polynomial vector gauges with
+rational coordinate charts. operator_factor accepts
+search="fuchsian_algebraic_exterior" for compound indicial gauges at
+supported nonsplit finite poles. dae_analytic_lift verifies supported
+implicit state charts with removable contact pivots and can separately
+certify stationary alternatives.
+
+L176. VALIDATED DYNAMICS AND CERTIFICATES
+certify_nonlinear_flow optionally encloses initial-state variational
+derivatives. Search windows from a numerical seed and horizon are
+proposals; the symbolic regional orbit solver checks return, containment,
+and least period independently. Transverse returns can carry a Poincare
+derivative certificate.
+
+certify_weighted_improper_integral checks algebraic endpoint valuations
+and uses verified substitutions before outward-rounded quadrature.
+certify_exponential_integral proves rational growth and integrates an
+exponentially damped half-line with an exact certified tail bound.
+mpbvpsolve solves exact-symbolic real model boundary systems in MPFR,
+including multipoint functionals and continuation with a solved parameter.
+
+discover_polynomial_connections checks polynomial graphs and planar
+Hamiltonian separatrices. certify_generalized_hopf verifies radial
+cycle folds and branch data or exact nonradial planar focus values.
+certify_directional_escape verifies a forward-invariant directional box
+and bounds travel or escape time. search_affine_sdp and search_sos
+validate exact reconstructed cone and polynomial certificates.
+search_dynamics_sos jointly synthesizes regional or global Lyapunov data
+and certifies periodic exclusion within its verified domain.
+certify_double_hopf checks coupled modal tori and their exact stability.
+Directional escape supports positive integer weights in the chart.
+
+
+EXTENDED SOLVERS AND SCALE
+certify_retarded_delay encloses guarded rational and elementary retarded
+systems on a certified causal prefix. certify_neutral_delay supports larger
+models and guarded analytic history denominators. A factor-free event jet
+retains exact contact and two-sided sign evidence for its classification.
+sdesolve_ito_system integrates real multivariate and typed algebra-valued
+stochastic systems with coupled Brownian refinement, affine sampled events
+and the continuous bridge law for constant Gaussian coefficients.
+tetrahedralize_volume checks and splits convex pyramids, prisms and
+hexahedra. femsolve3_darcy solves the mixed RT0/P0 pressure and flux
+equations. femsolve3_certified supports cubic conforming elements,
+positive affine reaction, and certified Robin trace residuals on
+the documented boundary groups.
+pde_discretize lowers exact polynomial coefficients to a conservative
+one-dimensional finite-volume descriptor. pde_krylov_reduce preserves
+discrete dissipation and collocated ports through sparse congruence.
+See docs/pre-ml-catalogue-implementation.md for contracts and examples.
+
+
+Parallel collections
+parmap preserves logical row identity with static, dynamic and guided chunks.
+parmap_async and parreceive deliver bounded typed completions. parclose ends
+an owned stream, and parstreaminfo reports committed, queued and received rows.
+parvalues_exact, parfilter_exact and parscan_exact preserve exact entries.
+parfold supports ordered left, ordered right and fixed pair grouping. Fast
+reduction and associative scans require explicit mathematical contracts.
+See docs/parallel-programming.md for syntax, limits and checkpoint semantics.
+
+
+Optional ML tensors
+mltensor imports ordinary values into a private CPU or CUDA provider.
+mladd, mlmul, mlscale, mlmatmul, mlreshape, mlsum and mlmean operate on
+resident data. mlinfo reports the resolved device, shape, dtype and entry
+algebra. mlsync waits for queued execution. mlto transfers the tensor.
+mlhost copies the result back to the Studio workspace. See
+docs/ml-tensors.md for profiles, exact conversions, examples and tests.
+
+
+Optional differentiable algebra
+mlalgmul(a,b) multiplies entries in operand order and retains every
+explicit grouping, immutable definition and Pentarnion family parameter.
+Compatible logical shapes may broadcast. mlcoords(a) exposes the real
+coordinates as the final resident axis. mlwrap(c,a) attaches the
+witnessed algebra after validating its basis extent, dtype and device.
+mlscale(theta,a) differentiates with respect to a real scalar tensor.
+coordinate_mse(a,b) averages squared differences over all entries and
+basis coordinates of identically shaped operands. It supplies no algebra
+metric or exact evidence. See docs/ml-differentiable-algebra.md.
+
+ 
+L177. NATIVE PERIODIC FINITE-VOLUME CONSERVATION LAWS
+pdeflux(native_flux,faces,initial_fields,settings) advances real or algebra-valued
+cell averages on a uniform periodic 1D grid. State and flux types match field by
+field, including immutable algebra definitions and ordered basis coordinates.
+The Rusanov flux shares one oriented contribution at every interface.
+The caller supplies the characteristic-speed bound and output times. First-order
+Euler and second-order limited SSPRK2 are available. Results retain per-field
+sampled coefficients, integration and conservation diagnostics.
+See specs/pde_flux_v0_2.txt and examples/pdes-and-finite-elements/1D-clifford-wave-pde.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "physical-clock-and-compactification",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare the physical clock with the transformed time and examine two exact escape-time cases."
+    },
+    {
+      "id": "clock",
+      "kind": "code",
+      "source": "% Physical time as an additional state of a regular symbolic chart.\nsyms x z t tau real;\nsymbolic_model original_flow=symode(x,[x],t);\nsymbolic_chart coordinate_chart=symcoords(original_flow,\"custom\",\n    options(coordinates=[z],forward=[z],inverse=[x]));\nsymbolic_model new_flow=symtransform(original_flow,coordinate_chart,\n    options(clock_rate=z,time=tau));\nmathdisplay(new_flow);\n\n% Root counts on finite physical time and at compactified infinity differ.\nrecord finite_time=sympoly(\"compactify\",x^2,[x;z;t;tau],options(initial=2));\nrecord infinite_time=sympoly(\"compactify\",x,[x;z;t;tau],options(initial=2));\nassert(finite_time.evidence==\"exact_identity_checked\");\nassert(infinite_time.evidence==\"exact_identity_checked\");\nmathdisplay(finite_time);\nmathdisplay(infinite_time);"
+    }
+  ]
+}

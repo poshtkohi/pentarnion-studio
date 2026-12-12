@@ -36,6 +36,11 @@ public:
     HelpSearchBox* createHelpSearch(QWidget* parent=nullptr);
     void showHelp(const QString& query={});
     void contextHelp(const QString& term);
+    void setWorksheetContext(bool worksheet);
+    void setWorksheetExampleOpener(std::function<bool(const QString&)> callback);
+    void explainWorksheetResult(const QString& worksheetName,const QString& groupText,
+                                const QString& algebraId,double gamma,const QString& languageVersion,
+                                const QString& text,const QString& latex,const QString& algebraDeclarations={});
     void setScienceBusy(bool);
     void invalidateSource();
     void shutdown();
@@ -48,6 +53,7 @@ public:
 private:
     void configure();
     void ensureDocumentation();
+    HelpDialog* ensureHelp();
     void ensureClient();
     void send(const QString&);
     void stop();
@@ -55,7 +61,12 @@ private:
     void previewContext();
     void attachFiles();
     void manageAttachments();
-    QList<CopilotSharedContext> selectedContexts(const QString&,const SourceSnapshot&)const;
+    QList<CopilotReference> referencesFor(const QString& prompt,const QString& symbolicContext={})const;
+    QList<CopilotSharedContext> selectedContexts(const SourceSnapshot&,const QList<CopilotReference>&)const;
+    void showContextPreview(const QString& title,const QString& description,const QString& prompt,
+                            const QList<CopilotSharedContext>& contexts,std::function<void()> approve={});
+    void sendPrepared(const QString& prompt,const SourceSnapshot&,const QList<CopilotSharedContext>&,
+                      const QList<CopilotReference>&);
     void reviewCode(const QString&,bool insert);
     QString connectionName()const;
     QMainWindow* window_;
@@ -65,6 +76,7 @@ private:
     QPointer<HelpDialog> help_;
     SourceProvider source_;
     ApplyCallback apply_;
+    std::function<bool(const QString&)> openWorksheetExample_;
     QString documentationRoot_;
     bool persistence_=true,scienceBusy_=false,stopped_=false,documentationLoaded_=false;
     quint64 request_=0;
@@ -81,6 +93,7 @@ private:
     std::jthread documentationWorker_,validationWorker_;
     bool validationRunning_=false;
     bool sourceProposalLive_=false,applyingProposal_=false;
-    QPointer<QDialog> reviewDialog_;
+    QPointer<QDialog> reviewDialog_,contextDialog_;
+    bool worksheetContext_=false;
 };
 }

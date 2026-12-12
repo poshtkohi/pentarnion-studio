@@ -1,5 +1,6 @@
 #pragma once
 #include "modules/numeric_api.h"
+#include "task_scheduler.hpp"
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -8,10 +9,18 @@
 #include <string>
 namespace penta::runtime {
 struct ParallelSettings {
-    std::size_t threads=0; // Automatic logical CPU selection, bounded to maximumThreads.
+    std::size_t threads=0; // Automatic logical CPU selection for the shared dispatcher.
     std::size_t serialThreshold=32768;
-    static constexpr std::size_t maximumThreads=64;
+    bool useIdleWorkers=false; // An opted-in language task may borrow otherwise unused slots.
+    static constexpr std::size_t maximumThreads=64; // Legacy native option and ABI bound.
+    static constexpr std::size_t maximumSchedulerThreads=tasks::maximumWorkers;
 };
+// Preserve an automatic request while adapting an explicit scheduler request
+// to a legacy native module's binary interface.
+constexpr std::size_t legacyWorkerRequest(std::size_t requested) noexcept {
+    return requested <= ParallelSettings::maximumThreads ? requested : ParallelSettings::maximumThreads;
+}
+
 struct ParallelStatistics {
     std::size_t requestedThreads=0,effectiveThreads=1,threadsUsed=1,peakActiveThreads=1;
     std::size_t lastElements=0,parallelCalls=0,serialCalls=0;
@@ -31,6 +40,9 @@ public:
     // Reserve the process CPU budget before taking a backend configuration lock.
     // Calls to run() from the reserving driver still dispatch normal workers;
     // calls from an existing numerical worker remain inline.
+    tasks::WaitStatus withReservation(std::size_t requested, const tasks::Cancellation& cancellation,
+                                      const std::function<void(std::size_t granted)>& action,
+                                      tasks::Clock::time_point deadline = {});
     void withReservation(const std::function<void()>& action);
     // Install a scoped owner-thread service for synchronous worker observers.
     // The nonblocking pump runs outside pool/state locks while run() joins its
@@ -45,7 +57,6 @@ public:
     ThreadBudget(const ThreadBudget&)=delete;
     ThreadBudget& operator=(const ThreadBudget&)=delete;
 private:
-    ThreadBudget();
-    struct State;std::unique_ptr<State> state_;
+    ThreadBudget() = default;
 };
 }

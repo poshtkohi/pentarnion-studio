@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision complex coordinate ODE",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "multiprecision-complex-coordinate-ode.p",
+    "multiprecision-complex-coordinate-ode.pw"
+  ]
+}

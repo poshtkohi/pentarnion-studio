@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "generic-coordinate-factor-split",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose a positive-dimensional rational ideal whose generic quotient has 45 basis monomials. Exact coordinate elimination identifies a split into smaller ideals. The exact ambient saturation and closed branch retain every component."
+    },
+    {
+      "id": "large-reduced-fibre",
+      "kind": "code",
+      "source": "% A one-parameter family with a 45-dimensional generic quotient.\nsyms x y t real;\nsymbolic h=t^2+1;\nsymbolic_matrix equations=[x^3-h;\n    (y^3-h)*(y^3-2*h)*(y^3-3*h)*(y^3-4*h)*(y^3-5*h)];\nrecord split=sympoly(\"ideal_decompose\",equations,[x;y;t],\n    options(generic_first=1,max_fibre_dimension=16,max_projections=1));\nassert(split.complete==1 && split.component_count==6);\nassert(split.generic_dimension==45);\nassert(split.generic_certificate==\"coordinate_elimination_factor_split\");\nmathdisplay(split.radical_components);"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+symbolic_matrix A=symexactmatrix("[0,1;0,0]");
+symbolic_matrix E=symexactmatrix("[0,0;1,0]");
+record P=mpmatrixfun(A,"phi2",90);
+record R=mpmatrixfun(A,"phi3",90);
+record D=mpmatrixfun(A,"frechet_phi2",90,E);
+record S=mpmatrixfun(A,"frechet_sin",90,E);
+assert(P.outcome=="evaluated" && R.outcome=="evaluated" && D.outcome=="evaluated" && S.outcome=="evaluated");
+assert(abs(evalf(vpa(P.value(1,2)-symexact("1/6"),120)))<1e-86);
+assert(abs(evalf(vpa(R.value(1,2)-symexact("1/24"),120)))<1e-86);
+assert(abs(evalf(vpa(D.value(1,1)-symexact("1/24"),120)))<1e-86);
+assert(abs(evalf(vpa(D.value(1,2)-symexact("1/120"),120)))<1e-86);
+assert(abs(evalf(vpa(S.value(1,2)+symexact("1/6"),120)))<1e-86);
+assert(abs(evalf(vpa(S.value(2,1)-1,120)))<1e-86);
+mathdisplay(D.value);

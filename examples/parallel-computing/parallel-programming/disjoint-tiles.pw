@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Parallel batches and disjoint array writes\nCompare the stable indexed values and fill the odd columns of each row in a separate iteration."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "abd66c92a799715aeb251347031dbb66055bc3fa23a9e98248dc33dfb266758c",
+        "status": "completed"
+      },
+      "id": "calculate",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"472acd753a675b0f0099661ce158ab48a923e64d67670f352d3eca42429daef9\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Ordered squares:  [1; 4; 9; 16; 25; 36]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Disjoint tiles:  [1, 0, 1, 0, 2; 2, 0, 4, 0, 4; 3, 0, 9, 0, 6; 4, 0, 16, 0, 8; 5, 0, 25, 0, 10; 6, 0, 36, 0, 12]\",\"views\":[]}],\"version\":1}",
+      "source": "% Indexed batches retain their input ordering, independent of workers.\nuse_algebra(\"A_gamma\",gamma=1);\nfunction integer square(integer n) {return n*n;}\nfunction integer add(integer a,integer b){return a+b;}\nsquares=parmap(@square,1:6,options(workers=2,schedule=\"guided\",grain=2,seed=27));\nassert(parat(squares,4)==16);\nassert(parfold(@add,squares,0,options(mode=\"fixed_tree\"))==91);\nmatrix running=parscan(@add,squares,0,options(mode=\"inclusive\"));\nassert(running(6)==91);\nmatrix grid=zeros(6,5);\nparfor (n=1:6,options(workers=2,grain=2)) {\n    grid(n,1:2:5)=[n,n*n,2*n];\n}\nassert(grid(4,2)==0 && grid(4,3)==16 && grid(6,5)==12);\ndisplay(\"Ordered squares: \",parvalues(squares));\ndisplay(\"Disjoint tiles: \",grid);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "disjoint-tiles",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "intro",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

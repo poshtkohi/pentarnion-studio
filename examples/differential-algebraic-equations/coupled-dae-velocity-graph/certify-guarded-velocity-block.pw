@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "coupled-dae-velocity-graph",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Coupled affine velocity equations\nVerify an invertible rational velocity block, prolong a state constraint and compare with a rank-changing system that remains unresolved."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x y z u v w real;\n\n% A nonseparated two-velocity system is uniquely solvable off the origin.\nrecord radial=sympoly(\"dae_decompose\",[x*u+y*v-1;y*u-x*v;symexact(0)],[x;y],\n    options(velocities=[u;v],nonzero=x^2+y^2));\nassert(radial.complete==1 && radial.jet_graph_kind==\"rational\");\nassert(radial.free_velocity_count==0);\nmathdisplay(radial.value);\n\n% The closed block includes the differentiated constraint w=2*x*u.\nrecord constrained=sympoly(\"dae_decompose\",[z-x^2;x*u+y*v-1;y*u-x*v;symexact(0)],[z;x;y],\n    options(velocities=[w;u;v],nonzero=x^2+y^2));\nassert(constrained.complete==1 && constrained.jet_graph_kind==\"rational\");\nassert(constrained.prolongation_rounds>=1);\nmathdisplay(constrained.value);\n\n% Without a valid nonzero domain the degenerate origin must be retained.\nrecord unknown=sympoly(\"dae_decompose\",[x*u+y*v;y*u-x*v;symexact(0)],[x;y],\n    options(velocities=[u;v]));\nassert(unknown.complete==0);"
+    }
+  ]
+}

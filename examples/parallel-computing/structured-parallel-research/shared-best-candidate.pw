@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "shared-best-candidate",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Evaluate independent candidate scores. A semaphore limits active evaluations, a scoped mutex protects the current minimum, and an atomic counts completed evaluations."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Evaluate candidate scores while protecting the current minimum.\nfunction integer update_best(guard lease,shared<real> best_score,real score) {\n    if (score < shared_get(best_score,lease)) {\n        shared_set(best_score,lease,score);\n        return 1;\n    }\n    return 0;\n}\n\nfunction real score_candidate(real candidate) {\n    return (candidate-2.0)^2;\n}\n\nfunction real evaluate_candidate(real candidate,semaphore slots,atomic progress,mutex gate,shared<real> best_score) {\n    real score=with_permit(slots,@score_candidate,candidate);\n    with_lock(gate,@update_best,best_score,score);\n    atomic_fetch_add(progress,1);\n    return score;\n}\n\nfunction real read_best(guard lease,shared<real> best_score) {\n    return shared_get(best_score,lease);\n}\n\nmutex gate=mutex();\nshared<real> best_score=shared(gate,100.0);\natomic progress=atomic(0);\nsemaphore slots=semaphore(1);\ntaskgroup {\n    future<real> alpha=spawn(@evaluate_candidate,1.0,slots,progress,gate,best_score);\n    future<real> beta=spawn(@evaluate_candidate,2.0,slots,progress,gate,best_score);\n    future<real> delta=spawn(@evaluate_candidate,3.0,slots,progress,gate,best_score);\n    await_all(alpha,beta,delta);\n}\nreal minimum=with_lock(gate,@read_best,best_score);\nassert(minimum==0.0 && atomic_load(progress)==3);\ndisplay(\"Best score and number evaluated\",minimum,atomic_load(progress));\n"
+    }
+  ]
+}

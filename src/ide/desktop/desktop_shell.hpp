@@ -47,6 +47,7 @@ public:
     void captureDefaultLayout();
     bool restoreDefaultLayout();
 
+    void addSharedHeaderRow(QWidget* widget);
     void setClassicHeaderAccessory(QWidget* widget);
     void setRibbonHeaderAccessory(QWidget* widget);
     QMenuBar* classicMenuBar() const { return classicMenuBar_; }

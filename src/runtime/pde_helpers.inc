@@ -8,6 +8,7 @@
             }
         }
     };
+#include "pde_flux_helpers.inc"
 #include "pde_stiff_helpers.inc"
 #include "pde_spatial_helpers.inc"
 #include "petsc_helpers.inc"
@@ -17,6 +18,7 @@
         if(auto value=petscCall(expression,arguments))return value;
         if(auto value=pdeSpatialCall(expression,arguments))return value;
         if(auto value=pdeStiffCall(expression,arguments))return value;
+        if(auto value=pdeFluxCall(expression,arguments))return value;
         if(auto value=pdeGridCall(expression,arguments))return value;
         if(expression.text=="pdecoeff"){
             if(arguments.size()!=2)fail("R2100","Use pdecoeff(field_record,coefficient_index).",span);
@@ -35,7 +37,7 @@
         auto number=[&](const char* key,double fallback){return option(key)?real(*option(key),span):fallback;};
         auto text=[&](const char* key,std::string fallback){if(!option(key))return fallback;const auto* s=std::get_if<std::string>(option(key));if(!s)fail("R2100",std::string(key)+" must be a string.",span);return *s;};
         auto count=[&](const char* key,I fallback,I maximum){const auto n=option(key)?integer(*option(key),span):fallback;if(n<1||n>maximum)fail("R2100",std::string(key)+" exceeds its positive resource bound.",span);return static_cast<uint64_t>(n);};
-        const auto threads=option("threads")?integer(*option("threads"),span):static_cast<I>(parallel_.settings.threads);
+        const auto threads=option("threads")?integer(*option("threads"),span):static_cast<I>(legacyWorkerRequest(parallel_.settings.threads));
         if(threads<0||threads>64)fail("R2100","PDE threads must be 0 (automatic) or an Integer in1..64.",span);
         const auto x=numericVector(arguments[1],span,false);const auto initial=numericArray(arguments[2],span);const auto n=x.size(),c=initial.components;
         if(n<3||n>4096||initial.rows*initial.columns!=n||(initial.rows!=1&&initial.columns!=1))fail("R2100","PDE initial field must be a real/Pentarnion vector matching 3..4096 coordinates.",span);

@@ -1,0 +1,27 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "typed-symbolic-algebras",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "introduction",
+      "kind": "narrative",
+      "source": "The declaration pentarnion p creates a formal Pentarnion in the active algebra. The five component equations below use its own coordinates. A qualified element declaration uses the specific multiplication table named between the angle brackets."
+    },
+    {
+      "id": "pentarnion-model",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\npentarnion p;\nreal tau;\nflow = symode(i*(p*p)-(p*p)*i, symcomponents(p), tau);\nflow"
+    },
+    {
+      "id": "quaternion-and-octonion",
+      "kind": "code",
+      "source": "algebra H = builtin_algebra(\"quaternion\");\nelement<H> q;\nq\nalgebra O = builtin_algebra(\"octonion\");\nelement<O> o;\nsymcomponents(o)"
+    }
+  ]
+}

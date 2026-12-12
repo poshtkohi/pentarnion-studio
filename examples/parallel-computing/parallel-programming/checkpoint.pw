@@ -1,0 +1,22 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Checkpoint an exact batch\nRun this group twice without editing it. The second run restores the completed rational values. The example writes rational-batch.json to its working directory."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% Run twice from the same source and using the same directory.\n% The checkpoint contains exact results and a reproducibility manifest.\nuse_algebra(\"A_gamma\",gamma=1);\nfunction rational exact_result(integer n) {return rational(n)/rational(2*n+1);}\nsaved=parcheckpoint(@exact_result,1:6,\"rational-batch.json\",options(workers=2,grain=1,seed=39));\nassert(parat(saved,5)==rational(\"5/11\"));\ndisplay(parat(saved,5));"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "checkpoint",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1
+}

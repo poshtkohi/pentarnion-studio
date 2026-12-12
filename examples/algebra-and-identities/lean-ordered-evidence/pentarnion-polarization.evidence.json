@@ -1,0 +1,346 @@
+{
+  "algebra": "A_gamma_v1",
+  "basis": [
+    "1",
+    "i",
+    "j",
+    "k",
+    "ell"
+  ],
+  "claim_id": "871f12cc0238292c732ac1726d03d4799382d7464d0ec432cf245bc359746d94",
+  "degree": 3,
+  "exact": {
+    "basis_tuples": 125,
+    "reason": "Every ordered basis tuple has zero residual, and every monomial is linear in each declared variable.",
+    "residual": [],
+    "status": "proven",
+    "witness": [],
+    "work": 40669
+  },
+  "field": "Q(sqrt(2))",
+  "format": "StudioOrderedIdentity",
+  "gamma": 1,
+  "nodes": [
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 1,
+      "op": "mul",
+      "right": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 3,
+      "op": "mul",
+      "right": 4
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 7,
+      "op": "mul",
+      "right": 8
+    },
+    {
+      "left": 6,
+      "op": "mul",
+      "right": 9
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 11,
+      "op": "mul",
+      "right": 12
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 13,
+      "op": "mul",
+      "right": 14
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 17,
+      "op": "mul",
+      "right": 18
+    },
+    {
+      "left": 16,
+      "op": "mul",
+      "right": 19
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 21,
+      "op": "mul",
+      "right": 22
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 23,
+      "op": "mul",
+      "right": 24
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 27,
+      "op": "mul",
+      "right": 28
+    },
+    {
+      "left": 26,
+      "op": "mul",
+      "right": 29
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "left": 31,
+      "op": "mul",
+      "right": 32
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 33,
+      "op": "mul",
+      "right": 34
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 37,
+      "op": "mul",
+      "right": 38
+    },
+    {
+      "left": 36,
+      "op": "mul",
+      "right": 39
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 41,
+      "op": "mul",
+      "right": 42
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 43,
+      "op": "mul",
+      "right": 44
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 47,
+      "op": "mul",
+      "right": 48
+    },
+    {
+      "left": 46,
+      "op": "mul",
+      "right": 49
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "left": 51,
+      "op": "mul",
+      "right": 52
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 53,
+      "op": "mul",
+      "right": 54
+    },
+    {
+      "op": "var",
+      "variable": 3
+    },
+    {
+      "op": "var",
+      "variable": 2
+    },
+    {
+      "op": "var",
+      "variable": 1
+    },
+    {
+      "left": 57,
+      "op": "mul",
+      "right": 58
+    },
+    {
+      "left": 56,
+      "op": "mul",
+      "right": 59
+    }
+  ],
+  "table_id": "Studio/A_gamma_v1/gamma=1/1ijkell/v1",
+  "terms": [
+    {
+      "coefficient": "1",
+      "root": 5
+    },
+    {
+      "coefficient": "-1",
+      "root": 10
+    },
+    {
+      "coefficient": "1",
+      "root": 15
+    },
+    {
+      "coefficient": "-1",
+      "root": 20
+    },
+    {
+      "coefficient": "1",
+      "root": 25
+    },
+    {
+      "coefficient": "-1",
+      "root": 30
+    },
+    {
+      "coefficient": "1",
+      "root": 35
+    },
+    {
+      "coefficient": "-1",
+      "root": 40
+    },
+    {
+      "coefficient": "1",
+      "root": 45
+    },
+    {
+      "coefficient": "-1",
+      "root": 50
+    },
+    {
+      "coefficient": "1",
+      "root": 55
+    },
+    {
+      "coefficient": "-1",
+      "root": 60
+    }
+  ],
+  "variables": [
+    "x",
+    "y",
+    "z"
+  ],
+  "version": 1
+}

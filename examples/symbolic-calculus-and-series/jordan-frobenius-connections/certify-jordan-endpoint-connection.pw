@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-jordan-endpoint-connection",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Jordan endpoint Frobenius connection\nVerify a real connection between a genuine length-two Jordan chain and a diagonal endpoint by comparing against an independently integrated triangular system."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix path=symexactmatrix(\"[1/16,0;15/16,0]\");\nsymbolic_matrix poles=symexactmatrix(\"[0,0;1,0]\");\nsymbolic_matrix residues=symexactmatrix(\"[0,1;0,0;0,0;0,1]\");\nsymbolic_matrix basis=symexactmatrix(\"[1,0;0,1]\");\nsymbolic_matrix left_exponents=symexactmatrix(\"[0;0]\");\nsymbolic_matrix right_exponents=symexactmatrix(\"[0;1]\");\nsymbolic_matrix jordan=symexactmatrix(\"[0,1;0,0]\");\nrecord connection=symadvanced(\"fuchsian_singular_connection\",path,poles,residues,\n    options(left_basis=basis,right_basis=basis,left_exponents=left_exponents,\n            right_exponents=right_exponents,left_jordan=jordan));\nassert(connection.outcome==\"enclosed\" && connection.evidence==\"interval_certified\");\nassert(connection.left_jordan_index==2 && connection.right_jordan_index==1);\nassert(connection.left_logarithmic_normal_form==1);\n% The independent triangular solution gives C=[1,-1;0,-1].\nassert(symtruth(sympredicate(\"gt\",connection.value(1,1)-symexact(\"999/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",connection.value(1,2)-symexact(\"1001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"gt\",connection.value(2,1)+symexact(\"1001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",connection.value(2,2)+symexact(\"999/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"gt\",connection.value(4,1)+symexact(\"1001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",connection.value(4,2)+symexact(\"999/1000\")))==\"true\");\ndisplay(connection.text);\nmathdisplay(connection.value);\n"
+    }
+  ]
+}

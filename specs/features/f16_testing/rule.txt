@@ -2,7 +2,7 @@ FEATURE F16: Independent mathematical and language regression tests
 Version: 0.2
 Status: automated core, lexer, parser/type, algebra, runtime, independent-review,
         project, document, GUI and CLI suites implemented; exact results and
-        platform/manual limits in docs/VALIDATION.md; full release audit remains separate
+        platform/manual limits in HANDOFF.txt; full release audit remains separate
 Implementation stage: S5-S7
 Dependencies: all implemented features
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.
@@ -24,7 +24,7 @@ F16-R7: GUI QA includes saving conflicts, stale diagnostics, Unicode positions,
 ACCEPTANCE
 F16-T1: CTest records results and returns failure on a deliberately broken fixture.
 F16-T2: Reviewable expected fixtures and source hashes are checked in.
-F16-T3: docs/VALIDATION.md differentiates automated, manual, skipped and failed checks.
+F16-T3: HANDOFF.txt differentiates automated, manual, skipped and failed checks.
 F16-T4: Complete the current QA_CHECKLIST.txt before claiming a fully audited
          0.2 release; do not substitute automated tests for unperformed manual QA.
 
@@ -40,7 +40,7 @@ F17/F21: tests/gui/gui_tests.cpp worker, stale result, cancellation, console,
 F19/F21: tests/runtime/runtime_tests.cpp; tests/runtime/review_tests.cpp;
          CTest CLI check/run examples. Check remains non-evaluating.
 This map records suite locations, not proof that every manual acceptance item
-has been performed. docs/VALIDATION.md records the commands and observed outcomes.
+has been performed. HANDOFF.txt records the commands and observed outcomes.
 
 CHANGE CONTROL
 This feature implements the normative contracts, not an alternative language.

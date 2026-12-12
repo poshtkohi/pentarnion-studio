@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Closed-path scalar Fuchsian monodromy",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-loop-multipliers.p",
+    "exact-loop-multipliers.pw"
+  ]
+}

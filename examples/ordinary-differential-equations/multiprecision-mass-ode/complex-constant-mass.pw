@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-constant-mass",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Complex multiprecision constant mass\nVerify the complex mass operator and the real-coordinate tangent of a nonholomorphic equation."
+    },
+    {
+      "id": "verify",
+      "kind": "code",
+      "source": "% The complex mass 1+I maps the supplied forcing to z'=conj(z).\n% Check the real-coordinate tangent without treating the field as holomorphic.\nsyms z complex;\nsyms t real;\nsymbolic phase=symexact(\"1+I\");\nsymbolic_model model=symode(phase*conj(z),z,t);\nrecord flow=mpcomplexodesolve(model,mpcomplex(\"1+2*I\",75),symexactmatrix(\"[0;1/5]\"),\n    options(mass=mpcomplex(\"1+I\",75),method=\"radau\",digits=75,atol=\"1e-13\",rtol=\"1e-13\",\n            tangent=1,tensor_outputs=1));\nassert(flow.execution==\"completed\" && flow.mass_real_coordinate_rank==2);\nmpreal tolerance=mpreal(\"2e-12\",75);\nmpcomplex expected=mpcomplex(\"exp(1/5)+2*I*exp(-1/5)\",75);\nassert(abs(flow.values_tensor(2,1)-expected)<tolerance);\nassert(abs(flow.tangent_tensor(2,1,1)-exp(mpreal(\"1/5\",75)))<tolerance);\nassert(abs(flow.tangent_tensor(2,2,2)-exp(mpreal(\"-1/5\",75)))<tolerance);\nmathdisplay(flow.values_tensor(2,1));"
+    }
+  ]
+}

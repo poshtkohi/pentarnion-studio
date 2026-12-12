@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-hermitian-covariance",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Estimate complex covariance with conjugate symmetry at 90 working digits."
+    },
+    {
+      "id": "covariance",
+      "kind": "code",
+      "source": "% Both coordinates retain their multiprecision representation.\ntensor<mpcomplex,2,2> response=tensor((mpcomplex(\"1+I\",90),mpcomplex(\"3-I\",90),mpcomplex(\"2\",90),mpcomplex(\"4+2*I\",90)),[2,2],\"mpcomplex\");\ntensor<mpcomplex,2,2> hermitian_cov=tensor_covariance(response,\"population\");\nassert(realpart(hermitian_cov(1,1))==2 && imagpart(hermitian_cov(1,1))==0);\nassert(realpart(hermitian_cov(2,2))==2 && imagpart(hermitian_cov(2,2))==0);\nassert(realpart(hermitian_cov(1,2))==0 && imagpart(hermitian_cov(1,2))==2);\nassert(realpart(hermitian_cov(2,1))==0 && imagpart(hermitian_cov(2,1))==-2);\nmathdisplay(hermitian_cov(1,2));"
+    }
+  ]
+}

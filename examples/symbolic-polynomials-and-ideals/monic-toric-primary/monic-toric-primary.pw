@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "monic-toric-primary",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a toric curve and surface as prime ideals by checking exact monomial parametrizations."
+    },
+    {
+      "id": "prime",
+      "kind": "code",
+      "source": "syms x y t a b real;\n% Prime without constructing the 1,591-dimensional generic quotient.\nrecord curve=sympoly(\"ideal_decompose\",[x^37-t^41;y^43-t^47],[x;y;t]);\nassert(curve.complete==1 && curve.component_count==1);\nassert(curve.decomposition_method==\"monic_toric_tower_prime\");\nmathdisplay(curve.radical_components);\n\n% The primitive exponent condition can use several base coordinates.\nrecord surface=sympoly(\"ideal_decompose\",[x^4-a^2*b;y^3-a^2*b^3],[x;y;a;b]);\nassert(surface.complete==1 && surface.component_count==1);\nassert(surface.decomposition_method==\"monic_toric_tower_prime\");\nmathdisplay(surface.value);"
+    }
+  ]
+}

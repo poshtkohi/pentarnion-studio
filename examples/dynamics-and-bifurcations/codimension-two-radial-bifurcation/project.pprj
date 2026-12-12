@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified generalized Hopf and cycle branch switching",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "switch-cycle-branches-at-generalized-hopf.p",
+    "switch-cycle-branches-at-generalized-hopf.pw"
+  ]
+}

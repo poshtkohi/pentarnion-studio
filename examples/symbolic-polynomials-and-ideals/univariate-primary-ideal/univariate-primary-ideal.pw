@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "univariate-primary-ideal",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose a rational univariate ideal. Each row holds a base factor, its primary power, and the associated Chinese remainder projector."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Recover a repeated rational and irreducible quadratic component over Q.\nsyms x real;\nsymbolic common=(x-1)^3*(x^2+1)^2;\nsymbolic first=common*(x+2);\nsymbolic second=common*(x+3);\nrecord decomposition=sympoly(\"primary_univariate\",[first;second],x);\nassert(decomposition.outcome==\"decomposed\");\nassert(decomposition.verification==\"exact_primary_and_crt_checked\");\nassert(symzero(decomposition.monic_generator-common)==\"proved\");\nassert(symzero(decomposition.radical_generator-(x-1)*(x^2+1))==\"proved\");\nsymbolic certificate=decomposition.bezout(1)*first+decomposition.bezout(2)*second;\nassert(symzero(certificate-common)==\"proved\");\nassert(symzero(decomposition.value(1,2)*decomposition.value(2,2)-common)==\"proved\");\nmathdisplay(decomposition.value);"
+    }
+  ]
+}

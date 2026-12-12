@@ -1,6 +1,6 @@
 FEATURE F07: Declarations, promotion and grouping checks
 Version: 0.1
-Status: implemented in interpreter0.2; actual verification in docs/VALIDATION.md
+Status: implemented in interpreter0.2; actual verification in HANDOFF.txt
 Implementation stage: S3
 Dependencies: F06
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.

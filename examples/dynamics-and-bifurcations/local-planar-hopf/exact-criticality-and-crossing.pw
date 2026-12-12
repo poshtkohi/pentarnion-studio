@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "local-planar-hopf",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Certify a stable rotation with irrational frequency, a moving equilibrium, an unstable cycle and a degenerate spectral crossing."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms x y mu real;\nsymbolic_matrix initial=symexactmatrix(\"[0;0]\");\nrecord stable=sympoly(\"certify_planar_hopf\",\n    [mu*x-y-(x^2+y^2/2)*x;2*x+mu*y-(x^2+y^2/2)*y],[x;y],\n    options(parameter=mu,point=initial,parameter_value=0));\nassert(stable.hopf_certified==1 && stable.criticality==\"supercritical\");\nassert(stable.cycle_stability==\"stable\" && stable.cycle_parameter_direction==1);\nassert(symzero(stable.value(1,1)-2)==\"proved\");\nassert(symzero(stable.value(1,3)+1)==\"proved\");\nmathdisplay(stable.value);\n\n% Following the moving equilibrium x=mu, y=0 gives a different crossing\n% derivative from holding x and y fixed.\nrecord moving=sympoly(\"certify_planar_hopf\",\n    [-y+x*(x-mu)-(x-mu)*((x-mu)^2+y^2);x-mu+x*y-y*((x-mu)^2+y^2)],[x;y],\n    options(parameter=mu,point=initial,parameter_value=0));\nassert(moving.hopf_certified==1 && symzero(moving.value(1,2)-1)==\"proved\");\n\nrecord unstable=sympoly(\"certify_planar_hopf\",[mu*x-y+x^2+x*y;x+mu*y],[x;y],\n    options(parameter=mu,point=initial,parameter_value=0));\nassert(unstable.criticality==\"subcritical\" && unstable.cycle_parameter_direction==-1);\nassert(symzero(8*unstable.value(1,3)-1)==\"proved\");\n\nrecord degenerate=sympoly(\"certify_planar_hopf\",[mu^2*x-y-(x^2+y^2)*x;x+mu^2*y-(x^2+y^2)*y],[x;y],\n    options(parameter=mu,point=initial,parameter_value=0));\nassert(degenerate.hopf_status==\"degenerate_crossing\" && degenerate.hopf_certified==0);"
+    }
+  ]
+}

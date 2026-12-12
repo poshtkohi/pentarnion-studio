@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "find-and-verify-conic-certificates",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Search for exact SDP and SOS certificates\nFind a feasible semidefinite pencil, prove an infeasible pencil, and reconstruct a bivariate quartic as a rational Gram form."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic_matrix pencil=[x,1;1,y];\nrecord feasible=sympoly(\"search_affine_sdp\",pencil,[x;y]);\nassert(feasible.outcome==\"verified_feasible\" && feasible.certificate_rank>=1);\ndisplay(feasible.primal_point);\nmathdisplay(feasible.value);\n\nsymbolic_matrix impossible=[x,1;1,-1-x];\nrecord separated=sympoly(\"search_affine_sdp\",impossible,[x]);\nassert(separated.outcome==\"verified_infeasible\" && separated.certificate_rank>=1);\nmathdisplay(separated.value);\n\nsymbolic polynomial=1+x^2+y^2+x^4+x^2*y^2+y^4;\nrecord squares=sympoly(\"search_sos\",polynomial,[x;y]);\nassert(squares.outcome==\"verified_sos\" && squares.certificate_rank>=3);\ndisplay(squares.gram_basis);\nmathdisplay(squares.value);\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "recover-primary-thickenings",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Two quadratic sheets share the field Q(t)(√t). Their full generic quotient has dimension 36. The quotient by its radical has dimension four. Compare the primary components with their radicals. A second example uses a mixed nilpotent constraint and has one component of generic dimension 38."
+    },
+    {
+      "id": "decomposition",
+      "kind": "code",
+      "source": "% Two thickened quadratic equations share the same residue field.\nsyms x y t real;\nsymbolic_matrix coupled=[(x^2-t)^3;(y^2-t)^3];\nrecord cover=sympoly(\"ideal_decompose\",coupled,[x;y;t],\n    options(generic_first=1,max_fibre_dimension=32,max_projections=1,max_trials=4));\nassert(cover.complete==1 && cover.component_count==2);\nassert(cover.generic_certificate==\"square_free_elimination_and_saturation\");\nassert(cover.generic_dimension==36 && cover.generic_radical_dimension==4);\nmathdisplay(cover.value);\nmathdisplay(cover.radical_components);\n\n% Mixed nilpotent monomials change the dimension without moving the support.\nsymbolic_matrix mixed=[(x^2-t)^4;y^13;(x^2-t)*y^2];\nrecord thickening=sympoly(\"ideal_decompose\",mixed,[x;y;t],\n    options(generic_first=1,max_fibre_dimension=32,max_projections=1));\nassert(thickening.complete==1 && thickening.component_count==1);\nassert(thickening.generic_certificate==\"square_free_elimination_and_saturation\");\nassert(thickening.generic_dimension==38 && thickening.generic_radical_dimension==2);\nmathdisplay(thickening.radical_components);"
+    }
+  ]
+}

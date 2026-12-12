@@ -1,0 +1,29 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "oop-session-regression",
+  "language": "0.2",
+  "settings": {"algebra": "A_gamma_v1", "gamma": 1.0},
+  "cells": [
+    {
+      "id": "declare-contracts",
+      "kind": "code",
+      "source": "interface Traceable { real trace(); }\nabstract class Curve { protected real slope; constructor(real s) : slope(s) {} public abstract real f(real x); }"
+    },
+    {
+      "id": "declare-types",
+      "kind": "code",
+      "source": "class Line extends Curve implements Traceable { constructor(real s) : super(s) {} public override real f(real x) { return this.slope*x; } public real trace() { return this.slope; } }\nclass Square extends Curve { constructor(real s) : super(s) {} public override real f(real x) { return this.slope*x*x; } }"
+    },
+    {
+      "id": "bind-static-views",
+      "kind": "code",
+      "source": "Line linear = Line(3.0);\nCurve current = linear;\nTraceable tracer = linear;\nassert(current.f(4.0) == 12.0);"
+    },
+    {
+      "id": "replace-runtime-type",
+      "kind": "code",
+      "source": "current = Square(3.0);\nassert(current.f(4.0) == 48.0);\nassert(linear.f(4.0) == 12.0);\nassert(tracer.trace() == 3.0);\nrecord mixed = sequence(\"list\", current);\nmixed = seq_push(mixed, linear);\nassert(seq_get(mixed, 1).f(4.0) == 12.0);\ndisplay(\"OOP multi-cell identity and dispatch passed\");"
+    }
+  ]
+}

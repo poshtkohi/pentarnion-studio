@@ -10,9 +10,24 @@
         return {};
     }
     Type checkUniversalArrayLiteral(const ExprPtr& value) {
+        for(const auto& child:value->children)check(child);
+        if(std::any_of(value->children.begin(),value->children.end(),[](const auto& c){return symbolicType(c->type);})) {
+            if(std::any_of(value->children.begin(),value->children.end(),[](const auto& c){return c->type!=Type::Symbolic&&!scalarType(c->type)&&!precisionScalarType(c->type);})||
+               std::any_of(value->rowWidths.begin(),value->rowWidths.end(),[&](auto width){return width!=value->columns;})) {
+                add("E2560","A symbolic matrix requires equally sized rows of scalar entries.",value->span);
+                return Type::Invalid;
+            }
+            auto schema=std::make_shared<ValueSchema>();
+            schema->shape={value->rows,value->columns};
+            schema->symbolicComplex=std::any_of(value->children.begin(),value->children.end(),[](const auto& cell){
+                return cell->type==Type::MpComplex||(cell->schema&&cell->schema->symbolicComplex);
+            });
+            value->schema=std::move(schema);
+            return Type::SymbolicMatrix;
+        }
         const auto expected=value->schema;algebra::universal::DefinitionPtr definition=expected?expected->algebra:algebra::universal::DefinitionPtr{};
         bool valid=true,pentarnion=false,generic=static_cast<bool>(definition),scalarOnly=true;
-        for(const auto& child:value->children){const auto type=check(child);scalarOnly=scalarOnly&&(scalarType(type)||type==Type::Pentarnion||type==Type::Element);
+        for(const auto& child:value->children){const auto type=child->type;scalarOnly=scalarOnly&&(scalarType(type)||type==Type::Pentarnion||type==Type::Element);
             if(type==Type::Invalid)valid=false;
             else if(type==Type::Element||type==Type::ElementMatrix){generic=true;const auto current=universalDefinition(child);if(!current||(definition&&definition->hash()!=current->hash())){add("E2540","A matrix literal cannot mix different native algebra definitions.",child->span);valid=false;}else definition=current;}
             else if((!numericType(type)&&!matrixType(type)&&!rangeType(type))||type==Type::Complex){add("E1204","Matrix literal entries must be numeric scalars, ranges or arrays of one declared algebra.",child->span);valid=false;}
@@ -69,19 +84,31 @@
         if(count==0||!universalArrayType(value->children[0]->type))return {};
         const auto& first=value->children[0];const auto source=first->schema;const auto dimensions=universalExpressionShape(first);const bool generic=first->type==Type::ElementMatrix,fixed=!dimensions.empty();
         if(!generic&&!fixed)return {};
+        if (auto threaded = checkVectorThreadingCall(value)) return threaded;
         if(name=="transpose"){if(count!=1){add("E2540","transpose accepts one matrix.",value->span);return Type::Invalid;}auto transposed=dimensions;if(transposed.size()==2)std::swap(transposed[0],transposed[1]);value->schema=universalArraySchema(source,std::move(transposed));return first->type;}
         if(name=="coeff"&&generic){if(count!=2||value->children[1]->type!=Type::Integer){add("E2540","coeff(matrix,index0) requires a zero-based integer coordinate.",value->span);return Type::Invalid;}const auto definition=source?source->algebra:algebra::universal::DefinitionPtr{};if(!definition)return Type::Invalid;if(const auto index=universalIntegerLiteral(value->children[1]);index&&(*index<0||static_cast<std::size_t>(*index)>=definition->dimension())){add("E2540","Matrix coefficient index exceeds its entry algebra dimension.",value->span);return Type::Invalid;}value->schema=universalArraySchema({},dimensions);return Type::RealMatrix;}
         if(name=="size"||name=="numel"||name=="length"){if(name=="size"&&count==1){value->schema=universalArraySchema({}, {1,2});return Type::RealMatrix;}if(count!=(name=="size"?2u:1u)||(name=="size"&&value->children[1]->type!=Type::Integer)){add("E2540","Use size(A[,dimension]), numel(A), length(A).",value->span);return Type::Invalid;}return Type::Integer;}
-        const bool elementary=name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh";
+        const bool elementary=algebra::scalar_math::hasRealUnary(name);
         if(elementary||name=="conj"||name=="scalar"||name=="pure"||name=="norm2"){
             if(count!=1){add("E2540","Entrywise array intrinsic accepts one array.",value->span);return Type::Invalid;}
+            if (!generic && elementary && first->type == Type::PentarnionMatrix &&
+                !algebra::elementary::supportsPentarnion(name)) {
+                add("E1204", name+" is not supported for Pentarnion matrix entries.", value->span);
+                return Type::Invalid;
+            }
             if(generic){if(!source||!source->algebra)return Type::Invalid;const auto& definition=*source->algebra;
-                if(elementary){const auto& property=definition.properties().powerAssociative;if(definition.unit().empty()||!property.value||property.evidence!=algebra::universal::Evidence::ProvedExact){add("E2540","Entrywise whole-element calculus requires a unit and exactly proved power associativity.",value->span);return Type::Invalid;}}
+                if (elementary && !algebra::elementary::supportsUniversal(definition.builtinKind(), name)) {
+                    add("E2540", name+" is not supported for matrix entries of algebra "+definition.name()+".", value->span);
+                    return Type::Invalid;
+                }
+                if(name=="exp"){const auto& property=definition.properties().powerAssociative;if(definition.unit().empty()||!property.value||property.evidence!=algebra::universal::Evidence::ProvedExact){add("E2540","Entrywise whole-element calculus requires a unit and exactly proved power associativity.",value->span);return Type::Invalid;}}
                 if(name=="conj"&&definition.conjugation().empty()){add("E2540","Entrywise conjugation requires an explicit conjugation map.",value->span);return Type::Invalid;}
                 if(name=="norm2"&&definition.metric().empty()){add("E2540","Entrywise norm2 requires an explicit positive metric.",value->span);return Type::Invalid;}
                 if((name=="scalar"||name=="pure")&&!universalFirstUnit(definition)){add("E2540","scalar/pure require an exactly first-basis unit.",value->span);return Type::Invalid;}
             }
-            value->schema=universalArraySchema(name=="scalar"||name=="norm2"?std::shared_ptr<const ValueSchema>{}:source,dimensions);return name=="scalar"||name=="norm2"?Type::RealMatrix:first->type;
+            const bool realOutput=name=="scalar"||name=="norm2"||name=="abs";
+            value->schema=universalArraySchema(realOutput?std::shared_ptr<const ValueSchema>{}:source,dimensions);
+            return realOutput?Type::RealMatrix:first->type;
         }
         if(name=="sum"||name=="mean"){
             if(count<1||count>2||(count==2&&value->children[1]->type!=Type::Integer)){add("E2540","Use sum/mean(A[,positive_dimension]).",value->span);return Type::Invalid;}

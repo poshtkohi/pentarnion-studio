@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Classify two-dimensional rational algebras",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "mixed-bases-and-square-classes.p",
+    "mixed-bases-and-square-classes.pw"
+  ]
+}

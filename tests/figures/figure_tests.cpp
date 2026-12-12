@@ -98,6 +98,7 @@ private slots:
     void nativeGeneric3DCurvePlotAndExport();
     void nativeSubplotSaveRejectsReusedTarget();
     void nativeHiddenDockRendersWithoutTextureErrors();
+    void exportsPopulatedSubplotsBeforeTheFigureDockIsShown();
 };
 
 void FigureTests::nativeAlgebraProjectionRetainsAllCoordinates() {
@@ -114,6 +115,52 @@ void FigureTests::nativeAlgebraProjectionRetainsAllCoordinates() {
     auto configure=action(runtime::FigureActionKind::ConfigurePlot);runtime::PlotStylePatch style;style.hold=true;configure.plotStyle=style;manager.apply({configure});
     invalid=calculated.figureActions.back();invalid.algebraId="table/another-definition-hash";manager.apply({invalid});QCOMPARE(errors.size(),4);
     QCOMPARE(manager.figureState(1)->vectors.size(),std::size_t(1));
+}
+
+void FigureTests::exportsPopulatedSubplotsBeforeTheFigureDockIsShown() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QMainWindow studio;
+    auto* dock=new QDockWidget(&studio);
+    auto* figures=new FigureManager(dock,true);
+    dock->setWidget(figures);
+    studio.addDockWidget(Qt::RightDockWidgetArea,dock);
+    dock->hide();
+
+    using Kind=runtime::FigureActionKind;
+    auto exportPlot=action(Kind::ExportPlot,1);
+    const auto imagePath=directory.filePath(QStringLiteral("hidden-grid.png"));
+    exportPlot.text=imagePath.toStdString();
+    runtime::FigureExportOptions settings;
+    settings.widthCm=12;
+    settings.heightCm=8;
+    settings.dpi=100;
+    exportPlot.exportOptions=settings;
+    QSignalSpy errors(figures,&FigureManager::error);
+    figures->apply({action(Kind::Select,1),subplot(1,2,1),curvePlot(),
+        label(Kind::SetTitle,"Numerical data",false),subplot(1,2,2),curvePlot(),
+        label(Kind::SetTitle,"Reference data",false),exportPlot});
+    QVERIFY2(errors.isEmpty(),errors.isEmpty()?"":qPrintable(errors.front().front().toString()));
+    QVERIFY(dock->isHidden());
+    const QImage image(imagePath);
+    QVERIFY(!image.isNull());
+    QCOMPARE(image.size(),QSize(qRound(12*100/2.54),qRound(8*100/2.54)));
+    const auto hasBlueCurve=[&](int begin,int end) {
+        for(int y=0;y<image.height();++y)for(int x=begin;x<end;++x) {
+            const auto color=image.pixelColor(x,y);
+            if(color.blue()>color.red()+40&&color.blue()>color.green()+30)return true;
+        }
+        return false;
+    };
+    QVERIFY(hasBlueCurve(0,image.width()/2));
+    QVERIFY(hasBlueCurve(image.width()/2,image.width()));
+    const auto svgPath=directory.filePath(QStringLiteral("hidden-grid.svg"));
+    QString error;
+    QVERIFY2(figures->exportFigure(1,svgPath,settings,&error),qPrintable(error));
+    const auto svg=bytes(svgPath);
+    QVERIFY(svg.contains("Numerical data"));
+    QVERIFY(svg.contains("Reference data"));
+    QVERIFY(dock->isHidden());
 }
 
 void FigureTests::nativeHiddenDockRendersWithoutTextureErrors() {

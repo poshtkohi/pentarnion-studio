@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-moments",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare odd and even exact central moments of two large-offset measurement groups."
+    },
+    {
+      "id": "moments",
+      "kind": "code",
+      "source": "% These three measurements share a reference larger than binary64 can resolve.\nbigint reference=bigint(\"1267650600228229401496703205376\");\ntensor<bigint,3,2> trials=tensor(reference,[3,2]);\ntrials(2,1)=reference+1;\ntrials(3,1)=reference+5;\ntrials(2,2)=reference-1;\ntrials(3,2)=reference-5;\ntensor<rational,2> third_moment=tensor_moment(trials,3,1);\ntensor<rational,2> fourth_moment=tensor_moment(trials,4,1);\nassert(third_moment(1)==6 && third_moment(2)==-6);\nassert(fourth_moment(1)==rational(\"98/3\") && fourth_moment(2)==fourth_moment(1));\nmathdisplay(third_moment(1));\nmathdisplay(third_moment(2));\nmathdisplay(fourth_moment(1));"
+    }
+  ]
+}

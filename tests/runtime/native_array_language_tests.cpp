@@ -90,6 +90,32 @@ void unitCases(const std::filesystem::path& directory){
     run("native function real f(real x){return 0;}record u=unitcheck(f,options(x=\"m\"));assert(u.valid);");
     run("native function real f(real x,real t){return x+t;}record u=unitcheck(f,options(x=\"m\",t=\"s\"));",false);
     run("native function real f(real x){return exp(x);}record u=unitcheck(f,options(x=\"m\"));",false);
+    run("native function real f(real x){return cbrt(x);}record u=unitcheck(f,options(x=\"m^3\"));"
+        "assert(u.result_dimensions==[1,0,0,0,0,0,0]);");
+    run("native function real f(real x){return cbrt(x);}record u=unitcheck(f,options(x=\"m^2\"));"
+        "assert(u.result_numerators(1,1)==2 && u.result_denominators(1,1)==3);"
+        "assert(u.jacobian_numerators(1,1)==-4 && u.jacobian_denominators(1,1)==3);");
+    run("function real f(real x){return x^(-4/6);}record u=unitcheck(f,options(x=\"m^(1/2)\"));"
+        "assert(u.result_numerators(1,1)==-1 && u.result_denominators(1,1)==3);"
+        "assert(u.parameter_numerators(1,1)==1 && u.parameter_denominators(1,1)==2);");
+    run("native function real f(real x,real y){return sqrt(x)+y;}record u=unitcheck(f,options(x=\"m^(2/3)\",y=\"m^(1/3)\"));"
+        "assert(u.result_numerators(1,1)==1 && u.result_denominators(1,1)==3 && u.jacobian_dimensions(2,1)==0);");
+    run("native function real f(real x,real y){return sqrt(x)+y;}record u=unitcheck(f,options(x=\"m^(2/3)\",y=\"m^(1/2)\"));",false);
+    run("native function real f(real x){return cbrt(x);}record u=unitcheck(f,options(x=\"m^(1/31)\"));",false);
+    run("function real f(real x){return x^(1/0);}record u=unitcheck(f,options(x=\"m\"));",false);
+    run("function real f(real x,real exponent){return x^exponent;}record u=unitcheck(f,options(x=\"m\",exponent=\"1\"));",false);
+    run("native function real f(real x){return x;}record u=unitcheck(f,options(x=\"degC\"));",false);
+    run("native function real f(real x,real flag){if(flag>0){return 0.0;}else{return sqrt(x);}}"
+        "record u=unitcheck(f,options(x=\"m\",flag=\"1\"));assert(u.result_denominators(1,1)==2);");
+    run("ode decay(t,real x;real rate){x'=-rate*x;}record declarations=options(t=\"s\",x=\"m^(1/3)\",rate=\"s^-1\");"
+        "record u=unitcheck(decay,declarations,options(state_scales=8,time_scale=4,relative_tolerance=1e-6));"
+        "assert(u.result_numerators(1,1)==1 && u.result_denominators(1,1)==3 && u.result_numerators(1,3)==-1);"
+        "assert(u.scale_advice.derivative_scales(1)==2 && abs(u.scale_advice.conservative_scalar_atol-8e-6)<1e-15);"
+        "solution s=odesolve(decay,x=1,rate=1,t0=0,t1=0.1,sample_step=0.05,units=declarations);"
+        "assert(abs(s.x(length(s.t))-exp(-0.1))<1e-6);");
+    run("ode decay(t,real x;real rate){x'=-rate*x;}record u=unitcheck(decay,options(t=\"s\",x=\"m\",rate=\"s^-1\"),"
+        "options(state_scales=[1;2],time_scale=-1));",false);
+    run("native function real f(real x){return sech(x);}record u=unitcheck(f,options(x=\"m\"));",false);
     run("ode wrong(t,real x;real rate){x'=rate+x;}record u=unitcheck(wrong,options(t=\"s\",x=\"m\",rate=\"m/s\"));",false);
     run("native function real f(real x){return x;}record u=unitcheck(f,options(x=\"cm\"));",false);
     run("ode decay(t,real x;real rate){x'=-rate*x;}solution s=odesolve(decay,x=1,rate=1,t0=0,t1=0.1,sample_step=0.05,units=options(t=\"s\",x=\"m\",rate=\"s^-1\"));assert(s.x(length(s.t))>0);");

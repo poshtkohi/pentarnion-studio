@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "ordered-algebraic-rank-boxes",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify rank drops over independent exact algebraic coordinates and exclude a root on an open interval boundary."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms a x y real;\nsymbolic_matrix f=symexactmatrix(\"[-2;0;1]\");\nrecord charts=sympoly(\"algebraic_system_cases\",[x^2-a,0;0,y^2-3],a,\n    options(modulus=f,lower=1,upper=rational(3,2),parameters=[x;y],parameter_intervals=[1,a;1,2]));\nassert(charts.generic_rank==2 && charts.case_count==4 && charts.unresolved_feasibility_count==0);\nrecord boundary=sympoly(\"algebraic_system_cases\",x-a,a,\n    options(modulus=f,lower=1,upper=rational(3,2),parameters=x,parameter_intervals=[1,a]));\nassert(boundary.case_count==1 && boundary.generic_rank==1);\nrecord excluded=sympoly(\"algebraic_system_cases\",x-a,a,\n    options(modulus=f,lower=1,upper=rational(3,2),parameters=x,parameter_intervals=[1,a],point=a));\nassert(excluded.domain_status==\"excluded\");\nmathdisplay(charts);\n"
+    }
+  ]
+}

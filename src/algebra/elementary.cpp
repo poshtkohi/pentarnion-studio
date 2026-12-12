@@ -1,4 +1,5 @@
 #include "elementary.hpp"
+#include "quadratic_trigonometric.hpp"
 #include <cmath>
 
 namespace penta::algebra {
@@ -87,4 +88,24 @@ Pentarnion cosine(const Pentarnion& value) { return evaluate(value,Function::Cos
 Pentarnion exponential(const Pentarnion& value) { return evaluate(value,Function::Exp); }
 Pentarnion hyperbolicSine(const Pentarnion& value) { return evaluate(value,Function::Sinh); }
 Pentarnion hyperbolicCosine(const Pentarnion& value) { return evaluate(value,Function::Cosh); }
+
+Pentarnion trigonometric(const Pentarnion& value, std::string_view name) {
+    if (name == "sin") return sine(value);
+    if (name == "cos") return cosine(value);
+    if (name == "sinh") return hyperbolicSine(value);
+    if (name == "cosh") return hyperbolicCosine(value);
+    try {
+        const auto toCoefficient = [](long double component) {
+            if (!std::isfinite(component) || std::abs(component) > std::numeric_limits<double>::max())
+                throw std::overflow_error("Elementary-function result is not finite or representable.");
+            return static_cast<double>(component);
+        };
+        return Pentarnion(value.context(),
+            detail::quadraticTrigonometric(value.coefficients(), name, toCoefficient));
+    } catch (const std::domain_error& error) {
+        throw AlgebraError("R3011", error.what());
+    } catch (const std::overflow_error& error) {
+        throw AlgebraError("R3001", error.what());
+    }
+}
 }

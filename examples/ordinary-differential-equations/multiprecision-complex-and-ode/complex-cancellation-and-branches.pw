@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Complex multiprecision\nEvaluate both coordinates at a chosen precision and recover a term of order 10⁻¹⁵⁰."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "bbed1f1e29adb21fefbd522e32c80c6b813c1c9ec04a1c695f7dc4e8ff52e4dd",
+        "status": "completed"
+      },
+      "id": "workflow",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"379bdb79aeb7f1cd1fc1ab80342e6da15e020a15e81cb43ec6cf961bd36c6b8f\",\"events\":[{\"label\":\"\",\"latex\":\"1.1234567890123456789012345678901234567 + 1\\\\times 10^{-75}\\\\,\\\\mathrm{i}\",\"math\":true,\"source\":\"syms copied_complex_domain complex;\\nsymbolic copied_result = symexact(\\\"((((I*mpf(2961193260766427870080908753323559866441509279473679754522422863056280045864824078237301652581494289303756200212728639995902214134435299666298460531313,-749,500))+mpf(1838756450765084910068438139729093344050058741347648228092054203734740232013601699126187216666705874034468515234234321865797520878290609115580114005439,-499,500)))+0*copied_complex_domain)+0*approx(1)\\\")\\n\",\"text\":\"1.1234567890123456789012345678901234567 + 1e-75 i\\n[Contains approximate coefficients]\",\"views\":[]},{\"label\":\"\",\"latex\":\"9.999999999999999999999999999999999999999999999999979666318252814237518173085073526395825777658742574677491753875643429379555191080718927592948178922014897948825789222901123105153738948652562110464858\\\\times 10^{-151}\",\"math\":true,\"source\":\"syms copied_complex_domain complex;\\nsymbolic copied_result = symexact(\\\"((mpf(153090103458041951154620325043801237641319743206933,-665,666))+0*copied_complex_domain)+0*approx(1)\\\")\\n\",\"text\":\"9.999999999999999999999999999999999999999999999999979666318252814237518173085073526395825777658742574677491753875643429379555191080718927592948178922014897948825789222901123105153738948652562110464858e-151\\n[Contains approximate coefficients]\",\"views\":[]},{\"label\":\"\",\"latex\":\"1.26215515677793019455296448734281359532303002611342783114345526596755677489 + 2.2469135780246913578024691357802469134\\\\times 10^{-75}\\\\,\\\\mathrm{i}\",\"math\":true,\"source\":\"syms copied_complex_domain complex;\\nsymbolic copied_result = symexact(\\\"((((I*mpf(207923292024103042192695562419443854367301143353232440109069352883318644545819947303260586532415953664029650697191367560410548734930220945572520812981,-744,500))+mpf(2065763417952279583096560750007992799051969169517557379868917048268891536364251033191673343935280343813846617904937569799692183044402285302679343398751,-499,500)))+0*copied_complex_domain)+0*approx(1)\\\")\\n\",\"text\":\"1.26215515677793019455296448734281359532303002611342783114345526596755677489 + 2.2469135780246913578024691357802469134e-75 i\\n[Contains approximate coefficients]\",\"views\":[]}],\"version\":1}",
+      "source": "% Both coordinates stay in multiprecision until an explicit evalf conversion.\nsymbolic precise=vpa(\"1.1234567890123456789012345678901234567+1e-75*I\",150);\nmathdisplay(precise);\n\n% This subtraction resolves a term that binary64 would discard.\nsymbolic residue=vpa(\"realpart((1+1e-75*I)*(1-1e-75*I))-1\",200);\ncomplex observed_residue=evalf(residue);\nassert(abs(realpart(observed_residue)/1e-150-1)<1e-15);\nmathdisplay(residue);\n\nsyms z complex;\nsymbolic squared=vpa(z*z,150,options(z=precise));\nmathdisplay(squared);\ncomplex principal_root=evalf(vpa(\"sqrt(-4)+0*I\",100));\nassert(realpart(principal_root)==0 && imagpart(principal_root)==2);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "complex-cancellation-and-branches",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "workflow",
+    "cursor_offset": 426,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

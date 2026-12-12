@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-p2-poisson",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certified quadratic tetrahedral FEM. Compare the energy-error bound with the known initial error, then refine the mesh. The polynomial flux is the gradient of a manufactured solution on the unit tetrahedron."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "% A polynomial equilibrium flux supplies a bound for quadratic tetrahedral FEM.\nmatrix vertices=[0,0,0; 1,0,0; 0,1,0; 0,0,1];\nmatrix cells=[1,2,3,4];\nmatrix tags=[1,2,3,71; 1,2,4,71; 1,3,4,73; 2,3,4,73];\n\n% tau=grad(x*y*z*(1-x-y-z)). Each row lists three degrees and three coefficients.\nmatrix flux=[0,1,1,1,0,0; 1,0,1,0,1,0; 1,1,0,0,0,1;\n       1,1,1,-2,-2,-2; 0,2,1,-1,0,0; 0,1,2,-1,0,0;\n       2,0,1,0,-1,0; 1,0,2,0,-1,0; 2,1,0,0,0,-1; 1,2,0,0,0,-1];\nrecord initial=femsolve3_certified(vertices,cells,\n    options(boundary=tags,equilibrated_flux=flux,tolerance=0.01,max_refinements=0));\nreal initial_energy=sqrt(1.0/15120);\nassert(initial.has_certified_bound==1 && initial.adaptive_status==\"tolerance_reached\");\nassert(abs(initial.certified_energy_bound-initial_energy)<1e-13);\n\nrecord study=femsolve3_certified(vertices,cells,\n    options(boundary=tags,equilibrated_flux=flux,tolerance=1e-8,max_refinements=5,max_elements=96));\nassert(study.order==2 && study.elements>1 && study.has_certified_bound==1);\nassert(study.certified_energy_bound<initial.certified_energy_bound);\nassert(size(study.cell_energy_bounds,1)==study.elements);\ndisplay(\"Initial energy-error bound: \",initial.certified_energy_bound);\ndisplay(\"Refined energy-error bound: \",study.certified_energy_bound);\ndisplay(\"Stop condition: \",study.adaptive_status);"
+    }
+  ]
+}

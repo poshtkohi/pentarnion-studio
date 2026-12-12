@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "poisson-potential-discovery",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Recover a quadratic Casimir potential from a three-dimensional field and find a nonconstant Poisson tensor for a planar rotation."
+    },
+    {
+      "id": "compute",
+      "kind": "code",
+      "source": "syms x y z real;\nsymbolic H=(x^2+y^2)/2;\n\n% The solver discovers C=x*z+z^2/2 up to a homogeneous potential.\nsymbolic_matrix spatial=[(x+z)*y;-(x+z)*x;-y*z];\nrecord found=sympoly(\"poisson_synthesize\",spatial,[x;y;z],options(hamiltonian=H,casimir_degree=2));\nassert(found.synthesis_status==\"verified\" && found.casimir_status==\"verified\");\nassert(found.poisson_status==\"verified\" && found.potential_family_dimension==1);\nmathdisplay(found.casimir_potential);\nmathdisplay(found.potential_directions);\n\n% The same model with a lower ansatz degree is impossible within that degree.\nrecord linear=sympoly(\"poisson_synthesize\",spatial,[x;y;z],options(hamiltonian=H,casimir_degree=1));\nassert(linear.synthesis_status==\"no_match_in_declared_family\");\n\nsymbolic_matrix planar=[(1+x^2)*y;-(1+x^2)*x];\nrecord plane=sympoly(\"poisson_synthesize\",planar,[x;y],options(hamiltonian=H,planar_polynomial=1));\nassert(plane.synthesis_status==\"verified\" && plane.unique_in_family==1);\nassert(symzero(plane.multiplier-1-x^2)==\"proved\");\nmathdisplay(plane.value);"
+    }
+  ]
+}

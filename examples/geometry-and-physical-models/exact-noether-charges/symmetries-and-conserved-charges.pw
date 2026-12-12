@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-noether-charges",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify Galilean and rotational symmetries and derive their conserved charges."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Free particle with explicit time. The Galilean variation changes L by D(q).\nsyms q v a time_symbol real;\nrecord boost=sympoly(\"variational_jets\",v^2/2,[q,v,a],\n    options(time=time_symbol,generator=time_symbol,boundary=q));\nassert(boost.noether_verified==1 && boost.noether_status==\"proved\");\nassert(symzero(boost.noether_charge-(time_symbol*v-q))==\"proved\");\nmathdisplay(boost.noether_charge);\n\n% Rotations of an isotropic oscillator conserve its angular momentum.\nsyms x y u wy ax ay stiffness real;\nsymbolic energy_density=(u^2+wy^2-stiffness*(x^2+y^2))/2;\nrecord rotation=sympoly(\"variational_jets\",energy_density,[x,u,ax;y,wy,ay],\n    options(parameters=stiffness,generator=[-y;x]));\nassert(rotation.noether_verified==1);\nassert(symzero(rotation.noether_charge-(x*wy-y*u))==\"proved\");\nmathdisplay(rotation.noether_charge);\n\n% Without the boundary term, the trial generator's defect is nonzero.\nrecord trial=sympoly(\"variational_jets\",v^2/2,[q,v,a],options(time=time_symbol,generator=time_symbol));\nassert(trial.noether_status==\"disproved\" && trial.noether_verified==0);\nassert(symzero(trial.noether_defect-v)==\"proved\");\nmathdisplay(trial.noether_defect);"
+    }
+  ]
+}

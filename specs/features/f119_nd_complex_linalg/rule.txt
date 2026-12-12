@@ -7,4 +7,4 @@ and batch-axis metadata, shared CPU/scratch/work bounds and cancellation.
 Nonassociative algebra equations keep their separate ordered-operator semantics.
 Authority: language.txt L107; specs/nd_complex_linalg_v0_2.txt.
 Acceptance: independent complex batch/scale/singularity/factorization tests in
-tests/runtime/nd_tests.cpp; examples/batched-complex-linear-algebra/project.pprj.
+tests/runtime/nd_tests.cpp; examples/linear-algebra-and-tensors/batched-complex-linear-algebra/project.pprj.

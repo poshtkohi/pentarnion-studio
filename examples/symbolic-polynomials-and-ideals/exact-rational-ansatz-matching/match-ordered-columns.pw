@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-rational-ansatz-matching",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover exact rational coefficients, use a trigonometric auxiliary relation and check the matching family of six ordered octonion words."
+    },
+    {
+      "id": "compute",
+      "kind": "code",
+      "source": "% Recover exact constants with a rational trajectory dictionary.\nsyms s real;\nsymbolic_matrix rational_terms = [1/(1+s),s/(1+s)];\nrecord r = sympoly(\"match_rational_ansatz\",rational_terms,s,options(target=(2-3*s)/(1+s)));\nassert(r.outcome==\"unique_match\" && symnumeric(r.value(1))==2 && symnumeric(r.value(2))==-3);\nmathdisplay(r.value);\n\n% Symbolic auxiliary relations can represent prescribed trigonometric branches.\nsyms u v real;\nrecord circle = sympoly(\"match_rational_ansatz\",[u^2,v^2],[u;v],options(target=1,relations=u^2+v^2-1));\nassert(circle.outcome==\"unique_match\" && symnumeric(circle.value(1))==1 && symnumeric(circle.value(2))==1);\n\n% Guarded equality. Cancelling gx/gx preserves gx != 0 and removes the spurious gx=0 branch.\nsyms gx gy real;\nsymbolic_matrix guarded_column=[gy];\nrecord guarded_match=sympoly(\"match_rational_ansatz\",guarded_column,[gx;gy],\n    options(target=1+(gx/gx-1),relations=gx*(gy-1)));\nassert(guarded_match.outcome==\"unique_match\" && symnumeric(guarded_match.value(1))==1);\nassert(guarded_match.domain_conditions!=\"[]\");\n\n% Lower all six quadratic words in A and B, with C once per word.\nalgebra O = builtin_algebra(\"octonion\");\nelement<O> A = symexact(\"1\")*O.e1;\nelement<O> B = symexact(\"1\")*O.e3;\nelement<O> C = (1/(1+s))*O.e2 + s*O.e4;\nW1 = symcomponents((C*A)*B);\nW2 = symcomponents(C*(A*B));\nW3 = symcomponents((A*C)*B);\nW4 = symcomponents(A*(C*B));\nW5 = symcomponents((A*B)*C);\nW6 = symcomponents(A*(B*C));\nsymbolic_matrix words = [W1(1),W2(1),W3(1),W4(1),W5(1),W6(1);\n                         W1(2),W2(2),W3(2),W4(2),W5(2),W6(2);\n                         W1(3),W2(3),W3(3),W4(3),W5(3),W6(3);\n                         W1(4),W2(4),W3(4),W4(4),W5(4),W6(4);\n                         W1(5),W2(5),W3(5),W4(5),W5(5),W6(5);\n                         W1(6),W2(6),W3(6),W4(6),W5(6),W6(6);\n                         W1(7),W2(7),W3(7),W4(7),W5(7),W6(7);\n                         W1(8),W2(8),W3(8),W4(8),W5(8),W6(8)];\nrecord matched = sympoly(\"match_rational_ansatz\",words,s,options(target=2*W1-W2+3*W6,\n    word_labels=\"(C*A)*B|C*(A*B)|(A*C)*B|A*(C*B)|(A*B)*C|A*(B*C)\"));\nassert(matched.coefficient_count==6 && matched.outcome==\"affine_family\" && matched.free_count>=1);\nmathdisplay(matched.value);"
+    }
+  ]
+}

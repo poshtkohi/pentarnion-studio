@@ -1,0 +1,104 @@
+NATIVE PERIODIC CONSERVATION LAWS — LANGUAGE 0.2
+
+pdeflux(flux, faces, initial_fields, settings) solves U_t + F(U,t,x)_x = 0
+on a uniform periodic interval. `faces` is an increasing vector of N+1
+face locations including both endpoints. The endpoints represent one interface,
+evaluated at faces(1). A coefficient with explicit position dependence must be
+periodic on this domain. x contains the N centres, midway between adjacent faces.
+Each initial vector has N cell averages at times(1), in increasing spatial order.
+Use a real, Pentarnion or algebra-qualified vector for one field. For multiple
+fields, use options(state_name=array, ...) or a tuple in state order. Each value
+must preserve its field's declared algebra. A field cannot mix incompatible
+algebra definitions. The sum of field widths is limited to 64 real coefficients.
+
+The declared `native function` signature starts with three real scalars for
+time, face position and oriented unit normal. One scalar or algebra element
+argument follows for each field. Return the same fields in the same order,
+with the same types and immutable algebra definitions. A multi-field callback
+uses native multiple outputs. Use settings.parameters=options(name=value, ...)
+for trailing fixed parameters or declare defaults on the callback. The backend
+passes +1 at every face in the direction of increasing x. This single normal
+component in 1D is the signed orientation, with no implicit algebra multiply.
+Fluxes at both reconstructed states use this same orientation.
+
+Required settings are times (nonempty, finite, strictly increasing) and speed
+(a finite nonnegative upper bound on the absolute normal characteristic speed).
+a = speed must bound the characteristic speeds at all states used by the solver,
+including reconstructed interface states. Studio cannot infer or certify this
+bound. The same Rusanov flux contributes to adjacent cells with opposite signs:
+
+    Fhat = (F_n(U_L) + F_n(U_R))/2 - a*(U_R - U_L)/2.
+
+order=1 uses piecewise constant cell values and forward Euler. order=2 (default)
+uses piecewise linear reconstruction with a monotonized central limiter, then
+the two-stage SSPRK2 method. The limiter clips slopes separately in each declared
+real coefficient without ordering algebra elements. It can reduce local accuracy
+near extrema and discontinuities. Use cfl in (0,1] for first order and (0,0.5]
+for second order (default 0.4 for both). The step is at most cfl*dx/speed and
+shortens to reach each requested time, allowing for floating-point roundoff.
+With speed=0 the CFL adds no restriction
+and each requested output interval takes one time step. The flux is still
+evaluated, so a prescribed space- and time-dependent flux can change the state.
+
+max_steps defaults to 100000 and is limited to 1000000. max_work bounds combined
+coordinate work and charged native callback work under the request's native
+allowance. max_seconds bounds integration wall time (default 120), excluding
+native compilation. Storage is bounded by the execution request's array limits.
+The compiler caches a checked callback and the solver reuses its buffers. A
+failed or cancelled run raises a diagnostic and supplies no completed record.
+
+Results use the PDEFlux-v1 record format. x, faces and t contain the geometry and
+times, and dx is the uniform spacing. Status, method, integrator, order, steps,
+flux_evaluations, native_work, speed, min_dt, max_dt and max_cfl describe the run.
+For each state name, result.fields.<name> has coefficients (time rows, then cell
+columns with all basis coefficients adjacent), components, algebra_id,
+algebra_hash, basis_labels and gamma. Gamma applies to the legacy Pentarnion
+context. The real row vectors initial_integral, initial_integral_absolute and
+conservation_drift give the initial signed and absolute-integrand spatial
+integrals and the maximum absolute integral drift over all accepted steps for
+each real coefficient. For field width m and zero-based coefficient k, select
+columns k+1:m:m*N. Array indexing is one-based.
+
+Minimal runnable signed advection example (a constant is an exact cell average):
+
+    native function real advect(real t, real x, real n, real u, real velocity) {
+        return n*velocity*u;
+    }
+    matrix faces = linspace(0,1,65);
+    matrix initial = ones(1,64);
+    record sol = pdeflux(advect,faces,initial,
+        options(times=[0,0.25],speed=1,parameters=options(velocity=-1)));
+    assert(max(abs(sol.fields.u.coefficients(2,:)-initial)) < 1e-12);
+
+The Clifford-wave example constructs exact initial cell averages by quadrature
+and compares native results against independently averaged characteristics.
+
+PLANAR CONSERVATION LAWS ON A PERIODIC RECTANGLE
+
+Use pdeflux(flux, x_faces, y_faces, initial_fields, settings) for a conservative
+unsplit Cartesian finite-volume solve. Both axes are uniformly spaced and
+include their two periodic endpoints. The rectangle may use different numbers
+of cells or spacings along x and y. Each initial array has Ny rows (increasing
+y) and Nx columns (increasing x). Keep the same real, Pentarnion or immutable
+algebra field types and use the same named or ordered initial-field containers
+as the line solver.
+
+The planar native callback begins with real (time, face_x, face_y, normal_x,
+normal_y), then the ordered state arguments and any fixed parameters. A face
+normal is (+1,0) on an x-face or (0,+1) on a y-face, used for both reconstructed
+states. The face centre supplies the transverse coordinate. Each face flux is
+shared between its two neighbors with opposite signs, including periodic faces.
+With speed as a common bound for both directions, the CFL is
+dt*speed*(1/dx+1/dy). Both directions are updated using the same time step and
+the same integrator and limiter rules as in 1D. Use max_steps, max_work and
+max_seconds for limits. The default planar combined work allowance is 10^11
+units per solve, with host and caller limits enforced. The wall-time limit
+defaults to 120 seconds. Use fewer output times to keep retained arrays bounded.
+
+The planar record has format="PDEFlux2-v1", dimension=2, nx, ny,
+nodes=nx*ny, x, y, x_faces, y_faces, dx, dy, t and the same solver statistics.
+Each field with m real coordinates has a coefficient matrix with Nt*Ny rows
+and Nx*m columns. At one-based sample q, cell row iy and column ix, basis
+coefficient k appears in row (q-1)*Ny+iy and column (ix-1)*m+k. This is the
+sample_y_rows_x_coordinates layout. Conservation diagnostics integrate each
+coefficient with the cell area dx*dy.

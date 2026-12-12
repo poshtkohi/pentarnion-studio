@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "controlled-differential-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Find invariant polynomial constraints that hold for every smooth control input. The examples check both control fields, preserve canceled poles, and show why a branch valid with zero input can disappear under arbitrary inputs."
+    },
+    {
+      "id": "joint-invariance",
+      "kind": "code",
+      "source": "% Joint invariant constraints for a rational control-affine ODE.\nsyms x y z t real;\nrecord invariant = sympoly(\"differential_decompose\",[y^2-1;0;0],[x;y;z],\n    options(constraint=x,time=t,control_fields=[0,0;0,0;1/(z+2),t]));\nassert(invariant.complete==1 && invariant.component_count==2 && invariant.control_count==2);\nassert(symzero(invariant.domain_factor-z-2)==\"proved\");\nmathdisplay(invariant.value);\n\n% The drift forces x=0 when y=0. The input makes that branch impossible.\nrecord zero_input = sympoly(\"differential_decompose\",[0;x],[x;y],options(constraint=y));\nassert(zero_input.complete==1 && zero_input.component_count==1 && zero_input.control_count==0);\nrecord driven = sympoly(\"differential_decompose\",[0;x],[x;y],\n    options(constraint=y,control_fields=symexactmatrix(\"[1;0]\")));\nassert(driven.complete==1 && driven.outcome==\"no_admissible_branch\");\ndisplay(driven.outcome);\n\n% The control expression cancels, but its source pole is still excluded.\nrecord guarded = sympoly(\"differential_decompose\",[y;1],[x;y],\n    options(constraints=[x-t^2/2;y-t],time=t,control_fields=[z/z-1;0],parameters=z));\nassert(guarded.complete==1 && guarded.component_count==1 && guarded.control_count==1);\nassert(symzero(guarded.domain_factor-z)==\"proved\");\nmathdisplay(guarded.value);"
+    }
+  ]
+}

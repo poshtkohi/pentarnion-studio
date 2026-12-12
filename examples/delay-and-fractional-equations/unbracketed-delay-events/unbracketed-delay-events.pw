@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "unbracketed-delay-events",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Unbracketed state-dependent delay events\nCompare a grazing contact with two hidden crossings of the same history knot. The manufactured state is x(t)=t."
+    },
+    {
+      "id": "turning-points",
+      "kind": "code",
+      "source": "% The exact trajectory is x(t)=t, and the three history rows place a knot at -1.\nuse_algebra(\"A_gamma\",gamma=1);\nnative function real uniform_motion(real t,real current,real past) { return 1; }\nnative function real turning_lag(real t,real current,real centre,real offset) {\n    real displacement=current-centre;\n    return t+1+displacement*displacement+offset;\n}\nrecord basic=ddesolve_state(@uniform_motion,@turning_lag,[0;0;0],\n    options(duration=.5,step=.5,min_delay=.875,max_delay=2,align_events=1,event_scan_substeps=1,\n        delay_parameters=options(centre=.1875,offset=0)));\nassert(basic.event_count==0 && basic.event_rate_evaluations==0);\n\nrecord grazing=ddesolve_state(@uniform_motion,@turning_lag,[0;0;0],\n    options(duration=.5,step=.5,min_delay=.875,max_delay=2,align_events=1,event_scan_substeps=1,\n        event_search=\"stationary\",delay_parameters=options(centre=.1875,offset=0)));\nassert(grazing.event_count==1 && grazing.event_rate_evaluations>0);\nassert(abs(grazing.events(1,1)-.1875)<1e-9 && grazing.events(1,3)==-1);\nassert(grazing.event_evidence(1,1)==2 && grazing.event_evidence(1,2)<1e-10);\n\nrecord hidden_pair=ddesolve_state(@uniform_motion,@turning_lag,[0;0;0],\n    options(duration=.5,step=.5,min_delay=.875,max_delay=2,align_events=1,event_scan_substeps=1,\n        event_search=\"stationary\",delay_parameters=options(centre=.25,offset=-1/256)));\nassert(hidden_pair.event_count==2 && abs(hidden_pair.values(end,1)-.5)<1e-13);\nassert(abs(hidden_pair.events(1,1)-.1875)<1e-9 && abs(hidden_pair.events(2,1)-.3125)<1e-9);\nassert(hidden_pair.event_evidence(1,1)==1 && hidden_pair.event_evidence(2,1)==1);\ndisplay(\"Stationary contact candidate\",grazing.events,grazing.event_evidence);\ndisplay(\"Two crossings exposed by a turning point\",hidden_pair.events,hidden_pair.event_evidence);"
+    }
+  ]
+}

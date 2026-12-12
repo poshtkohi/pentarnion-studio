@@ -3,9 +3,12 @@
 #include "ode/native_ode.hpp"
 #include <array>
 #include <functional>
+#include <memory>
 #include <vector>
 #include <utility>
 namespace penta::native_functions {
+class DocumentCallbacks;
+[[nodiscard]] std::shared_ptr<DocumentCallbacks> makeDocumentCallbacks();
 struct Value {language::Type type=language::Type::Real;std::array<double,5> coefficients{};};
 struct Options {
     ode::NativeOptions build;
@@ -13,6 +16,9 @@ struct Options {
     // must provide a thread-safe quota adapter; interpreter-owned counters must
     // not be touched from pool workers.
     std::function<void(std::size_t)> chargeOperations;
+    // Shared by native call sites within one document evaluation. Releasing it
+    // permits obsolete library generations to unload when active calls finish.
+    std::shared_ptr<DocumentCallbacks> documentCallbacks;
 };
 struct Result {Value value;bool cacheHit=false;std::string key;};
 // Pure named Real/Pentarnion functions with locals, assignment, if and return.

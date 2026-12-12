@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "name": "Parallel Pentarnion coefficient search",
+  "language_version": "0.2",
+  "algebra": {"id": "A_gamma_v1", "gamma": 1},
+  "sources": ["analytic-smoke.p", "search.p", "search.pw", "resumable-search.p", "live-resumable-search.p", "coefficient-model.p"]
+}

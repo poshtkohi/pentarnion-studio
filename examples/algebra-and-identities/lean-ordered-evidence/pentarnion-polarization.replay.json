@@ -1,0 +1,13 @@
+{
+  "assumptions": "[propext, Classical.choice, Quot.sound]",
+  "claim_id": "871f12cc0238292c732ac1726d03d4799382d7464d0ec432cf245bc359746d94",
+  "diagnostics": "PENTA_LEAN_AUDIT_OK_V1 axioms=[propext, Classical.choice, Quot.sound]\n",
+  "mathlib_revision": "0df444a360eaa60ab8c11dca51a86af692955474",
+  "polarity": "claim",
+  "seconds": 18.2619936,
+  "source_sha256": "7a0b14dd836bcd4bc0855712789329f64a2007c369b8702ea8afe6a05c983123",
+  "statement": "Statement (n := 3) .pentarnionGamma1 [((1 : ℚ), (.mul (.mul (.var 0) (.var 1)) (.var 2))),\n  ((-1 : ℚ), (.mul (.var 0) (.mul (.var 1) (.var 2)))),\n  ((1 : ℚ), (.mul (.mul (.var 0) (.var 2)) (.var 1))),\n  ((-1 : ℚ), (.mul (.var 0) (.mul (.var 2) (.var 1)))),\n  ((1 : ℚ), (.mul (.mul (.var 1) (.var 0)) (.var 2))),\n  ((-1 : ℚ), (.mul (.var 1) (.mul (.var 0) (.var 2)))),\n  ((1 : ℚ), (.mul (.mul (.var 1) (.var 2)) (.var 0))),\n  ((-1 : ℚ), (.mul (.var 1) (.mul (.var 2) (.var 0)))),\n  ((1 : ℚ), (.mul (.mul (.var 2) (.var 0)) (.var 1))),\n  ((-1 : ℚ), (.mul (.var 2) (.mul (.var 0) (.var 1)))),\n  ((1 : ℚ), (.mul (.mul (.var 2) (.var 1)) (.var 0))),\n  ((-1 : ℚ), (.mul (.var 2) (.mul (.var 1) (.var 0))))]",
+  "status": "lean_checked",
+  "support_version": "1",
+  "version": "4.33.1"
+}

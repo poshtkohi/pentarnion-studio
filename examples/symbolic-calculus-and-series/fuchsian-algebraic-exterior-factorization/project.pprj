@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Higher-order factors at complex poles",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "find-compound-gauges-at-complex-poles.p",
+    "find-compound-gauges-at-complex-poles.pw"
+  ]
+}

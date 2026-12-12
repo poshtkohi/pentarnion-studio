@@ -1,0 +1,27 @@
+{
+  "categories": {
+    "core-programming": "Core Programming",
+    "algebra-and-identities": "Algebra and Identities",
+    "symbolic-polynomials-and-ideals": "Symbolic Polynomials and Ideals",
+    "symbolic-calculus-and-series": "Symbolic Calculus and Series",
+    "linear-algebra-and-tensors": "Linear Algebra and Tensors",
+    "precision-arithmetic": "Precision Arithmetic",
+    "ordinary-differential-equations": "Ordinary Differential Equations",
+    "differential-algebraic-equations": "Differential-Algebraic Equations",
+    "delay-and-fractional-equations": "Delay and Fractional Equations",
+    "pdes-and-finite-elements": "PDEs and Finite Elements",
+    "geometry-and-physical-models": "Geometry and Physical Models",
+    "dynamics-and-bifurcations": "Dynamics and Bifurcations",
+    "validated-dynamics": "Validated Dynamics",
+    "stochastic-equations": "Stochastic Equations",
+    "statistics-and-signal-processing": "Statistics and Signal Processing",
+    "inference-and-experiment-design": "Inference and Experiment Design",
+    "optimization-and-control": "Optimization and Control",
+    "graphs-and-networks": "Graphs and Networks",
+    "parallel-computing": "Parallel Computing",
+    "machine-learning": "Machine Learning",
+    "visualization": "Visualization",
+    "research-tools-and-studio": "Research Tools and Studio",
+    "published-studies": "Paper Examples"
+  }
+}

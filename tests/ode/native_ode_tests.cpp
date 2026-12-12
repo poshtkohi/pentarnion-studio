@@ -1,14 +1,17 @@
 #include "ode/native_ode.hpp"
 #include "ode/native_internal.hpp"
+#include "orbits/boundary_value.hpp"
 #include "algebra/pentarnion.hpp"
 #include "../algebra/basis_fixtures.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <future>
 #include <iostream>
+#include <string_view>
 #include <iomanip>
 #include <thread>
 #ifdef _WIN32
@@ -26,6 +29,82 @@ language::OdeDefinition definition(const std::string&source){const auto result=l
 std::vector<double> coefficients(const algebra::Pentarnion&p){return {p.coefficients().begin(),p.coefficients().end()};}
 
 void hashContract(){require(ode::detail::sha256("")=="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","SHA256 empty known vector");require(ode::detail::sha256("abc")=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA256 abc known vector");}
+
+struct TrialBudgetExceeded {};
+struct UnknownTrialFault {};
+
+void boundaryTrialRecovery(const ode::NativeOptions& native) {
+    const auto problem=definition("ode sqrt_boundary(t,real y) { y'=sqrt(y); }");
+    orbits::BoundaryValueOptions bvp;
+    bvp.knots={0,1};
+    bvp.left={0};
+    bvp.right={1};
+    bvp.target={1};
+    bvp.nodeGuess={100,1};
+    bvp.solver.method=ode::Method::Bdf;
+    bvp.solver.rtol=1e-10;
+    bvp.solver.atol=1e-12;
+    const auto answer=orbits::solveBoundaryValue(problem,1,{100},{},bvp,native);
+    require(answer.converged&&answer.verified,"Square-root shooting BVP failed after a domain-invalid full trial.");
+    require(answer.history.size()>=3&&answer.history[2]<1&&answer.history[2]>0,
+            "The first Newton correction did not retry with smaller damping.");
+    near(answer.nodes.front(),.25,2e-7,"Square-root shooting found the wrong initial state.");
+
+    // With two knots and one coordinate the LU charge is 8. Following it,
+    // the invalid full shot charges once in the controller and once at its
+    // initial slope. The damped shot repeats these charges, then enters CVODES.
+    auto injected=native;
+    unsigned afterFactor=0;
+    bool factorSeen=false;
+    injected.chargeOperations=[&](std::size_t units) {
+        if(units==8) {factorSeen=true;return;}
+        if(factorSeen&&++afterFactor==5)throw TrialBudgetExceeded{};
+    };
+    bool budgetEscaped=false;
+    try { (void)orbits::solveBoundaryValue(problem,1,{100},{},bvp,injected); }
+    catch(const TrialBudgetExceeded&) {budgetEscaped=true;}
+    require(budgetEscaped&&afterFactor==5,"A work-limit failure in a damped RHS crossed the C callback incorrectly.");
+
+    factorSeen=false;
+    afterFactor=0;
+    injected.chargeOperations=[&](std::size_t units) {
+        if(units==8) {factorSeen=true;return;}
+        if(factorSeen&&++afterFactor==5)throw UnknownTrialFault{};
+    };
+    bool unknownEscaped=false;
+    try { (void)orbits::solveBoundaryValue(problem,1,{100},{},bvp,injected); }
+    catch(const UnknownTrialFault&) {unknownEscaped=true;}
+    require(unknownEscaped&&afterFactor==5,"An unknown trial RHS exception was swallowed or converted.");
+
+    const auto blocked=definition("ode blocked_boundary(t,real y) { y'=0*sqrt(y-1.999); }");
+    bvp.nodeGuess={2,2};
+    bvp.target={0};
+    const auto failed=orbits::solveBoundaryValue(blocked,1,{2},{},bvp,native);
+    require(!failed.converged&&failed.status=="line_search_failed",
+            "A BVP whose ten trials are inadmissible did not report line_search_failed.");
+
+    auto prepared=ode::PreparedModel(problem,native);
+    ode::SolveOptions step;
+    step.t1=1;
+    step.denseOutput=false;
+    bool classified=false;
+    try { (void)prepared.solve(1,{-1},{},step,native); }
+    catch(const ode::OdeError& e) {classified=e.code=="O1005"&&e.recoverableMath();}
+    require(classified,"Native ODE did not classify a generated-domain rejection.");
+    step.rtol=-1;
+    try { (void)prepared.solve(1,{1},{},step,native);require(false,"Invalid configuration succeeded."); }
+    catch(const ode::OdeError& e) {
+        require(e.code=="O1001"&&!e.recoverableMath(),"Native ODE configuration is incorrectly recoverable.");
+    }
+    step.rtol=1e-7;
+    injected=native;
+    injected.cancellation=std::make_shared<std::atomic_bool>(true);
+    fails([&]{(void)prepared.solve(1,{1},{},step,injected);},"O1004");
+    injected=native;
+    injected.chargeOperations=[](std::size_t) {std::this_thread::sleep_for(std::chrono::milliseconds(5));};
+    step.maximumWallSeconds=.001;
+    fails([&]{(void)prepared.solve(1,{1},{},step,injected);},"O1003");
+}
 
 void analyticAndCache(const ode::NativeOptions&native){
     const auto model=definition("ode decay(t,real x;real a){x'=a*x;}");
@@ -150,6 +229,82 @@ void normalizedProductAndJacobian(const ode::NativeOptions&native){
     const auto l=ode::evaluateNative(left,.5,0,state,coefficients(b),native),r=ode::evaluateNative(right,.5,0,state,coefficients(b),native);
     require(l.key!=r.key,"Grouped ordered ASTs have different cache identities");
     double difference=0;for(unsigned c=0;c<5;++c)difference+=std::abs(l.rhs[c]-r.rhs[c]);require(difference>1e-3,"Nonassociative grouping changes compiled scientific result");
+}
+
+void selectiveSources(const ode::NativeOptions& native) {
+    const auto source = [](const language::OdeDefinition& model) {
+        return ode::detail::generate(model).source;
+    };
+    const auto omits = [](std::string_view generated, std::string_view helper) {
+        require(generated.find(helper) == std::string_view::npos,
+                "Generated ODE omitted unused helper " + std::string(helper));
+    };
+    const auto includes = [](std::string_view generated, std::string_view helper) {
+        require(generated.find(helper) != std::string_view::npos,
+                "Generated ODE included required helper " + std::string(helper));
+    };
+
+    const auto linear = source(definition("ode selective_linear(t,real x;real a){x'=a*x;}"));
+    includes(linear,"operator*(");
+    for (const auto helper : {"struct Pent", "operator+(", "operator-(", "operator/(",
+                              "integerPower(", "unary(", "math_sin(", "math_sqrt("}) {
+        omits(linear,helper);
+    }
+
+    // The Gravity equation uses a scalar exponent and a product inside its associator.
+    const auto orbit = definition("ode selective_orbit(t,pentarnion p;pentarnion anchor){"
+                                  "p'=conj(associator(anchor,p,p))/sqrt(norm2(p)^2);}");
+    const auto generatedOrbit = source(orbit);
+    for (const auto helper : {"product(", "associator(", "conjugate(", "norm2(",
+                              "integerPower(", "math_sqrt(", "divide(", "unary("}) {
+        includes(generatedOrbit,helper);
+    }
+    for (const auto helper : {"power(", "commutator(", "pure(", "math_sin(", "math_cos(",
+                              "math_tan(", "math_exp(", "math_log(", "math_sinh(",
+                              "math_cosh(", "math_tanh("}) {
+        omits(generatedOrbit,helper);
+    }
+    const algebra::Context context(.5);
+    const algebra::Pentarnion initial(context,{.2,-.4,.7,1.1,-.3});
+    const algebra::Pentarnion anchor(context,{0,.5,.4,-.1,.2});
+    const auto orbitValue=ode::evaluateNative(orbit,.5,0,coefficients(initial),coefficients(anchor),native);
+    const auto expectedOrbit=algebra::scale(algebra::conjugate(algebra::associator(anchor,initial,initial)),
+                                            1/algebra::normSquared(initial));
+    for (std::size_t coordinate=0; coordinate<5; ++coordinate) {
+        near(orbitValue.rhs[coordinate],expectedOrbit.coefficients()[coordinate],2e-15,
+             "Gravity-style RHS agrees after pruning transitive product and division helpers");
+    }
+
+    const auto sine=definition("ode selective_sine(t,real x){x'=sin(x);}");
+    const auto generatedSine=source(sine);
+    includes(generatedSine,"std::cos(");
+    omits(generatedSine,"math_cos(");
+    const double x=.7;
+    const auto evaluated=ode::evaluateNative(sine,1,0,{x},{},native);
+    near(evaluated.rhs[0],std::sin(x),2e-15,"Selected sine RHS");
+    near(evaluated.jacobian[0],std::cos(x),2e-15,"Selected sine Jacobian uses cosine slope");
+
+    const auto complexRotation = definition("ode selective_complex(t,complex z){"
+                                            "z'=complex(0.0,1.0)*z+complex(sin(realpart(z)),0.0);}");
+    const auto generatedComplex = source(complexRotation);
+    for (const auto helper : {"struct Jet2", "universal_load<", "universal_product(", "cb_sin(",
+                              "cb_unary(", "std::cos("}) {
+        includes(generatedComplex,helper);
+    }
+    for (const auto helper : {"struct Dual", "FixedArray", "cb_cos(", "cb_tanh(",
+                              "universal_inverse(", "universal_pure("}) {
+        omits(generatedComplex,helper);
+    }
+    const auto rotation=ode::evaluateNative(complexRotation,1,0,{.3,.4},{},native);
+    require(rotation.rhs.size()==2 && rotation.jacobian.size()==4,
+            "Selective complex ODE retains both coordinates in the RHS and Jacobian");
+    near(rotation.rhs[0],std::sin(.3)-.4,2e-15,"Selected complex RHS real coordinate");
+    near(rotation.rhs[1],.3,2e-15,"Selected complex RHS imaginary coordinate");
+    const std::array<double,4> rotationJacobian{std::cos(.3),-1,1,0};
+    for (std::size_t entry=0; entry<rotationJacobian.size(); ++entry) {
+        near(rotation.jacobian[entry],rotationJacobian[entry],2e-15,
+             "Selected complex Jacobian matches the exact real-coordinate derivative");
+    }
 }
 
 void functionsAndDomains(const ode::NativeOptions&native){
@@ -316,7 +471,7 @@ int main(int argc,char**argv){
 #endif
     const auto root=std::filesystem::absolute(std::filesystem::path("ode-native-test-cache-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())));
     try{ode::NativeOptions native;native.cacheDirectory=root;
-        hashContract();analyticAndCache(native);coupledAndSampling(native);arkodeMethods(native);retainedBudget(native);normalizedProductAndJacobian(native);functionsAndDomains(native);cacheValidationAndConcurrency(native);limitsAndCancellation(native);compilationTiming(native);
+        hashContract();boundaryTrialRecovery(native);analyticAndCache(native);coupledAndSampling(native);arkodeMethods(native);retainedBudget(native);normalizedProductAndJacobian(native);selectiveSources(native);functionsAndDomains(native);cacheValidationAndConcurrency(native);limitsAndCancellation(native);compilationTiming(native);
 #ifdef _WIN32
         compilerStartupIsolation(native);
         guiProcessWithoutStandardInput(native);

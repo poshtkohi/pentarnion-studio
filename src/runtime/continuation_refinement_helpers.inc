@@ -7,13 +7,39 @@
             orbits::CandidateRefinementOptions options;options.maximumCandidates=static_cast<std::size_t>(chaosInteger(settings,"max_candidates",16,1,64,span));options.maximumSeconds=chaosNumber(settings,"max_seconds",120,span);auto& refine=options.refinement;refine.maximumIterations=static_cast<std::size_t>(chaosInteger(settings,"max_iterations",25,1,100,span));refine.maximumSeconds=options.maximumSeconds;refine.maximumBytes=static_cast<std::size_t>(chaosInteger(settings,"max_bytes",64*1024*1024,1024,1024ll*1024*1024,span));refine.tolerance=chaosNumber(settings,"tolerance",1e-7,span);refine.spectralTolerance=chaosNumber(settings,"spectral_tolerance",1e-5,span);refine.transversalityTolerance=chaosNumber(settings,"transversality_tolerance",1e-6,span);refine.fdStep=chaosNumber(settings,"fd_step",1e-4,span);refine.parameterStep=chaosNumber(settings,"parameter_step",1e-4,span);refine.fdAgreement=chaosNumber(settings,"fd_agreement",1e-3,span);refine.solver=continuation.periodic.solver;
             result=orbits::refineCandidates(definition,context_.gamma(),parameters,branch,continuation,options,native,options_.numericModuleDirectory);
         }
-        const auto rows=result.markers.size(),n=branch.physicalDimension;std::vector<double> states,kinds,sourceRows,first,last,parameter,auxiliary,residual,accepted;std::string statuses,messages,hashes;
-        for(std::size_t k=0;k<rows;++k){const auto& marker=result.markers[k];states.insert(states.end(),marker.state.begin(),marker.state.end());kinds.push_back(marker.kind);sourceRows.push_back(marker.candidateRow);first.push_back(marker.bracketFirst);last.push_back(marker.bracketLast);parameter.push_back(marker.parameter);auxiliary.push_back(marker.auxiliary);residual.push_back(marker.residual);accepted.push_back(marker.accepted);statuses+="Marker "+std::to_string(k+1)+": "+marker.status+"\n";if(!marker.message.empty())messages+="Marker "+std::to_string(k+1)+": "+marker.message+"\n";hashes+="Marker "+std::to_string(k+1)+": "+marker.fingerprint+"\n";}
-        auto col=[&](const auto& values){return numericResult(values,values.size(),1,1,span);};return makeRecord({{"source_request_hash",sourceRequestHash},{"source_run_id",sourceRun},{"requested",I(requested)},{"rows",I(rows)},{"accepted_count",I(result.accepted)},{"omitted",I(result.omitted)},{"x",numericResult(states,rows,n,1,span)},{"kind_codes",col(kinds)},{"candidate_rows",col(sourceRows)},{"bracket_first",col(first)},{"bracket_last",col(last)},{"parameter",col(parameter)},{"frequency_or_period",col(auxiliary)},{"residuals",col(residual)},{"accepted",col(accepted)},{"statuses",statuses},{"messages",messages},{"request_hashes",hashes},{"source_cache_key",result.sourceKey},{"notice",std::string("Accepted markers satisfy the bounded augmented numerical corrector and nondegeneracy checks. Sample flags remain candidates; rejected/unsupported markers and source intervals remain visible. Hopf criticality and fundamental orbit periods are not certified.")}},span);
+        const auto rows=result.markers.size(),n=branch.physicalDimension;std::vector<double> states,kinds,sourceRows,first,last,parameter,auxiliary,residual,accepted,hopfComputed,hopfCoefficients,hopfSignTolerances,hopfOrbitDirections;
+        std::string statuses,messages,hashes,hopfCriticality;
+        for(std::size_t k=0;k<rows;++k){const auto& marker=result.markers[k];states.insert(states.end(),marker.state.begin(),marker.state.end());kinds.push_back(marker.kind);sourceRows.push_back(marker.candidateRow);first.push_back(marker.bracketFirst);last.push_back(marker.bracketLast);parameter.push_back(marker.parameter);auxiliary.push_back(marker.auxiliary);residual.push_back(marker.residual);accepted.push_back(marker.accepted);
+            hopfComputed.push_back(marker.hopf.computed);
+            hopfCoefficients.push_back(marker.hopf.coefficient);
+            hopfSignTolerances.push_back(marker.hopf.signTolerance);
+            hopfOrbitDirections.push_back(marker.hopf.orbitParameterDirection);
+            hopfCriticality+="Marker "+std::to_string(k+1)+": "+marker.hopf.criticality+"\n";
+            statuses+="Marker "+std::to_string(k+1)+": "+marker.status+"\n";if(!marker.message.empty())messages+="Marker "+std::to_string(k+1)+": "+marker.message+"\n";hashes+="Marker "+std::to_string(k+1)+": "+marker.fingerprint+"\n";}
+        auto col=[&](const auto& values){return numericResult(values,values.size(),1,1,span);};return makeRecord({{"source_request_hash",sourceRequestHash},{"source_run_id",sourceRun},{"requested",I(requested)},{"rows",I(rows)},{"accepted_count",I(result.accepted)},{"omitted",I(result.omitted)},{"x",numericResult(states,rows,n,1,span)},{"kind_codes",col(kinds)},{"candidate_rows",col(sourceRows)},{"bracket_first",col(first)},{"bracket_last",col(last)},{"parameter",col(parameter)},{"frequency_or_period",col(auxiliary)},{"residuals",col(residual)},{"accepted",col(accepted)},{"hopf_criticality_computed",col(hopfComputed)},
+            {"hopf_first_lyapunov_coefficient",col(hopfCoefficients)},{"hopf_sign_tolerance",col(hopfSignTolerances)},
+            {"hopf_orbit_parameter_direction",col(hopfOrbitDirections)},{"hopf_criticality",hopfCriticality},{"statuses",statuses},{"messages",messages},{"request_hashes",hashes},{"source_cache_key",result.sourceKey},{"notice",std::string("Accepted markers satisfy the bounded augmented numerical corrector and nondegeneracy checks. Sample flags remain candidates; rejected/unsupported markers and source intervals remain visible. Hopf criticality is a numerical AD2/AD3 result. Refined markers do not certify a bifurcation or the fundamental period.")}},span);
     }
     std::optional<Value> branchPlotCall(const Expr& expression,const std::vector<Value>& arguments){
         if(expression.text!="branchplot")return {};
-        const auto span=expression.span;const auto* fields=chaosFields(arguments,1,{"coordinate","quantity","markers","marker_size"},span);const auto* branch=recordFields(arguments[0]);if(!branch||!branch->contains("parameter")||!branch->contains("x"))fail("R2055","branchplot requires a continuation report.",span);
+        const auto span=expression.span;const auto* fields=chaosFields(arguments,1,{"coordinate","quantity","markers","marker_size"},span);const auto* branch=recordFields(arguments[0]);
+        if(branch&&chaosText(branch,"format","",span)=="PentarnionBifurcationCurve"){
+            if(fields&&!fields->empty())fail("R2055","Use branchplot(point.curve) for a two-parameter bifurcation curve.",span);
+            const auto secondary=numericVector(branch->at("secondary_parameter"),span,false);
+            const auto primary=numericVector(branch->at("primary_parameter"),span,false);
+            if(primary.size()!=secondary.size()||primary.size()<2||primary.size()>1000)
+                fail("R2055","A two-parameter branch plot needs at least two retained curve points.",span);
+            reservePlotPoints(primary.size(),span);
+            auto action=figureAction(FigureActionKind::Plot,span);
+            action.dimensions=2;action.axes={-1,-1,-1};
+            PlotCurve curve;
+            curve.label=chaosText(branch,"kind","",span)=="fold"?"Fold curve":"Hopf curve";
+            for(std::size_t row=0;row<primary.size();++row)curve.points.push_back({secondary[row],primary[row],0});
+            action.curves.push_back(std::move(curve));
+            result_.figureActions.push_back(std::move(action));
+            return I(0);
+        }
+        if(!branch||!branch->contains("parameter")||!branch->contains("x"))fail("R2055","branchplot requires a continuation report.",span);
         const auto parameters=numericVector(branch->at("parameter"),span,false);const auto states=numericArray(branch->at("x"),span);const auto rows=parameters.size();if(rows<1||rows>1000||states.rows!=rows||states.components!=1)fail("R2055","Invalid continuation plot table.",span);
         const auto coordinate=static_cast<std::size_t>(chaosInteger(fields,"coordinate",1,1,I(states.columns),span))-1;const auto quantity=chaosText(fields,"quantity","coordinate",span);if(quantity!="coordinate"&&quantity!="measure"&&quantity!="period")fail("R2055","Branch plot quantity is coordinate,measure or period.",span);
         auto y=quantity=="coordinate"?std::vector<double>(rows):numericVector(branch->at(quantity),span,false);if(y.size()!=rows)fail("R2055","The selected branch quantity is unavailable.",span);if(quantity=="coordinate")for(std::size_t row=0;row<rows;++row)y[row]=states.values[row*states.columns+coordinate];

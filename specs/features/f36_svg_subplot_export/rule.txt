@@ -1,7 +1,7 @@
 FEATURE F36: SVG figure and individual subplot export
 Version: current profile 0.2 extension
 Authority: language.txt L29; user request, 26 October 2026
-Status: implemented; actual validation recorded in docs/VALIDATION.md
+Status: implemented; actual validation recorded in HANDOFF.txt
 
 F36-R1: Figure Export Image supports PNG/JPEG/SVG, retaining all allocated panels.
 F36-R2: Every subplot has a Save subplot icon (plotSave/plotSaveButton), exporting

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Dedicated precision tensors",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-tensors.p",
+    "exact-tensors.pw",
+    "multiprecision-tensors.p",
+    "multiprecision-tensors.pw"
+  ]
+}

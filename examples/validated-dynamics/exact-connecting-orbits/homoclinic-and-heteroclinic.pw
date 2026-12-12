@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-connecting-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact connecting orbits\nVerify a Duffing homoclinic loop and a logistic heteroclinic front using exact rational paths and a time compactification."
+    },
+    {
+      "id": "proof",
+      "kind": "code",
+      "source": "syms x y s real;\nsymbolic reciprocal=s^2+(1-s)^2;\nsymbolic_matrix loop_path=[2*s*(1-s)/reciprocal;\n    2*s*(1-s)*((1-s)^2-s^2)/reciprocal^2];\nrecord loop=sympoly(\"verify_rational_connection\",[y;x-2*x^3],[x;y],\n    options(parameter=s,path=loop_path,rate=1));\nassert(loop.connection_type==\"homoclinic\" && loop.path_identity_verified==1);\nassert(loop.start_planar_saddle==1 && loop.end_planar_saddle==1);\nmathdisplay(loop.value);\n\nrecord front=sympoly(\"verify_rational_connection\",x*(1-x),x,options(parameter=s,path=s));\nassert(front.connection_type==\"heteroclinic\" && front.endpoint_equilibria_verified==1);\nassert(evalf(front.value(1,1))==0 && evalf(front.value(1,2))==1);\nmathdisplay(front.value);\n\nrecord wrong=sympoly(\"verify_rational_connection\",[y;x-2*x^3],[x;y],\n    options(parameter=s,path=loop_path,rate=2));\nassert(wrong.outcome==\"flow_identity_failed\");"
+    }
+  ]
+}

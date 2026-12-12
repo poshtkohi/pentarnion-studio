@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "find-polynomial-irregular-gauge",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Automatic polynomial gauges\nRecover a nonconstant exact graph from the coefficient matrix, then certify the Gaussian sector connection."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% This coefficient family has no common constant eigenline.\n% Its exact polynomial gauge recovers a Gaussian connection.\nsymbolic_matrix A=symexactmatrix(\"[0,1,0;1,0,0;1,0,1;0,1,0]\");\nsymbolic_matrix rays=symexactmatrix(\"[1,0;-1,0]\");\nrecord connection=symadvanced(\"irregular_riccati_connection\",A,options(rays=rays,bits=80));\nassert(connection.outcome==\"enclosed\" && connection.normalization_verified==1);\nassert(connection.graph_degree==1 && connection.basis_swapped==0);\nassert(symzero(connection.gauge_coordinates(2)-1)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",connection.value(2,1)-symexact(\"1772453/1000000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",connection.value(2,2)-symexact(\"1772454/1000000\")))==\"true\");\n\n% The Airy system has no polynomial invariant graph in either coordinate chart.\nsymbolic_matrix airy=symexactmatrix(\"[0,0;1,0;0,1;0,0]\");\nrecord absent=symadvanced(\"irregular_riccati_connection\",airy,options(rays=rays));\nassert(absent.outcome==\"no_polynomial_invariant_graph\");\ndisplay(connection.normalization_method);"
+    }
+  ]
+}

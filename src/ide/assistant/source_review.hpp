@@ -12,6 +12,7 @@ struct SourceSnapshot {
     QString algebraId=QStringLiteral("A_gamma_v1"),languageVersion=QStringLiteral("0.2");
     double gamma=1;
     int selectionStart=0,selectionEnd=0; // UTF-16 editor positions.
+    bool worksheetGroup=false;
     bool valid()const{return !identity.isEmpty();}
 };
 bool sourceSnapshotMatches(const SourceSnapshot& expected,const SourceSnapshot& current);

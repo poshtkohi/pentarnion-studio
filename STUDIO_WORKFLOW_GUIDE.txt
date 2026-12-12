@@ -1,8 +1,8 @@
 STUDIO WORKFLOW CHANGES - 26 OCTOBER 2026
 
 LONG RUNS AND CTRL+C
-While a script/command runs, the Command Window shows Running… (Ctrl+C to stop)
-instead of the ready >> prompt. Its dock title also shows Running, so the status
+While a script or command is calculating, the Command Window shows
+Running… (Ctrl+C to stop) instead of the ready >> prompt. Its dock title also shows Running, so the status
 remains clear when you scroll through older output. It accepts the next command
 only after the worker has finished. The editor stays accessible during execution.
 Press Ctrl+C from the editor or Command Window to stop, even with text selected.
@@ -11,6 +11,14 @@ To copy selected output during a run, use the Command Window's Copy context menu
 When idle, Ctrl+C continues to copy a selection or abandon unfinished input.
 Stop/Shift+F5 uses the same cancellation path. PDE interruption restores the prior
 workspace; it does not publish partially completed field data as a success.
+
+REPLY TO A SCRIPT PROMPT
+In a script or worksheet, use input(prompt) to pause for a finite number or
+input(prompt,"s") to pause for literal text. Type the reply in the Command Window
+and press Enter. An invalid number prompts again. Ctrl+C or Stop cancels the
+waiting run. The project in examples/core-programming/command-window-input demonstrates both
+modes. With penta-run, reply from the terminal or supply one reply per standard
+input line.
 
 RENAME IN PLACE
 Select a project source and press F2, or right-click and choose Rename Source.
@@ -31,4 +39,4 @@ The existing script interface is unchanged, for example:
 These arrange open figures. Existing subplot commands still arrange plots inside
 one figure. Figure data, names, labels and camera state are preserved.
 
-Build/test/deployment evidence is in docs/VALIDATION.md. No new dependency is required.
+Build/test/deployment evidence is in HANDOFF.txt. No new dependency is required.

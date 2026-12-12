@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multivariate-principal-primary",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Primary powers of a multivariate principal ideal\nTwo intersecting lines have different multiplicities in the defining polynomial. The exact decomposition shows each radical generator beside its powered primary generator and verifies that their product reconstructs the monic defining polynomial."
+    },
+    {
+      "id": "primary",
+      "kind": "code",
+      "source": "% The two lines intersect at the origin, with different primary multiplicities.\nsyms x y real;\nsymbolic generator=-7*(x+y)^2*(x-y)^3;\nrecord decomposition=sympoly(\"principal_primary\",generator,[x;y]);\nassert(decomposition.outcome==\"decomposed\" && decomposition.component_count==2);\nassert(decomposition.is_radical==0);\nassert(decomposition.verification==\"exact_primary_intersection_checked\");\nassert(symzero(decomposition.generator_scale*decomposition.monic_generator-generator)==\"proved\");\nassert(symzero(decomposition.radical_generator-(x+y)*(x-y))==\"proved\");\nassert(symzero(decomposition.value(1,2)*decomposition.value(2,2)-decomposition.monic_generator)==\"proved\");\nmathdisplay(decomposition.value);\nmathdisplay(decomposition.multiplicities);\n\n% The zero ideal is prime; a nonzero rational constant generates the unit ideal.\nrecord zero=sympoly(\"principal_primary\",0,[x;y]);\nrecord whole=sympoly(\"principal_primary\",2,[x;y]);\nassert(zero.outcome==\"zero_ideal\" && zero.is_radical==1 && zero.component_count==1);\nassert(whole.outcome==\"unit_ideal\" && whole.is_radical==1 && whole.component_count==0);\n"
+    }
+  ]
+}

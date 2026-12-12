@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-axis-contraction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Contract arbitrary axes while keeping large integer and rational entries exact."
+    },
+    {
+      "id": "contract",
+      "kind": "code",
+      "source": "% Contract the middle axis of a rank-three tensor against the last axis of a matrix.\ntensor<bigint,2,3,2> a=tensor(bigint(0),[2,3,2]);\ntensor<rational,2,3> b=tensor(rational(0),[2,3]);\na(2,2,1)=bigint(\"2^100\");\na(1,3,2)=bigint(7);\nb(1,2)=rational(\"1/3\");\nb(2,3)=rational(\"1/2\");\ntensor<rational,2,2,2> c=tensor_contract(a,b,2,2);\nassert(c(2,1,1)==rational(\"2^100/3\"));\nassert(c(1,2,2)==rational(\"7/2\"));\nassert(c(1,1,2)==0 && c(2,2,1)==0);\n\n% Paired axes can be listed in different orders in the two operands.\ntensor<rational,2,2,3> paired=tensor(rational(0),[2,2,3]);\npaired(1,2,2)=rational(\"1/5\");\npaired(2,1,3)=rational(\"2/3\");\ntensor<rational,2,2> product=tensor_contract(a,paired,[3,2],[1,3]);\nassert(product(2,2)==rational(\"2^100/5\"));\nassert(product(1,1)==rational(\"14/3\"));\nassert(product(1,2)==0 && product(2,1)==0);\n\n% Keep dynamic axis values and full contractions in the same typed interface.\ninteger selected_axis=1;\ntensor<bigint,3> v=tensor(bigint(4),[3]);\ntensor<rational,3> w=tensor((rational(\"1/2\"),rational(\"1/3\"),rational(\"1/6\")),[3],\"rational\");\ntensor contracted_scalar=tensor_contract(v,w,selected_axis,1);\nassert(contracted_scalar(1)==4);\nmathdisplay(c(2,1,1));\nmathdisplay(c(1,2,2));\nmathdisplay(contracted_scalar(1));"
+    }
+  ]
+}

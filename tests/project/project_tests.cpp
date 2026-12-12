@@ -54,6 +54,29 @@ class ProjectTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void nativeSourcesAndHeadersPersistInProject()
+    {
+        QTemporaryDir temporary;
+        Project project;
+        Project reopened;
+        QString error;
+        QVERIFY(temporary.isValid());
+        QVERIFY2(ProjectService::create(temporary.path(), "Native Sources", project, &error), qPrintable(error));
+        QVERIFY2(ProjectService::addSource(project, "native/entry.cpp", "int answer() { return 42; }", &error), qPrintable(error));
+        QVERIFY2(ProjectService::addSource(project, "native/entry.hpp", "int answer();", &error), qPrintable(error));
+        QCOMPARE(ProjectService::documentKind("entry.CXX"), penta::ProjectDocumentKind::NativeCpp);
+        QCOMPARE(ProjectService::documentKind("entry.hxx"), penta::ProjectDocumentKind::NativeCpp);
+        QVERIFY(ProjectService::isCppTranslationUnit("entry.cc"));
+        QVERIFY(!ProjectService::isCppTranslationUnit("entry.hpp"));
+        QVERIFY(!ProjectService::renameSource(project, "native/entry.cpp", "native/entry.h", &error));
+        QVERIFY2(ProjectService::renameSource(project, "native/entry.cpp", "native/entry.cc", &error), qPrintable(error));
+        QVERIFY2(ProjectService::load(project.manifestPath, reopened, &error), qPrintable(error));
+        QCOMPARE(reopened.sources, QStringList({"main.p", "native/entry.cc", "native/entry.hpp"}));
+        QString path;
+        QVERIFY2(ProjectService::resolveSource(reopened, "native/entry.cc", path, &error), qPrintable(error));
+        QCOMPARE(contents(path), QByteArray("int answer() { return 42; }"));
+    }
+
     void languageUpgradeIsExplicitAndPreservesSources()
     {
         QTemporaryDir temporary;

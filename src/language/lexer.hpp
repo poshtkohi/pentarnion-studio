@@ -39,6 +39,10 @@ struct LexResult {
     LexerState state;
 };
 
+// Byte width of an identifier character at a UTF-8 byte offset, or zero.
+[[nodiscard]] std::size_t identifierStartBytes(std::string_view source, std::size_t at) noexcept;
+[[nodiscard]] std::size_t identifierContinueBytes(std::string_view source, std::size_t at) noexcept;
+
 // One logical line (optionally including a terminal LF/CRLF). Token and
 // diagnostic offsets include baseOffset. No EOF or unterminated-block diagnostic
 // is emitted: the caller carries state to the next line. No Qt dependency.

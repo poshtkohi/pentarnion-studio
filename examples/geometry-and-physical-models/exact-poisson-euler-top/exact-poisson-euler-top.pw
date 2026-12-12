@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-poisson-euler-top",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify a Lie–Poisson tensor for the Euler top. Recover a quadratic Hamiltonian from its evolution equations and compute a basis for the nonconstant quadratic Casimirs."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The Lie-Poisson tensor for the Euler top, with X_H = P*grad(H).\nsyms x y z real;\nsymbolic_matrix P = [0,z,-y;-z,0,x;y,-x,0];\nsymbolic H = (x^2+2*y^2+3*z^2)/2;\nsymbolic_matrix F = [-y*z;2*z*x;-x*y];\nrecord top = sympoly(\"poisson_structure\",P,[x;y;z],\n    options(hamiltonian=H,dynamics=F,casimirs=x^2+y^2+z^2));\nassert(top.poisson_status==\"verified\" && top.hamiltonian_status==\"matched\" &&\n    top.casimir_status==\"verified\");\nmathdisplay(top.hamiltonian_field);\n\n% Recover a quadratic Hamiltonian and the nonconstant Casimir basis.\nrecord recovered = sympoly(\"poisson_structure\",P,[x;y;z],options(dynamics=F,degree=2));\nassert(recovered.hamiltonian_status==\"matched\" && recovered.casimir_dimension==1);\nmathdisplay(recovered.hamiltonian);\nmathdisplay(recovered.casimir_basis);"
+    }
+  ]
+}

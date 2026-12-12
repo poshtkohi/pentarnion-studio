@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-iterated-sector-connection",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a three-step Gaussian connection and an ordered noncommuting connection."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The order-four Gaussian shift requires three successive couplings.\nsymbolic_matrix modes=symexactmatrix(\"[0,3;0,2;0,1;0,0]\");\nsymbolic_matrix couplings=symexactmatrix(\"[1;0;0;1;0;1]\");\nsymbolic_matrix rays=symexactmatrix(\"[1,0;-1,0]\");\nrecord gaussian=symadvanced(\"irregular_polynomial_connection\",modes,couplings,\n    options(strict_upper=1,rays=rays,bits=96));\nassert(gaussian.outcome==\"enclosed\" && gaussian.longest_coupling_chain==3);\nassert(symtruth(sympredicate(\"gt\",gaussian.value(4,1)-symexact(\"928/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",gaussian.value(4,2)-symexact(\"929/1000\")))==\"true\");\ndisplay(gaussian.text);\n\n% The ordered integral is -sqrt(pi) despite vanishing net lower coupling.\nsymbolic_matrix noncommuting_modes=symexactmatrix(\"[0,1;0,1/2;0,0]\");\nsymbolic_matrix noncommuting_couplings=symexactmatrix(\"[1,0;0,0;0,1]\");\nrecord ordered=symadvanced(\"irregular_polynomial_connection\",noncommuting_modes,noncommuting_couplings,\n    options(strict_upper=1,rays=rays,bits=96));\nassert(ordered.outcome==\"enclosed\" && ordered.longest_coupling_chain==2);\nassert(symtruth(sympredicate(\"gt\",ordered.value(3,1)+symexact(\"1773/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",ordered.value(3,2)+symexact(\"1772/1000\")))==\"true\");\ndisplay(ordered.text);\n"
+    }
+  ]
+}

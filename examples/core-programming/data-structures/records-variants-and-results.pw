@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "records-variants-and-results",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Build checked solver options and represent an optional estimate, a tagged reading or a success/error result. The original settings remain available after a replacement."
+    },
+    {
+      "id": "checks",
+      "kind": "code",
+      "source": "% Model configuration and checked outcome values\n% Keep the old record when a replacement should preserve its own state.\n\nrecord config_schema = struct_schema(\"SolverConfig\", options(step=0.0, max_steps=0));\nrecord initial_config = struct_new(config_schema, options(step=0.05, max_steps=40));\nrecord fine_config = struct_set(initial_config, options(step=0.025));\nassert(initial_config.value.step == 0.05);\nassert(fine_config.value.step == 0.025 && fine_config.value.max_steps == 40);\ndisplay(\"Refined model step:\", fine_config.value.step);\n\nrecord stage_schema = enum_schema(\"JobStage\", options(queued=0, running=0, complete=0));\nrecord stage = enum_value(stage_schema, \"running\");\nassert(enum_label(stage) == \"running\");\n\n% Different modes have different checked payload types.\nrecord output_schema = variant_schema(\"Output\", options(sample=0.0, message=\"\"));\nrecord measured = variant_new(output_schema, \"sample\", 1.25);\nrecord notice = variant_new(output_schema, \"message\", \"measurement unavailable\");\nassert(variant_tag(measured) == \"sample\");\nassert(variant_get(measured, \"sample\") == 1.25);\nassert(variant_get(notice, \"message\") == \"measurement unavailable\");\n\n% The prototype records the expected type even when the estimate is missing.\nrecord no_estimate = option_none(0.0);\nrecord measured_estimate = option_some(1.25);\nassert(!option_has(no_estimate));\nassert(option_has(measured_estimate) && option_get(measured_estimate) == 1.25);\n\n% These two results share the same real success and string error types.\nrecord best_fit = result_ok(1.25, \"\");\nrecord failed_fit = result_error(0.0, \"iteration budget reached\");\nassert(result_is_ok(best_fit) && result_get(best_fit) == 1.25);\nassert(!result_is_ok(failed_fit));\nassert(result_get_error(failed_fit) == \"iteration budget reached\");\ndisplay(\"Reported explanation:\", result_get_error(failed_fit));\ndisplay(\"Named type and result checks passed.\");\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Neutral delay grazing through a preserved invariant",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-contact-without-a-trajectory-witness.p",
+    "certify-contact-without-a-trajectory-witness.pw"
+  ]
+}

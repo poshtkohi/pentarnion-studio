@@ -100,7 +100,9 @@ uniformly in 1..imax; randi(imax,n) and randi(imax,rows,columns) return real arr
 whose entries are integer-valued. imax is an Integer in 1..2^53-1.
 
 rng(seed); resets the Studio stream to a nonnegative signed 64-bit Integer seed.
-rng("default"); resets the default seed, 5489. These are Void calls, not values.
+rng("default"); resets the default seed, 5489. Both calls return Void.
+rng("shuffle") chooses a fresh positive seed and returns it as an Integer.
+Pass that returned seed to rng(seed) to reproduce the sequence.
 The stream uses mt19937_64, a 53-bit uniform conversion, Box-Muller normal samples
 and unbiased bounded integer sampling. The same seed and sequence of Studio
 calls reproduce the same stream within the same build/platform. Normal samples

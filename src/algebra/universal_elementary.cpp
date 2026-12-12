@@ -1,4 +1,6 @@
 #include "universal_internal.hpp"
+#include "quadratic_trigonometric.hpp"
+#include "elementary_capabilities.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -65,4 +67,21 @@ Element cosine(const Element& a){return evaluate(a,Operation::Cos);}
 Element exponential(const Element& a){return evaluate(a,Operation::Exp);}
 Element hyperbolicSine(const Element& a){return evaluate(a,Operation::Sinh);}
 Element hyperbolicCosine(const Element& a){return evaluate(a,Operation::Cosh);}
+
+Element trigonometric(const Element& value, std::string_view name) {
+    if (!elementary::supportsComplexSliceTrig(value.definition()->builtinKind()))
+        throw Error("A4030", "Whole-element trigonometric and hyperbolic functions require Hamilton quaternions or octonions.");
+    if (name == "sin") return sine(value);
+    if (name == "cos") return cosine(value);
+    if (name == "sinh") return hyperbolicSine(value);
+    if (name == "cosh") return hyperbolicCosine(value);
+    try {
+        return Element(value.definition(), penta::algebra::detail::quadraticTrigonometric(
+            value.coefficients(), name, detail::finite));
+    } catch (const std::domain_error& error) {
+        throw Error("A4030", error.what());
+    } catch (const std::overflow_error& error) {
+        throw Error("A4002", error.what());
+    }
+}
 }

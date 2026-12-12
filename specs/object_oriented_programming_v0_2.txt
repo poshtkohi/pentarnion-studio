@@ -1,0 +1,120 @@
+OBJECT-ORIENTED PROGRAMMING
+Language 0.2
+
+A class defines a nominal value type. Define classes and interfaces at script,
+worksheet-cell, or Command Window scope. A definition is visible to subsequent
+code in the same session. Class-related words are contextual, so existing
+variables such as class and interface retain their meaning.
+
+VALUE CLASSES
+
+class Measurement {
+    public real time;
+    private real reading;
+
+    constructor(real t, real x) : time(t), reading(x) {
+        assert(t >= 0.0);
+    }
+
+    public real magnitude() { return abs(this.reading); }
+    public Measurement shifted(real offset) {
+        this.reading = this.reading + offset;
+        return this;
+    }
+    public static Measurement zero_reading(real t) {
+        return Measurement(t, 0.0);
+    }
+}
+
+Measurement before = Measurement(1.0, 2.0);
+Measurement after = before;
+after.time = 4.0;
+after = after.shifted(2.0);
+assert(before.time == 1.0 && before.magnitude() == 2.0);
+
+Properties, method results and parameters have declared types. Classes may
+contain other value objects or ordinary typed data. Constructors and methods
+take positional arguments. A constructor body can validate arguments. It runs
+before the initializer expressions, which can use the constructor parameters.
+Initialize
+each own property exactly once, listing the initializers after the colon.
+If the base constructor needs arguments, write super(...) as the first
+initializer. A fieldless class with a parameterless base can omit its
+constructor. Constructor code has no receiver until construction completes.
+
+Public members are the default. Private members are accessible from the class
+that declares them. Protected members are also accessible in subclass methods.
+Write a property on a named object binding using object.property = value.
+Updates replace that binding's value and preserve copies and collection entries.
+An instance method gets a local this binding. To keep a method's edits, return
+this and assign the result. Static methods are called as ClassName.method(...)
+and have no this binding.
+
+INHERITANCE AND INTERFACES
+
+interface HasEnergy { real energy(real p); }
+
+abstract class Model {
+    protected real gain;
+    constructor(real g) : gain(g) {}
+    public abstract real rhs(real p);
+    public virtual real energy(real p) { return 0.5*this.gain*p*p; }
+}
+
+class Quadratic extends Model implements HasEnergy {
+    constructor(real g) : super(g) {}
+    public override real rhs(real p) { return this.gain*p*p; }
+    public override real energy(real p) { return super.energy(p) + 1.0; }
+}
+
+Model model = Quadratic(2.0);
+
+The Model binding above exposes Model's members. Virtual dispatch uses the
+actual Quadratic object. Assign a concrete value directly to HasEnergy when
+its static type declares that interface, for example:
+
+HasEnergy available = Quadratic(2.0);
+assert(model.rhs(3.0) == 18.0 && available.energy(3.0) == 10.0);
+
+A class can extend one earlier class and implement several earlier interfaces.
+Use a comma-separated list after implements. Interface members are public
+method signatures and a concrete class must supply matching implementations.
+Inherited public methods can supply implementations. Use a concrete nominal
+type, a base type, or an implemented interface to declare function parameters
+and results. Abstract classes and interfaces cannot be constructed directly.
+
+Mark an overridable implementation virtual or declare an abstract signature.
+An override has the same parameter and result types and must use override.
+Public overrides of public methods retain public visibility. A super.method
+call explicitly selects the inherited implementation. Use final class to
+close a class to inheritance or mark a virtual implementation final to close
+it to overriding. Class definitions and their executable methods are scoped
+to the interpreter session. Export ordinary data records for durable archives.
+
+OPERATOR OVERLOADING
+
+Declare public instance operators with a return type and operator followed by
+the symbol. For an expression like a + b, a is the receiver and b is the method
+argument. Prefix operators take zero explicit parameters. The operand uses its
+declared class or interface to select the signature, with inherited and virtual
+implementations following the usual method dispatch rules. Each class may
+declare one unary and one binary form of a symbol when both forms are supported.
+
+    public Displacement operator+(Displacement other) { ... }
+    public Displacement operator-() { ... }
+    public boolean operator==(Displacement other) { ... }
+
+Supported binary operators are +, -, *, /, \, ^, .*, ./, .^, ==, !=, <, <=, >
+and >=. A declaration of != also applies to ~=. The unary operators are +, -
+and !, with ~ sharing the ! implementation. Comparisons and unary ! return
+boolean. Operators keep their normal precedence and evaluate each operand once
+in source order. Assignment, indexing, transpose and short-circuit logical
+operators use the language's usual rules. Operator methods follow value
+semantics, so a method can return an updated copy of a value. The script
+examples/core-programming/object-oriented-programming/operator-overloading.p
+shows addition, negation, multiplication by a scalar and equality.
+
+Limits include 32 class levels, 32 declared interfaces per class, 128
+members per declaration, 128 properties across an object and the existing
+call depth and workspace budgets. See Help > Core Programming > Object-Oriented
+Programming for lessons and runnable examples.

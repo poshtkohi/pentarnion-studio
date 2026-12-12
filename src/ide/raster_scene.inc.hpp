@@ -11,7 +11,7 @@ std::function<double(int,int)> cursorDepths(QPointF target,double radius) {
     auto write=[&](int x,int y,double z){if(x>=left&&x<=right&&y>=bottom&&y<=top&&z>=0&&z<=1){auto& value=(*depth)[static_cast<std::size_t>(y-bottom)*width+x-left];value=std::min(value,z);}};
     auto* actors=renderer->GetActors();actors->InitTraversal();
     while(auto* actor=actors->GetNextActor()){
-        if(!actor->GetVisibility()||actor->GetProperty()->GetOpacity()<.05)continue;
+        if(!actor->GetVisibility()||!actor->GetPickable()||actor->GetProperty()->GetOpacity()<.05)continue;
         auto* mapper=vtkPolyDataMapper::SafeDownCast(actor->GetMapper());if(!mapper)continue;
         mapper->Update();auto* data=mapper->GetInput();if(!data)continue;
         auto project=[&](vtkIdType id){double point[3],input[4],world[4];data->GetPoint(id,point);for(int d=0;d<3;++d)input[d]=point[d];input[3]=1;actor->GetMatrix()->MultiplyPoint(input,world);renderer->SetWorldPoint(world);renderer->WorldToDisplay();const auto* p=renderer->GetDisplayPoint();return std::array<double,3>{p[0],p[1],p[2]};};
@@ -34,9 +34,10 @@ std::function<double(int,int)> cursorDepths(QPointF target,double radius) {
     return [depth,left,bottom,right,top,width](int x,int y){return x>=left&&x<=right&&y>=bottom&&y<=top?(*depth)[static_cast<std::size_t>(y-bottom)*width+x-left]:1.;};
 }
 
-RasterPlotTask rasterSnapshot(QSize pixels,double dpr) {
+RasterPlotTask rasterSnapshot(QSize pixels,double dpr,const std::array<QImage,5>* publicationLabels=nullptr,
+                              bool compact3d=false) {
     if(!renderer||!window||pixels.isEmpty())return {};
-    window->SetSize(pixels.width(),pixels.height());positionOverlays();
+    window->SetSize(pixels.width(),pixels.height());positionOverlays(publicationLabels?dpr:0,compact3d);
     auto snapshot=std::make_shared<FigurePanel>();snapshot->detachedPaintScene=true;
     auto& target=snapshot->state;
     target.dimensions=state.dimensions;target.axes=state.axes;target.style=state.style;
@@ -46,14 +47,17 @@ RasterPlotTask rasterSnapshot(QSize pixels,double dpr) {
     target.vectors=state.vectors;
     for(const auto& curve:state.curves){target.curves.emplace_back();target.curves.back().label=curve.label;}
     if(state.mesh){target.mesh.emplace();if(!state.mesh->scalars.empty()){const auto [low,high]=std::minmax_element(state.mesh->scalars.begin(),state.mesh->scalars.end());target.mesh->scalars={*low,*high};}}
-    snapshot->labelImages=rasterLabelImages;snapshot->capturedDefaultFont=QApplication::font();
+    snapshot->labelImages=publicationLabels?*publicationLabels:rasterLabelImages;snapshot->colorScale=colorScale;
+    snapshot->legendLayout=legendLayout;
     snapshot->window=vtkSmartPointer<vtkGenericOpenGLRenderWindow>::New();snapshot->window->SetReadyForRendering(false);
     snapshot->window->SetSize(pixels.width(),pixels.height());snapshot->renderer=vtkSmartPointer<vtkRenderer>::New();
     snapshot->renderer->SetViewport(renderer->GetViewport());snapshot->renderer->GetActiveCamera()->DeepCopy(renderer->GetActiveCamera());
     snapshot->window->AddRenderer(snapshot->renderer);
     snapshot->annotationRenderer=vtkSmartPointer<vtkRenderer>::New();snapshot->window->AddRenderer(snapshot->annotationRenderer);
     std::size_t bytes=static_cast<std::size_t>(pixels.width())*pixels.height()*4;
-    for(const auto& image:rasterLabelImages)bytes+=static_cast<std::size_t>(image.sizeInBytes());
+    for(const auto& image:snapshot->labelImages)bytes+=static_cast<std::size_t>(image.sizeInBytes());
+    for(const auto& item:legendLayout.items)
+        bytes+=sizeof(item)+static_cast<std::size_t>(item.text.size()*sizeof(QChar)+item.mathImage.sizeInBytes());
     for(const auto& vector:target.vectors)bytes+=vector.allCoefficients().size()*sizeof(double);
     for(const auto& curve:target.curves)bytes+=curve.label.size();
     auto* actors=renderer->GetActors();actors->InitTraversal();
@@ -79,6 +83,11 @@ RasterPlotTask rasterSnapshot(QSize pixels,double dpr) {
         copyMapper->SetColorMode(mapper->GetColorMode());copyMapper->SetScalarRange(mapper->GetScalarRange());
         if(auto* colors=vtkLookupTable::SafeDownCast(mapper->GetLookupTable())){auto lut=vtkSmartPointer<vtkLookupTable>::New();lut->DeepCopy(colors);copyMapper->SetLookupTable(lut);}
         auto copy=vtkSmartPointer<vtkActor>::New();copy->SetMapper(copyMapper);copy->GetProperty()->DeepCopy(actor->GetProperty());copy->SetVisibility(actor->GetVisibility());
+        if(publicationLabels) {
+            auto* property=copy->GetProperty();
+            property->SetLineWidth(static_cast<float>(property->GetLineWidth()*dpr));
+            property->SetPointSize(static_cast<float>(property->GetPointSize()*dpr));
+        }
         auto matrix=vtkSmartPointer<vtkMatrix4x4>::New();matrix->DeepCopy(actor->GetMatrix());copy->SetUserMatrix(matrix);snapshot->renderer->AddActor(copy);
     }
     const auto textCopy=[](vtkTextActor* source){
@@ -88,10 +97,7 @@ RasterPlotTask rasterSnapshot(QSize pixels,double dpr) {
     for(const auto& text:graphText)snapshot->graphText.push_back({text.point,textCopy(text.actor)});
     snapshot->contextCaption=textCopy(contextCaption);
     for(const auto& tip:dataTips){auto copy=tip;copy.text=textCopy(tip.text);copy.marker=textCopy(tip.marker);snapshot->dataTips.push_back(std::move(copy));}
-    for(const auto& overlay:overlays){auto actor=vtkSmartPointer<vtkTexturedActor2D>::New();actor->SetPosition(overlay.actor->GetPosition());snapshot->overlays.push_back({overlay.kind,overlay.size,overlay.displayed,actor,{}});}
-    if(legend){snapshot->legend=vtkSmartPointer<vtkLegendBoxActor>::New();snapshot->legend->SetVisibility(legend->GetVisibility());
-        snapshot->legend->GetPositionCoordinate()->SetCoordinateSystem(legend->GetPositionCoordinate()->GetCoordinateSystem());snapshot->legend->GetPositionCoordinate()->SetValue(legend->GetPositionCoordinate()->GetValue());
-        snapshot->legend->GetPosition2Coordinate()->SetCoordinateSystem(legend->GetPosition2Coordinate()->GetCoordinateSystem());snapshot->legend->GetPosition2Coordinate()->SetValue(legend->GetPosition2Coordinate()->GetValue());}
+    for(const auto& overlay:overlays){if(!overlay.actor->GetVisibility())continue;auto actor=vtkSmartPointer<vtkTexturedActor2D>::New();actor->SetPosition(overlay.actor->GetPosition());snapshot->overlays.push_back({overlay.kind,overlay.size,overlay.displayed,actor,{}});}
     auto cancelled=std::make_shared<std::atomic_bool>(false);snapshot->paintCancelled=cancelled;
     return {[snapshot,pixels,dpr]{
         if(snapshot->paintCancelled->load())return QImage{};
@@ -100,4 +106,47 @@ RasterPlotTask rasterSnapshot(QSize pixels,double dpr) {
         const bool ok=snapshot->paintVector(painter,primitives,&error);painter.end();if(!ok){if(snapshot->paintCancelled->load())return QImage{};throw std::runtime_error(error.toStdString());}
         image.setDevicePixelRatio(dpr);return image;
     },cancelled,bytes};
+}
+
+QImage capturePublicationRaster(QSize pixels,double scale,bool compact3d=false) {
+    const int* windowSize=window->GetSize();
+    const QSize previousSize(windowSize[0],windowSize[1]);
+    std::vector<QSize> previousLabels;
+    previousLabels.reserve(overlays.size());
+    for(const auto& overlay:overlays)previousLabels.push_back(overlay.size);
+    vtkSmartPointer<vtkCamera> previousCamera;
+    if(compact3d){
+        previousCamera=vtkSmartPointer<vtkCamera>::New();
+        previousCamera->DeepCopy(renderer->GetActiveCamera());
+    }
+    const auto restore=qScopeGuard([&]{
+        for(std::size_t i=0;i<overlays.size();++i)overlays[i].size=previousLabels[i];
+        if(previousCamera)renderer->GetActiveCamera()->DeepCopy(previousCamera);
+        window->SetSize(previousSize.width(),previousSize.height());
+        positionOverlays();
+    });
+
+    const std::array<QString,5> texts{{state.title,state.xLabel,state.yLabel,state.zLabel,state.caption}};
+    const std::array<bool,5> formats{{state.titleLatex,state.xLabelLatex,state.yLabelLatex,state.zLabelLatex,state.captionLatex}};
+    auto images=rasterLabelImages;
+    for(auto& overlay:overlays) {
+        const int kind=overlay.kind;
+        auto label=texts[kind];
+        bool latex=formats[kind];
+        if(label.isEmpty()&&kind>=1&&kind<=3) {
+            const int axis=state.axes[kind-1];
+            label=axis<0?QString(QLatin1Char("xyz"[kind-1])):basisName(state,axis);
+            latex=false;
+        }
+        auto font=publicationFont(state.style,kind);
+        font.setPointSizeF(std::min(96.0,font.pointSizeF()*scale));
+        auto image=renderMathText(plotLabelText(label,latex),font,Qt::black,latex);
+        if(image.isNull())continue;
+        if((kind==2&&state.dimensions==2)||(kind==3&&state.dimensions==3))
+            image=image.transformed(QTransform().rotate(-90));
+        overlay.size=image.size();
+        images[kind]=std::move(image);
+    }
+    auto task=rasterSnapshot(pixels,scale,&images,compact3d);
+    return task.paint?task.paint():QImage{};
 }

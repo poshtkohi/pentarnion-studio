@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "cubic-coefficient-algebra",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Change a quaternion basis over an exact cubic field. Then use an explicit algebraic coefficient table to compare the two groupings of a triple product."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Exact cubic field a^3-a-1=0, with its real root between 1 and 3/2.\nuse_algebra(\"A_gamma\",gamma=1);\nsyms a real;\nsymbolic_matrix f=symexact([-1;-1;0;1]);\nalgebra H=builtin_algebra(\"quaternion\");\nsymbolic_matrix T=[1,a,0,0;0,1,0,0;0,0,1,0;0,0,0,1];\nrecord changed=symstructure(\"algebraic_basis_change\",H,T,options(generator=a,modulus=f,lower=\"1\",upper=\"3/2\"));\nassert(changed.field_degree==3 && changed.products_verified==16);\nassert(changed.verification==\"exact_residual_verified\");\nassert(symzero(changed.value(6,1)+a^2+1)==\"proved\");\nassert(symzero(changed.value(6,2)-2*a)==\"proved\");\nassert(symzero(changed.inverse_basis(1,2)+a)==\"proved\");\nassert(symzero(changed.metric(2,2)-1-a^2)==\"proved\");\nassert(symzero(changed.conjugation(1,2)-2*a)==\"proved\");\nmathdisplay(changed.metric);\n\n% An explicit algebra with basis (1,e,g), e^2=g, e*g=a*e and g*e=0.\n% Each row of products contains the exact coordinates of one ordered product.\nsymbolic_matrix products=[1,0,0;0,1,0;0,0,1;0,1,0;0,0,1;0,a^3-1,0;0,0,1;0,0,0;0,0,0];\nsymbolic_matrix u=symexact([1;0;0]);\nsymbolic_matrix e=symexact([0;1;0]);\nsymbolic_matrix g=symexact([0;0;1]);\nrecord ee=sympoly(\"algebraic_table\",products,a,options(modulus=f,unit=u,left=e,right=e));\nrecord e_ee=sympoly(\"algebraic_table\",ee.value,a,options(modulus=f,left=e,right=ee.product));\nrecord ee_e=sympoly(\"algebraic_table\",ee.value,a,options(modulus=f,left=ee.product,right=e));\nassert(symzero(ee.product(3,1)-g(3,1))==\"proved\");\nassert(symzero(e_ee.product(2,1)-a)==\"proved\");\nassert(symzero(ee_e.product(2,1))==\"proved\");\ndisplay(\"e*(e*e)\");\nmathdisplay(e_ee.product);\ndisplay(\"(e*e)*e\");\nmathdisplay(ee_e.product);"
+    }
+  ]
+}

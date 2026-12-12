@@ -20,6 +20,7 @@
 #include <numeric>
 #include <set>
 #include <sstream>
+#include <tuple>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -148,47 +149,134 @@ public:
 #ifdef PENTA_DISTRIBUTION_BUILD
         result.source=std::string(ode::detail::embeddedNativeSupport);
 #else
-        result.source=std::string(ode::detail::embeddedNativeSupport)+std::string(detail::callbackSupport)+(third?std::string(detail::thirdSupport):std::string());
+        result.source=std::string(ode::detail::embeddedNativeSupport)+ode::detail::fullNativeSupport(detail::callbackSupport)+(third?std::string(detail::thirdSupport):std::string());
 #endif
         result.source+=R"CB(
 #include <cstdint>
 using namespace penta_generated;
 struct CallbackHost{std::uint32_t abi;void* context;int(*charge)(void*,std::size_t,char*,std::size_t);};
-inline void host_charge(const CallbackHost*h,std::size_t n){char e[1024]{};if(!h||h->abi!=1||!h->charge||h->charge(h->context,n,e,sizeof(e)))throw std::domain_error(e[0]?e:"Invalid native callback host ABI.");}
+inline void host_charge(const CallbackHost*h,std::size_t n){char e[1024]{};if(!h||h->abi!=1||!h->charge||h->charge(h->context,n,e,sizeof(e)))throw std::runtime_error(e[0]?e:"Invalid native callback host ABI.");}
 #ifdef _WIN32
 #define CB_EXPORT extern "C" __declspec(dllexport)
 #else
 #define CB_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 )CB";
-        result.source+="template<class S>std::array<S,"+std::to_string(result.coordinates)+"> callback_body(double gamma,const S*parameters,const CallbackHost*host){\n"+setup+body+"throw std::domain_error(\"Compiled callback reached its end without returning.\");}\n";
+        result.source+="template<class S>std::array<S,"+std::to_string(result.coordinates)+"> callback_body(double gamma,const S*parameters,const CallbackHost*host){\n"+setup+body+"throw std::logic_error(\"Compiled callback reached its end without returning.\");}\n";
         result.source+="CB_EXPORT unsigned penta_model_abi(){return 1;}\nCB_EXPORT unsigned penta_model_coordinates(){return "+std::to_string(result.coordinates)+";}\nCB_EXPORT unsigned penta_model_parameters(){return "+std::to_string(result.parameters)+";}\n";
         if(third)result.source+=detail::thirdEntry(result.parameters,result.coordinates,nodes);
-        else result.source+="CB_EXPORT int penta_callback_evaluate(double gamma,const double*input,const double*sx,const double*sy,const unsigned char*dependent,double*out,double*first,double*mixed,const CallbackHost*host,char*error,std::size_t capacity){try{host_charge(host,"+std::to_string(nodes)+");std::array<Jet2,"+std::to_string(result.parameters)+"> inputJets;for(unsigned n=0;n<"+std::to_string(result.parameters)+";++n){inputJets[n]=Jet2(input[n]);inputJets[n].x=sx?sx[n]:0;inputJets[n].y=sy?sy[n]:0;inputJets[n].dependent=dependent&&dependent[n];}const auto result=callback_body(gamma,inputJets.data(),host);for(unsigned n=0;n<"+std::to_string(result.coordinates)+";++n){out[n]=binary64(result[n].v);if(first)first[n]=binary64(result[n].x);if(mixed)mixed[n]=binary64(result[n].xy);}return 0;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}}\nCB_EXPORT int penta_model_evaluate(double,double,const double*,const double*,double*,double*,char*,std::size_t){return -1;}\n";
+        else result.source+="CB_EXPORT int penta_callback_evaluate(double gamma,const double*input,const double*sx,const double*sy,const unsigned char*dependent,double*out,double*first,double*mixed,const CallbackHost*host,char*error,std::size_t capacity){try{host_charge(host,"+std::to_string(nodes)+");std::array<Jet2,"+std::to_string(result.parameters)+"> inputJets;for(unsigned n=0;n<"+std::to_string(result.parameters)+";++n){inputJets[n]=Jet2(input[n]);inputJets[n].x=sx?sx[n]:0;inputJets[n].y=sy?sy[n]:0;inputJets[n].dependent=dependent&&dependent[n];}const auto result=callback_body(gamma,inputJets.data(),host);for(unsigned n=0;n<"+std::to_string(result.coordinates)+";++n){out[n]=binary64(result[n].v);if(first)first[n]=binary64(result[n].x);if(mixed)mixed[n]=binary64(result[n].xy);}return 0;}catch(const std::domain_error&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -2;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}catch(...){return -1;}}\nCB_EXPORT int penta_model_evaluate(double,double,const double*,const double*,double*,double*,char*,std::size_t){return -1;}\n";
         return result;
     }
 };
-struct CachedCallback{std::unique_ptr<ode::detail::Model>model;CallbackEntry entry=nullptr;};
+struct CachedCallback{std::shared_ptr<ode::detail::Model>model;CallbackEntry entry=nullptr;};
 detail::ResidentCache<CachedCallback> callbackCache;
 }
-namespace detail {ode::detail::Generated generateThirdCallback(const language::FunctionDefinition& definition){return CallbackGenerator(definition).run(true);}}
-struct Callback::State{std::shared_ptr<CachedCallback> compiled;Options options;std::vector<Type> outputs;std::vector<std::size_t> inputWidths,outputWidths;std::size_t inputs=0,outputCount=0;bool hit=false;language::SourceSpan span;std::string function;std::shared_ptr<const language::SourceOrigin> origin;ode::OdeError failure(const std::string& code,const std::string& message)const{ode::OdeError error(code,message,span);if(origin&&origin->source)error.frames.push_back({function,origin->identity,ode::detail::sha256(*origin->source),span,origin->source});return error;}};
+class DocumentCallbacks {
+public:
+    detail::ResidentCache<ode::detail::Model> models{256};
+};
+
+std::shared_ptr<DocumentCallbacks> makeDocumentCallbacks() {
+    return std::make_shared<DocumentCallbacks>();
+}
+
+namespace detail {
+ode::detail::Generated generateCallback(const language::FunctionDefinition& definition) {
+    auto generated = CallbackGenerator(definition).run();
+    generated.projectExports = {"penta_callback_evaluate"};
+    return generated;
+}
+
+ode::detail::Generated generateThirdCallback(const language::FunctionDefinition& definition) {
+    auto generated = CallbackGenerator(definition).run(true);
+    generated.projectExports = {"penta_callback_third_evaluate_v1", "penta_callback_third_query_v1"};
+    return generated;
+}
+
+std::string projectCallbackSlot(const language::FunctionDefinition& definition, NativeKernelKind kind) {
+    const auto mode = kind == NativeKernelKind::Function ? "function:" :
+        kind == NativeKernelKind::Callback ? "callback:" : "third:";
+    return ode::detail::nativeSourceSlot(definition.origin,
+        mode + std::to_string(definition.span.offset) + ":" + definition.name);
+}
+
+std::pair<std::shared_ptr<ode::detail::Model>, bool> loadDocumentKernel(
+    const language::FunctionDefinition& definition, NativeKernelKind kind,
+    const ode::detail::Generated& generated, const Options& options) {
+    ode::detail::checkCancelled(options.build);
+    auto build = options.build;
+    build.cacheStatus = {};
+    const auto slot = projectCallbackSlot(definition, kind);
+    auto load = [&]() -> std::pair<std::shared_ptr<ode::detail::Model>, bool> {
+        auto model = ode::detail::compileProjectMember(generated, slot, build);
+        const auto hit = model->cacheHit;
+        return {std::move(model), hit};
+    };
+    if (!options.documentCallbacks) return load();
+
+    const auto path = build.projectLibrary->identity.generic_u8string();
+    const auto identity = ode::detail::sha256(std::string(path.begin(), path.end()) + '\n' +
+        build.projectMemberOwner + '\n' + slot + '\n' + generated.normalized + generated.source);
+    auto& models = options.documentCallbacks->models;
+    auto resident = models.lookupOrMakeRoom(identity);
+    if (resident.model) return {std::move(resident.model), true};
+    auto [model, hit] = load();
+    if (resident.available) {
+        auto [saved, published] = models.publish(identity, model);
+        if (saved) return {std::move(saved), hit || !published};
+    }
+    return {std::move(model), hit};
+}
+}
+struct Callback::State{std::shared_ptr<CachedCallback> compiled;Options options;std::vector<Type> outputs;std::vector<std::size_t> inputWidths,outputWidths;std::size_t inputs=0,outputCount=0;bool hit=false;language::SourceSpan span;std::string function;std::shared_ptr<const language::SourceOrigin> origin;ode::OdeError failure(const std::string& code,const std::string& message,ode::FailureOrigin originKind)const{ode::OdeError error(code,message,span,originKind);if(origin&&origin->source)error.frames.push_back({function,origin->identity,ode::detail::sha256(*origin->source),span,origin->source});return error;}};
 void validateCallback(const language::FunctionDefinition& function){(void)CallbackGenerator(function).run();}
 std::string callbackFingerprint(const language::FunctionDefinition& function){
     if(function.body.empty())throw ode::OdeError("N2001","A callable prototype has no native body to prepare.",function.span);
-    const auto generated=CallbackGenerator(function).run();return ode::detail::sha256(generated.normalized+generated.source);
+    const auto generated=detail::generateCallback(function);return ode::detail::sha256(generated.normalized+generated.source);
 }
 Callback::Callback(const language::FunctionDefinition& function,const Options& options){
-    auto generated=CallbackGenerator(function).run();const auto directory=options.build.cacheDirectory.u8string();const auto identity=std::string(directory.begin(),directory.end())+":"+ode::detail::sha256(generated.normalized+generated.source);std::shared_ptr<CachedCallback> compiled;bool hit=false;
-    auto resident=callbackCache.lookupOrMakeRoom(identity);if(!resident.available)throw ode::OdeError("N2002","Native callback session module limit reached (128 models are still referenced).",function.span);compiled=std::move(resident.model);hit=bool(compiled);
-    if(!compiled){auto candidate=std::make_shared<CachedCallback>();candidate->model=ode::detail::compile(generated,options.build);
+    auto generated = detail::generateCallback(function);
+    const bool bundled = options.build.projectLibrary.has_value();
+    std::string identity;
+    std::shared_ptr<CachedCallback> compiled;
+    bool hit = false;
+    if (!bundled) {
+        const auto directory = options.build.cacheDirectory.u8string();
+        identity = std::string(directory.begin(), directory.end()) + ":" +
+            ode::detail::sha256(generated.normalized + generated.source);
+        auto resident = callbackCache.lookupOrMakeRoom(identity);
+        if (!resident.available)
+            throw ode::OdeError("N2002", "Native callback session module limit reached (128 models are still referenced).", function.span);
+        compiled = std::move(resident.model);
+        hit = bool(compiled);
+    }
+    if (!compiled) {
+        auto candidate = std::make_shared<CachedCallback>();
+        auto entryName = std::string(generated.projectExports.front());
+        if (bundled) {
+            std::tie(candidate->model, hit) = detail::loadDocumentKernel(function, detail::NativeKernelKind::Callback, generated, options);
+            entryName = ode::detail::projectSymbol(entryName, candidate->model->key);
+        } else {
+            candidate->model = ode::detail::compile(generated, options.build);
+        }
 #ifdef _WIN32
-        const auto symbol=GetProcAddress(static_cast<HMODULE>(candidate->model->library),"penta_callback_evaluate");static_assert(sizeof(symbol)==sizeof(candidate->entry));std::memcpy(&candidate->entry,&symbol,sizeof(symbol));
+        const auto symbol = GetProcAddress(static_cast<HMODULE>(candidate->model->library), entryName.c_str());
+        static_assert(sizeof(symbol) == sizeof(candidate->entry));
+        std::memcpy(&candidate->entry, &symbol, sizeof(symbol));
 #else
-        candidate->entry=reinterpret_cast<CallbackEntry>(dlsym(candidate->model->library,"penta_callback_evaluate"));
+        candidate->entry = reinterpret_cast<CallbackEntry>(dlsym(candidate->model->library, entryName.c_str()));
 #endif
-        if(!candidate->entry)throw ode::OdeError("N2002","Native callback export is missing.",function.span);
-        auto admitted=callbackCache.publish(identity,candidate);if(!admitted.first)throw ode::OdeError("N2002","Native callback session module limit reached (128 models are still referenced).",function.span);compiled=std::move(admitted.first);hit=!admitted.second||compiled->model->cacheHit;
+        if (!candidate->entry) throw ode::OdeError("N2002", "Native callback export is missing.", function.span);
+        if (bundled) {
+            compiled = std::move(candidate);
+        } else {
+            auto admitted = callbackCache.publish(identity, candidate);
+            if (!admitted.first)
+                throw ode::OdeError("N2002", "Native callback session module limit reached (128 models are still referenced).", function.span);
+            compiled = std::move(admitted.first);
+            hit = !admitted.second || compiled->model->cacheHit;
+        }
     }
     state_=std::make_shared<State>();state_->compiled=std::move(compiled);state_->options=options;state_->inputs=generated.parameters;state_->outputCount=generated.coordinates;state_->outputs=function.result==Type::Tuple?function.results:std::vector<Type>{function.result};state_->hit=hit;state_->span=function.span;state_->function=function.name;state_->origin=function.origin;
     state_->inputWidths=callbackInputWidths(function);state_->outputWidths=callbackOutputWidths(function);
@@ -209,7 +297,7 @@ void Callback::evaluateValues(double gamma,const std::vector<double>& input,std:
     std::array<double,128> candidate{};
     Invocation invocation{&state_->options,{}};CallbackHost host{1,&invocation,callbackCharge};char error[2048]{};
     const auto status=state_->compiled->entry(gamma,input.data(),nullptr,nullptr,nullptr,candidate.data(),nullptr,nullptr,&host,error,sizeof(error));
-    if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.");}
+    if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.",status==ode::nativeMathDomainStatus?ode::FailureOrigin::MathematicalDomain:ode::FailureOrigin::Other);}
     std::copy_n(candidate.data(),output.size(),output.data());
 }
 DerivativeResult Callback::evaluate(double gamma,const std::vector<double>& input,const DerivativeRequest& request)const{
@@ -229,7 +317,7 @@ DerivativeResult Callback::evaluate(double gamma,const std::vector<double>& inpu
         Invocation invocation{&state_->options,{}};CallbackHost host{1,&invocation,callbackCharge};char error[2048]{};
         const auto status=state_->compiled->entry(gamma,point.data(),sx?sx->data():nullptr,sy?sy->data():nullptr,dependent?dependent->data():nullptr,values.data(),first?first->data():nullptr,mixed?mixed->data():nullptr,&host,error,sizeof(error));
         ++result.nativeEvaluations;
-        if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.");}
+        if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.",status==ode::nativeMathDomainStatus?ode::FailureOrigin::MathematicalDomain:ode::FailureOrigin::Other);}
         return values;
     };
     result.values=invoke(input,nullptr,nullptr,nullptr,nullptr,nullptr);

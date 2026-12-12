@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision rounding and promotion",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "multiprecision-point-rounding.p",
+    "multiprecision-point-rounding.pw"
+  ]
+}

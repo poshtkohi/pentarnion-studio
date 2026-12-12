@@ -1,9 +1,6 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',[string]$MsysRoot=$(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}))
+param([string]$ProjectRoot=(Split-Path -Parent $PSScriptRoot),[string]$MsysRoot=$(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}))
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $ProjectRoot=[IO.Path]::GetFullPath($ProjectRoot)
 $depRoot=Join-Path $ProjectRoot 'third-party'
 $lock=Get-Content -LiteralPath (Join-Path $depRoot 'xlsxio.lock.json') -Raw | ConvertFrom-Json

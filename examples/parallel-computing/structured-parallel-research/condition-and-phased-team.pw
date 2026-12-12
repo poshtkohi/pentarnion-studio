@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "condition-and-phased-team",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Wait for a published value, then run three cooperating team members through two phases with one worker."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% A condition wait releases the guard so the publisher can update the shared value.\nthreads(1);\n\nfunction integer wait_for_value(guard lease,condition changed,shared<integer> ready_flag) {\n    while (shared_get(ready_flag,lease)==0) {\n        assert(condition_wait(changed,lease,options(timeout=4))==\"success\");\n    }\n    return shared_get(ready_flag,lease);\n}\n\nfunction void publish_value(guard lease,condition changed,shared<integer> ready_flag) {\n    shared_set(ready_flag,lease,17);\n    condition_notify(changed,1);\n}\n\nfunction integer consume_value(mutex gate,condition changed,shared<integer> ready_flag) {\n    return with_lock(gate,@wait_for_value,changed,ready_flag);\n}\n\nfunction void publish_task(mutex gate,condition changed,shared<integer> ready_flag) {\n    with_lock(gate,@publish_value,changed,ready_flag);\n}\n\nmutex gate=mutex();\ncondition changed=condition(gate);\nshared<integer> ready_flag=shared(gate,0);\ntaskgroup {\n    future<integer> consumer=spawn(@consume_value,gate,changed,ready_flag);\n    future<void> producer=spawn(@publish_task,gate,changed,ready_flag);\n    assert(await(consumer)==17);\n    await(producer);\n}\n\n% All team ranks reach both phases, even when a single worker runs the callbacks.\nfunction integer phase_member(integer ordinal,team phases) {\n    integer phase_one=ordinal*2;\n    assert(barrier(phases,options(timeout=4))==\"success\");\n    integer phase_two=phase_one+1;\n    assert(barrier(phases,options(timeout=4))==\"success\");\n    return phase_two;\n}\nteam phases=team(3);\ntaskbatch<integer> completed=team_run(phases,@(integer ordinal)=>phase_member(ordinal,phases),options(workers=1));\nassert(parat(completed,1)==3 && parat(completed,2)==5 && parat(completed,3)==7);\ndisplay(\"Values after both team phases\",parvalues(completed));\nthreads(0);\n"
+    }
+  ]
+}

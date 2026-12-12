@@ -3,7 +3,7 @@ PENTARNION STUDIO — NAMED, DOCKABLE FIGURES AND MATHEMATICAL LABELS
 
 Start the usual Launch Pentarnion.cmd in the project's code directory. The only
 retained application build is build/windows-release; no version suffix is used.
-Close any other figure tabs, open examples/figure-layout/project.pprj and press F5.
+Close any other figure tabs, open examples/visualization/figure-layout/project.pprj and press F5.
 The fixed 1-by-2 demo layout needs only figures 1 and 2 open. Run saves the script first.
 Two named plots are tiled side by side inside Studio, with LaTeX math captions.
 
@@ -44,7 +44,7 @@ maximize/restore and Close controls; independent frames use the Windows taskbar
 role used by GTG figures. Redocking returns the compact pane header. Retained
 plot samples, coefficients, labels, tools and camera state are not rebuilt by
 these layout operations. Native Windows desktop acceptance is separate from
-the bounded offscreen regressions and remains recorded in docs/VALIDATION.md.
+the bounded offscreen regressions and remains recorded in HANDOFF.txt.
 
 Close all in the figure toolbar or title/tab context menu closes all figure
 views, including floating windows. Workspace variables/results and scripts are

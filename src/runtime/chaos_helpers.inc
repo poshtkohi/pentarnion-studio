@@ -15,7 +15,9 @@
         const auto* value=chaosOption(fields,key);return value?finite(real(*value,span),span):fallback;
     }
     I chaosInteger(const ChaosFields* fields,const char* key,I fallback,I minimum,I maximum,SourceSpan span) {
-        const auto* value=chaosOption(fields,key);const auto result=value?integer(*value,span):fallback;
+        const auto* value=chaosOption(fields,key);
+        const auto* flag=value&&minimum==0&&maximum==1?std::get_if<BooleanValue>(value):nullptr;
+        const auto result=flag?I(flag->value):(value?integer(*value,span):fallback);
         if(result<minimum||result>maximum)fail("C2010",std::string(key)+" is outside its bounded integer range.",span);
         return result;
     }
@@ -30,8 +32,11 @@
     };
     ode::NativeOptions chaosOdeNativeOptions(SourceSpan span) {
         if(options_.odeCacheDirectory.empty()&&options_.dataDirectory.empty())fail("C2010","Native ODE analysis requires a project/source cache directory.",span);
-        ode::NativeOptions native;native.cacheDirectory=options_.odeCacheDirectory.empty()?options_.dataDirectory/".penta-cache"/"odes":options_.odeCacheDirectory;
-        native.cancellation=options_.cancellation;native.cacheStatus=nativeCacheStatus();native.compilationFinished=[this](double seconds){recordCompilation(seconds);};return native;
+        auto native=odeNativeOptions();
+        if(native.cacheDirectory.empty())native.cacheDirectory=options_.dataDirectory/".penta-cache"/"odes";
+        native.cacheStatus=nativeCacheStatus();native.compilationFinished=[this](double seconds){recordCompilation(seconds);};
+        native.chargeOperations=taskNativeWorkCharge(span);
+        return native;
     }
     ChaosOdeInput chaosOdeInput(const Value& callable,const Value& point,const ChaosFields* fields,SourceSpan span) {
         const auto* model=std::get_if<ModelValue>(&callable);if(!model||!model->definition)fail("C2010","This analysis requires a declared ODE model.",span);
@@ -124,8 +129,7 @@
         if(!std::isfinite(intervalRatio)||intervalRatio>static_cast<long double>(maximumIntervals)+1)fail("C2010","Lyapunov interval count exceeds max_intervals.",span);
         const auto intervals=std::min(maximumIntervals,static_cast<std::size_t>(std::ceil(intervalRatio))+1);
         if(intervals*n>options_.maxMatrixElements||intervals*n>options_.maxMatrixCoordinates/2)fail("C2010","Lyapunov interval/history dimensions exceed their configured budget.",span);
-        if(odeSolves_>=std::min<std::size_t>(64,options_.maxOdeSolves))fail("R1005","Native ODE analysis count exceeds the request budget.",span);
-        ++odeSolves_;
+        chargeTaskOdeSolve(span);
         auto native=chaosOdeNativeOptions(span);
         native.sampleObserver=scientificLiveObserver(chaosOption(fields,"live_plot"),"Lyapunov state trajectory",n,span);const auto warm=ode::evaluateNative(*input.model,context_.gamma(),firstTime,input.initial,input.parameters,native);
         const auto start=std::chrono::steady_clock::now();settings.denseOutput=false;settings.maxSamples=2;settings.maxRetainedCoordinates=2*(n*n+n*2+1)+64;settings.sensitivityParameters.assign(n,-1);settings.sensitivityErrorControl=true;
@@ -200,7 +204,7 @@
         const auto span=expression.span;
         const auto* fields=chaosFields(arguments,2,{"parameters","iterations","threads","escape_radius","max_seconds","max_native_operations","checkpoint","resume","overwrite_checkpoint","retry_failed","batch_size","seed","random_parameter","distribution","ProgressFcn"},span);
         const auto points=numericArray(arguments[1],span);if(points.components!=1||points.rows<1||points.rows>4096||points.columns<1||points.columns>128)fail("C2010","Ensemble initial conditions require1..4096 rows of complete flat real state coordinates (1..128 columns).",span);
-        maps::ensemble::Options selected;selected.runs=points.rows;selected.coordinates=points.columns;selected.initial=points.values;selected.iterations=static_cast<std::size_t>(chaosInteger(fields,"iterations",1,1,1000000,span));selected.threads=static_cast<std::size_t>(chaosInteger(fields,"threads",I(parallel_.settings.threads),0,64,span));selected.batchSize=static_cast<std::size_t>(chaosInteger(fields,"batch_size",16,1,256,span));selected.escapeRadius=chaosNumber(fields,"escape_radius",0,span);selected.maximumSeconds=chaosNumber(fields,"max_seconds",60,span);selected.gamma=context_.gamma();selected.seed=static_cast<uint64_t>(chaosInteger(fields,"seed",0,0,std::numeric_limits<I>::max(),span));selected.distribution=chaosText(fields,"distribution","uniform",span);
+        maps::ensemble::Options selected;selected.runs=points.rows;selected.coordinates=points.columns;selected.initial=points.values;selected.iterations=static_cast<std::size_t>(chaosInteger(fields,"iterations",1,1,1000000,span));selected.threads=static_cast<std::size_t>(chaosInteger(fields,"threads",I(legacyWorkerRequest(parallel_.settings.threads)),0,64,span));selected.batchSize=static_cast<std::size_t>(chaosInteger(fields,"batch_size",16,1,256,span));selected.escapeRadius=chaosNumber(fields,"escape_radius",0,span);selected.maximumSeconds=chaosNumber(fields,"max_seconds",60,span);selected.gamma=context_.gamma();selected.seed=static_cast<uint64_t>(chaosInteger(fields,"seed",0,0,std::numeric_limits<I>::max(),span));selected.distribution=chaosText(fields,"distribution","uniform",span);
         selected.resume=chaosInteger(fields,"resume",0,0,1,span)!=0;selected.overwriteCheckpoint=chaosInteger(fields,"overwrite_checkpoint",0,0,1,span)!=0;selected.retryFailed=chaosInteger(fields,"retry_failed",0,0,1,span)!=0;
         if(const auto* path=chaosOption(fields,"checkpoint")){const auto* name=std::get_if<std::string>(path);if(!name)fail("C2010","Map ensemble checkpoint path must be a string.",span);selected.checkpoint=dataPath(*name,span);}else if(selected.resume||selected.overwriteCheckpoint||selected.retryFailed)fail("C2010","Map ensemble resume/overwrite/retry requires a checkpoint path.",span);
         ChaosFields inputFields=fields?*fields:ChaosFields{};const auto randomParameter=chaosText(fields,"random_parameter","",span);

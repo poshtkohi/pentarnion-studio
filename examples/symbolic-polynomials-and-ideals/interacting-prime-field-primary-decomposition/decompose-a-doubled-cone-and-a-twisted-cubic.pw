@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "interacting-prime-field-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify a nonmonomial saturation split and an exact localized prime graph over GF(2)."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y z w real;\nsymbolic f=x*y-z^2;\n\n% The doubled quadratic cone and an independent line share coordinates.\nrecord doubled=sympoly(\"modular_primary_decompose\",[x*f^2;y*f^2],[x;y;z],options(prime=2));\nassert(doubled.complete==1 && doubled.component_count==2 && doubled.krull_dimension==2);\nassert(doubled.decomposition_method==\"coupled_saturation_and_graph_charts\");\nmathdisplay(doubled.value);\nmathdisplay(doubled.radical_components);\n\n% The twisted-cubic cone remains prime over GF(2) in a different monomial order.\nrecord twisted=sympoly(\"modular_primary_decompose\",[x*z-y^2;x*w-y*z;y*w-z^2],\n    [x;y;z;w],options(prime=2,order=\"grevlex\"));\nassert(twisted.complete==1 && twisted.component_count==1 && twisted.krull_dimension==2);\nmathdisplay(twisted.value);\n\n% An independently certified graph over the largest admitted prime.\nrecord large_prime_graph=sympoly(\"modular_primary_decompose\",[x*y-1;z*x],\n    [x;y;z;w],options(prime=2147483647));\nassert(large_prime_graph.complete==1 && large_prime_graph.component_count==1);\nassert(large_prime_graph.krull_dimension==2);\nmathdisplay(large_prime_graph.radical_components);\n"
+    }
+  ]
+}

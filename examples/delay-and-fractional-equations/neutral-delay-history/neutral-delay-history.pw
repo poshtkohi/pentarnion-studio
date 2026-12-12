@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "neutral-delay-history",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Neutral equation with derivative history\nThe history supplies both x and its derivative at each node. Run the group to check the predicted affine solution and its reconstructed derivative."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Solve x'(t)=0.75*x(t)-0.75*x(t-1)+0.25*x'(t-1).\nuse_algebra(\"A_gamma\", gamma=1);\nrecord motion = ddesolve_neutral(0.75, -0.75, 0.25, [0; 0.5; 1], [1; 1; 1],\n    options(delay=1, steps_per_delay=8, steps=24));\n% The compatible affine history extends as x(t)=1+t.\nassert(abs(motion.t(end)-3)<1e-12);\nassert(abs(motion.values(end)-4)<1e-12);\nassert(abs(motion.derivatives(end)-1)<1e-12);\nassert(abs(motion.initial_derivative_jump(1))<1e-12);\ndisplay(\"Neutral solution and derivative at t=3:\", motion.values(end), motion.derivatives(end));\n"
+    }
+  ]
+}

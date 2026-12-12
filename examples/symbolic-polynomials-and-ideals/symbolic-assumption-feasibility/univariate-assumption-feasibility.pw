@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "univariate-assumption-feasibility",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Classify equilibrium roots subject to state constraints. The same exact proof method also checks an excluded parameter point and a parameterized inequality."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% An equilibrium x^2=2 with a positive state has one admissible root.\nsyms x y z real;\nrecord equilibrium_condition=sympredicate(\"eq\",x^2,2);\nrecord positive=sympredicate(\"gt\",x);\nrecord physical=symfeasible(sympredicate(\"and\",equilibrium_condition,positive));\nassert(physical.status==\"feasible\");\nassert(physical.witness_kind==\"isolated_real_root\");\nassert(physical.satisfying_cells==1);\ndisplay(physical.text);\n\n% Restricting the same exact equilibrium to (0,1) is contradictory.\nrecord smaller=sympredicate(\"lt\",x,1);\nrecord restricted=symfeasible(sympredicate(\"and\",equilibrium_condition,positive,smaller));\nassert(restricted.status==\"contradictory\");\ndisplay(restricted.text);\n\n% Division can exclude a candidate even after its denominator cancels.\nrecord cancellation=sympredicate(\"eq\",x/x,1);\nrecord at_zero=symfeasible(sympredicate(\"and\",cancellation,sympredicate(\"eq\",x)));\nassert(at_zero.status==\"contradictory\");\nassert(at_zero.undefined_cells==1);\n\n% Exact specialization removes a free parameter.\nrecord parameterized=sympredicate(\"lt\",x^3+y^3+z^3);\nassert(symfeasible(parameterized).status==\"unknown\");\nrecord specialized=symfeasible(parameterized,options(y=\"-1/3\",z=\"0\"));\nassert(specialized.status==\"feasible\");\nassert(specialized.witness_kind==\"rational\");"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-improper-rational-integrals",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify an integral on a rational half-line and distinguish finite poles from nonintegrable tails."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Compactify the rational tail before certifying the entire integral.\r\nsyms x real;\r\nrecord area=sympoly(\"certify_improper_integral\",1/(1+x^2),x,\r\n    options(lower=0,panels=512,tolerance=\"1/10000\"));\r\nassert(area.outcome==\"enclosed\" && area.evidence==\"interval_certified\");\r\nreal lo=evalf(area.value(1,1));\r\nreal hi=evalf(area.value(2,1));\r\nreal reference=evalf(symexact(\"pi\"))/2;\r\nassert(lo<reference && reference<hi && hi-lo<.0001);\r\nrecord elementary=sympoly(\"certify_improper_integral\",(x+2)/(x+1)^3,x,options(lower=0));\r\nassert(elementary.outcome==\"enclosed\");\r\nassert(evalf(elementary.value(1,1))<=1.5 && evalf(elementary.value(2,1))>=1.5);\r\n\r\nrecord divergent=sympoly(\"certify_improper_integral\",-1/(1+x),x,options(lower=0));\r\nassert(divergent.outcome==\"divergent_negative\" && divergent.has_value==0);\r\nrecord pole=sympoly(\"certify_improper_integral\",1/(x-1)^2,x,options(lower=0));\r\nassert(pole.outcome==\"domain_pole_or_exclusion\" && pole.has_value==0);\r\nmathdisplay(area.value);"
+    }
+  ]
+}

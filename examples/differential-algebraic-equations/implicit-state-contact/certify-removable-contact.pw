@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-removable-contact",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Implicit state charts\nCertify a moving trajectory through an implicit cusp by removing an exact contact factor. The same initial position and velocity can also admit a stationary solution."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% An implicit state has a moving and a stationary trajectory through this jet.\nsyms x v a y w b t real;\nsymbolic relation=x^2+x-v^2;\nrecord cusp=sympoly(\"dae_analytic_lift\",relation,[x,v],\n    options(initial_jet=symexactmatrix(\"[0,0]\")));\nassert(cusp.outcome==\"verified\" && cusp.source_jet_rank==0);\nassert(cusp.chart_method==\"automatic_implicit_state_graph_with_removable_contact\");\nassert(cusp.stationary_alternative_verified==1);\nmathdisplay(cusp.chart_rates);\n\n% The exact second derivatives select the moving trajectory of a coupled model.\nrecord coupled=sympoly(\"dae_analytic_lift\",[relation;w-v],[x,v,a;y,w,b],\n    options(initial_jet=symexactmatrix(\"[0,0,1/2;2,0,1/2]\")));\nassert(coupled.outcome==\"verified\" && coupled.stationary_alternative_verified==0);\nassert(coupled.chart_method==\"automatic_implicit_state_graph_with_removable_contact\");\nmathdisplay(coupled.value);\n\n% A time-dependent implicit curve provides a different contact acceleration.\nrecord clocked=sympoly(\"dae_analytic_lift\",x^2+x-(1+t)*v^2,[x,v],\n    options(time=t,time_initial=1,initial_jet=symexactmatrix(\"[0,0]\")));\nassert(clocked.outcome==\"verified\" && clocked.stationary_alternative_verified==1);\nmathdisplay(clocked.chart_rates);\n"
+    }
+  ]
+}

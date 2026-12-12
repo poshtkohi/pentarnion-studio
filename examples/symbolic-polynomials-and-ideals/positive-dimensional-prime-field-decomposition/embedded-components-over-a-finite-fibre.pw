@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "positive-dimensional-prime-field-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Combine an exact finite GF(2) factor with coordinate primary components. The embedded component persists, and each branch has the same quadratic residue field in the finite coordinate."
+    },
+    {
+      "id": "prime-field-product",
+      "kind": "code",
+      "source": "% A finite GF(2) factor with a quadratic residue field joins an embedded coordinate prime.\nsyms x u y z real;\nrecord product=sympoly(\"modular_primary_decompose\",[(u^2+u+1)^2;x^2*y;x*y^2],[x;u;y;z],options(prime=2));\nassert(product.complete==1 && product.component_count==3);\nassert(product.decomposition_method==\"finite_fibre_monomial_product\");\nassert(product.krull_dimension==2 && product.fibre_dimension==4 && product.fibre_radical_dimension==2);\nmathdisplay(product.value);\nmathdisplay(product.radical_components);\n\n% In characteristic two the mixed term cancels before the monomial proof.\nrecord factors=sympoly(\"modular_primary_decompose\",\n    [((x+y)^2+y^2)*y;x*y^2],[x;y;z],options(prime=2));\nassert(factors.complete==1 && factors.component_count==3 && factors.krull_dimension==2);\nassert(factors.decomposition_method==\"monomial_intersection\");\nmathdisplay(factors.radical_components);"
+    }
+  ]
+}

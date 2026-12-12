@@ -1,0 +1,244 @@
+Certified adaptive P2 tetrahedral reaction–diffusion FEM, language 0.2
+
+    result = femsolve3_certified(vertices, tetrahedra, options(
+        equilibrated_flux=flux, tolerance=1e-3));
+
+Scope
+
+The mesh is a conforming, non-overlapping affine tetrahedral partition of a
+bounded polyhedral domain. Use N-by-3 real vertices and four one-based vertex
+IDs per tetrahedron. Exterior triangles can carry IDs supplied with
+boundary=[v1,v2,v3,group; ...]. Untagged exterior faces use group 1.
+For a full Dirichlet boundary, supply a constant or a global polynomial
+with total degree at most two in physical coordinates. The default is zero. Polynomial input uses 1..10 rows [degree_x,degree_y,degree_z,g]
+in dirichlet_lift. The exponents are nonnegative integers and the coefficients
+are finite binary64 values. Duplicate monomials add exactly.
+For mixed conditions, dirichlet_groups selects the Dirichlet face groups,
+which share the constant dirichlet value. Supply neumann_flux rows
+[group,outward_flux] for nonzero natural data. Unspecified groups have
+zero natural flux. Use dirichlet_groups=0 to select no essential groups.
+For positive reaction this is already coercive. For pure Neumann Poisson
+set neumann_gauge=1 and omit dirichlet and dirichlet_lift. In this mode the
+exact polynomial divergence and verified outward trace imply compatibility
+on each connected component by the divergence theorem. The P2 solve pins
+the lowest-index vertex of each component for its numerical representative.
+The PDE and certificate are stated modulo one constant per component.
+The bound controls the energy seminorm, which is invariant to those
+constants. The reported essential_dofs counts physical Dirichlet DOFs only.
+Without the gauge, Poisson requires a Dirichlet group on every component.
+The polynomial Dirichlet lift uses the full boundary.
+Diffusion d is constant and positive. Reaction c is constant and nonnegative,
+with default zero. The equation and exact load definition are
+
+    -d Laplacian(u) + c u = f,    f = -d div(tau) + c q.
+
+Alternatively, use diffusion_affine with four exact binary64 coefficients
+[a0,a_x,a_y,a_z] for a scalar affine multiple of the identity, or a 4-by-6
+table for a symmetric tensor A(x,y,z). Rows multiply 1, x, y, z in that
+order, and columns are xx, yy, zz, xy, xz, yz. Give one diffusion model per
+solve. Exact Sylvester minors certify a positive-definite tensor at all
+mesh vertices. Since the tensor is affine, every cell value is a convex
+combination of its vertex values and is uniformly positive definite.
+For this model the equation and exact load are
+
+    -div(A grad(u)) + c u = f,    f = -div(A tau) + c q.
+
+For quadratic diffusion, diffusion_quadratic takes ten scalar coefficients
+or a 10-by-6 tensor table with the same symmetric column order. Rows
+multiply 1, x, y, z, x^2, y^2, z^2, xy, xz, yz. For a tetrahedron with
+barycentric coordinates lambda_i, its exact Bernstein coefficient matrices
+are A_i=A(v_i) and B_ij=2 A((v_i+v_j)/2)-(A_i+A_j)/2. The expansion is
+
+    A = sum_i lambda_i^2 A_i + sum_(i<j) 2 lambda_i lambda_j B_ij.
+
+Those weights are nonnegative and sum to one. Studio requires all ten
+control matrices to be exactly positive definite on each initial cell.
+A positive-definite tensor can fail this sufficient test on a coarse
+partition. Exact cell subdivisions preserve control positivity by convex
+combination of parent control matrices. The PDE and load are the same
+as for an affine tensor.
+
+Each equilibrated_flux row is [degree_x,degree_y,degree_z,tau_x,tau_y,tau_z]
+in physical coordinates. The exponents are nonnegative integers with sum
+at most three. The coefficients specify a global polynomial witness tau.
+For constant scalar diffusion at c=0, a polynomial load of total degree
+at most two can be specified with an antiderivative in one component of tau.
+With affine or quadratic diffusion, the load includes -div(A tau).
+For c>0 also supply
+equilibrated_state with 1..35 rows [degree_x,degree_y,degree_z,q_coefficient].
+This defines the polynomial q with total degree at most four and allows a
+load of total degree at most four. Explicit zero q is permitted for c>0.
+
+For an independent physical-flux witness, replace equilibrated_flux by
+physical_flux. The row format is [degree_x,degree_y,degree_z,J_x,J_y,J_z]
+with total degree at most five and 1..56 rows. This specifies J directly
+and imposes no polynomial divisibility by the diffusion tensor. The
+load is f = -div(J)+c q. An optional forcing_polynomial supplies 1..35
+rows [degree_x,degree_y,degree_z,f] of total degree at most four. Use
+it with either witness to verify the declared physical load exactly.
+Duplicate monomials add exactly in all tables. Load equality is checked
+before any Dirichlet lifting or rounding to assemble the numerical system.
+Coordinates, coefficients and boundary data denote their exact binary64 values.
+The caller supplies the valid geometric partition. Topology and orientation
+checks cannot detect every self-intersecting input mesh.
+
+Error bound
+
+The error u-v has zero trace on the Dirichlet faces. On each natural
+face the verifier restricts the polynomial witness to the exact face.
+It compares the outward normal component of d tau, A tau, or J with
+the prescribed constant flux on the entire face. It constructs the oriented
+unnormalized normal from exact vertices, then checks sign and squared
+magnitude to avoid rounding the normal length. A varying or mismatching
+witness is rejected. These equalities and exact load equilibrium make the
+boundary term vanish in integration by parts. The two pairs
+(sqrt(d) grad(u-v), sqrt(c) (u-v)) and
+(sqrt(d) (tau-grad(u)), sqrt(c) (q-u)) are orthogonal in L2. Therefore
+
+    d ||grad(u-v)||^2 + c ||u-v||^2
+    + d ||tau-grad(u)||^2 + c ||q-u||^2
+        = d ||tau-grad(v)||^2 + c ||q-v||^2.
+
+The right side bounds the squared energy error. With affine tensor A,
+replace each diffusion-weighted squared norm by the integral of its
+quadratic form with A. Equilibrium and the natural trace apply to the
+physical flux A tau. Integration by parts proves the same orthogonality.
+The integrand remains polynomial, so the exact simplex moments also cover
+cross terms for anisotropy. MFEM assembles the numerical stiffness using
+the tensor, then the certificate independently integrates the exact input.
+The same polynomial weighted identity applies to quadratic diffusion.
+
+For a directly supplied J, write E = J - A grad(v). The squared energy
+error is bounded by the integral of E^T A^(-1) E + c(q-v)^2, with A=d I
+for scalar diffusion. This follows from the weighted Prager–Synge identity
+with the same equilibrium and natural trace. For constant scalar d the
+certificate integrates |E|^2/d exactly. For affine SPD tensors Studio
+bounds A(x)^(-1) from above by the barycentric combination of the
+inverse vertex matrices. To see the pointwise inequality, for each
+real vector p use p^T A^(-1) p = sup_s(2 p^T s - s^T A s), a convex
+function of A. Applying this with p=E(x) gives an exactly integrable
+polynomial majorant. Quadratic diffusion uses the same construction
+with the ten inverse Bernstein controls and their degree-two weights.
+These polynomial majorants can overestimate the unrelaxed complementary
+energy.
+https://www.math.purdue.edu/~caiz/pdf-paper/2021CaHeZh.pdf
+
+The module checks the nodal
+P2 lattice, shared nodal degrees of freedom and the exact prescribed
+boundary trace. With polynomial data g it solves for the homogeneous
+P2 correction w_h using f + div(A grad(g)) - c g (A=d I in the scalar case), formed from the exact
+input polynomials before rounding for assembly. It checks that the
+correction's boundary DOFs vanish and adds the exact lift g to the
+reconstructed field. It then
+computes its gradient with the exact rational affine maps, and integrates
+squared mismatch by exact tetrahedral monomial moments. The square root of
+each cell contribution is rounded upward and checked by comparing its
+square with the exact rational energy. The global bound is obtained from
+the squared rounded cell bounds and also checked and rounded outward. This
+guarantees the energy bound for the returned field, independently of errors
+in assembly, quadrature and the iterative linear solve. A prescribed flux
+and state can differ from grad(u) and u, so a positive remainder may persist
+under refinement. See the functional reaction–diffusion majorant of
+Repin and Sauter, equation (12), https://doi.org/10.1016/j.crma.2006.06.024
+For the Poisson identity see Bertrand and Boffi,
+https://ris.utwente.nl/ws/portalfiles/portal/247693271/Bertrand2018prager_synge.pdf
+
+Input and outputs
+
+The bound drives bulk marking followed by longest-edge bisection and
+closure through all incident tetrahedra. The original boundary IDs
+are inherited. A non-representable exact binary64 midpoint is rejected
+for this certified variant because a rounded midpoint can change the domain.
+Maxima are eight refinement cycles and 4096 elements, subject to operation,
+memory and time allowances. The default order is 2, the default mark_fraction
+is 0.5, and the default max_refinements is 4. Positive tolerance and
+exactly one of equilibrated_flux or physical_flux are required. Optional
+settings include forcing_polynomial, boundary,
+one of diffusion, diffusion_affine or diffusion_quadratic, reaction,
+constant dirichlet or polynomial dirichlet_lift,
+order=2, max_elements,
+max_refinements, mark_fraction, rtol, atol, max_iterations, max_work,
+max_bytes and max_seconds. equilibrated_state is required for reaction>0
+and must be omitted for reaction=0.
+
+Read has_certified_bound before using certified_energy_bound or
+cell_energy_bounds. The former gives the upper bound for the global energy
+error. The latter gives one upper bound per cell for the local combined
+flux and state defect. The certificate bounds the global energy norm.
+The individual defect bounds drive marking and do not bound each cell's
+true solution error separately. The result records flux_representation
+as physical_polynomial or gradient_witness. forcing_polynomial_verified
+is 1 when the optional independent load was supplied and verified, and
+0 when the load was derived from the witness alone. See
+examples/pdes-and-finite-elements/certified-physical-flux-fem for the program and worksheet.
+The returned adaptive_history
+columns are element count, DOF count, marked cells, certificate
+availability, certified energy bound, linear convergence, reserved zero,
+and relative residual. Check adaptive_status for tolerance_reached,
+refinement_limit, element_limit or linear_failure. The tolerance test uses
+the exact sum of squared upward-rounded cell bounds. Numerical linear
+
+failure has no certificate. The separate femsolve3 path supports general
+callbacks and numerical flux data outside the certified witness class.
+
+For polynomial data, field_representation is exact_lift_plus_p2_correction.
+The field bounded by certified_energy_bound is the exact polynomial defined
+by the returned dirichlet_lift rows plus the P2 field defined by
+correction_dof_values and the mesh. Each correction DOF is its exact binary64
+value. The ordinary dof_values are the rounded physical values at the
+vertex and edge-midpoint nodes for viewing. These previews can round the
+exact boundary datum and should not replace the exact decomposition when
+rechecking the proof. Residuals and field_evaluations refer to the solve
+for the homogeneous correction. The constant boundary case keeps its
+existing nodal representation and reports field_representation=nodal_p2.
+
+The initial unit tetrahedron in examples/pdes-and-finite-elements/certified-p2-tetrahedral-fem has
+only essential P2 degrees of freedom. Its manufactured exact energy error
+squared is 1/15120, so the example independently checks the first bound
+before adaptively refining. The examples/pdes-and-finite-elements/certified-screened-tetrahedral-fem
+pair uses positive reaction and constant boundary value 2. Its manufactured
+initial energy squared is 2/15120 + 3/2494800.
+
+The examples/pdes-and-finite-elements/certified-polynomial-trace-fem pair uses the same screened
+solution bubble with lift 1 + 0.1*x + z^2 + x*y. The prescribed boundary
+is represented exactly even at nodes where the sum rounds to binary64.
+The example checks that the lift alone has a zero certificate and that
+the manufactured screened solution retains the expected initial energy
+and improves under refinement.
+
+The examples/pdes-and-finite-elements/certified-mixed-trace-fem pair uses a tetrahedron with an
+oblique natural face of outward unit normal (1,2,2)/3. The exact solution
+3*x gives unit flux there. Reflection reverses that flux sign. A
+divergence-free enrichment also exercises exact natural data on the
+refined faces.
+
+The examples/pdes-and-finite-elements/certified-affine-diffusion-fem pair checks the exact initial
+squared error 277/1814400 for an affine anisotropic tensor and compares its
+refined bound. The scalar example checks 19/226800 for diffusion 1+x.
+The result records diffusion_model and, for the affine case, the normalized
+4-by-6 diffusion_affine table so the weighting can be reproduced. For
+quadratic diffusion, diffusion_model is quadratic_tensor and the result
+carries its normalized 10-by-6 diffusion_quadratic table. See
+examples/pdes-and-finite-elements/certified-quadratic-diffusion-fem for a program and worksheet
+with a degree-twelve complementary energy majorant.
+
+The examples/pdes-and-finite-elements/certified-neumann-gauge-fem pair uses two disconnected
+tetrahedra with compatible natural data. The output reports
+field_representation=p2_modulo_component_constants and
+neumann_gauge=one_vertex_per_component.
+
+Stage F extension
+-----------------
+Use order=3 for an equispaced cubic conforming H1 field. The certificate
+uses exact lattice polynomials with shared vertex, edge and face nodal DOFs.
+The old order=2 representation and default are preserved.
+
+With reaction_affine=[c0,cx,cy,cz], omit reaction and equilibrated_state and
+supply forcing_polynomial. The positively screened equation accepts all
+natural boundaries as well as previously supported essential or mixed
+constant boundary data. The majorant integrates the exact reaction
+residual squared with a rational upper envelope for the positive affine
+coefficient's reciprocal. Set rt0_flux=1 with physical_flux for a piecewise
+Raviart-Thomas vector witness. The solver verifies all oriented face
+integrals and uses its cellwise divergence in the residual.
+See docs/certified-cubic-reaction-fem.md for the complete contract.

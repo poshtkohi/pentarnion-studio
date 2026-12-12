@@ -1,0 +1,13 @@
+{
+  "name": "Hidden constraints and free rates",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "certify-hidden-constraints.p",
+    "certify-hidden-constraints.pw"
+  ],
+  "language_version": "0.2",
+  "schema_version": 1
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact projections along a tensor axis pair",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "axis-pair-projections.p",
+    "axis-pair-projections.pw"
+  ]
+}

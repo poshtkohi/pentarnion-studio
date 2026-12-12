@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiple-shooting-boundary-values",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check a nonautonomous analytic trajectory and solve two branches of the Bratu boundary problem."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Recover the analytic trajectory for a nonautonomous equation.\r\node parabola(t, real y) {\r\n    y'=2*t;\r\n}\r\nrecord exact=bvpsolve(parabola,1,options(knots=[0,.5,2],\r\n    left=2,right=1,target=4,method=\"adams\"));\r\nassert(exact.converged==1 && exact.verified==1);\r\nassert(norm(exact.states-exact.t.^2)<1e-7);\r\nassert(exact.t(1)==0 && exact.t(end)==2);\r\nrecord interior=bvpsolve(parabola,1,options(knots=[0,.5,2],\r\n    node_constraints=[0,1,0],target=.25,method=\"adams\"));\r\nassert(interior.converged==1 && norm(interior.states-interior.t.^2)<1e-7);\r\n\r\n% Solve the same nonlinear Bratu boundary problem from two branch seeds.\r\node bratu(t, real y, real v) {\r\n    y'=v;\r\n    v'=-exp(y);\r\n}\r\nmatrix left_bc=[1,0;0,0];\r\nmatrix right_bc=[0,0;1,0];\r\nmatrix knots=[0,.25,.5,.75,1];\r\n% Integrate the Bratu shots more tightly than the 1e-7 boundary and continuity checks.\r\nrecord low=bvpsolve(bratu,[0,0],options(knots=knots,left=left_bc,right=right_bc,target=[0;0],\r\n    rtol=1e-11,atol=1e-13));\r\nmatrix high_guess=[0,10.91;2.63,9.68;4.12,0;2.63,-9.68;0,-10.91];\r\nrecord high=bvpsolve(bratu,[0,0],options(knots=knots,left=left_bc,right=right_bc,target=[0;0],\r\n    node_guess=high_guess,rtol=1e-11,atol=1e-13));\r\nassert(low.converged==1 && high.converged==1);\r\nassert(low.states(17,1)>0 && low.states(17,1)<1);\r\nassert(high.states(17,1)>3.5 && high.states(17,1)<4.5);\r\nassert(low.boundary_residual<1e-7 && high.boundary_residual<1e-7);\r\nassert(high.continuity_residual<1e-7 && high.t(17)==.5);\r\n\r\n% A zero boundary operator is rank deficient even at zero residual.\r\nrecord missing=bvpsolve(parabola,0,options(knots=[0,1],left=0,right=0,target=0));\r\nassert(missing.converged==0 && missing.status==\"rank_deficient\");\r\ndisplay(\"Bratu midpoint values: \",low.states(17,1),\" \",high.states(17,1));\n\node square_root_shooting(t,real y) {\n    y'=sqrt(y);\n}\nrecord positive_branch=bvpsolve(square_root_shooting,100,\n    options(knots=[0,1],left=0,right=1,target=1,node_guess=[100;1],method=\"bdf\",\n        rtol=1e-10,atol=1e-12));\nassert(positive_branch.converged==1 && abs(positive_branch.states(1,1)-0.25)<2e-7);\nassert(positive_branch.history(1,3)>0 && positive_branch.history(1,3)<1);"
+    }
+  ]
+}

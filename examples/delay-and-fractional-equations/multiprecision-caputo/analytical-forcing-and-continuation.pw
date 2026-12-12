@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-caputo",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare two MPFR working precisions with a closed analytic Caputo solution, save the full relaxation history, and continue on the original grid."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms x t real;\nsymbolic_model manufactured=symode(3+2*(t-7/5),x,t);\nrecord at50=mpfdesolve(manufactured,\"5/7\",[7/5;12/5],\n    options(alpha=\"1/2\",steps=7,digits=50,method=\"pece\"));\nrecord at100=mpfdesolve(manufactured,\"5/7\",[7/5;12/5],\n    options(alpha=\"1/2\",steps=7,digits=100,method=\"pi_trapezoid\"));\nsymbolic exact_final=vpa(\"5/7+26/(3*sqrt(pi))\",115);\nreal error50=evalf(abs(vpa(at50.values(2,1)-exact_final,110)));\nreal error100=evalf(abs(vpa(at100.values(2,1)-exact_final,110)));\nassert(at50.completed && at100.completed && error50<1e-45 && error100<1e-95);\ndisplay(\"Analytic forcing errors at 50 and 100 working digits\",error50,error100);\n\nsymbolic_model relax=symode(-x,x,t);\nrecord first=mpfdesolve(relax,1,[0;1/2],options(alpha=\"1/2\",steps=16,\n    digits=80,method=\"pi_trapezoid\",retain_checkpoint=1));\nrecord archive=analysisrecord(\"MPFR Caputo continuation\",options(history=first.checkpoint));\nsaveanalysis(\"mpfr-caputo-history.penta-analysis\",archive);\nrecord restored=loadanalysis(\"mpfr-caputo-history.penta-analysis\",archive);\nrecord next=mpfderesume(relax,restored.data.history,options(additional_steps=16));\nrecord uninterrupted=mpfdesolve(relax,1,[0;1/2;1],options(alpha=\"1/2\",steps=32,\n    digits=80,method=\"pi_trapezoid\",refinement=1));\nassert(next.completed && next.accepted_steps==32);\nassert(evalf(abs(vpa(next.values(17,1)-uninterrupted.values(3,1),80)))==0);\nreal ref_at_one=0.427583576155807;\nassert(abs(evalf(uninterrupted.values(3,1))-ref_at_one)<0.002);\nplot(symnumeric(next.t),symnumeric(next.values));\n\nalgebra H=builtin_algebra(\"quaternion\");\node held(t,element<H> q) {\n    q'=0*q;\n}\nelement<H> initial_q=1+2*H.i+3*H.j+4*H.k;\nrecord algebra_flow=mpfdesolve(held,initial_q,[1;2],\n    options(alpha=\"3/4\",method=\"pi_trapezoid\",steps=8,digits=60,retain_checkpoint=1));\nassert(algebra_flow.dimension==4 && algebra_flow.completed);\nassert(evalf(algebra_flow.values(2,4))==4);\nrecord next_q=mpfderesume(held,algebra_flow.checkpoint,options(additional_steps=1));\nassert(next_q.completed && evalf(next_q.values(2,4))==4);\nmathdisplay(algebra_flow.values);\n\n% A direct decimal source can distinguish a nearby order from exactly one.\nrecord nearby=mpfdesolve(held,initial_q,[1;2],\n    options(alpha=(0.9999999999999999999),steps=8,digits=70));\nrecord unit=mpfdesolve(held,initial_q,[1;2],options(alpha=1,steps=8,digits=70));\nassert(nearby.completed && nearby.operator==\"caputo\");\nassert(unit.completed && unit.backend==\"mpfr_ordinary_ode\");"
+    }
+  ]
+}

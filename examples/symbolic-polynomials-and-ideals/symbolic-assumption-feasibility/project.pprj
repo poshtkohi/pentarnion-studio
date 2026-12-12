@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Exact feasibility of real symbolic assumptions",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "univariate-assumption-feasibility.p",
+    "univariate-assumption-feasibility.pw",
+    "multivariate-affine-assumptions.p",
+    "multivariate-affine-assumptions.pw"
+  ]
+}

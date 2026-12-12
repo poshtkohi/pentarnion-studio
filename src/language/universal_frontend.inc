@@ -21,13 +21,37 @@
             std::all_of(unit.begin()+1,unit.end(),[](double x){return x==0;});
     }
     Statement universalDeclaration() {
-        const auto beginning=current();const auto declared=declaredTypeName();const auto explicitSchema=m_lastDeclaredSchema;
+        const auto beginning=current();
+        std::string qualifier;
+        auto declared=declaredTypeName(&qualifier);
+        const auto explicitSchema=m_lastDeclaredSchema;
         if(m_options.languageVersion!="0.2")add("E1601","Algebra definitions/elements require language0.2.",beginning.span);
         const auto identifier=name();const std::string spelling(text(identifier));
         const bool protectedIdentifier=protectedName(identifier),duplicate=m_bindings.contains(spelling);
         if(protectedIdentifier)add("E1203","A keyword, basis or builtin cannot be declared.",identifier.span);
         if(duplicate)add("E1202","This identifier is already declared in the file.",identifier.span);
-        expect("=");const auto errorsBefore=m_errors;auto value=initializer();const auto actual=check(value,false,false,false,declared);
+        expect("=");const auto errorsBefore=m_errors;auto value=initializer();
+        const auto actual=[&] {
+            if(declared!=Type::Element||!explicitSchema||!explicitSchema->algebra||
+               explicitSchema->algebra->builtinKind()!="quaternion")
+                return check(value,false,false,false,declared);
+            const QuaternionInitializer context{qualifier,explicitSchema};
+            struct Restore {
+                const QuaternionInitializer*& current;
+                const QuaternionInitializer* previous;
+                ~Restore(){current=previous;}
+            } restore{m_quaternionInitializer,m_quaternionInitializer};
+            m_quaternionInitializer=&context;
+            return check(value,false,false,false,declared);
+        }();
+        const bool symbolicElement=declared==Type::Element&&actual==Type::SymbolicElement;
+        if(symbolicElement) {
+            declared=Type::SymbolicElement;
+            if(!explicitSchema||!explicitSchema->algebra)
+                add("E2561", "A symbolic element declaration requires element<A> with a named algebra A.", beginning.span);
+            else if(!universalDefinition(value)||!compatibleSchema(explicitSchema,value->schema))
+                add("E2530", "The symbolic initializer belongs to a different algebra definition.", value->span);
+        }
         auto effective=explicitSchema?explicitSchema:value->schema;
         bool compatible=actual==declared;
         if(declared==Type::Element&&scalarType(actual)&&explicitSchema&&explicitSchema->algebra&&!explicitSchema->algebra->unit().empty())compatible=true;
@@ -43,7 +67,8 @@
             if(valid)m_result.symbols.push_back({spelling,declared,identifier.span,value->ode,value->function,effective});}
         Statement statement;statement.kind=StatementKind::Declaration;statement.name=spelling;statement.nameSpan=identifier.span;
         statement.declaredType=declared;statement.declaredSchema=effective;statement.expression=value;
-        statement.span=terminate(beginning.span,value->span);return statement;
+        statement.span=symbolicElement?terminateSymbolic(statement,beginning.span,value->span):terminate(beginning.span,value->span);
+        return statement;
     }
     std::optional<Type> checkUniversalMember(const ExprPtr& value) {
         if(value->children.empty()||value->children.front()->type!=Type::Algebra)return {};
@@ -56,10 +81,12 @@
     std::optional<Type> checkUniversalCall(const ExprPtr& value) {
         const auto& name=value->text;
         if(name=="element"){const auto binding=m_bindings.find(name);if(binding!=m_bindings.end()&&binding->second.type==Type::Function)return {};}
-        static const std::set<std::string> names{"builtin_algebra","import_algebra","element","algebra_info","algebra_basis","algebra_coefficients","algebra_leftop","algebra_rightop","algebra_solveleft","algebra_solveright","algebra_norm","algebra_json","algebra_products"};
-        static const std::set<std::string> overloads{"coeff","conj","norm2","inv","commutator","associator","scalar","pure","solveleft","solveright","leftop","rightop","sin","cos","exp","sinh","cosh"};
+        static const std::set<std::string> names{"builtin_algebra","import_algebra","element","algebra_info","algebra_basis","algebra_coefficients","algebra_leftop","algebra_rightop","algebra_solveleft","algebra_solveright","algebra_norm","algebra_json","algebra_products","algebra_check_gamma1"};
+        static const std::set<std::string> overloads{"coeff","conj","norm2","inv","commutator","associator","scalar","pure","solveleft","solveright","leftop","rightop"};
         const bool seriesCoefficient=name=="coeff"&&!value->children.empty()&&value->children.front()->type==Type::ElementSeries;
-        const bool overloaded=overloads.contains(name)&&!value->children.empty()&&(value->children.front()->type==Type::Element||seriesCoefficient);
+        const bool elementary=algebra::scalar_math::hasRealUnary(name);
+        const bool overloaded=(overloads.contains(name)||elementary)&&!value->children.empty()&&
+            (value->children.front()->type==Type::Element||seriesCoefficient);
         if(!names.contains(name)&&!overloaded)return {};
         bool valid=true;auto require=[&](bool condition,const std::string& message){if(!condition){add("E2530",message,value->span);valid=false;}};
         require(m_options.languageVersion=="0.2","Native algebra definitions/elements require language0.2.");
@@ -138,6 +165,17 @@
         const auto definition=universalDefinition(value->children[0]);
         require(static_cast<bool>(definition),"This operation requires a known immutable algebra definition.");
         if(!definition)return Type::Invalid;
+        if(name=="algebra_check_gamma1") {
+            require(value->children[0]->type==Type::Algebra&&definition->dimension()==5&&
+                (definition->coefficientDomain()=="rational"||definition->coefficientDomain()=="quadratic"),
+                "Use algebra_check_gamma1 with an exact five-dimensional algebra definition.");
+            if(!valid)return Type::Invalid;
+            auto schema=std::make_shared<ValueSchema>();
+            schema->fields={{"total",Type::Integer,{}},{"matches",Type::Integer,{}},{"mismatch_count",Type::Integer,{}},
+                {"pairs",Type::RealMatrix,{}},{"mismatches",Type::String,{}}};
+            value->schema=std::move(schema);
+            return Type::Record;
+        }
         if(name=="element"||name=="algebra_basis")require(value->children[0]->type==Type::Algebra,"Element construction/basis selection begins with an algebra definition.");
         else if(name!="algebra_info"&&name!="algebra_json"&&name!="algebra_products")require(value->children[0]->type==Type::Element||seriesCoefficient,"This operation requires an algebra element.");
         if(name=="algebra_info"||name=="algebra_json"||name=="algebra_products")require(value->children[0]->type==Type::Algebra||value->children[0]->type==Type::Element,"Expected an algebra definition or element.");
@@ -156,22 +194,26 @@
         if(report&&count==3)require(value->children[2]->type==Type::Record,"Equation solve options require a typed record.");
         if(name=="conj")require(!definition->conjugation().empty(),"This algebra has no declared conjugation map.");
         if(name=="norm2")require(!definition->metric().empty(),"norm2 requires an explicit algebra metric; algebra_norm gives the coordinate Euclidean norm.");
-        if(name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh"){
+        if(elementary) {
+            require(algebra::elementary::supportsUniversal(definition->builtinKind(), name),
+                    name+" is not supported for algebra "+definition->name()+".");
+        }
+        if(name=="exp"){
             const auto& property=definition->properties().powerAssociative;
             require(!definition->unit().empty()&&property.value&&property.evidence==algebra::universal::Evidence::ProvedExact,"Whole-element elementary calculus requires a validated unit and exactly proved power associativity; declarations or numerical identity checks do not establish this capability.");
         }
         if(name=="scalar"||name=="pure")require(universalFirstUnit(*definition),"scalar/pure require the unit to be exactly the first basis vector; use explicit coefficients for a general unit.");
         if(!valid)return Type::Invalid;
         if(seriesCoefficient)return Type::RealSeries;
-        if(name=="coeff"||name=="scalar"||name=="norm2"||name=="algebra_norm")return Type::Real;
+        if(name=="coeff"||name=="scalar"||name=="norm2"||name=="algebra_norm"||name=="abs")return Type::Real;
         if(name=="algebra_json")return Type::String;
         if(name=="algebra_coefficients"||name=="algebra_leftop"||name=="algebra_rightop"||name=="leftop"||name=="rightop"||name=="algebra_products")return Type::RealMatrix;
         if(report){auto schema=std::make_shared<ValueSchema>();schema->fields={{"solution",Type::RealMatrix,{}},{"has_solution",Type::Integer,{}},{"status",Type::String,{}},{"rank",Type::Integer,{}},{"condition",Type::Real,{}},{"condition_available",Type::Integer,{}},{"relative_residual",Type::Real,{}},{"residual_available",Type::Integer,{}}};value->schema=schema;return Type::Record;}
         if(name=="algebra_info"){
             auto property=std::make_shared<ValueSchema>();property->fields={{"value",Type::Integer,{}},{"evidence",Type::String,{}},{"detail",Type::String,{}}};
             auto properties=std::make_shared<ValueSchema>();for(const auto* key:{"unital","commutative","associative","alternative","power_associative","conjugation","positive_metric","division"})properties->fields.push_back({key,Type::Record,property});
-            auto schema=std::make_shared<ValueSchema>();for(const auto* key:{"format","name","id","hash","source_hash","builtin","convention","coefficient_domain","basis_labels"})schema->fields.push_back({key,Type::String,{}});
-            for(const auto* key:{"dimension","terms","has_unit","has_conjugation","has_metric"})schema->fields.push_back({key,Type::Integer,{}});
+            auto schema=std::make_shared<ValueSchema>();for(const auto* key:{"format","name","id","hash","source_hash","builtin","convention","coefficient_domain","basis_labels","embedding"})schema->fields.push_back({key,Type::String,{}});
+            for(const auto* key:{"dimension","terms","has_unit","has_conjugation","has_metric","radicand"})schema->fields.push_back({key,Type::Integer,{}});
             for(const auto* key:{"unit","conjugation","metric"})schema->fields.push_back({key,Type::RealMatrix,{}});
             schema->fields.push_back({"properties",Type::Record,properties});value->schema=schema;return Type::Record;
         }

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-and-ordered-folds",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare exact and multiprecision task results and the effect of grouping on a Pentarnion product."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\n\nfunction rational exact_fraction() {\n    return rational(\"1/3\")+rational(\"1/6\");\n}\n\nfunction mpreal root_two(integer digits) {\n    return sqrt(mpreal(\"2\",digits));\n}\n\ntaskgroup {\n    future<rational> exact=spawn(@exact_fraction);\n    future<mpreal> short_run=spawn(@root_two,40);\n    future<mpreal> long_run=spawn(@root_two,100);\n    rational half=await(exact);\n    mpreal short_root=await(short_run);\n    mpreal long_root=await(long_run);\n    assert(half==rational(\"1/2\"));\n    assert(abs(long_root^2-mpreal(\"2\",100))<mpreal(\"1e-90\",100));\n    display(\"An exact fraction and roots at two precisions\",half,short_root,long_root);\n}\n\nfunction pentarnion basis_entry(integer ordinal) {\n    if (ordinal==1) { return i; }\n    if (ordinal==2) { return j; }\n    return k;\n}\n\nfunction pentarnion combine_entries(pentarnion left,pentarnion right) {\n    return left*right;\n}\n\ntaskbatch<pentarnion> entries=parmap(@basis_entry,1:3);\npentarnion multiplicative_identity=1;\npentarnion folded=parfold(@combine_entries,entries,multiplicative_identity,options(mode=\"ordered\"));\npentarnion tree=parfold(@combine_entries,entries,multiplicative_identity,options(mode=\"fixed_tree\"));\nassert(abs(norm2(folded-(i*j)*k))<1e-12);\nassert(abs(norm2(tree-i*(j*k)))<1e-12);\ndisplay(\"Left fold and fixed-tree fold\",folded,tree);\n"
+    }
+  ]
+}

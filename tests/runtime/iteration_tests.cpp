@@ -86,7 +86,7 @@ figure(42);plot([0,1],[1,0]);
  const auto recursive=run(R"(native function real f(real x){return x*x;}function integer recursive_monitor(matrix x,record optimValues=iterationinfo(),string state="iter"){record nested=minimize(f,1.0);return 0;}record r=minimize(f,1.0,options(OutputFcn=recursive_monitor));)",false);bool recursionDiagnosed=false;for(const auto& diagnostic:recursive.runtimeDiagnostics)recursionDiagnosed=recursionDiagnosed||diagnostic.code=="R2050";expect(recursionDiagnosed,"recursive solver specifically rejected by observer guard");
  const auto broken=run(R"(native function real f(real x){return x*x;}function integer broken(matrix x,record optimValues=iterationinfo(),string state="iter"){error("observer failed");return 0;}record r=minimize(f,1.0,options(OutputFcn=broken));)",false);bool originalError=false;for(const auto& diagnostic:broken.runtimeDiagnostics)originalError=originalError||diagnostic.message.find("observer failed")!=std::string::npos;expect(originalError,"original observer error survives native unwind");
 #ifdef PENTA_SOURCE_DIR
- const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/iteration-callbacks/main.p";std::ifstream input(path,std::ios::binary);const std::string example((std::istreambuf_iterator<char>(input)),{});expect(!example.empty(),"OutputFcn example exists");run(example);
+ const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/optimization-and-control/iteration-callbacks/main.p";std::ifstream input(path,std::ios::binary);const std::string example((std::istreambuf_iterator<char>(input)),{});expect(!example.empty(),"OutputFcn example exists");run(example);
 #endif
 }
 }

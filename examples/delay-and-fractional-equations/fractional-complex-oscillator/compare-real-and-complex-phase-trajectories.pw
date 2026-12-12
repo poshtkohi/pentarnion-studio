@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "compare-real-and-complex-phase-trajectories",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "A half-order oscillator\nCompare equivalent real and complex coordinate models. Inspect the difference between two integration grids before interpreting the component and phase plots."
+    },
+    {
+      "id": "trajectory",
+      "kind": "code",
+      "source": "% One half-order linear oscillator in two equivalent coordinate descriptions.\node real_oscillator(t,real x,real y) {\n    x'=-0.5*x-y;\n    y'=x-0.5*y;\n}\nnative function complex complex_oscillator(real t, complex z, complex rate) {\n    return rate*z;\n}\ncomplex z0=complex(1,0);\ncomplex lambda=complex(-0.5,1);\nrecord real_run=fdesolve(real_oscillator,[1;0],options(alpha=\"1/2\",t0=0,t1=2,\n    steps=128,method=\"pi_trapezoid\",refine=1));\nrecord complex_run=fdesolve(@complex_oscillator,z0,options(alpha=\"1/2\",t0=0,t1=2,\n    steps=128,method=\"pi_trapezoid\",parameters=options(rate=lambda)));\nassert(real_run.completed && complex_run.completed && real_run.refinement_completed);\nassert(norm(real_run.values-complex_run.values,\"fro\")<1e-11);\nassert(norm(complex_run.rhs_values(1,:)-[-0.5,1])<1e-13);\n\ndisplay(\"Caputo order and lower terminal\",complex_run.alpha,complex_run.lower_terminal);\ndisplay(\"Method, arithmetic and evidence\",complex_run.actual_method,complex_run.backend,complex_run.evidence);\ndisplay(\"Sampled coordinate differences on refinement\",real_run.refinement_discrepancies);\nfigure(1);\nsubplot(1,2,1);\nplot(complex_run.t,complex_run.values(:,1));hold(\"on\");\nplot(complex_run.t,complex_run.values(:,2));hold(\"off\");\ntitle(\"Real and imaginary components\");\nxlabel(\"Time\");\nsubplot(1,2,2);\nplot(complex_run.values(:,1),complex_run.values(:,2));\ntitle(\"Phase trajectory\");\nxlabel(\"Real part\");ylabel(\"Imaginary part\");"
+    }
+  ]
+}

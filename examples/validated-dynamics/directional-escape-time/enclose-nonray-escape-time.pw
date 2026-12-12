@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "enclose-nonray-escape-time",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Certified escape time outside invariant rays"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic_matrix chart_box=symexactmatrix(\"[0,1/2;0,1]\");\nrecord escape=sympoly(\"certify_directional_escape\",[x*x+x*y;x*x],[x;y],options(box=chart_box,axis=1));\nassert(escape.outcome==\"finite_escape_time_enclosed\" && escape.invariant_box_verified==1);\nassert(symzero(escape.value(1,1)-symexact(\"1/4\"))==\"proved\");\nassert(symzero(escape.value(1,2)-symexact(\"1/2\"))==\"proved\");\nrecord travel=sympoly(\"certify_directional_escape\",[x*x+x*y;x*x],[x;y],\n    options(box=chart_box,axis=1,target_radius=symexact(\"1/4\")));\nassert(travel.outcome==\"travel_time_enclosed\" && symzero(travel.value(1,1)-symexact(\"1/8\"))==\"proved\");\nmathdisplay(escape.value);\n\n% The weighted chart tracks y/x^2. Its radial clock stays regular at infinity.\nsymbolic_matrix weighted_box=symexactmatrix(\"[0,1/2;0,2]\");\nrecord weighted=sympoly(\"certify_directional_escape\",[x*x;x*y+x*x*x],[x;y],\n    options(box=weighted_box,weights=symexactmatrix(\"[1;2]\")));\nassert(weighted.outcome==\"finite_escape_time_enclosed\");\nassert(symzero(weighted.value(1,1)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(weighted.value(1,2)-symexact(\"1/2\"))==\"proved\");"
+    }
+  ]
+}

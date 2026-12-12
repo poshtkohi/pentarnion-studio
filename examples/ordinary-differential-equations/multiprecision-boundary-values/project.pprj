@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision nonlinear and integral boundary values",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "nonlinear-integral-boundary.p",
+    "nonlinear-integral-boundary.pw"
+  ]
+}

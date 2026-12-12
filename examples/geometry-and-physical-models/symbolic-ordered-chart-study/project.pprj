@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "Ordered symbolic field and split-polar chart",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "ordered-chart-study.p",
+    "ordered-chart-study.pw",
+    "replay-study.p"
+  ]
+}

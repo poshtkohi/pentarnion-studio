@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Sampled SDE threshold-passage probability",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "first-hit-and-wilson-interval.p",
+    "first-hit-and-wilson-interval.pw"
+  ]
+}

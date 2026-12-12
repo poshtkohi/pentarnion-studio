@@ -1,0 +1,26 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "One-coordinate floating algebra",
+  "dimension": 1,
+  "basis": [
+    "one"
+  ],
+  "coefficient_domain": "floating",
+  "unit": [
+    1
+  ],
+  "omitted_products": "zero",
+  "products": [
+    {
+      "left": 0,
+      "right": 0,
+      "terms": [
+        [
+          0,
+          1
+        ]
+      ]
+    }
+  ]
+}

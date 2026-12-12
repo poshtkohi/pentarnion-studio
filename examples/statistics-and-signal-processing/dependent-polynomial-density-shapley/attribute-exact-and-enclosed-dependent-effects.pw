@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "attribute-exact-and-enclosed-dependent-effects",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Nonlinear sensitivity under a dependent continuous density\nCompare exact polynomial-coalition allocations with rigorous intervals for rational coalition integrals."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "syms x y real;\nrecord exact=sympoly(\"shapley_polynomial_density\",x*y+x^2,[x;y],\n    options(density=1+x*y/2,lower=[-1;-1],upper=[1;1]));\nassert(exact.outcome==\"attributed\" && exact.exact_subset_count==4);\nassert(symzero(exact.effects(1)-symexact(\"559/734\"))==\"proved\");\nassert(symzero(exact.effects(2)-symexact(\"175/734\"))==\"proved\");\nmathdisplay(exact.effects);\n\nrecord bounded=sympoly(\"shapley_polynomial_density\",x*y,[x;y],\n    options(density=2+x+y+x*y,lower=[0;0],upper=[1;1],box_depth=5));\nassert(bounded.outcome==\"attribution_enclosed\" && bounded.exact_subset_count==2);\nassert(evalf(bounded.value(1,1))<=0.5 && evalf(bounded.value(1,2))>=0.5);\nmathdisplay(bounded.value);\n"
+    }
+  ]
+}

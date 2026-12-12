@@ -108,21 +108,26 @@
         universalArrayDispatch(result->rows*result->columns,width*width,span,[&](std::size_t begin,std::size_t end){for(auto n=begin;n<end;++n){auto entry=universalMatrixElement(**source,n%result->columns,n/result->columns,span);if(conjugate)entry=algebra::universal::conjugate(entry);std::copy(entry.coefficients().begin(),entry.coefficients().end(),result->values.begin()+n*width);}});return Value(UniversalMatrix(result));
     }
     Value universalArrayWriteIndex(const UniversalMatrix& source,const std::vector<language::ExprPtr>& selectors,const Expr& replacement,SourceSpan span,std::size_t depth) {
+        auto result=std::make_shared<UniversalMatrixData>(*source);
+        universalArrayWriteInto(*result,selectors,replacement,span,depth);
+        return UniversalMatrix(result);
+    }
+    void universalArrayWriteInto(UniversalMatrixData& targetArray,const std::vector<language::ExprPtr>& selectors,
+                                 const Expr& replacement,SourceSpan span,std::size_t depth) {
+        const auto* source=&targetArray;
         if(selectors.empty()||selectors.size()>2)fail("R1901","Use one linear or two row/column native matrix selectors.",span);
         const auto first=indexSelection(selectors[0],selectors.size()==1?source->rows*source->columns:source->rows,depth,selectors.size()==1);IndexSelection second;if(selectors.size()==2)second=indexSelection(selectors[1],source->columns,depth);
         const auto value=rangeMatrix(evaluate(replacement,depth+1),replacement.span);const auto right=universalArrayInput(value,source->algebra,span);
         const auto rows=first.positions.size(),columns=selectors.size()==1?1:second.positions.size(),width=source->algebra->dimension();
         if(!right.scalar&&(right.rows*right.columns!=rows*columns||(selectors.size()==2&&(right.rows!=rows||right.columns!=columns))))
             fail("R1901","Native slice assignment requires matching dimensions or one compatible scalar.",span);
-        auto result=std::make_shared<UniversalMatrixData>(*source);
         for(std::size_t column=0;column<columns;++column)for(std::size_t row=0;row<rows;++row){
             tick(span);const auto selected=first.positions[row];
             const auto target=selectors.size()==1?(selected%source->rows)*source->columns+selected/source->rows
                 :selected*source->columns+second.positions[column];
             const auto replacementCell=right.scalar?0:selectors.size()==1?(row%right.rows)*right.columns+row/right.rows:row*columns+column;
-            std::copy_n(right.values.begin()+replacementCell*width,width,result->values.begin()+target*width);
+            std::copy_n(right.values.begin()+replacementCell*width,width,targetArray.values.begin()+target*width);
         }
-        return UniversalMatrix(result);
     }
     std::optional<Value> universalArrayCall(const Expr& expression,const std::vector<Value>& arguments) {
         const auto& name=expression.text;const auto span=expression.span;
@@ -133,6 +138,9 @@
         return Value(RealSeries{series.data,series.offset+static_cast<std::size_t>(index),false});
         }
         if(arguments.empty()||!std::holds_alternative<UniversalMatrix>(arguments[0]))return {};
+        if (std::holds_alternative<RecordValue>(arguments.back())) {
+            if (auto threaded = vectorThreadingCall(expression, arguments)) return threaded;
+        }
         const auto& source=*std::get<UniversalMatrix>(arguments[0]);const auto width=source.algebra->dimension(),count=source.rows*source.columns;
         if(name=="size"){if(arguments.size()==1)return numericResult({static_cast<double>(source.rows),static_cast<double>(source.columns)},1,2,1,span);const auto axis=integer(arguments.at(1),span);if(axis<1)fail("R2540","size dimension must be positive.",span);
         return Value(I(axis==1?source.rows:axis==2?source.columns:1));}
@@ -160,11 +168,21 @@
                 }
             }});return Value(UniversalMatrix(result));
         }
-        const bool realOutput=name=="scalar"||name=="norm2";const bool elementary=name=="sin"||name=="cos"||name=="exp"||name=="sinh"||name=="cosh";
+        const bool realOutput=name=="scalar"||name=="norm2"||name=="abs";
+        const bool elementary=algebra::scalar_math::hasRealUnary(name);
         if(!realOutput&&!elementary&&name!="pure"&&name!="conj")return {};
-        auto result=newUniversalMatrix(source.algebra,source.rows,source.columns,span);std::vector<double> realValues(realOutput?count:0);const auto& kind=source.algebra->builtinKind();const bool quadratic=kind=="real"||kind=="complex"||kind=="quaternion"||kind=="octonion"||kind=="sedenion"||kind=="dual"||kind=="split_complex"||kind=="split_quaternion";
+        auto result=newUniversalMatrix(source.algebra,source.rows,source.columns,span);std::vector<double> realValues(realOutput?count:0);const auto& kind=source.algebra->builtinKind();
+        if (elementary && !algebra::elementary::supportsUniversal(kind, name))
+            fail("R2540",name+" is not supported for matrix entries of algebra "+source.algebra->name()+".",span);
+        const bool quadratic=kind=="real"||kind=="complex"||kind=="quaternion"||kind=="octonion"||kind=="sedenion"||kind=="dual"||kind=="split_complex"||kind=="split_quaternion";
         universalArrayDispatch(count,(width+source.algebra->terms().size())*(elementary&&!quadratic?160:1),span,[&](std::size_t begin,std::size_t end){for(auto n=begin;n<end;++n){auto value=universalMatrixElement(source,n/source.columns,n%source.columns,span);
             if(name=="norm2")realValues[n]=algebra::universal::metricNormSquared(value);else if(name=="scalar")realValues[n]=value.coefficients()[0];
-            else{if(name=="sin")value=algebra::universal::sine(value);else if(name=="cos")value=algebra::universal::cosine(value);else if(name=="exp")value=algebra::universal::exponential(value);else if(name=="sinh")value=algebra::universal::hyperbolicSine(value);else if(name=="cosh")value=algebra::universal::hyperbolicCosine(value);else if(name=="conj")value=algebra::universal::conjugate(value);else{auto c=value.coefficients();c[0]=0;value=UniversalElement(source.algebra,std::move(c));}std::copy(value.coefficients().begin(),value.coefficients().end(),result->values.begin()+n*width);}
+            else if(name=="abs")realValues[n]=std::get<double>(universalElementary(name,value,span));
+            else{
+                if(elementary)value=std::get<UniversalElement>(universalElementary(name,value,span));
+                else if(name=="conj")value=algebra::universal::conjugate(value);
+                else{auto c=value.coefficients();c[0]=0;value=UniversalElement(source.algebra,std::move(c));}
+                std::copy(value.coefficients().begin(),value.coefficients().end(),result->values.begin()+n*width);
+            }
         }});return realOutput?numericResult(realValues,source.rows,source.columns,1,span):Value(UniversalMatrix(result));
     }

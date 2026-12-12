@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "two-parameter-fold-curve",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Follow a fold curve across two model parameters. A scalar state with RHS mu + nu^2 - x^2 has a fold when x = 0 and mu = -nu^2. Run the code to compare a corrected curve against the analytic locus."
+    },
+    {
+      "id": "fold-locus",
+      "kind": "code",
+      "source": "% The fold of x' = mu + nu^2 - x^2 lies on mu = -nu^2.\node parabola_fold(t, real x; real mu, real nu) {\n    x' = mu + nu*nu - x*x;\n}\nrecord seed = refinebifurcation(parabola_fold,[0],options(\n    kind=\"fold\",parameter=\"mu\",parameters=options(mu=0,nu=0),tolerance=1e-9,\n    curve=options(parameter=\"nu\",points=16,step=.08,max_step=.08)));\nrecord locus = seed.curve;\nassert(locus.completed==1 && locus.rows==16);\nassert(abs(locus.primary_parameter(end)+locus.secondary_parameter(end)^2)<1e-8);\ndisplay(\"Fold parameter pairs (nu, mu):\", [locus.secondary_parameter,locus.primary_parameter]);\ndisplay(\"Corrector residuals:\", locus.residuals);\nfigure(1);\nbranchplot(locus);\nxlabel(\"Secondary parameter nu\");\nylabel(\"Primary parameter mu\");\ntitle(\"Two-parameter fold curve\");"
+    }
+  ]
+}

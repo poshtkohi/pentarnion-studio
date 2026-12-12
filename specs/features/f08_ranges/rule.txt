@@ -1,6 +1,6 @@
 FEATURE F08: Finite range syntax and types
 Version: 0.1
-Status: implemented in interpreter0.2; actual verification in docs/VALIDATION.md
+Status: implemented in interpreter0.2; actual verification in HANDOFF.txt
 Implementation stage: S3
 Dependencies: F07
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.

@@ -36,6 +36,10 @@ FindReplaceBar::FindReplaceBar(QWidget* parent):QWidget(parent) {
     findRow->addWidget(findLabel);findRow->addWidget(m_find,1);findRow->addWidget(m_previous);findRow->addWidget(m_next);findRow->addWidget(close);
     m_replacementRow=new QWidget(this);auto* replaceRow=new QHBoxLayout(m_replacementRow);replaceRow->setContentsMargins(0,0,0,0);replaceRow->setSpacing(4);auto* replaceLabel=new QLabel(tr("Replace:"),this);m_replacement=new QLineEdit(this);m_replacement->setObjectName(QStringLiteral("replaceText"));m_replacement->setAccessibleName(tr("Replacement text"));replaceLabel->setBuddy(m_replacement);
     m_replace=new QPushButton(tr("Replace"),this);m_replace->setObjectName(QStringLiteral("replaceOne"));m_replaceAll=new QPushButton(tr("Replace All"),this);m_replaceAll->setObjectName(QStringLiteral("replaceAll"));
+    // Return in a line edit can reach the containing dialog after returnPressed.
+    // Replacement buttons must never become the dialog's default action.
+    m_replace->setAutoDefault(false);
+    m_replaceAll->setAutoDefault(false);
     m_status=new QLabel(this);m_status->setObjectName(QStringLiteral("findStatus"));m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);m_status->setMinimumWidth(0);
     replaceRow->addWidget(replaceLabel);replaceRow->addWidget(m_replacement,1);replaceRow->addWidget(m_replace);replaceRow->addWidget(m_replaceAll);
     auto* options=new QHBoxLayout;options->addWidget(m_case);options->addWidget(m_word);options->addWidget(m_regex);options->addStretch();options->addWidget(m_count);

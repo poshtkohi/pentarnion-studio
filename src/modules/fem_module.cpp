@@ -2,6 +2,10 @@
 #include "fem_mean_api.h"
 #include "fem_parallel_api.h"
 #include "fem_shared_state.hpp"
+#include "fem_tetra_adaptive_layout.hpp"
+#include "fem_tetra_certified_layout.hpp"
+#include "fem_tetra_darcy_layout.hpp"
+#include <boost/multiprecision/cpp_int.hpp>
 #include <mfem.hpp>
 #ifndef MFEM_USE_EXCEPTIONS
 #error "The Studio MFEM backend requires MFEM_USE_EXCEPTIONS=ON; aborting error handlers are unsafe inside Studio."
@@ -14,12 +18,17 @@ static_assert(MFEM_VERSION==41000,"Revalidate the bounded MFEM wrapper before ch
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <functional>
+#include <numeric>
+#include <optional>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -166,6 +175,39 @@ int execute(const penta_fem_host_v1* host,const penta_fem_request_v1* request,pe
 int executeMean(const penta_fem_host_v1* host,const penta_fem_mean_request_v1* request,penta_fem_mean_result_v1* result,char* error,uint64_t capacity)noexcept{if(!request||request->base.struct_size<sizeof(*request)||request->abi_version!=PENTA_FEM_MEAN_ABI_V1||!result||result->base.struct_size<sizeof(*result)){text(error,capacity,"Incompatible mean-constrained FEM capability ABI.");return PENTA_NUMERIC_VERSION;}return executeCommon(host,&request->base,&result->base,error,capacity,request,result);}
 const penta_fem_parallel_api_v1 api{{sizeof(penta_fem_parallel_api_v1),PENTA_FEM_ABI_V1,execute},PENTA_FEM_CAP_PARALLEL_CG_V1};
 const penta_fem_mean_api_v1 meanApi{sizeof(penta_fem_mean_api_v1),PENTA_FEM_MEAN_ABI_V1,executeMean};
+}
+namespace {
+#include "fem_volume_kernel.inc"
+#include "fem_tetra_kernel.inc"
+#include "fem_tetra_adaptive_kernel.inc"
+#include "fem_tetra_certified_kernel.inc"
+#include "fem_tetra_darcy_kernel.inc"
+}
+
+extern "C" PENTA_NUMERIC_EXPORT const penta_fem_tetra_darcy_api_v1* penta_fem_tetra_darcy_query_v1(uint32_t version) {
+    return version==PENTA_FEM_TETRA_DARCY_ABI_V1?&tetra_darcy::api:nullptr;
+}
+
+extern "C" PENTA_NUMERIC_EXPORT const penta_fem_tetra_certified_api_v1* penta_fem_tetra_certified_query_v1(uint32_t version) {
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_ROBIN)return &tetra_certified::robinApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_AFFINE_REACTION)return &tetra_certified::affineReactionApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_QUADRATIC_DIFFUSION)return &tetra_certified::quadraticDiffusionApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_PHYSICAL_FLUX)return &tetra_certified::physicalFluxApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_NEUMANN_GAUGE)return &tetra_certified::neumannGaugeApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_AFFINE_DIFFUSION)return &tetra_certified::affineDiffusionApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_MIXED)return &tetra_certified::mixedApi;
+    if(version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1_LIFT)return &tetra_certified::liftApi;
+    return version==PENTA_FEM_TETRA_CERTIFIED_ABI_V1?&tetra_certified::api:nullptr;
+}
+
+extern "C" PENTA_NUMERIC_EXPORT const penta_fem_tetra_adaptive_api_v1* penta_fem_tetra_adaptive_query_v1(uint32_t version) {
+    return version==PENTA_FEM_TETRA_ADAPTIVE_ABI_V1?&tetra_adaptive::api:nullptr;
+}
+extern "C" PENTA_NUMERIC_EXPORT const penta_fem_tetra_api_v1* penta_fem_tetra_query_v1(uint32_t version) {
+    return version==PENTA_FEM_TETRA_ABI_V1?&tetra::api:nullptr;
+}
+extern "C" PENTA_NUMERIC_EXPORT const penta_fem_volume_api_v1* penta_fem_volume_query_v1(uint32_t version) {
+    return version==PENTA_FEM_VOLUME_ABI_V1?&volumeApi:nullptr;
 }
 extern "C" PENTA_NUMERIC_EXPORT const penta_fem_api_v1* penta_fem_query_v1(uint32_t version){return version==PENTA_FEM_ABI_V1?&api.base:nullptr;}
 extern "C" PENTA_NUMERIC_EXPORT const penta_fem_mean_api_v1* penta_fem_mean_query_v1(uint32_t version){return version==PENTA_FEM_MEAN_ABI_V1?&meanApi:nullptr;}

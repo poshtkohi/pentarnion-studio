@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Seventh-order multiprecision Radau IIA",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "resolve-a-stiff-transient.p",
+    "resolve-a-stiff-transient.pw"
+  ]
+}

@@ -12,7 +12,7 @@
 #include <array>
 
 namespace penta::desktop {
-enum class ProjectIconKind { Folder, DataFolder, OutputFolder, Model, Project, Membrane,
+enum class ProjectIconKind { Folder, DataFolder, OutputFolder, Model, Project, ProjectRoot, Membrane,
     Csv, Tsv, Spreadsheet, Protocol, Parameters, Figure, Image, Report, MathReport,
     Notes, Provenance, Configuration, Source, Header, Module, Log, Archive, File, Count };
 
@@ -74,6 +74,20 @@ inline QIcon projectKindIcon(ProjectIconKind kind){
         case ProjectIconKind::OutputFolder:folder(violet);curve(violet);p.setPen(Qt::NoPen);p.setBrush(gold);p.drawEllipse(QPointF(17,12),1.4,1.4);break;
         case ProjectIconKind::Model:document(teal);nodes(teal);break;
         case ProjectIconKind::Project:document(blue);nodes(teal);break;
+        case ProjectIconKind::ProjectRoot: {
+            const QColor face("#285580");
+            const QColor branches("#f5faff");
+            pen(face.darker(125),1.2);
+            p.setBrush(face);
+            p.drawPolygon(QPolygonF{{2.5,5},{9,5},{11.5,8},{21.5,8},{21.5,20.5},{2.5,20.5}});
+            line({{7.5,16.5},{7.5,13.5},{16.5,13.5},{16.5,16.5}},branches,1.4);
+            p.drawLine(QPointF(12,11),QPointF(12,13.5));
+            p.setPen(Qt::NoPen);
+            p.setBrush(branches);
+            for(const auto point:{QPointF(12,11),QPointF(7.5,16.5),QPointF(16.5,16.5)})
+                p.drawEllipse(point,1.35,1.35);
+            break;
+        }
         case ProjectIconKind::Membrane:document(teal);line({{5,14},{8,14},{10,10},{11,18},{13,13},{18,13}},violet);break;
         case ProjectIconKind::Csv:case ProjectIconKind::Tsv:case ProjectIconKind::Spreadsheet:{
             const auto c=kind==ProjectIconKind::Spreadsheet?teal:kind==ProjectIconKind::Csv?blue:violet;document(c);pen(c,.8);for(int x:{7,12,17})p.drawLine(x,10,x,19);for(int y:{10,14,19})p.drawLine(7,y,17,y);

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "neutral-differentiated-history",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Nonlinear neutral delay with automatic history derivatives\nStudio samples the exponential history and its exact native time derivative at the same knots. The solution is independently checked against exp(t)."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "% x(t)=exp(t) is an exact solution when both the delayed state and slope match.\nnative function real history_exp(real t) {\n    return exp(t);\n}\nnative function real exponential_neutral(real t, real x, real past, real past_rate) {\n    real difference=past_rate-past;\n    return x+.25*difference/(1+difference*difference);\n}\nrecord model=ddesolve_neutral_native(@exponential_neutral,.5,@history_exp,\"automatic\",\n    options(duration=1.5,step=.015625,history_samples=33));\nassert(model.history_rows==33 && model.history_source==\"compiled_with_automatic_derivative\");\nassert(abs(model.values(end)-exp(1.5))<1e-7);\nassert(abs(model.derivatives(end)-exp(1.5))<5e-7);\nassert(abs(model.initial_derivative_jump(1))<1e-14);\nassert(abs(model.sampled_neutral_gain-.25)<1e-12);\ndisplay(\"Computed state at t=1.5 \",model.values(end));"
+    }
+  ]
+}

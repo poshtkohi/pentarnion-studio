@@ -1,0 +1,50 @@
+PENTARNION STUDIO SYMBOLIC WORKFLOW
+Windows development validation, 22 November 2026
+
+Build
+Initial validation used a temporary UCRT64 GCC 16.2 CMake/Ninja Windows
+development build. The penta-run and pentarnion-studio targets linked
+successfully and the symbolic module was built dynamically. The maintained
+local build is build/windows-release.
+PENTA_BUILD_SYMBOLIC_WORKFLOW and PENTA_BUILD_WORKSHEETS are independent
+release choices and default to ON. A configure with both OFF confirmed
+that the generated build has no penta_symbolic_workflow target. The
+runtime test also verified that a missing module produces a diagnostic
+only when symbolic work is requested.
+
+Integrated source
+The lexer, checker, interpreter, optional native module, module inventory,
+Studio math/worksheet views, CLI, language specification and examples were
+updated. The existing legacy CAS API remains available and retains its
+original implementation. No installer or remote repository changes were
+made.
+
+Tests run
+CTest in the development build reported 12 passes:
+  universal_algebra_language, universal_persistence
+  symbolic_cas_kernels, symbolic_cas_language
+  symbolic_workflow_core, symbolic_workflow_charts, symbolic_workflow_language
+  cli_run_calculations, cli_run_native_ode
+  symbolic_worksheet_gui, workbook_editor_gui, source_assistance_and_modules
+The GUI tests used QT_QPA_PLATFORM=offscreen. No physical desktop stress test
+was run. The unrelated fitting and optimization tests use the same existing
+Ceres and NLopt DLLs, staged into the development bin for Windows loading.
+
+All 11 new .p and .pw examples completed with penta-run --headless-figures
+from scratch copies. The paired coordinate-experiments.p and .pw transcripts
+matched exactly. Coverage includes the exact commutator equations, six ordered
+products, a nonunital imported multiplication table, both polar charts, the
+nonorthogonal Gram radius, a moving affine chart, typed copy/paste round
+trips, and the existing native ODE pathway. The Pentarnion trajectory test
+gave a maximum final-coordinate error of 7.46730594025635e-11 between direct
+integration and the reconstructed hyperspherical solution.
+
+Limits
+The symbolic backend provides bounded exact polynomial/radical and elementary
+function workflows. Factor handles rational content and common monomials.
+Generated solver code must pass the existing real native ODE subset.
+Chart guards are validated at the initial point and retained samples.
+No guarantee is made for unsampled excursions between output points.
+The .pw file saves inert execution provenance. Reopening and Run All
+reconstruct the results from source. Linux builds and manual desktop
+interaction were not verified in this validation run.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-implicit-rates",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Implicit algebraic DAE rates\nCertify two coupled cubic rates at an exact anchor, and then choose a compatible trajectory when one rate derivative is free."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The cubic rates are specified implicitly and admit an exact anchor.\nsyms x v y w real;\nsymbolic_matrix eq=[v^3+v-x^2-y^2-1;w^3+w-x-v+2];\nrecord branch=sympoly(\"dae_analytic_lift\",eq,[x,v;y,w],\n    options(initial_jet=symexactmatrix(\"[1,1;0,0]\")));\nassert(branch.outcome==\"verified\" && branch.algebraic_coordinates==2);\nassert(branch.chart_method==\"automatic_implicit_rate_chart\");\nassert(symzero(branch.determinant_at_anchor-4)==\"proved\");\nmathdisplay(branch.value);\n\n% One algebraic rate constraint leaves the derivative of w free.\nrecord family=sympoly(\"dae_analytic_lift\",v^3+v+w^3+w-x^2-y^2-1,[x,v;y,w],\n    options(initial_jet=symexactmatrix(\"[1,1;0,0]\")));\nassert(family.outcome==\"verified\" && family.free_chart_rate_count==1);\nassert(family.chart_method==\"automatic_free_implicit_rate_chart\");\nmathdisplay(family.value);\n"
+    }
+  ]
+}

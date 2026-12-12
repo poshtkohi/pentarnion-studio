@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "saturated-dimensionless-groups",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Find every integer exponent combination of three physically dimensioned quantities."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Primitive columns spanning the rational kernel can miss integer groups.\nsymbolic_matrix D=symexactmatrix(\"[2/3,1/3,1/3]\");\nrecord ordinary=symadvanced(\"dimensionless_groups\",D);\nrecord lattice=symadvanced(\"dimensionless_groups\",D,options(lattice=1));\nassert(lattice.basis_scope==\"saturated_integer_nullspace\" && lattice.groups==2);\nsymbolic_matrix B=lattice.value;\nassert(symzero(2*B(1,1)+B(2,1)+B(3,1))==\"proved\");\nassert(symzero(2*B(1,2)+B(2,2)+B(3,2))==\"proved\");\n% For this normalized dimension row, a saturated basis has a unit minor.\nassert(abs(evalf(B(1,1)*B(2,2)-B(1,2)*B(2,1)))==1);\nsymbolic_matrix Q=ordinary.value;\nassert(abs(evalf(Q(1,1)*Q(2,2)-Q(1,2)*Q(2,1)))==2);\nmathdisplay(B);"
+    }
+  ]
+}

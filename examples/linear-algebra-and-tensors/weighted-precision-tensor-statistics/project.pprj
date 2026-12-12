@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Weighted precision tensor statistics",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "reduce-exact-observation-weights.p",
+    "reduce-exact-observation-weights.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "coordinate-slice-posterior",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "kind": "narrative",
+      "id": "intro",
+      "source": "Sample a correlated non-Gaussian target using compiled density and predictive callbacks. Check the chain diagnostics and a conditional covariance identity."
+    },
+    {
+      "kind": "code",
+      "id": "run",
+      "source": "% A compiled non-Gaussian density with a correlated second coordinate.\nnative function real log_target(real x,real y) {\n    real delta=y-.7*x;\n    return -.5*x*x-.125*x*x*x*x-delta*delta/.4;\n}\nnative function real predict_square(real x,real y,real noise) {\n    return x*x+.2*noise;\n}\nrecord posterior=bayes_slice(@log_target,[-1,-1;0,0;1,1],options(\n    seed=8217,warmup=200,draws=1500,scales=[1,.7],\n    predictive=@predict_square,predictive_normals=1));\nassert(posterior.method==\"coordinate_slice_stepping_out_split_rank\");\nassert(posterior.max_steps_out==32 && posterior.max_shrinks==1024);\nassert(posterior.initial_states(1,1)==-1 && posterior.initial_widths(2,2)==.7);\nassert(abs(posterior.mean(1))<.1 && abs(posterior.mean(2))<.1);\nassert(abs(posterior.covariance(1,2)-.7*posterior.covariance(1,1))<.09);\nassert(posterior.rhat(1)<1.08 && posterior.rhat(2)<1.08);\nassert(posterior.bulk_ess(1)>80 && posterior.diagnostics_available(1)==1);\ndisplay(\"Posterior mean and covariance\",posterior.mean,posterior.covariance);\ndisplay(\"Split diagnostics\",posterior.rhat,posterior.bulk_ess);\ndisplay(\"Predictive mean\",posterior.predictive_mean);\n"
+    }
+  ]
+}

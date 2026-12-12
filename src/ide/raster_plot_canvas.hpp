@@ -1,4 +1,5 @@
 #pragma once
+#include <QElapsedTimer>
 #include <QImage>
 #include <QPointer>
 #include <QTimer>
@@ -27,7 +28,7 @@ public:
     bool isValid()const{return bool(provider_);}
     bool frameCurrent()const;
     bool renderPending()const{return pending_||timer_->isActive();}
-    QImage grabFramebuffer(); // Explicit CPU export, never an OpenGL readback.
+    QImage grabFramebuffer(QSize exportPixels={}); // Explicit CPU export, never an OpenGL readback.
     QImage cachedImage()const{return front_;}
     QString renderError()const{return error_;}
     static std::size_t pendingSceneCount();
@@ -40,11 +41,13 @@ protected:
     void hideEvent(QHideEvent*)override;
     bool event(QEvent*)override;
 private:
+    void scheduleResizeCapture();
     void capture();
     void accept(std::uint64_t,QSize,double,QImage,QString);
     QSize pixelSize()const;
     Provider provider_;
     QTimer* timer_=nullptr;
+    QElapsedTimer lastCapture_;
     QImage front_;
     QSize committedSize_;
     double committedDpr_=1;

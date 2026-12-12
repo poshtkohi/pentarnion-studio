@@ -2,17 +2,25 @@ PENTARNION STUDIO DESKTOP GUIDE
 GUI rebuild, 31 October 2026
 
 This guide describes the staged desktop implementation. Build, test, platform
-and deployment results belong in docs/VALIDATION.md; they are not implied by this guide.
+and deployment results belong in HANDOFF.txt; they are not implied by this guide.
 The scientific language, algebra conventions, solvers and cached native callback
 interfaces remain the existing Pentarnion engine. Changing the desktop layout
 does not run a script or change an equation.
 
 INTERFACE AND DOCUMENTS
 
-Choose View > Interface > Classic or Ribbon. Both presentations use the same
-commands, shortcuts and enabled states. Ribbon pages group Home, Compute, Data,
-Figures, View and Help commands. View > Default View restores the desktop
-panel arrangement without replacing source documents or scientific data.
+In Ribbon mode, open View and choose Classic in the Interface group. In
+Classic mode, use View > Interface > Ribbon. Both use the same shortcuts and
+commands. View > Default View restores the desktop panel arrangement.
+
+The Location Bar appears under the main controls in both modes. Use the
+breadcrumbs, Back, Forward or Up to navigate, or press Ctrl+L to type a folder.
+View toggles the bar. The current folder sets where Open Project, Open Source
+and Open Workbook start, and how
+the Command Window resolves relative paths. Opening a project selects its
+folder. Changing the current folder keeps the active project and source
+documents open. Running a saved script still uses its existing file and
+project paths.
 
 The project tree, source workspace, Command Window, figures and optional Copilot
 remain parts of one Studio desktop. Panels can be arranged and hidden through
@@ -20,10 +28,73 @@ View. Source editing retains its existing syntax colors, find/replace, safe
 saves, Run controls and diagnostics. Scientific execution is still explicit;
 the Command Window shows execution state and accepts Ctrl+C cancellation.
 
+Expand folders in the Project pane to find figures, movies, reference data,
+and other project files. Double-click an image, movie, or PDF to open it in
+the system viewer. The pane automatically reflects additions, renames, and
+deletions made outside Studio. Registered source files removed on disk
+are marked missing so they can be restored or removed from the project.
+
 Ctrl+F opens a modeless, movable Find/Replace panel on screen. It stays available
 while the editor remains usable; reopening it focuses the same panel. Searches
 highlight the current match and offer navigation/replacement without a modal
-dialog. Editor vertical and horizontal scrollbars use the narrow 9-pixel style.
+dialog. The worksheet and Command Window use compact horizontal and vertical
+scrollbars. Wide mathematical results have their own horizontal scrollbar.
+
+Use View > Editor Font in Classic or Ribbon mode to choose a font family,
+style and size for scripts, worksheets and the Command Window. Studio saves
+this choice for new tabs and future sessions. Ctrl+mouse wheel zooms the editor
+under the pointer. View > Reset Editor Font restores the system fixed font at
+11 points.
+
+COMMAND WINDOW MATHEMATICS
+
+Symbolic results printed by commands and scripts appear directly in the
+Command Window as typeset equations. Click an equation to copy its LaTeX
+or save it to a .tex file. Worksheet results appear on the worksheet page.
+
+WORKSHEETS
+
+Use New Worksheet or Open Source or Worksheet to work in a .pw document.
+Projects can list .pw worksheets alongside .p scripts. The first document in
+the project opens without executing.
+
+To print the active worksheet, press Ctrl+P or choose Print Preview from Home
+in Ribbon mode or File in Classic mode. The preview includes the worksheet's
+text, code, math, and available inline results and plots. Choose a printer or
+Save PDF. Run All first to include fresh results.
+
+Type or paste across the worksheet as one page. Execution groups hold code
+or narrative, and equations, messages and plots appear under the code that
+produced them. Ctrl+Enter runs the group at the caret in the current
+workspace. Ctrl+Alt+Enter starts fresh and runs through that group.
+Ctrl+Shift+Enter starts fresh and runs the entire worksheet. Use Run to Cursor after editing a definition
+above the group you want to evaluate. Right-click an inline result for copy
+options. An untitled worksheet can run before its first save.
+
+Use + Code to insert and focus a new code group after the active group and its output. Use + Math to start a new equation. The Math Symbols sidebar shows expandable
+categories such as Expressions, Trigonometry, Hyperbolic, Greek letters, Matrices,
+Calculus and Algebras. Click a heading to expand or collapse it. You can keep
+several categories open. Click a button to insert at the active equation's caret.
+With a selection, a template can use the selection as its first argument.
+Use Tab or the arrow keys to move within the equation, and Enter to evaluate
+it. The Symbols button hides or shows the panel. The calculus actions use
+the complete expression. A wide worksheet puts an equation and plot
+from the same group side by side. Studio, penta-run and Export Code use
+the same checked source.
+
+Use the Algebras category for explicit typed symbols. Start with a Pentarnion declaration and its gamma, or select
+one of the other built-in algebras or an imported multiplication table.
+Graphical templates and ordinary code groups can share a workspace.
+Open examples/algebra-and-identities/symbolic-algebra-and-odes/graphical-commutator.pw for an
+example of a Pentarnion model and its Jacobian.
+
+Named worksheets use the existing Autosave Settings. Edits save after
+about half a second of inactivity and on the periodic autosave timer.
+Use Save to name a new worksheet. Changes made to the file outside
+Studio take precedence on disk, and your in-memory edits remain available
+for Save As. F1 opens offline Help for the selected command. Right-click a
+symbolic result and choose Explain this result to preview what Copilot
+would receive.
 
 FIGURES
 
@@ -56,7 +127,7 @@ application-window frames, with minimize, maximize/restore and Close controls.
 Their Windows taskbar role is independent of tool palettes; redocking restores
 the original compact pane header. The same plot views, camera and labels remain
 attached when moving between these containers. Actual native desktop frame and
-taskbar acceptance is recorded separately in docs/VALIDATION.md.
+taskbar acceptance is recorded separately in HANDOFF.txt.
 
 Startup restores saved dock layouts before applying panel preferences. Dock
 signals are held while Qt reconstructs the layout; floating-window frame and
@@ -101,10 +172,14 @@ use readable headings, syntax-colored code examples and linked references;
 search and topic navigation remain offline. The editor's F1 and header search
 lead into that same help system. See STUDIO_HELP_AND_EDITOR.txt for details.
 
-Open Copilot through View or the Help ribbon page. It is optional and hidden
-initially. Configure an OpenAI, Azure OpenAI or Gemini connection with your own
-endpoint, model ID and key. No model ID is guessed. Keys are session-only by
-default; optional persistence uses Windows Credential Manager where available,
+Open Copilot through View. It is optional and hidden initially. In Copilot
+settings, choose OpenAI, Azure OpenAI, Google Gemini or Anthropic (Claude).
+Enter the model ID and API key for your provider. For Claude, use an Anthropic
+workspace API key and a Claude model ID available to that workspace. Azure
+OpenAI also requires your resource endpoint and uses a deployment name.
+Anthropic uses its official Messages API with Studio-managed chat history.
+Keys are session-only by default. Optional persistence uses Windows Credential Manager
+where available,
 with separate Pentarnion identities. Other platforms keep keys in the session.
 The ordinary preferences file does not contain plaintext API keys.
 
@@ -133,7 +208,8 @@ a separate user action after applying a proposal.
 
 WORKBOOKS AND DELIMITED DATA
 
-Choose Data > Open workbook or data (Ctrl+Shift+D), or Data > New workbook.
+In Classic mode, use File > Data. In Ribbon mode, use the Data group on Home.
+Choose Open workbook or data (Ctrl+Shift+D) or New workbook.
 Workbook pages sit beside the source workspace. XLSX, UTF-8 CSV and TSV provide
 worksheet selection, cell/formula-bar edits, rectangular copy/paste, undo/redo,
 Save and Save As. CSV/TSV export contains the active worksheet only. Workbook

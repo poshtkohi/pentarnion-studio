@@ -1,0 +1,123 @@
+{
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Elementary functions\nRun All to try exact real expressions, a complex square root and whole-element functions on a Pentarnion and a Hamilton quaternion."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "4e6085269c3f8c2470209d839cc10864c12ab6420829d675905ac1bb7517f8cb",
+        "status": "completed"
+      },
+      "id": "select-pentarnions",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "c8f0ce04fe52b0323e288d8d7318e7c89b8a304666b503a008bf2ca32fb8e0b1",
+        "status": "completed"
+      },
+      "id": "real-trigonometry",
+      "kind": "code",
+      "math": [
+        "sec",
+        [
+          "value",
+          "0"
+        ]
+      ],
+      "recorded_output": "{\"context\":\"8ce060a736059f08877c419eb13550eb1a1d23e309de9ab91ebb3d79c8134710\",\"events\":[{\"label\":\"\",\"latex\":\"1\",\"math\":true,\"numeric\":{\"latex\":\"1\",\"shown\":false,\"text\":\"1\"},\"source\":\"symbolic copied_result = symexact(\\\"1\\\")\\n\",\"text\":\"1\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symexact(sec((0))));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 3,
+        "gamma": 1.0,
+        "sourceHash": "19ef5e959278800059c75147d6d314a69f2dc5b2078562733bf965ef2e3c5f28",
+        "status": "completed"
+      },
+      "id": "real-hyperbolic",
+      "kind": "code",
+      "math": [
+        "tanh",
+        [
+          "value",
+          "0"
+        ]
+      ],
+      "recorded_output": "{\"context\":\"c2dc891975e7e02b79d58c7a94b72381e85cc3dd95a3cb5653631a44432a278e\",\"events\":[{\"label\":\"\",\"latex\":\"0\",\"math\":true,\"numeric\":{\"latex\":\"0\",\"shown\":false,\"text\":\"0\"},\"source\":\"symbolic copied_result = symexact(\\\"0\\\")\\n\",\"text\":\"0\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symexact(tanh((0))));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 4,
+        "gamma": 1.0,
+        "sourceHash": "f8ca97b91c3e3fba82c5958c91ffa55680cfa265a645d24b0ef633303bb44d49",
+        "status": "completed"
+      },
+      "id": "complex-root",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"ae0e76261ab2e42c9e9634f2028af53b0976d674cef7baadef18c2b4ee669814\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\mathrm{i}\\\\,\\\\widetilde{2}\",\"math\":true,\"source\":\"syms copied_complex_domain complex;\\nsymbolic copied_result = symexact(\\\"(((I*approx(2)))+0*copied_complex_domain)+0*approx(1)\\\")\\n\",\"text\":\"i [≈ 2]\\n[Contains approximate coefficients]\",\"views\":[]}],\"version\":1}",
+      "source": "complex z = sqrt(complex(-4,0));\nmathdisplay(symexact(z));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 5,
+        "gamma": 1.0,
+        "sourceHash": "c9cda9835fbd3e318bacbf66ae5a7de2bceebb1034532733f4aed14314ceeb3c",
+        "status": "completed"
+      },
+      "id": "pentarnion-slice",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"5455b730c873e0393df4b86ce0944ed9ea83927a96260e0cc278bb59d1c51d09\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\widetilde{0.20919893304608328} + \\\\widetilde{0.09783551142411877}\\\\,i - \\\\widetilde{0.19567102284823754}\\\\,j + \\\\widetilde{0.09783551142411877}\\\\,\\\\ell\",\"math\":true,\"source\":\"symbolic_element copied_result = symfromcomponents([symexact(\\\"(approx(0.20919893304608328))+0*approx(1)\\\"); symexact(\\\"(approx(0.097835511424118768))+0*approx(1)\\\"); symexact(\\\"(approx(-0.19567102284823754))+0*approx(1)\\\"); symexact(\\\"(0)+0*approx(1)\\\"); symexact(\\\"(approx(0.097835511424118768))+0*approx(1)\\\")], options(gamma=symexact(\\\"(1)+0*approx(1)\\\")))\\n\",\"text\":\"[≈ 0.20919893304608328] + [≈ 0.09783551142411877] i − [≈ 0.19567102284823754] j + [≈ 0.09783551142411877] ell\\n[Contains approximate coefficients]\",\"views\":[]}],\"version\":1}",
+      "source": "pentarnion p = 0.2+0.1*i-0.2*j+0.1*ell;\nmathdisplay(symexact(tanh(p)));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 6,
+        "gamma": 1.0,
+        "sourceHash": "5b66436672eb9f45f92b9f6a869f732b131bef17de2306d781679fa5a3b79afc",
+        "status": "completed"
+      },
+      "id": "hamilton-slice",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"881cc00e862d19758e610f51672962e96f6fbde9059cf8ff958478c0968df6a6\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\widetilde{0.19056623486184382} + \\\\widetilde{0.10183438166555632}\\\\,i - \\\\widetilde{0.20366876333111264}\\\\,j + \\\\widetilde{0.10183438166555632}\\\\,k\",\"math\":true,\"source\":\"symbolic_element copied_result = symfromcomponents([symexact(\\\"(approx(0.19056623486184382))+0*approx(1)\\\"); symexact(\\\"(approx(0.10183438166555632))+0*approx(1)\\\"); symexact(\\\"(approx(-0.20366876333111264))+0*approx(1)\\\"); symexact(\\\"(approx(0.10183438166555632))+0*approx(1)\\\")], \\\"{\\\\n  \\\\\\\"basis\\\\\\\": [\\\\n    \\\\\\\"one\\\\\\\",\\\\n    \\\\\\\"i\\\\\\\",\\\\n    \\\\\\\"j\\\\\\\",\\\\n    \\\\\\\"k\\\\\\\"\\\\n  ],\\\\n  \\\\\\\"coefficient_domain\\\\\\\": \\\\\\\"rational\\\\\\\",\\\\n  \\\\\\\"conjugation\\\\\\\": [\\\\n    [\\\\n      \\\\\\\"1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"-1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"-1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"-1\\\\\\\"\\\\n    ]\\\\n  ],\\\\n  \\\\\\\"convention\\\\\\\": \\\\\\\"scalar_first_quaternion_v1\\\\\\\",\\\\n  \\\\\\\"dimension\\\\\\\": 4,\\\\n  \\\\\\\"format\\\\\\\": \\\\\\\"StudioAlgebraDefinition\\\\\\\",\\\\n  \\\\\\\"metric\\\\\\\": [\\\\n    [\\\\n      \\\\\\\"1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"1\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\"\\\\n    ],\\\\n    [\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"0\\\\\\\",\\\\n      \\\\\\\"1\\\\\\\"\\\\n    ]\\\\n  ],\\\\n  \\\\\\\"name\\\\\\\": \\\\\\\"quaternion\\\\\\\",\\\\n  \\\\\\\"omitted_products\\\\\\\": \\\\\\\"zero\\\\\\\",\\\\n  \\\\\\\"products\\\\\\\": [\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 0,\\\\n      \\\\\\\"right\\\\\\\": 0,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          0,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 0,\\\\n      \\\\\\\"right\\\\\\\": 1,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          1,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 0,\\\\n      \\\\\\\"right\\\\\\\": 2,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          2,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 0,\\\\n      \\\\\\\"right\\\\\\\": 3,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          3,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 1,\\\\n      \\\\\\\"right\\\\\\\": 0,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          1,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 1,\\\\n      \\\\\\\"right\\\\\\\": 1,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          0,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 1,\\\\n      \\\\\\\"right\\\\\\\": 2,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          3,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 1,\\\\n      \\\\\\\"right\\\\\\\": 3,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          2,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 2,\\\\n      \\\\\\\"right\\\\\\\": 0,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          2,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 2,\\\\n      \\\\\\\"right\\\\\\\": 1,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          3,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 2,\\\\n      \\\\\\\"right\\\\\\\": 2,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          0,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 2,\\\\n      \\\\\\\"right\\\\\\\": 3,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          1,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 3,\\\\n      \\\\\\\"right\\\\\\\": 0,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          3,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 3,\\\\n      \\\\\\\"right\\\\\\\": 1,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          2,\\\\n          \\\\\\\"1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 3,\\\\n      \\\\\\\"right\\\\\\\": 2,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          1,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    },\\\\n    {\\\\n      \\\\\\\"left\\\\\\\": 3,\\\\n      \\\\\\\"right\\\\\\\": 3,\\\\n      \\\\\\\"terms\\\\\\\": [\\\\n        [\\\\n          0,\\\\n          \\\\\\\"-1\\\\\\\"\\\\n        ]\\\\n      ]\\\\n    }\\\\n  ],\\\\n  \\\\\\\"unit\\\\\\\": [\\\\n    \\\\\\\"1\\\\\\\",\\\\n    \\\\\\\"0\\\\\\\",\\\\n    \\\\\\\"0\\\\\\\",\\\\n    \\\\\\\"0\\\\\\\"\\\\n  ],\\\\n  \\\\\\\"version\\\\\\\": 1\\\\n}\\\")\\n\",\"text\":\"[≈ 0.19056623486184382] + [≈ 0.10183438166555632] i − [≈ 0.20366876333111264] j + [≈ 0.10183438166555632] k\\n[Contains approximate coefficients]\",\"views\":[]}],\"version\":1}",
+      "source": "algebra H = builtin_algebra(\"quaternion\");\nelement<H> q = 0.2+0.1*H.i-0.2*H.j+0.1*H.k;\nmathdisplay(symexact(tan(q)));"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "elementary-functions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "overview",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

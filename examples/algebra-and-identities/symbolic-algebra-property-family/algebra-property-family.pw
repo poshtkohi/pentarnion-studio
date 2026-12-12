@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Check exactly where the same ordered multiplication table is associative or commutative. An algebra identity remains undefined at a pole of the table."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "635f185e8c5213a9faaaaab9d8cd6ecd71211ab8955b77d32e3baec69c4c1fe8",
+        "status": "completed"
+      },
+      "id": "workflow",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"84a1b041911b88e52b3c009dbfd6e60e6c7c9d1f15025fdccdbe184a44b20b62\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"The table family in t is associative when ((t^2)+((-1)*t)) = 0\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Feasible. t is the unique root of ((t^2)+((-1)*t)) in (1/3, 3).\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Feasible. t is the unique root of ((t^2)+((-2)*t)) in (-4/3, 4/3).\",\"views\":[]}],\"version\":1}",
+      "source": "% Ordered products are the columns e1*e1, e1*e2, e2*e1 and e2*e2.\nsyms t real;\nsymbolic_matrix T=[1,0,0,0;0,1,t,0];\nrecord associative=sympredicate(\"algebra_property_family\",T,t,\"associative\");\nrecord all_associative=symfeasible(associative);\nassert(all_associative.status==\"feasible\");\nassert(all_associative.satisfying_cells==2);\nassert(symtruth(associative,options(t=0))==\"true\");\nassert(symtruth(associative,options(t=1))==\"true\");\nassert(symtruth(associative,options(t=\"1/2\"))==\"false\");\ndisplay(associative.text);\n\n% Commutativity adds a stricter condition and can be composed with real assumptions.\nrecord commutative=sympredicate(\"algebra_property_family\",T,t,\"commutative\");\nrecord positive=sympredicate(\"gt\",t);\nrecord two_properties=symfeasible(sympredicate(\"and\",associative,commutative,positive));\nassert(two_properties.satisfying_cells==1);\ndisplay(two_properties.text);\n\n% At the pole the original table has no value, even when the identity simplifies.\nsymbolic_matrix R=[1,0,0,0;0,1,t/(t-2),0];\nrecord rational_associativity=sympredicate(\"algebra_property_family\",R,t,\"associative\");\nrecord family_report=symfeasible(rational_associativity);\nassert(family_report.satisfying_cells==1);\nassert(family_report.undefined_cells==1);\nassert(symtruth(rational_associativity,options(t=2))==\"unknown\");\ndisplay(family_report.text);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "algebra-property-family",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "overview",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

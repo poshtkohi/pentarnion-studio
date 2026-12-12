@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -297,15 +298,27 @@ class Emitter {
         default:unsupported("This Studio statement has no validated portable export adapter.",statement.span);
         }
     }
-    void collect(const std::vector<Statement>& statements,const std::string& source){
+    void collect(const std::vector<Statement>& statements,const std::string& source,
+                 std::optional<SourceSpan> importSite={}){
         const auto plotCall=[&](const auto& self,const ExprPtr&expression)->bool{if(!expression)return false;static const std::set<std::string> names{"surf","imagesc","contour","isosurface","plotgraph"};if(expression->kind==ExprKind::Call&&names.contains(expression->text))return true;return std::any_of(expression->children.begin(),expression->children.end(),[&](const auto&child){return self(self,child);});};
         for(const auto& statement:statements){
+            if(statement.kind==StatementKind::ObjectDefinition)
+                unsupported("Class and interface definitions require a portable object model adapter.",
+                            importSite.value_or(statement.span));
+            if(statement.extensionManifest)
+                unsupported("Studio native extension imports require the Studio extension host.",
+                            importSite.value_or(statement.span));
             if(plotCall(plotCall,statement.expression)||std::any_of(statement.arguments.begin(),statement.arguments.end(),[&](const auto&argument){return plotCall(plotCall,argument);}))figures_=true;
             if(statement.kind==StatementKind::Figure||statement.kind==StatementKind::Plot||statement.kind==StatementKind::Subplot||statement.kind==StatementKind::CloseAllFigures||statement.kind==StatementKind::CloseFigure||statement.kind==StatementKind::ClearFigure||statement.kind==StatementKind::SetTitle||statement.kind==StatementKind::SetXLabel||statement.kind==StatementKind::SetYLabel||statement.kind==StatementKind::SetZLabel)figures_=true;
-            if(statement.kind==StatementKind::Import&&statement.module){moduleAliases_[source+"::"+statement.name]=statement.moduleId;if(imports_.insert(statement.module.get()).second)collect(statement.module->statements,statement.moduleId);}
+            if(statement.kind==StatementKind::Import&&statement.module){
+                moduleAliases_[source+"::"+statement.name]=statement.moduleId;
+                if(imports_.insert(statement.module.get()).second)
+                    collect(statement.module->statements,statement.moduleId,importSite.value_or(statement.span));
+            }
             if(statement.function&&std::none_of(functions_.begin(),functions_.end(),[&](const auto& f){return f.definition==statement.function;}))functions_.push_back({statement.function,source,"p_function_"+std::to_string(functions_.size())+"_"+identifier(statement.function->name)});
             if(statement.ode&&statement.kind==StatementKind::OdeDefinition)models_.push_back({statement.ode,source,"p_model_"+std::to_string(models_.size())});
-            collect(statement.body,source);collect(statement.alternative,source);
+            collect(statement.body,source,importSite);
+            collect(statement.alternative,source,importSite);
         }
     }
     void functions(){

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Adaptive Bayesian experiment design",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "plan-two-outcome-dependent-experiments.p",
+    "plan-two-outcome-dependent-experiments.pw"
+  ]
+}

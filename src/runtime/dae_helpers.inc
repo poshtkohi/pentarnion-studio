@@ -1,6 +1,22 @@
 #include "linear_dae_helpers.inc"
+#include "linear_delay_helpers.inc"
+#include "nonlinear_delay_helpers.inc"
+#include "linear_ito_helpers.inc"
+#include "geometric_ito_helpers.inc"
+#include "ito_refinement_helpers.inc"
+#include "ito_system_helpers.inc"
+#include "fractional_helpers.inc"
+#include "threshold_passage_helpers.inc"
 #include "structural_dae_helpers.inc"
     std::optional<Value> daeCall(const Expr& expression,const std::vector<Value>& arguments){
+        if(auto delay=linearDelayCall(expression,arguments))return delay;
+        if(auto delay=nonlinearDelayCall(expression,arguments))return delay;
+        if(auto stochastic=linearItoCall(expression,arguments))return stochastic;
+        if(auto geometric=geometricItoCall(expression,arguments))return geometric;
+        if(auto refinement=itoRefinementCall(expression,arguments))return refinement;
+        if(auto system=itoSystemCall(expression,arguments))return system;
+        if(auto fractional=fractionalCall(expression,arguments))return fractional;
+        if(auto passage=sampledPassageCall(expression,arguments))return passage;
         if(auto linear=linearDaeCall(expression,arguments))return linear;
         if(auto structural=structuralDaeCall(expression,arguments))return structural;
         if(expression.text=="masssolve")return massDaeCall(expression,arguments);

@@ -1,4 +1,4 @@
-PENTARNION STUDIO — PRINT SOURCE WITH SYNTAX COLORS
+PENTARNION STUDIO — PRINT SCRIPTS AND WORKSHEETS
 26 October 2026
 
 Select the source tab to print, then choose File > Print (Ctrl+P). File > Print
@@ -39,3 +39,15 @@ first plot and subsequent close-all/replot. F42 records the regression evidence.
 UPDATED PRINT WORKFLOW (F47): Print and Preview now both open Studio's integrated
 preview/settings dialog. Select a destination, inspect the rendered pages and
 choose Print or Save PDF. Windows' generic print screen is not used.
+The toolbar uses icon buttons for previous and next page, zoom in and out, and
+fit page or width. Hover over a button for its name. The preview theme applies
+to the dialog only. Printed pages and PDFs keep their existing colors.
+
+WORKSHEET PRINTING
+Select a worksheet tab, then choose Home > Print Preview in Ribbon mode, or
+File > Print Preview in Classic mode. Ctrl+P also opens the print dialog. Choose
+a printer or Save PDF. Preview and output use the same pages and paper settings.
+Studio captures the worksheet's narrative, code, graphical math, and available
+inline results and plots in document order. Run All first if you want fresh
+results in the printout. Printing uses the current worksheet without running it
+or requiring a save.

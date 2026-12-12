@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "threshold-selection",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "A calibrated response uses exact rational thresholds. The first branch has a pole, so the branch order matters. At zero the second branch is selected."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% Exact three-valued conditions and ordered piecewise specialization.\nsyms x real;\nrecord negative_x = sympredicate(\"lt\", x);\nrecord central_x = sympredicate(\"and\", sympredicate(\"ge\", x), sympredicate(\"le\", x, 1));\nrecord outside = sympredicate(\"not\", central_x);\n\nassert(symtruth(central_x) == \"unknown\");\nassert(symtruth(central_x, options(x=\"1/3\")) == \"true\");\nassert(symtruth(outside, options(x=\"5/4\")) == \"true\");\n\n% The first expression has a pole at x=0, but its guard is false there.\nrecord response = sympiecewise(negative_x, 1/x, central_x, x^2, 1);\nrecord at_zero = symselect(response, options(x=0));\nassert(at_zero.status == \"selected\");\nassert(at_zero.branch == 2);\nassert(symzero(at_zero.value) == \"proved\");\nrecord at_half = symselect(response, options(x=\"1/2\"));\nassert(symzero(at_half.value-symexact(\"1/4\")) == \"proved\");\nrecord above = symselect(response, options(x=2));\nassert(above.status == \"otherwise\");\n\n% At an unknown first match, the engine cannot use a later branch.\nrecord deferred = symselect(response);\nassert(deferred.status == \"unresolved\");\n\n% Cancellation preserves the original denominator's exclusion.\nrecord quotient_is_one = sympredicate(\"eq\", x/x, 1);\nassert(symtruth(quotient_is_one, options(x=0)) == \"unknown\");\n\ndisplay(response.text);\nmathdisplay(at_half.value);\n"
+    }
+  ]
+}

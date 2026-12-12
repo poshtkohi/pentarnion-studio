@@ -27,6 +27,16 @@ BLAS reservations are labelled as upper bounds, distinct from active pool
 workers. Its status timer stops while idle; optional module status is sampled
 off the GUI thread without loading unused scientific DLLs/SOs.
 
+RESPONSIVE RIBBON
+At full width the selected tab shows its normal command groups. As the window
+narrows, groups toward the right collapse into named command menus. If the
+compact groups exceed the available width, More lists the remaining groups
+and their commands. Widening the window restores the group controls. The
+command row fits the available width without a horizontal scrollbar.
+Expanded controls and menus use the same actions, including current enabled
+and checked states, nested menus, and shortcuts. The selected tab and pinned
+or minimized mode survive resizing. The minimized popup fits its own width.
+
 FIGURES
 Each numbered figure owns its retained panels, original coefficients/samples,
 labels, camera and tool state independently of its tab/dock/window container.
@@ -58,6 +68,12 @@ invalidating scientific raster scenes, camera state or export content. Divider
 refresh follows actual layout requests/show/resize and is coalesced; handles
 are clipped to unoccupied grid gutters so spanning tiles remain unobstructed.
 
+Caption movement is explicitly armed for one placement by right-clicking the
+text or the context footer and choosing Move Caption. Left-clicking and
+dragging a caption normally leaves it in place. Escape cancels an armed move.
+Each caption keeps its own subplot-relative position across resize and export.
+Reset Caption Position restores that caption's default placement.
+
 Onscreen rendering uses QWidget/QImage, with no QOpenGLWidget, startup graphics
 anchor, native-child graphics boundary, Render(), makeCurrent or GPU readback.
 Only the GUI thread accesses live widgets/scenes. It snapshots CPU geometry and
@@ -78,8 +94,12 @@ Ctrl+F uses a modeless movable on-screen Find/Replace panel; the source editor
 remains accessible and matches stay highlighted. Editor scrollbars use the
 compact 9-pixel style. Indexing is bounded and starts only
 when requested. Construction, showing panels and configuring credentials never
-sends a provider request. Optional OpenAI/Azure/Gemini Send uses explicit model,
-endpoint and user key. Source-sharing defaults to None with an outgoing preview.
+sends a provider request. Copilot Send supports OpenAI, Azure OpenAI, Google
+Gemini and Anthropic (Claude) with an explicit model or deployment and user key.
+Claude uses the official Anthropic Messages API and a workspace API key.
+Studio sends bounded chat history with each Claude turn. OpenAI and Azure
+OpenAI expose optional provider-side conversation continuation.
+Source-sharing defaults to None with an outgoing preview.
 Keys are session-only by default, optional Windows Credential Manager otherwise;
 plaintext keys and GTG credentials are not imported into ordinary preferences.
   An empty Copilot shows the local welcome before or after provider setup. Example
@@ -129,4 +149,4 @@ default browser; displaying them initiates no network request.
 GUI test executables require the Qt offscreen platform before QApplication;
 historical GPU/desktop stress cases are disabled. Verification uses tiny CPU
 fixtures and preserves scientific-engine hashes. Desktop graphics stress testing
-is excluded by user instruction; actual acceptance is recorded in docs/VALIDATION.md.
+is excluded by user instruction; actual acceptance is recorded in HANDOFF.txt.

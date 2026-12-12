@@ -1,0 +1,31 @@
+{
+  "format": "Pentarnion LibTorch developer SDK lock",
+  "version": "2.10.0",
+  "platform": "Windows x86-64",
+  "variants": {
+    "CPU": {
+      "distribution": "2.10.0+cpu",
+      "url": "https://download.pytorch.org/libtorch/cpu/libtorch-win-shared-with-deps-2.10.0%2Bcpu.zip",
+      "bytes": 198454804,
+      "sha256": "6125e881930a983f77b0c72e291af2908d54d454cf662f81641076f41713b562"
+    },
+    "CUDA": {
+      "distribution": "2.10.0+cu128",
+      "url": "https://download.pytorch.org/libtorch/cu128/libtorch-win-shared-with-deps-2.10.0%2Bcu128.zip",
+      "bytes": 2919031116,
+      "sha256": "16803eea936230646e6c48464887893c0c6f6db4fbc2f7ec9329da6549ad63e8"
+    }
+  },
+  "license": {
+    "url": "https://raw.githubusercontent.com/pytorch/pytorch/v2.10.0/LICENSE",
+    "bytes": 3464,
+    "sha256": "bd018feef8825e88181c84eb7e3aa4eafb8f08a20d9fd6ef948569610c4a3e43"
+  },
+  "validated": {
+    "provider_compiler": "MSVC 19.52.37032 x64 Release",
+    "windows_sdk": "10.0.26100.0",
+    "host": "MSYS2 UCRT64 GCC 16.2.0",
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "nvidia_driver": "595.97"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Frobenius-normalized connection at regular singular endpoints",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-frobenius-connection.p",
+    "certify-frobenius-connection.pw"
+  ]
+}

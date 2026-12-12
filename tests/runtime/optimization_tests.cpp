@@ -48,7 +48,7 @@ void runtime(){
     run("native function real objective(real x){if(x<0.0){return sqrt(x);}return (x-1.0)*(x-1.0);}record r=minimize(objective,0.0,options(lower=0.0,upper=2.0,jacobian=\"finite_difference\",history_limit=0));assert(r.converged);assert(abs(r.x-1.0)<1e-7);assert(numel(r.history)==0);");
     run("native function real objective(real x){return x*x;}record r=minimize(objective,1.0,options(history_limit=100000));",false);
 #ifdef PENTA_SOURCE_DIR
-    std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/optimization/main.p",std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"optimization example exists");if(!source.empty())run(source);
+    std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/optimization-and-control/optimization/main.p",std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),"optimization example exists");if(!source.empty())run(source);
 #endif
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);
 }

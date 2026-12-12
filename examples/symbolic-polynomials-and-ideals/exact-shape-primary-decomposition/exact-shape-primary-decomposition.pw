@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-shape-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover primary and prime radical generators, then independently check lifted CRT idempotents."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Lift the parameter powers and idempotents to the original shape ideal.\nsyms x t real;\nsymbolic_matrix systems=[x-t^2;(t-1)^2*(t+2)*(t^2+1)^3];\nrecord parts=sympoly(\"shape_primary_decomposition\",systems,[x;t]);\nassert(parts.outcome==\"primary_decomposition_certified\" && parts.has_components==1);\nassert(parts.component_count==3 && parts.nilpotent_component_count==2);\nassert(parts.quotient_dimension==9);\nassert(symzero(parts.coordinate_relations(1)-(x-t^2))==\"proved\");\nsymbolic sum_projectors=parts.parameter_components(1,3)+parts.parameter_components(2,3)+parts.parameter_components(3,3)-1;\nrecord projection_check=sympoly(\"reduce\",sum_projectors,[x;t],options(rhs=systems));\nassert(symzero(projection_check.value)==\"proved\");\nrecord orthogonality=sympoly(\"reduce\",parts.parameter_components(1,3)*parts.parameter_components(2,3),[x;t],options(rhs=systems));\nassert(symzero(orthogonality.value)==\"proved\");\nmathdisplay(parts.value);\nmathdisplay(parts.radical_components);"
+    }
+  ]
+}

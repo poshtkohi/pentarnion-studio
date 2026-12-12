@@ -1,7 +1,7 @@
 FEATURE F33: Interactive subplot controls and anti-aliased curves
 Version: GUI 0.2 extension
 Authority: language.txt L28; user requests, 26 October 2026
-Status: implemented; actual validation recorded in docs/VALIDATION.md
+Status: implemented; actual validation recorded in HANDOFF.txt
 
 F33-R1: Anti-alias raster line edges while preserving original numerical samples.
 F33-R2: Provide per-subplot icon controls for zoom in/out, pan, fit/reset, 3D rotation,

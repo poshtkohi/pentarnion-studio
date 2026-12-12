@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact Fuchsian continuation for a commuting matrix system",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-matrix-continuation.p",
+    "exact-matrix-continuation.pw"
+  ]
+}

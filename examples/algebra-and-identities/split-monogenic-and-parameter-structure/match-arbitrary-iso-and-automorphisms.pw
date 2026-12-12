@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "match-arbitrary-iso-and-automorphisms",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify a nonsigned map between split monogenic tables, construct a jet automorphism, and certify an obstruction."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% The dimension-four split algebras have different power bases.\nalgebra Source=import_algebra(\"two-dual-factors.json\");\nalgebra Shifted=import_algebra(\"shifted-two-dual-factors.json\");\nrecord matched=symstructure(\"search_isomorphism\",Source,Shifted,options(scope=\"rational_split_monogenic\"));\nassert(matched.outcome==\"certified_isomorphism\" && matched.products_verified==16);\nassert(matched.coverage==\"all_rational_linear_isomorphisms\");\nassert(symzero(matched.value(1,2)+2)==\"proved\" && symzero(matched.value(2,2)-1)==\"proved\");\n\n% Swap the equal local factors and independently rescale their generators.\nrecord exchange=symstructure(\"search_isomorphism\",Source,Source,\n    options(scope=\"rational_split_monogenic\",factor_order=[2,1],local_jets=symexactmatrix(\"[-2;3]\")));\nassert(exchange.outcome==\"certified_isomorphism\" && exchange.products_verified==16);\nassert(symzero(exchange.value(1,2)-1)==\"proved\");\nmathdisplay(exchange.value);\n\n% A different multiset of local lengths obstructs every rational map.\nalgebra Unequal=import_algebra(\"unequal-local-lengths.json\");\nrecord rejected=symstructure(\"search_isomorphism\",Source,Unequal,options(scope=\"rational_split_monogenic\"));\nassert(rejected.outcome==\"no_rational_isomorphism\");\nassert(rejected.verification==\"exact_local_length_obstruction\");\ndisplay(rejected.data);\n"
+    }
+  ]
+}

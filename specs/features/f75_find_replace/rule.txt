@@ -6,5 +6,5 @@ One child bar provides live current/all backgrounds, case/Unicode whole-word/reg
 Authority: language.txt L63; specs/research_v0_2.txt.
 Acceptance example: Ctrl+F in any source editor.
 Meaningful native/runtime/GUI acceptance and actual deployment/platform evidence
-are recorded in docs/VALIDATION.md. Linux remains unverified until explicitly validated;
+are recorded in HANDOFF.txt. Linux remains unverified until explicitly validated;
 an unexecuted check is not a passed acceptance test.

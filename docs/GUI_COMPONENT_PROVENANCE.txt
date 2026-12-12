@@ -12,7 +12,7 @@ GTG source location:
 REUSED PRESENTATION PATTERNS
 
 src/ide/desktop adapts GTG's toolstrip, command icons, pane hover/collapse,
-project-file icons and figure docking components. Pentarnion-specific desktop
+project-file icons, figure docking and the Location Bar. Pentarnion-specific desktop
 coordination, figure-group integration and compact About use these components.
 The original-source SHA-256 records and authorship/dependency notes are retained
 in src/ide/desktop/GTG_COMPONENT_PROVENANCE.txt.
@@ -57,7 +57,7 @@ implied. Preference/credential identities are private to Pentarnion Studio.
 
 This document records implementation provenance, not test or deployment success.
 Actual commands, outcomes, platforms and unresolved limitations are recorded by
-the integration coordinator in docs/VALIDATION.md. Desktop stress tests are excluded
+the integration coordinator in HANDOFF.txt. Desktop stress tests are excluded
 from the current user-authorized verification strategy.
 
 Existing third-party licences and source authorship notices remain applicable.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-entire-matrix-functions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "kind": "narrative",
+      "id": "intro",
+      "source": "Check matrix trigonometric functions on a Jordan block and an exponential-integrator phi1 step on a singular nilpotent matrix."
+    },
+    {
+      "kind": "code",
+      "id": "run",
+      "source": "% Matrix functions act on the operator, preserving its Jordan coupling.\nsymbolic_matrix A=symexactmatrix(\"[1,3;0,1]\");\nrecord S=mpmatrixfun(A,\"sin\",90);\nrecord C=mpmatrixfun(A,\"cos\",90);\nrecord SH=mpmatrixfun(A,\"sinh\",90);\nrecord CH=mpmatrixfun(A,\"cosh\",90);\nassert(S.outcome==\"evaluated\" && C.outcome==\"evaluated\");\nassert(SH.outcome==\"evaluated\" && CH.outcome==\"evaluated\");\nassert(abs(evalf(vpa(S.value(1,2)-3*cos(symexact(\"1\")),125)))<1e-86);\nassert(abs(evalf(vpa(C.value(1,2)+3*sin(symexact(\"1\")),125)))<1e-86);\nassert(abs(evalf(vpa(SH.value(1,2)-3*cosh(symexact(\"1\")),125)))<1e-86);\nassert(abs(evalf(vpa(CH.value(1,2)-3*sinh(symexact(\"1\")),125)))<1e-86);\n% phi1(A) = sum A^k/(k+1)! remains defined for a singular generator.\nsymbolic_matrix N=symexactmatrix(\"[0,1,0;0,0,2;0,0,0]\");\nrecord step=mpmatrixfun(N,\"phi1\",90);\nassert(step.outcome==\"evaluated\");\nassert(abs(evalf(vpa(step.value(1,3)-symexact(\"1/3\"),125)))<1e-86);\nmathdisplay(S.value);\nmathdisplay(C.value);\nmathdisplay(step.value);\n"
+    }
+  ]
+}

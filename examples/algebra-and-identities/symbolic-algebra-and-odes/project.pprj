@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "name": "Symbolic algebra and ODEs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": ["scalar-and-matrix.p", "commutator.p", "ordered-products.p", "native-decay.p", "commutator.pw", "graphical-commutator.pw", "coordinate-experiments.p", "coordinate-experiments.pw", "typed-symbolic-algebras.p", "typed-symbolic-algebras.pw"]
+}

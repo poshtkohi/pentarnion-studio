@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "polar-geodesic-field",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Derive a polar geodesic field\nUse the polar metric to derive a first-order model, certify conservation of metric speed, and evaluate both accelerations at a test state."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms r theta radial angular real;\nsymbolic_matrix metric=[symexact(\"1\"),symexact(\"0\");symexact(\"0\"),r^2];\nrecord polar=sympoly(\"geodesic_field\",metric,[r;theta],options(velocities=[radial;angular]));\nassert(polar.metric_speed_verified==1 && polar.state_count==4);\nassert(symzero(polar.value(1)-radial)==\"proved\" && symzero(polar.value(2)-angular)==\"proved\");\nassert(symzero(polar.value(3)-r*angular^2)==\"proved\");\nassert(symzero(r*polar.value(4)+2*radial*angular)==\"proved\");\nassert(abs(symnumeric(polar.value(3),options(r=2,radial=3,angular=4))-32)<1e-12);\nassert(abs(symnumeric(polar.value(4),options(r=2,radial=3,angular=4))+12)<1e-12);\nmathdisplay(polar.value);"
+    }
+  ]
+}

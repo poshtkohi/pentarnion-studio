@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "posterior-for-two-coin-hypotheses",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "A single observed heads outcome updates prior weights for two coin-bias hypotheses. Compare the program with the analytic posterior, its moments and evidence."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% Two equally probable coin biases followed by a single observed success.\nmatrix coin_weights=[1;1];\nmatrix coin_biases=[0.25;0.75];\nrecord coin_posterior=bayes_discrete(coin_weights,[log(0.25);log(0.75)],coin_biases);\nassert(abs(coin_posterior.posterior(1,1)-0.25)<1e-13);\nassert(abs(coin_posterior.posterior(2,1)-0.75)<1e-13);\nassert(abs(exp(coin_posterior.log_evidence)-0.5)<1e-13);\nassert(coin_posterior.map_index==2);\nassert(abs(coin_posterior.mean(1,1)-0.625)<1e-13);\nassert(abs(coin_posterior.covariance(1,1)-0.046875)<1e-13);\ndisplay(coin_posterior.posterior);\n\n% Explicitly rule out the first candidate without renormalizing the prior.\nrecord coin_masked=bayes_discrete(coin_weights,[log(0.25);log(0.75)],options(impossible=[1;0]));\nassert(coin_masked.posterior(2,1)==1);\nassert(abs(exp(coin_masked.log_evidence)-0.375)<1e-13);"
+    }
+  ]
+}

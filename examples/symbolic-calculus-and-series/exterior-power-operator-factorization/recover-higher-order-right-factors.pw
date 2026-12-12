@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "recover-higher-order-right-factors",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Higher-order rational differential operators"
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% The Airy right factor has a constant Wronskian and no nonzero rational solution.\nsyms x real;\nsymbolic_matrix L=[-x^2-x;-2;1;0;1];\nrecord airy_factor=sympoly(\"operator_factor\",L,x,options(search=\"exterior_power\",factor_order=2,degree=3));\nassert(airy_factor.outcome==\"exact_factor\" && airy_factor.right_order==2);\nassert(airy_factor.exterior_dimension==6 && airy_factor.exterior_kernel_dimension>=1);\nassert(symzero(airy_factor.right_factor(1)+x)==\"proved\");\nassert(symzero(airy_factor.right_factor(2))==\"proved\");\nassert(symzero(airy_factor.right_factor(3)-1)==\"proved\");\nmathdisplay(airy_factor.right_factor);\n\n% The Wronskian of the gauged factor has logarithmic derivative 2*x.\nsymbolic_matrix M=[x^2+x-2;x^2-3*x-3;1-2*x;1];\nrecord twist=sympoly(\"operator_factor\",M,x,\n    options(search=\"exterior_power\",factor_order=2,degree=3,logarithmic_rate=2*x));\nassert(twist.outcome==\"exact_factor\" && twist.right_order==2);\nassert(symzero(twist.right_factor(1)-x^2+x+1)==\"proved\");\nassert(symzero(twist.right_factor(2)+2*x)==\"proved\");\nmathdisplay(twist.right_factor);\n\n% Exact Plucker equations resolve the two-dimensional determining space.\nsymbolic_matrix N=symexact([6;0;-5;0;1]);\nrecord split=sympoly(\"operator_factor\",N,x,options(search=\"exterior_power\",factor_order=2,degree=0));\nassert(split.outcome==\"exact_factor\" && split.exterior_kernel_dimension==2);\nassert(symzero((split.right_factor(1)+2)*(split.right_factor(1)+3))==\"proved\");\n"
+    }
+  ]
+}

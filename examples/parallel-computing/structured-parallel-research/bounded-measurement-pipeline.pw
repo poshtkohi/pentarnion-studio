@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "bounded-measurement-pipeline",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Sum a stream of measurements over a capacity-one channel. The producer and consumer cooperate on one compute worker."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Send samples through a capacity-one channel and summarize them on one worker.\nthreads(1);\n\nfunction void produce_samples(channel<real> samples) {\n    for (idx=1:4) {\n        real sample=idx*0.5;\n        assert(send(samples,sample,options(timeout=4))==\"success\");\n    }\n    close_channel(samples);\n}\n\nfunction real sum_samples(channel<real> samples) {\n    real total=0.0;\n    record packet=receive(samples,options(timeout=4));\n    while (packet.obtained) {\n        total=total+packet.value;\n        packet=receive(samples,options(timeout=4));\n    }\n    assert(packet.state==\"closed\");\n    return total;\n}\n\nchannel<real> samples=channel(1,0.0);\ntaskgroup {\n    future<void> producer=spawn(@produce_samples,samples);\n    future<real> consumer=spawn(@sum_samples,samples);\n    real measured_sum=await(consumer);\n    await(producer);\n    assert(measured_sum==5.0);\n    display(\"Sum of measurements\",measured_sum);\n}\nthreads(0);\n"
+    }
+  ]
+}

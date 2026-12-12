@@ -1,0 +1,72 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Exact polynomials, roots and first integrals\nRun All to check rational cancellation, original-ideal membership certificates, certified real-root intervals and a degree-two first-integral search."
+    },
+    {
+      "id": "declarations",
+      "kind": "code",
+      "source": "syms x y z w v auxiliary real;"
+    },
+    {
+      "id": "instructions-domain",
+      "kind": "narrative",
+      "source": "The rational expression cancels to x + 1. Its original denominator still excludes x = 1."
+    },
+    {
+      "id": "rational-exclusion",
+      "kind": "code",
+      "source": "record reduced_fraction = sympoly(\"normalize\",(x^2-1)/(x-1),x);\nassert(reduced_fraction.has_value == 1);\nassert(symnumeric(reduced_fraction.value,options(x=2)) == 3);\nmathdisplay(reduced_fraction);"
+    },
+    {
+      "id": "division",
+      "kind": "code",
+      "source": "record quotient_and_remainder = sympoly(\"divide\",x^3+1,x,options(rhs=x-1));\nassert(quotient_and_remainder.verification == \"algebraic_certificate_verified\");\nassert(symnumeric(quotient_and_remainder.value) == 2);\nmathdisplay(quotient_and_remainder);"
+    },
+    {
+      "id": "instructions-projection",
+      "kind": "narrative",
+      "source": "The ideal for xy = 1 eliminates y to the zero ideal in Q[x]. Its algebraic closure is the whole line. The attainable projection over real numbers excludes x = 0."
+    },
+    {
+      "id": "membership",
+      "kind": "code",
+      "source": "record certificate = sympoly(\"reduce\",x^3-1,[x;y],options(rhs=[x*y-1;y^2-x]));\nassert(certificate.verification == \"algebraic_certificate_verified\");\nassert(symnumeric(certificate.value) == 0);\nmathdisplay(certificate);\nrecord projection = sympoly(\"groebner\",x*y-1,[y;x],options(eliminate=1));\nassert(projection.execution == \"completed\");\nmathdisplay(projection);"
+    },
+    {
+      "id": "real-roots",
+      "kind": "code",
+      "source": "record isolated = sympoly(\"isolate_real\",x*(x^2-2)^2,x,options(bits=10));\nassert(isolated.execution == \"completed\");\nassert(isolated.verification == \"algebraic_certificate_verified\");\nmathdisplay(isolated);"
+    },
+    {
+      "id": "instructions-invariants",
+      "kind": "narrative",
+      "source": "The first four coordinates form two equal-frequency planar rotations. The fifth coordinate grows independently. Search all 20 nonconstant monomials of total degree at most two. The returned space has four generators modulo constants."
+    },
+    {
+      "id": "first-integrals",
+      "kind": "code",
+      "source": "record invariants = sympoly(\"first_integrals\",[-y;x;-w;z;v],[x;y;z;w;v],options(degree=2));\nassert(invariants.verification == \"exact_residual_verified\");\nmathdisplay(invariants);"
+    },
+    {
+      "id": "instructions-discovery",
+      "kind": "narrative",
+      "source": "Verify an exact Darboux pair and a rational first integral. Then test the singular constraint x² = 0 under x′ = 1. The Lie derivative vanishes at x = 0, but its remainder modulo (x²) is 2x, so the ideal-preservation certificate fails."
+    },
+    {
+      "id": "discovery-certificates",
+      "kind": "code",
+      "source": "record darboux = sympoly(\"verify_darboux\",[x;-y],[x;y],options(rhs=[x*y^2;-1]));\nassert(darboux.verification == \"exact_residual_verified\");\nmathdisplay(darboux);\nrecord ratio_integral = sympoly(\"verify_rational_integral\",[x;y],[x;y],options(rhs=[x;y]));\nassert(ratio_integral.verification == \"exact_residual_verified\");\nmathdisplay(ratio_integral);\nrecord singular_constraint = sympoly(\"verify_invariant_ideal\",1,x,options(rhs=x^2));\nassert(singular_constraint.verification == \"unknown\");\nmathdisplay(singular_constraint);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "advanced-exact-polynomials",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1
+}

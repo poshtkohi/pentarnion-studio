@@ -130,7 +130,7 @@ std::string readExample(std::string_view relative) {
 }
 
 void exampleGoldens() {
-    golden("basics", readExample("examples/basics.p"),
+    golden("basics", readExample("examples/core-programming/standalone-scripts/basics.p"),
         "Kuse_algebra P( S\"A_gamma\" P, Igamma O= N1 P) P; "
         "Kreal Im O= R1.0 P; Kinteger In O= N3 P; "
         "Kpentarnion Ip O= N1 O+ N2 O* Bi O- Bj O+ Bell P; "
@@ -140,32 +140,32 @@ void exampleGoldens() {
         "Kreal Imagnitude_squared O= Fnorm2 P( Ip P) P; "
         "Kinteger Krange Iexponents O= N1 P: N1 P: N5 P; "
         "Kreal Krange Istrengths O= R0.05 P: R0.05 P: R0.50 P;");
-    golden("grouping", readExample("examples/grouping.p"),
+    golden("grouping", readExample("examples/algebra-and-identities/standalone-scripts/grouping.p"),
         "Kpentarnion Ip O= Bi P; Kpentarnion Iq O= Bj P; Kpentarnion Ir O= Bj P; "
         "Kpentarnion Ileft O= P( Ip O* Iq P) O* Ir P; "
         "Kpentarnion Iright O= Ip O* P( Iq O* Ir P) P; "
         "Kpentarnion Idefect O= Ileft O- Iright P; "
         "Kpentarnion Ireciprocal_product O= Ip O* Finv P( Iq P) P; "
         "Kpentarnion Iequation_quotient O= Ip O/ Iq P;");
-    golden("quaternion sector", readExample("examples/quaternion_sector.p"),
+    golden("quaternion sector", readExample("examples/algebra-and-identities/standalone-scripts/quaternion_sector.p"),
         "Kuse_algebra P( S\"A_gamma\" P, Igamma O= N0 P) P; "
         "Kpentarnion Ip O= N1 O+ Bi P; Kpentarnion Iq O= Bj O- Bk P; "
         "Kpentarnion Ir O= N2 O- Bi O+ Bj P; "
         "Kpentarnion Ia1 O= P( Ip O* Iq P) O* Ir P; "
         "Kpentarnion Ia2 O= Ip O* P( Iq O* Ir P) P;");
-    golden("ranges", readExample("examples/ranges.p"),
+    golden("ranges", readExample("examples/core-programming/standalone-scripts/ranges.p"),
         "Kinteger Krange Icounts O= N1 P: N1 P: N10 P; "
         "Kinteger Krange Ireverse O= N10 P: O- N1 P: N1 P; "
         "Kinteger Krange Icopy_counts O= Icounts P; "
         "Kreal Krange Ib_values O= R0.05 P: R0.05 P: R0.5 P; "
         "Kreal Krange Idecreasing O= R1.0 P: O- R0.2 P: R0.0 P;");
-    golden("first project main", readExample("examples/first-project/main.p"),
+    golden("first project main", readExample("examples/core-programming/first-project/main.p"),
         "Kuse_algebra P( S\"A_gamma\" P, Igamma O= N1 P) P; "
         "Kreal Istrength O= R0.25 P; "
         "Kpentarnion Ip O= N1 O+ Bi O- Bj O+ Bell P; "
         "Kpentarnion Iq O= Fpent P( P[ N0 P, N1 P, O- N1 P, N0 P, N1 P] P) P; "
         "Kpentarnion Iproduct O= Ip O* Iq P;");
-    golden("first project grouping", readExample("examples/first-project/models/grouping.p"),
+    golden("first project grouping", readExample("examples/core-programming/first-project/models/grouping.p"),
         "Kpentarnion Ip O= Bi P; Kpentarnion Iq O= Bj P; "
         "Kpentarnion Ileft O= P( Ip O* Iq P) O* Iq P; "
         "Kpentarnion Iright O= Ip O* P( Iq O* Iq P) P; "
@@ -181,15 +181,19 @@ void categoriesAndNumericBoundaries() {
     golden("timing", "tic; tic(); toc; toc(); real elapsed=toc();", "Ftic P; Ftic P( P) P; Ftoc P; Ftoc P( P) P; Kreal Ielapsed O= Ftoc P( P) P;");
     golden("numbers", "0 12 1.0 .5 1. 2e-3 4E+7 -9223372036854775808 9223372036854775808 1e9999 q^-1 p\\q",
         "N0 N12 R1.0 R.5 R1. R2e-3 R4E+7 O- N9223372036854775808 N9223372036854775808 R1e9999 Iq O^ O- N1 Ip O\\ Iq");
-    for (const auto* source : {"2i", "2ell", "0x10", "1e", "1e+", "1e-2q"}) {
+    for (const auto* source : {"2i", "2ell", "0x10", "1e", "1e+", "1e-2q", "2α"}) {
         const auto result = lex(source);
         require(hasCode(result, "E1001"), std::string("invalid numeric token: ") + source);
         require(result.tokens.front().kind == TokenKind::Error, "invalid numeric token is not a valid number");
         spansAreValid(result, source);
     }
-    const auto unsupported = lex("' @ α");
-    require(hasCode(unsupported, "E1001"), "single quote, unsupported characters and Unicode identifiers are invalid");
-    require(unsupported.tokens[2].span.length == 2, "one Unicode scalar keeps its full UTF-8 byte span");
+    golden("Unicode identifiers", "syms α ϕ x₀ 𝑥 β2 café real; 2*α",
+           "Ksyms Iα Iϕ Ix₀ I𝑥 Iβ2 Icafé Kreal P; N2 O* Iα");
+    const auto unsupported = lex("' @ ∞");
+    require(hasCode(unsupported, "E1001"), "a mathematical operator cannot be used as an identifier");
+    require(unsupported.tokens[2].span.length == 3, "one Unicode scalar keeps its full UTF-8 byte span");
+    require(hasCode(lex("₀x"), "E1001"), "subscript digits cannot start an identifier");
+    require(hasCode(lex("x\u200D"), "E1001"), "invisible join controls are not identifier characters");
 }
 
 void stringsAndComments() {

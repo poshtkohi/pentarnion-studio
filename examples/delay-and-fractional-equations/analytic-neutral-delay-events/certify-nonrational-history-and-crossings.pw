@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "analytic-neutral-delay-events",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Enclose a neutral equation with a nonrational analytic history, then classify a transverse crossing and an unresolved grazing event."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms t x z r real;\n\n% An analytic history with nonrational but exactly compatible startup jets.\nsymbolic history=exp(1)*(1+t)+t^2*(t+1/4)^2*sin(t);\nrecord tube=sympoly(\"certify_neutral_delay\",r,x,options(\n    analytic=1,time=t,delayed=z,delayed_derivatives=r,history=history,lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"3/8\"),step=rational(\"1/32\")));\nassert(tube.trajectory_complete==1 && tube.analytic==1 && tube.symbolic_startup==1);\nassert(tube.verification==\"outward_analytic_method_of_steps_verified\");\ndisplay(\"Analytic history certified through\",tube.proved_until);\n\n% Present-state and explicit-time events on a separately checked continuation.\nrecord events=sympoly(\"certify_neutral_delay\",r,x,options(\n    analytic=1,time=t,delayed=z,delayed_derivatives=r,history=1+t,lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"3/8\"),step=rational(\"1/32\"),\n    events=[sin(x-73/64);(t-9/64)^2;x+7]));\nassert(events.trajectory_complete==1 && events.event_crossing_count==1);\nassert(events.event_unresolved_pairs>0 && events.event_coverage_complete==0);\ndisplay(\"Unique transverse crossings\",events.event_crossing_count);\ndisplay(\"Unresolved slab/event pairs\",events.event_unresolved_pairs);\n\n% Both crossings occur in one solver slab with matching endpoint signs.\nrecord hidden=sympoly(\"certify_neutral_delay\",r,x,options(\n    time=t,delayed=z,delayed_derivatives=r,history=1+t,lag=rational(\"1/4\"),\n    history_lower=rational(\"-1/2\"),upper=rational(\"1/4\"),step=rational(\"1/4\"),\n    events=(x-67/64)*(x-73/64),event_bisections=4));\nassert(hidden.slab_count==1 && hidden.event_crossing_count==2);\nassert(hidden.event_coverage_complete==1);\ndisplay(\"Crossings discovered inside one solution slab\",hidden.event_crossing_count);\n"
+    }
+  ]
+}

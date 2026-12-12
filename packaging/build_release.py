@@ -1,10 +1,9 @@
 """Reproducible, offline, low-priority installer builder (Python stdlib + Pillow)."""
 from pathlib import Path
 import argparse,datetime,hashlib,json,os,re,shutil,subprocess,sys
-from stage_payload import sha,copy_file,tree
+from stage_payload import DOCUMENTS, PRODUCT_VERSION, sha, copy_file, tree
 
-SCRIPTS=('installer.iss','uninstall_managed_application.iss','update_managed_application.iss','launcher.cpp','launcher.rc','stage_payload.py','build_release.py','audit_payload.py','pe_imports.py','generate_artwork.py','bootstrap_python.py','extract_msi.py','patch_toolchain_manifests.py','README.txt','RELEASE-NOTES.txt','WINDOWS-10-VM-CHECK.txt')
-DOCS=('Pentarnion-Studio-Quick-Start.docx','Pentarnion-Studio-Quick-Start.pdf','Pentarnion-Theory-and-Programming-Language-Fundamentals.docx','Pentarnion-Theory-and-Programming-Language-Fundamentals.pdf')
+SCRIPTS=('installer.iss','uninstall_managed_application.iss','update_managed_application.iss','launcher.cpp','launcher.rc','stage_payload.py','build_release.py','repackage_public.py','build_public_manuals.py','audit_payload.py','pe_imports.py','generate_artwork.py','bootstrap_python.py','extract_msi.py','patch_toolchain_manifests.py','README.txt','RELEASE-NOTES.txt','WINDOWS-10-VM-CHECK.txt')
 
 def run(command,cwd,environment=None,log=None):
     flags=subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name=='nt' else 0
@@ -42,7 +41,8 @@ def main():
     run(stage_args,home,log=out/'stage.log')
     tree(a.export_notices,payload/'licenses/Cython')
     if a.relink_kit:
-        kit=payload/'licenses/pagmo-relink-kit';tree(a.relink_kit,kit)
+        kit=payload/'licenses/pagmo-relink-kit'
+        tree(a.relink_kit,kit,lambda path:path.parts[0]!='validation')
         identity=json.loads((kit/'kit-manifest.json').read_text(encoding='utf-8-sig'));roles=json.loads((kit/'ROLE-ALLOWLIST.json').read_text(encoding='utf-8-sig'))
         if identity['original_module_sha256']!=sha(payload/'bin/modules/penta_evolution.dll') or roles.get('no_first_party_engine_source') is not True:raise RuntimeError('Pagmo relink companion does not match the shipped module or source boundary.')
         expected={'kit-manifest.json','SHA256SUMS.txt','ROLE-ALLOWLIST.json'}
@@ -53,9 +53,9 @@ def main():
             if name not in roles['exact_root_files'] and not any(name.startswith(prefix) for prefix in prefixes):raise RuntimeError('Unexpected relink source role: '+name)
             if any(name.startswith(prefix) for prefix in roles['binary_first_party_prefixes']) and relative.suffix.lower() not in ('.obj','.dll'):raise RuntimeError('Readable first-party implementation is forbidden in binary relink roles.')
             if any(name.startswith(prefix) for prefix in roles.get('third_party_binary_prefixes',[])) and relative.suffix.lower() not in ('.a','.lib','.dll'):raise RuntimeError('Unexpected readable input in third-party binary relink role.')
-            if sha(kit/relative)!=record['sha256']:raise RuntimeError('Relink companion input changed: '+name)
+            if sha(a.relink_kit/relative)!=record['sha256']:raise RuntimeError('Relink companion input changed: '+name)
             expected.add(name)
-        if {file.relative_to(kit).as_posix() for file in kit.rglob('*') if file.is_file()}!=expected:raise RuntimeError('Unexpected files outside the frozen relink inventory.')
+        if {file.relative_to(a.relink_kit).as_posix() for file in a.relink_kit.rglob('*') if file.is_file()}!=expected:raise RuntimeError('Unexpected files outside the frozen relink inventory.')
         kit_inputs=[{'path':item.relative_to(a.relink_kit).as_posix(),'sha256':sha(item)} for item in sorted(a.relink_kit.rglob('*')) if item.is_file()]
         (payload/'provenance/pagmo-relink-kit-inputs.json').write_text(json.dumps({'format':'Pentarnion LGPL third-party relinking materials','readable_sources':'third-party pagmo and its patches only','first_party_material':'compiled objects only','files':kit_inputs},indent=2),encoding='utf-8')
     toolchain_materials=payload/'licenses/toolchain-resource-patches';toolchain_materials.mkdir()
@@ -92,6 +92,10 @@ describe/reproduce the resource changes to the third-party compiler tools.
         tree(original,destination)
         vendor_materials.append({'role':role,'readable_sources':'explicit third-party corresponding-source/configuration materials','files':[{'path':file.relative_to(original).as_posix(),'sha256':sha(file)} for file in sorted(original.rglob('*')) if file.is_file()]})
     (payload/'provenance/vendor-materials.json').write_text(json.dumps(vendor_materials,indent=2),encoding='utf-8')
+    if a.relink_kit:
+        from repackage_public import refresh_companion_provenance, refresh_licence_metadata
+        refresh_licence_metadata(payload)
+        refresh_companion_provenance(payload)
     copy_file(a.source/'LICENSE',payload/'licenses/Pentarnion/LICENSE')
     copy_file(a.source/'NOTICE',payload/'licenses/Pentarnion/NOTICE')
     copy_file(home/'RELEASE-NOTES.txt',payload/'RELEASE-NOTES.txt')
@@ -100,7 +104,7 @@ describe/reproduce the resource changes to the third-party compiler tools.
     copy_file(out/'launcher-console.exe',payload/'penta-python.exe')
     from patch_toolchain_manifests import patch_tree
     marker=payload/'.pentarnion-owned-application-staging';marker.write_text('PentarnionApplicationStaging-v1\n',encoding='utf-8')
-    owned_executables=['bin/'+name for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe')]+['pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-python.exe']
+    owned_executables=['bin/'+name for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-extension-host.exe')]+['pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-python.exe']
     patch_tree(payload,owned_executables,marker.name,'PentarnionApplicationStaging-v1','provenance/application-manifest-patches.json');marker.unlink()
     authors='''PENTARNION STUDIO - AUTHORS AND CONTACT
 
@@ -176,7 +180,7 @@ identity; a checksum establishes identity, not publisher authentication.
 '''
     for name,text in (('AUTHORS-AND-CONTACT.txt',authors),('LICENSE-NOTICES.txt',notices)):
         (out/name).write_text(text,encoding='utf-8');copy_file(out/name,payload/name)
-    document_hashes=[{'name':name,'sha256':sha(payload/'documentation'/name)} for name in DOCS]
+    document_hashes=[{'name':name,'sha256':sha(payload/'documentation'/name)} for name in DOCUMENTS]
     frozen_documents=json.loads((a.documents/'document-manifest.json').read_text(encoding='utf-8-sig'))
     frozen_hashes={item.get('name',item.get('filename')):item['sha256'] for item in frozen_documents}
     if any(frozen_hashes.get(item['name'])!=item['sha256'] for item in document_hashes):raise RuntimeError('Frozen, visually reviewed documentation manifest mismatch.')
@@ -186,9 +190,10 @@ identity; a checksum establishes identity, not publisher authentication.
     copy_file(out/'installation-manifest.json',payload/'installation-manifest.json')
     catalog=''.join(item.relative_to(payload).as_posix().replace('/','\\')+'|'+sha(item)+'\n' for item in sorted(payload.rglob('*')) if item.is_file())
     (out/'incoming-file-hashes.txt').write_text(catalog,encoding='utf-8')
+    copy_file(payload/'provenance/ml-owned-files.txt',out/'incoming-ml-owned-files.txt')
     run([a.inno,'/Qp',out/'installer.iss'],out,env,log=out/'installer-build.log')
     installer=out/'release/Pentarnion Studio Installer.exe'
-    identity={'format':'Pentarnion standalone Windows installer identity','version':'0.2','built_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'installer':{'name':installer.name,'sha256':sha(installer),'bytes':installer.stat().st_size,'signed':False},'studio_sha256':sha(payload/'bin/pentarnion-studio.exe'),'cli_sha256':sha(payload/'bin/penta-run.exe'),'documents':document_hashes,'source_and_dependency_audit_sha256':sha(out/'source-and-dependency-audit.json'),'runtime_sdk_manifest_sha256':sha(payload/'runtime-sdk/distribution-sdk.json'),'inno_compiler_sha256':sha(a.inno)}
+    identity={'format':'Pentarnion standalone Windows installer identity','version':PRODUCT_VERSION,'release_profile':'scientific','built_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'installer':{'name':installer.name,'sha256':sha(installer),'bytes':installer.stat().st_size,'signed':False},'studio_sha256':sha(payload/'bin/pentarnion-studio.exe'),'cli_sha256':sha(payload/'bin/penta-run.exe'),'documents':document_hashes,'source_and_dependency_audit_sha256':sha(out/'source-and-dependency-audit.json'),'runtime_sdk_manifest_sha256':sha(payload/'runtime-sdk/distribution-sdk.json'),'inno_compiler_sha256':sha(a.inno)}
     (out/'release-identity.json').write_text(json.dumps(identity,indent=2),encoding='utf-8')
     (out/'SHA256SUMS.txt').write_text(identity['installer']['sha256']+'  '+installer.name+'\n'+''.join(x['sha256']+'  '+x['name']+'\n' for x in document_hashes),encoding='utf-8')
     print(json.dumps({'installer':str(installer),'sha256':sha(installer),'status':'built; final installed acceptance still required'}))

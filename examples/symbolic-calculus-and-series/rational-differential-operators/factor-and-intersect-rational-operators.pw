@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "factor-and-intersect-rational-operators",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Rational differential operator factorization and closure\nDiscover a logarithmic-derivative factor from a rational solution, then use exact Euclidean closure to find a common solution equation."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "syms x real;\nsymbolic p=x^2+1;\nsymbolic_matrix L=[-2;0;p];\n% L annihilates p, so D-p'/p is a certified automatic right factor.\nrecord found=sympoly(\"operator_factor\",L,x,options(search=\"rational_solution\",degree=2));\nassert(found.outcome==\"exact_factor\" && found.right_order==1);\nassert(symzero(found.solution_witness-p)==\"proved\");\nrecord normalized=sympoly(\"normalize\",p*found.right_factor(1)+2*x,x);\nassert(symzero(normalized.value)==\"proved\");\nmathdisplay(found.right_factor);\n\n% A nonconstant leading coefficient is allowed in a supplied divisor.\nsymbolic_matrix B=[-2*x;p];\nrecord division=sympoly(\"operator_factor\",L,x,options(right=B,coefficient_field=\"rational\"));\nassert(division.outcome==\"exact_factor\" && division.result_order==1);\nassert(symzero(division.value(1))==\"proved\" && symzero(division.value(2)-1)==\"proved\");\n\n% Expose p(x)/s(x) with a fixed nonconstant denominator.\nsymbolic_matrix inverse_problem=[-2;0;x^2];\nrecord inverse_solution=sympoly(\"operator_factor\",inverse_problem,x,options(search=\"rational_solution\",degree=0,denominator=x));\nassert(inverse_solution.outcome==\"exact_factor\");\nrecord normalized_inverse=sympoly(\"normalize\",x*inverse_solution.solution_witness-1,x);\nassert(symzero(normalized_inverse.value)==\"proved\");\n\n% The common right divisor certifies the intersection of the two kernels.\nsymbolic_matrix other=[-2*x-2;p;p];\nrecord shared=sympoly(\"operator_closure\",L,x,options(right=other,operation=\"greatest_common_right_divisor\"));\nassert(shared.result_order==1 && shared.verification_method==\"ordered_divisions_and_left_bezout_identity\");\nrecord same=sympoly(\"normalize\",shared.value(1)-found.right_factor(1),x);\nassert(symzero(same.value)==\"proved\");\nmathdisplay(shared.value);\n"
+    }
+  ]
+}

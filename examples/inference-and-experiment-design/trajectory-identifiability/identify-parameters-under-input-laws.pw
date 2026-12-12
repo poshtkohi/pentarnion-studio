@@ -1,0 +1,23 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "trajectory-identifiability",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Verify global parameter uniqueness for a varying known input, exhibit an exact counterexample for an unexcited input, and eliminate the state from the constrained output jets."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% Unknown coefficients depend on what the known input actually does.\nsyms x a b xr ar br u y y1 y2 real;\nsymbolic_matrix experiment=[a+b*u;x];\n\n% With u'=u and u(0)=1, the varying input separates a and b globally.\nrecord varying=sympoly(\"trajectory_identifiability\",experiment,x,\n    options(parameters=[a;b],replica=[xr;ar;br],inputs=u,input_law=u,\n    input_initial=1));\nassert(varying.closure==1 && varying.identified_parameters==2);\nassert(varying.outcome==\"global_identification_verified\");\nmathdisplay(varying.value);\n\n% With the same differential law, u(0)=0 gives the identically zero input.\n% These two distinct b values generate the same complete output trajectory.\nrecord quiet=sympoly(\"trajectory_identifiability\",experiment,x,\n    options(parameters=[a;b],replica=[xr;ar;br],inputs=u,input_law=u,\n    input_initial=0,witness=symexact([0,2,1,0;0,2,3,0])));\nassert(quiet.identified_parameters==1 && quiet.ambiguous_parameters==1);\nassert(quiet.witness_status==\"verified_trajectory_pair\");\ndisplay(quiet.parameter_statuses);\n\n% Recover a symbolic input/output relation without imposing an input initial.\nrecord elimination=sympoly(\"constrained_output_eliminate\",experiment,x,\n    options(parameters=[a;b],inputs=u,input_law=u,jets=[y,y1,y2]));\nassert(elimination.outcome==\"elimination_ideal_verified\");\nrecord check=sympoly(\"reduce\",y1-y2-a,[a;b;u;y;y1;y2],\n    options(rhs=elimination.value));\nassert(symzero(check.value)==\"proved\");\nmathdisplay(elimination.value);\n\n% A locally recoverable parameter can still have a global sign ambiguity.\nrecord squared=sympoly(\"trajectory_identifiability\",[a^2;x],x,\n    options(parameters=a,replica=[xr;ar],witness=symexact([0,2;0,-2])));\nassert(squared.closure==1 && squared.ambiguous_parameters==1);\ndisplay(squared.parameter_statuses);"
+    }
+  ]
+}
+

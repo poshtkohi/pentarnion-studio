@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Ordered Fuchsian connection and monodromy",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-ordered-connection-and-monodromy.p",
+    "certify-ordered-connection-and-monodromy.pw"
+  ]
+}

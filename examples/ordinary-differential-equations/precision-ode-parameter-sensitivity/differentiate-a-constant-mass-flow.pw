@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-ode-parameter-sensitivity",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare the reported MPFR or MPC parameter derivatives against an analytic trajectory."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms x t rate drive real;\nsymbolic_model model=symode(rate*x+drive,x,t);\n\n% 2*x' = rate*x + drive. Evaluate derivatives where rate=0 and drive=2.\nrecord flow=mpodesolve(model,3,symexactmatrix(\"[0;1/4]\"),options(\n    method=\"radau\",mass=2,digits=75,atol=\"1e-24\",rtol=\"1e-24\",\n    parameters=options(rate=0,drive=2),sensitivity=[drive;rate],\n    tangent=1,tensor_outputs=1));\nmpreal tol=mpreal(\"1e-23\",75);\nassert(flow.execution==\"completed\" && flow.sensitivity_count==2);\nassert(flow.mass_real_coordinate_rank==1 && flow.has_tensor_sensitivity==1);\nassert(abs(flow.values_tensor(2,1)-mpreal(\"13/4\",75))<tol);\nassert(abs(flow.sensitivity_tensor(2,1,1)-mpreal(\"1/8\",75))<tol);\nassert(abs(flow.sensitivity_tensor(2,1,2)-mpreal(\"25/64\",75))<tol);\nassert(abs(flow.tangent_tensor(2,1,1)-1)<tol);\nmathdisplay(flow.sensitivity);\n\n% Preserve physical and sensitivity arrays when a work limit stops the solver.\nrecord partial=mpodesolve(model,3,[0;1;2],options(\n    parameters=options(rate=2,drive=1),sensitivity=rate,digits=75,\n    max_steps=1,atol=\"1e-24\",rtol=\"1e-24\",tensor_outputs=1));\nassert(partial.outcome==\"work_limit\" && partial.has_tensor_sensitivity==1);\nassert(partial.sensitivity_tensor(1,1,1)==0 && partial.values_tensor(1,1)==3);\n\n% Uniformly tiny masses have the same conditioning as a scalar unit mass.\nsymbolic tiny_mass=symexact(\"1e-200\");\nsymbolic_model tiny=symode(tiny_mass*rate,x,t);\nrecord scaled=mpodesolve(tiny,0,symexactmatrix(\"[0;1/4]\"),options(\n    mass=tiny_mass,parameters=options(rate=2),sensitivity=rate,\n    digits=75,atol=\"1e-24\",rtol=\"1e-24\",tensor_outputs=1));\nassert(scaled.outcome==\"reached_last_sample\");\nassert(abs(scaled.values_tensor(2,1)-mpreal(\"1/2\",75))<tol);\nassert(abs(scaled.sensitivity_tensor(2,1,1)-mpreal(\"1/4\",75))<tol);"
+    }
+  ]
+}

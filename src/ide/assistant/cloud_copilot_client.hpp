@@ -14,7 +14,10 @@ class QNetworkAccessManager;
 #endif
 
 namespace penta::assistant {
-enum class CloudProvider { OpenAI, AzureOpenAI, Gemini };
+enum class CloudProvider { OpenAI, AzureOpenAI, Gemini, Anthropic };
+constexpr bool cloudSupportsStoredConversation(CloudProvider provider) noexcept{
+    return provider==CloudProvider::OpenAI||provider==CloudProvider::AzureOpenAI;
+}
 // User-supplied USD prices, per million tokens. No provider tariff is assumed.
 struct CloudTokenPrices {
     bool enabled=false;
@@ -87,6 +90,8 @@ public:
 private:
     void line(QByteArray);
     void dispatch();
+    void dispatchAnthropic(const QJsonObject&);
+    void updateAnthropicUsage(const QJsonObject&,bool initial);
     void append(const QString&);
     void fail(const QString&);
     CloudProvider provider_;
@@ -94,6 +99,8 @@ private:
     QString text_,error_;
     qint64 received_=0;
     bool terminal_=false,hasData_=false;
+    qint64 anthropicUncachedTokens_=-1;
+    bool anthropicMessageStarted_=false,anthropicEndTurn_=false;
     CloudResponseMetadata metadata_;
 };
 }

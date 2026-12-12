@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "correlated-quartic-posterior",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## A fixed correlated Gaussian proposal\nSample a quartic posterior and compare the correlated moments with one-dimensional quadrature and conditional Gaussian moments."
+    },
+    {
+      "id": "verify",
+      "kind": "code",
+      "source": "% A quartic posterior for x and a conditional Gaussian for y.\n% The Gaussian proposal has a different shape and mean than the target.\nnative function real correlated_target(real x,real y) {\n    real square=x*x;\n    real residual=y-.7*x;\n    return -.5*square-.125*square*square-residual*residual/.4;\n}\nmatrix starts=[-1,-1;0,0;1,1];\nmatrix proposal_cov=[1,.5;.5,.5];\nrecord fitted=bayes_metropolis(@correlated_target,starts,\n    options(proposal_covariance=proposal_cov,proposal_center=[.2;-.1],seed=17,warmup=60,draws=2400));\nassert(fitted.method==\"independence_metropolis_hastings_split_rank\");\nassert(fitted.proposal_multiplier(1)==1 && fitted.proposal_factor(2,1)==.5);\nassert(fitted.proposal_factor(2,2)==.5);\nreal expected_variance=.579204772638484;\nassert(abs(fitted.mean(1))<.09 && abs(fitted.mean(2))<.09);\nassert(abs(fitted.covariance(1,1)-expected_variance)<.09);\nassert(abs(fitted.covariance(1,2)-.7*expected_variance)<.09);\nassert(abs(fitted.covariance(2,2)-(.49*expected_variance+.2))<.09);\ndisplay(\"Posterior covariance and proposal factor: \",fitted.covariance,\" \",fitted.proposal_factor);"
+    }
+  ]
+}

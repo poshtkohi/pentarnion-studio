@@ -8,16 +8,21 @@
 #include "ide/workbook/workbook_document.hpp"
 #include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QDockWidget>
 #include <QOpenGLWidget>
+#include <QMenu>
 #include <QPainter>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <atomic>
 #include <algorithm>
+#include <cmath>
+#include <vector>
 
 using namespace penta;
 class RasterPresentationTests:public QObject {
@@ -26,7 +31,15 @@ private slots:
     void startupHasNoOpenGLWidget();
     void staleWorkerFramesAreRejected();
     void sceneCaptureAndRasterizationUseCorrectThreads();
+    void resizeKeepsCachedGeometryAtNativeSize();
+    void sustainedResizeRendersWhileDragging();
     void scriptPlotHasRasterPixelsAndRetainedData();
+    void legendCanMoveWithoutCoveringTitleOrCaption();
+    void captionsMoveOnlyAfterContextMenu();
+    void plotContextVisibilityKeepsExplicitCaption();
+    void plotGridsRenderAndExport_data();
+    void plotGridsRenderAndExport();
+    void compactPublicationPngPreservesVisiblePixels();
     void workbookActionsDoNotChangeHiddenSource();
 };
 void RasterPresentationTests::startupHasNoOpenGLWidget(){
@@ -59,6 +72,90 @@ void RasterPresentationTests::sceneCaptureAndRasterizationUseCorrectThreads(){
     canvas.setSceneProvider([&](QSize size,double){capturedOnGui=QThread::currentThread()==qApp->thread();return RasterPlotTask{[&,size]{paintedOnWorker=QThread::currentThread()!=qApp->thread();QImage image(size,QImage::Format_ARGB32_Premultiplied);image.fill(Qt::white);return image;},{},1024};});
     canvas.show();QTRY_VERIFY_WITH_TIMEOUT(canvas.frameCurrent(),3000);QVERIFY(capturedOnGui);QVERIFY(paintedOnWorker);
 }
+void RasterPresentationTests::resizeKeepsCachedGeometryAtNativeSize(){
+    RasterPlotCanvas canvas;
+    canvas.resize(200,140);
+    const QColor marker(191,24,116);
+    canvas.setSceneProvider([marker](QSize size,double dpr){
+        return RasterPlotTask{[size,dpr,marker]{
+            QImage image(size,QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::white);
+            const int side=qRound(30*dpr);
+            {
+                QPainter painter(&image);
+                painter.fillRect(QRect((size.width()-side)/2,(size.height()-side)/2,side,side),marker);
+            }
+            return image;
+        },{},1024};
+    });
+    canvas.show();
+    QTRY_VERIFY_WITH_TIMEOUT(canvas.frameCurrent(),3000);
+    const auto markerBounds=[&marker](const QImage& image){
+        QRect bounds;
+        for(int y=0;y<image.height();++y)
+            for(int x=0;x<image.width();++x)
+                if(image.pixelColor(x,y)==marker) bounds|=QRect(x,y,1,1);
+        return bounds;
+    };
+    const auto before=markerBounds(canvas.grab().toImage());
+    QVERIFY(before.width()>0);
+    QCOMPARE(before.width(),before.height());
+
+    // No event-loop wait here. The grab paints while the resized plot's worker
+    // image is still unavailable, so it exercises the cached-frame fallback.
+    canvas.resize(340,100);
+    QVERIFY(!canvas.frameCurrent());
+    const auto during=markerBounds(canvas.grab().toImage());
+    QVERIFY(during.isValid());
+    QVERIFY(std::abs(during.width()-before.width())<=1);
+    QVERIFY(std::abs(during.height()-before.height())<=1);
+
+    QTRY_VERIFY_WITH_TIMEOUT(canvas.frameCurrent(),3000);
+    const auto frame=canvas.cachedImage().deviceIndependentSize();
+    QVERIFY(std::abs(frame.width()-canvas.width())<=1);
+    QVERIFY(std::abs(frame.height()-canvas.height())<=1);
+    QCOMPARE(markerBounds(canvas.grab().toImage()).size(),before.size());
+}
+
+void RasterPresentationTests::sustainedResizeRendersWhileDragging(){
+    const auto completed=std::make_shared<std::atomic<int>>(0);
+    int captures=0;
+    RasterPlotCanvas canvas;
+    canvas.resize(200,140);
+    canvas.setSceneProvider([&captures,completed](QSize size,double){
+        ++captures;
+        const auto cancelled=std::make_shared<std::atomic_bool>(false);
+        return RasterPlotTask{[completed,cancelled,size]{
+            // Model a scene that takes longer than two resize notifications.
+            QThread::msleep(32);
+            if(cancelled->load()) return QImage{};
+            QImage image(size,QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::white);
+            ++*completed;
+            return image;
+        },cancelled,1024};
+    });
+    canvas.show();
+    QTRY_VERIFY_WITH_TIMEOUT(canvas.frameCurrent(),3000);
+    const int initialCaptures=captures;
+    const int initialCompletions=completed->load();
+    constexpr int changes=40;
+    for(int event=0;event<changes;++event){
+        canvas.resize(201+2*event,141+event%7);
+        canvas.resize(202+2*event,141+event%7);
+        QTest::qWait(8);
+        QVERIFY(RasterPlotCanvas::pendingSceneCount()<=1);
+    }
+    QVERIFY2(captures-initialCaptures>=3,"Resize events postponed scene capture until resizing stopped.");
+    QVERIFY2(captures-initialCaptures<2*changes,"Each resize captured a separate scene instead of coalescing requests.");
+    QVERIFY2(completed->load()>initialCompletions,"Resize events cancelled every in-flight paint.");
+
+    QTRY_VERIFY_WITH_TIMEOUT(canvas.frameCurrent(),3000);
+    const auto frame=canvas.cachedImage().deviceIndependentSize();
+    QVERIFY(std::abs(frame.width()-canvas.width())<=1);
+    QVERIFY(std::abs(frame.height()-canvas.height())<=1);
+}
+
 void RasterPresentationTests::scriptPlotHasRasterPixelsAndRetainedData(){
     MainWindow window(false);window.resize(1000,700);window.show();QString error;
     QVERIFY2(window.submitCommand(QStringLiteral("pentarnion p=1+i+2*j; figure(1); plot2(\"i\",\"j\",p);"),&error),qPrintable(error));
@@ -81,6 +178,520 @@ void RasterPresentationTests::scriptPlotHasRasterPixelsAndRetainedData(){
     if(!artifacts.isEmpty())QVERIFY(QImage(output.filePath(QStringLiteral("hidden-figure.png"))).save(QDir(artifacts).filePath(QStringLiteral("vector-export-offscreen.png"))));
     QVERIFY2(window.submitCommand(QStringLiteral("close(\"all\");"),&error),qPrintable(error));QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),3000);QCOMPARE(window.figureManager()->figureCount(),0);
 }
+void RasterPresentationTests::legendCanMoveWithoutCoveringTitleOrCaption() {
+    using namespace penta::runtime;
+    FigureManager figures(nullptr,true);
+    figures.resize(720,530);
+    figures.show();
+
+    FigureAction plot;
+    plot.kind=FigureActionKind::Plot;
+    plot.dimensions=2;
+    plot.axes={-1,-1,-1};
+    plot.algebraId="A_gamma_v1";
+    plot.curves.push_back({{{0,.14,0},{1,.15,0}},"Curve 1"});
+    FigureAction title;
+    title.kind=FigureActionKind::SetTitle;
+    title.latex=false;
+    title.text="A long figure title beside a legend";
+    FigureAction caption;
+    caption.kind=FigureActionKind::SetCaption;
+    caption.latex=false;
+    caption.text="The legend leaves this footer clear";
+    FigureAction style;
+    style.kind=FigureActionKind::ConfigurePlot;
+    style.plotStyle.emplace();
+    style.plotStyle->legendLabels=std::vector<std::string>{"$\\ell$"};
+    style.plotStyle->legendFontSize=16.;
+    style.plotStyle->colors=std::vector<std::array<double,3>>{{{.82,0,.82}}};
+    style.plotStyle->limitsSet={true,true,false};
+    style.plotStyle->limits={AxisLimits{0,1},AxisLimits{0,1},{}};
+    figures.apply({plot,title,caption,style});
+
+    auto* canvas=figures.findChild<RasterPlotCanvas*>(QStringLiteral("figureCanvas"));
+    QVERIFY(canvas);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto swatch=[](const QImage& image,int first,int end) {
+        QRect bounds;
+        for(int y=std::max(0,first);y<std::min(end,image.height());++y)
+            for(int x=0;x<image.width();++x) {
+                const QColor color=image.pixelColor(x,y);
+                if(color.red()>150&&color.blue()>150&&color.green()<95)bounds|=QRect(x,y,1,1);
+            }
+        return bounds;
+    };
+    const auto screenPoint=[canvas](QPoint pixel){return (QPointF(pixel)/canvas->devicePixelRatioF()).toPoint();};
+    const auto initial=canvas->cachedImage();
+    const QRect initialLegend=swatch(initial,0,initial.height()/3);
+    QVERIFY(initialLegend.isValid());
+    QVERIFY(initialLegend.top()>28*canvas->devicePixelRatioF());
+    const QPoint from=screenPoint(initialLegend.center());
+    const QPoint to(canvas->width()/2,canvas->height()*2/5);
+    QTest::mouseMove(canvas,from);
+    QCOMPARE(canvas->cursor().shape(),Qt::OpenHandCursor);
+    QTest::mousePress(canvas,Qt::LeftButton,Qt::NoModifier,from);
+    QTest::mouseMove(canvas,to);
+    QCOMPARE(canvas->cursor().shape(),Qt::ClosedHandCursor);
+    QTest::mouseRelease(canvas,Qt::LeftButton,Qt::NoModifier,to);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto dragged=canvas->cachedImage();
+    QVERIFY(!swatch(dragged,0,dragged.height()/3).isValid());
+    const auto moved=swatch(dragged,dragged.height()/3,dragged.height()/2);
+    QVERIFY(moved.isValid());
+    QVERIFY((screenPoint(moved.center())-to).manhattanLength()<9);
+    QCOMPARE(swatch(initial,initial.height()*2/3,initial.height()),
+             swatch(dragged,dragged.height()*2/3,dragged.height()));
+
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    QString reason;
+    const auto png=output.filePath(QStringLiteral("dragged-legend.png"));
+    QVERIFY2(figures.exportFigure(1,png,&reason),qPrintable(reason));
+    const QImage exported(png);
+    QVERIFY(!exported.isNull());
+    QCOMPARE(swatch(exported,exported.height()/3,exported.height()/2),moved);
+    const auto svg=output.filePath(QStringLiteral("dragged-legend.svg"));
+    QVERIFY2(figures.exportFigure(1,svg,&reason),qPrintable(reason));
+    QFile vectorFile(svg);
+    QVERIFY(vectorFile.open(QIODevice::ReadOnly));
+    QVERIFY(vectorFile.readAll().contains("#d100d1"));
+
+    FigureExportOptions printOptions;
+    printOptions.widthCm=16;
+    printOptions.heightCm=12;
+    printOptions.dpi=240;
+    const auto printPng=output.filePath(QStringLiteral("print-legend.png"));
+    QVERIFY2(figures.exportFigure(1,printPng,printOptions,&reason),qPrintable(reason));
+    const QImage printImage(printPng);
+    QCOMPARE(printImage.size(),QSize(qRound(16*240/2.54),qRound(12*240/2.54)));
+    QCOMPARE(printImage.dotsPerMeterX(),qRound(240/.0254));
+    QVERIFY(QFileInfo(printPng).size()<printImage.width()*printImage.height());
+
+    figures.resize(390,650);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto narrow=canvas->cachedImage();
+    const auto narrowLegend=swatch(narrow,narrow.height()/3,narrow.height()/2);
+    QVERIFY(narrowLegend.isValid());
+    const auto narrowPrint=output.filePath(QStringLiteral("narrow-print-legend.png"));
+    QVERIFY2(figures.exportFigure(1,narrowPrint,printOptions,&reason),qPrintable(reason));
+    QCOMPARE(QImage(narrowPrint),printImage);
+    QTest::mouseDClick(canvas,Qt::LeftButton,Qt::NoModifier,screenPoint(narrowLegend.center()));
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto reset=canvas->cachedImage();
+    QVERIFY(swatch(reset,0,reset.height()/3).isValid());
+    QVERIFY(!swatch(reset,reset.height()/3,reset.height()/2).isValid());
+}
+
+void RasterPresentationTests::captionsMoveOnlyAfterContextMenu() {
+    using namespace penta::runtime;
+    FigureManager figures(nullptr,true);
+    figures.resize(710,520);
+    figures.show();
+
+    FigureAction plot;
+    plot.kind=FigureActionKind::Plot;
+    plot.dimensions=2;
+    plot.axes={-1,-1,-1};
+    plot.algebraId="A_gamma_v1";
+    plot.curves.push_back({{{0,0,0},{1,1,0}},"Curve"});
+    FigureAction caption;
+    caption.kind=FigureActionKind::SetCaption;
+    caption.text="A caption to place";
+    FigureAction style;
+    style.kind=FigureActionKind::ConfigurePlot;
+    style.plotStyle.emplace();
+    style.plotStyle->legendVisible=false;
+    figures.apply({plot,caption,style});
+
+    auto* canvas=figures.findChild<RasterPlotCanvas*>(QStringLiteral("figureCanvas"));
+    QVERIFY(canvas);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const double ratio=canvas->devicePixelRatioF();
+    const auto toLogical=[ratio](QPoint pixels){return (QPointF(pixels)/ratio).toPoint();};
+    const auto ink=[](const QImage& image,QRect area,bool context=false) {
+        QRect result;
+        area=area.intersected(image.rect());
+        for(int y=area.top();y<=area.bottom();++y)
+            for(int x=area.left();x<=area.right();++x) {
+                const auto pixel=image.pixelColor(x,y);
+                const auto gray=pixel.red();
+                if(gray==pixel.green()&&gray==pixel.blue()&&(context?gray>=25&&gray<=48:gray<20))
+                    result|=QRect(x,y,1,1);
+            }
+        return result;
+    };
+    const auto footer=[ratio](const QImage& image) {
+        const int extent=qRound(19*ratio);
+        return QRect(image.width()/4,image.height()-extent,image.width()/2,extent);
+    };
+    const auto menuAt=[canvas](QPoint point) {
+        QContextMenuEvent menu(QContextMenuEvent::Mouse,point,canvas->mapToGlobal(point));
+        QApplication::sendEvent(canvas,&menu);
+        for(auto* popup:canvas->findChildren<QMenu*>(QStringLiteral("plotCaptionContextMenu")))
+            if(popup->isVisible())return popup;
+        return static_cast<QMenu*>(nullptr);
+    };
+    const auto choose=[](QMenu* menu,const QString& name) {
+        auto* action=menu->findChild<QAction*>(name);
+        if(!action||!action->isEnabled())return false;
+        // The offscreen platform cannot grab input for popup menus.
+        action->trigger();
+        menu->hide();
+        return true;
+    };
+    const auto original=canvas->cachedImage();
+    const auto initialCaption=ink(original,footer(original));
+    QVERIFY(initialCaption.isValid());
+    const auto from=toLogical(initialCaption.center());
+    const QPoint destination(canvas->width()/2,canvas->height()/3);
+
+    QTest::mouseMove(canvas,from);
+    QCOMPARE(canvas->cursor().shape(),Qt::ArrowCursor);
+    QTest::mousePress(canvas,Qt::LeftButton,Qt::NoModifier,from);
+    QTest::mouseMove(canvas,destination);
+    QTest::mouseRelease(canvas,Qt::LeftButton,Qt::NoModifier,destination);
+    QCOMPARE(canvas->cachedImage(),original);
+
+    auto* menu=menuAt(from);
+    QVERIFY(menu);
+    QVERIFY(choose(menu,QStringLiteral("moveCaption")));
+    QTRY_COMPARE(canvas->cursor().shape(),Qt::SizeAllCursor);
+    QTest::mouseMove(canvas,destination);
+    QTest::keyClick(canvas,Qt::Key_Escape);
+    QCOMPARE(canvas->cursor().shape(),Qt::ArrowCursor);
+    QCOMPARE(canvas->cachedImage(),original);
+
+    menu=menuAt(from);
+    QVERIFY(menu);
+    QVERIFY(choose(menu,QStringLiteral("moveCaption")));
+    QTRY_COMPARE(canvas->cursor().shape(),Qt::SizeAllCursor);
+    QTest::mousePress(canvas,Qt::LeftButton,Qt::NoModifier,from);
+    QTest::mouseMove(canvas,destination);
+    QTest::mouseRelease(canvas,Qt::LeftButton,Qt::NoModifier,destination);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto placed=canvas->cachedImage();
+    const auto center=(QPointF(destination)*ratio).toPoint();
+    const QRect target(center-QPoint(105,17),QSize(210,34));
+    const auto moved=ink(placed,target);
+    QVERIFY(moved.isValid());
+    QVERIFY((toLogical(moved.center())-destination).manhattanLength()<10);
+    QVERIFY(!ink(placed,footer(placed)).isValid());
+
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    QString reason;
+    const auto png=output.filePath(QStringLiteral("moved-caption.png"));
+    QVERIFY2(figures.exportFigure(1,png,&reason),qPrintable(reason));
+    QCOMPARE(ink(QImage(png),target),moved);
+
+    figures.resize(570,640);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto resized=canvas->cachedImage();
+    const QRect resizedTarget(resized.width()/4,resized.height()/5,resized.width()/2,resized.height()/3);
+    const auto resizedCaption=ink(resized,resizedTarget);
+    QVERIFY(resizedCaption.isValid());
+    menu=menuAt(toLogical(resizedCaption.center()));
+    QVERIFY(menu);
+    QVERIFY(choose(menu,QStringLiteral("resetCaptionPosition")));
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto reset=canvas->cachedImage();
+    QVERIFY(ink(reset,footer(reset)).isValid());
+
+    const QRect contextFooter(0,reset.height()-56,reset.width()/4,44);
+    const auto contextCaption=ink(reset,contextFooter,true);
+    QVERIFY(contextCaption.isValid());
+    menu=menuAt(toLogical(contextCaption.center()));
+    QVERIFY(menu);
+    QVERIFY(choose(menu,QStringLiteral("moveCaption")));
+    QTRY_COMPARE(canvas->cursor().shape(),Qt::SizeAllCursor);
+    const QPoint contextDestination(canvas->width()/2,canvas->height()/2);
+    QTest::mouseClick(canvas,Qt::LeftButton,Qt::NoModifier,contextDestination);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto contextMoved=canvas->cachedImage();
+    QVERIFY(ink(contextMoved,footer(contextMoved)).isValid());
+    QVERIFY(!ink(contextMoved,contextFooter,true).isValid());
+    const auto contextCenter=(QPointF(contextDestination)*ratio).toPoint();
+    QVERIFY(ink(contextMoved,QRect(contextCenter-QPoint(80,15),QSize(160,30)),true).isValid());
+    QTRY_VERIFY(canvas->findChildren<QMenu*>(QStringLiteral("plotCaptionContextMenu")).isEmpty());
+}
+
+void RasterPresentationTests::plotContextVisibilityKeepsExplicitCaption() {
+    using namespace penta::runtime;
+    FigureManager figures(nullptr,true);
+    figures.resize(710,520);
+    figures.show();
+
+    FigureAction plot;
+    plot.kind=FigureActionKind::Plot;
+    plot.dimensions=2;
+    plot.axes={-1,-1,-1};
+    plot.algebraId="A_gamma_v1";
+    plot.curves.push_back({{{0,0,0},{1,1,0}},"Curve"});
+    FigureAction caption;
+    caption.kind=FigureActionKind::SetCaption;
+    caption.text="Custom caption";
+    figures.apply({plot,caption});
+
+    auto* canvas=figures.findChild<RasterPlotCanvas*>(QStringLiteral("figureCanvas"));
+    QVERIFY(canvas);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const double ratio=canvas->devicePixelRatioF();
+    const auto visible=canvas->cachedImage();
+    const QRect contextArea(0,visible.height()-qRound(58*ratio),visible.width()/4,qRound(43*ratio));
+    const QRect captionArea(visible.width()/4,visible.height()-qRound(19*ratio),visible.width()/2,qRound(19*ratio));
+    const auto hasText=[](const QImage& image,QRect area) {
+        area=area.intersected(image.rect());
+        for(int y=area.top();y<=area.bottom();++y)
+            for(int x=area.left();x<=area.right();++x) {
+                const auto pixel=image.pixelColor(x,y);
+                if(pixel.red()<48&&pixel.red()==pixel.green()&&pixel.red()==pixel.blue())return true;
+            }
+        return false;
+    };
+    QVERIFY(hasText(visible,contextArea));
+    QVERIFY(hasText(visible,captionArea));
+
+    FigureAction visibility;
+    visibility.kind=FigureActionKind::ConfigurePlot;
+    visibility.plotStyle.emplace();
+    visibility.plotStyle->contextVisible=false;
+    figures.apply({visibility});
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto hidden=canvas->cachedImage();
+    QVERIFY(!hasText(hidden,contextArea));
+    QCOMPARE(hidden.copy(captionArea),visible.copy(captionArea));
+
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    const auto path=output.filePath(QStringLiteral("hidden-context.png"));
+    QString reason;
+    QVERIFY2(figures.exportFigure(1,path,&reason),qPrintable(reason));
+    const QImage exported(path);
+    QVERIFY(!exported.isNull());
+    QVERIFY(!hasText(exported,contextArea));
+    QVERIFY(hasText(exported,captionArea));
+
+    visibility.plotStyle->contextVisible=true;
+    figures.apply({visibility});
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    QVERIFY(hasText(canvas->cachedImage(),contextArea));
+}
+
+void RasterPresentationTests::plotGridsRenderAndExport_data() {
+    QTest::addColumn<int>("dimensions");
+    QTest::newRow("XY axes")<<2;
+    QTest::newRow("rotated 3D axes")<<3;
+}
+
+void RasterPresentationTests::plotGridsRenderAndExport() {
+    QFETCH(int,dimensions);
+    using namespace penta::runtime;
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    FigureManager figures(nullptr,true);
+    figures.resize(720,520);
+    figures.show();
+
+    FigureAction plot;
+    plot.kind=FigureActionKind::Plot;
+    plot.dimensions=dimensions;
+    plot.axes={-1,-1,-1};
+    plot.algebraId="A_gamma_v1";
+    plot.gamma=1;
+    if(dimensions==2){
+        plot.curves.push_back({{{1,2,0},{4,7,0},{7,3,0},{9,5,0}},"Sample curve"});
+    }else{
+        PlotMesh surface;
+        surface.label="Wireframe surface";
+        constexpr std::uint32_t width=33;
+        for(std::uint32_t row=0;row<width;++row)
+            for(std::uint32_t column=0;column<width;++column){
+                const double x=24.0*column/(width-1),y=24.0*row/(width-1);
+                const double z=8*std::exp(-(std::pow((x-9)/6,2)+std::pow((y-13)/6,2)))
+                    -6*std::exp(-(std::pow((x-17)/4,2)+std::pow((y-10)/5,2)));
+                surface.points.push_back({x,y,z});
+                surface.scalars.push_back(z);
+                const auto index=width*row+column;
+                if(column) surface.segments.push_back({index-1,index});
+                if(row) surface.segments.push_back({index-width,index});
+            }
+        plot.mesh=std::move(surface);
+    }
+
+    FigureAction style;
+    style.kind=FigureActionKind::ConfigurePlot;
+    style.plotStyle.emplace();
+    style.plotStyle->legendVisible=false;
+    style.plotStyle->limitsSet={true,true,dimensions==3};
+    style.plotStyle->limits={AxisLimits{0,dimensions==3?25.:10.},AxisLimits{0,dimensions==3?25.:10.},AxisLimits{-8,10}};
+    style.plotStyle->lineWidth=dimensions==3?1.:2.;
+    figures.apply({plot,style});
+    auto* canvas=figures.findChild<RasterPlotCanvas*>(QStringLiteral("figureCanvas"));
+    QVERIFY(canvas);
+    QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+    const auto initialSize=canvas->cachedImage().size();
+    for(const QSize size:{QSize(1020,420),QSize(520,650),QSize(720,520)}){
+        const auto before=canvas->cachedImage().size();
+        figures.resize(size);
+        QTRY_VERIFY2_WITH_TIMEOUT(canvas->frameCurrent(),qPrintable(canvas->renderError()),5000);
+        QVERIFY(canvas->cachedImage().size()!=before);
+        const auto drawn=canvas->cachedImage().deviceIndependentSize();
+        QVERIFY(std::abs(drawn.width()-canvas->width())<=1);
+        QVERIFY(std::abs(drawn.height()-canvas->height())<=1);
+    }
+    const auto gridOn=canvas->cachedImage();
+    QCOMPARE(gridOn.size(),initialSize);
+
+    FigureExportOptions options;
+    options.widthCm=16;
+    options.heightCm=12;
+    options.dpi=100;
+    QString error;
+    const auto onPath=output.filePath(QStringLiteral("grid-on.svg"));
+    QVERIFY2(figures.exportFigure(1,onPath,options,&error),qPrintable(error));
+    QFile onFile(onPath);
+    QVERIFY(onFile.open(QIODevice::ReadOnly));
+    const auto svg=onFile.readAll();
+    QVERIFY(svg.contains("#d7dce0"));
+
+    FigureAction grid;
+    grid.kind=FigureActionKind::ConfigurePlot;
+    grid.plotStyle.emplace();
+    grid.plotStyle->gridVisible=false;
+    figures.apply({grid});
+    QTRY_VERIFY_WITH_TIMEOUT(canvas->frameCurrent(),5000);
+    const auto gridOff=canvas->cachedImage();
+    QVERIFY(gridOn!=gridOff);
+    const auto offPath=output.filePath(QStringLiteral("grid-off.svg"));
+    QVERIFY2(figures.exportFigure(1,offPath,options,&error),qPrintable(error));
+    QFile offFile(offPath);
+    QVERIFY(offFile.open(QIODevice::ReadOnly));
+    QVERIFY(!offFile.readAll().contains("#d7dce0"));
+
+    const auto artifacts=qEnvironmentVariable("PENTA_GRID_ARTIFACTS");
+    if(!artifacts.isEmpty()){
+        QVERIFY(QDir().mkpath(artifacts));
+        QVERIFY(gridOn.save(QDir(artifacts).filePath(QStringLiteral("axes-grid-%1d.png").arg(dimensions))));
+    }
+    if(dimensions==3){
+        grid.plotStyle->gridVisible=true;
+        FigureAction camera;
+        camera.kind=FigureActionKind::SetCamera;
+        camera.figure=1;
+        camera.subplotIndex=1;
+        camera.cameraAzimuth=132;
+        camera.cameraElevation=-27;
+        figures.apply({grid,camera});
+        QTRY_VERIFY_WITH_TIMEOUT(canvas->frameCurrent(),5000);
+        const auto rotated=canvas->cachedImage();
+        QVERIFY(rotated!=gridOn&&rotated!=gridOff);
+        const auto rotatedPath=output.filePath(QStringLiteral("grid-rotated.svg"));
+        QVERIFY2(figures.exportFigure(1,rotatedPath,options,&error),qPrintable(error));
+        QFile rotatedFile(rotatedPath);
+        QVERIFY(rotatedFile.open(QIODevice::ReadOnly));
+        const auto rotatedSvg=rotatedFile.readAll();
+        QVERIFY(rotatedSvg!=svg);
+        QVERIFY(rotatedSvg.contains("#d7dce0"));
+        if(!artifacts.isEmpty())
+            QVERIFY(rotated.save(QDir(artifacts).filePath(QStringLiteral("axes-grid-3d-rotated.png"))));
+    }
+}
+
+void RasterPresentationTests::compactPublicationPngPreservesVisiblePixels(){
+    QTemporaryDir project;
+    QVERIFY(project.isValid());
+    MainWindow window(false);
+    window.configureAutosave(false);
+    QString error;
+    QVERIFY2(window.createProjectAt(project.path(),QStringLiteral("Publication gutters"),&error),qPrintable(error));
+    auto* document=window.currentDocument();
+    QVERIFY(document);
+    const QDir output=QFileInfo(document->path()).absoluteDir();
+    document->textDocument()->setPlainText(QStringLiteral(R"p(
+figure(1);
+record style=options(context_visible=0);
+subplot(2,2,1); plot([0,1,2,3],[0,2,1,3]); plotstyle(style); title("First curve"); xlabel("Time"); ylabel("Value");
+subplot(2,2,2); plot([0,1,2,3],[2,1,3,0]); plotstyle(style); title("Second curve"); xlabel("Time");
+subplot(2,2,3); plot([0,1,2,3],[1,3,2,4]); plotstyle(style); title("Third curve"); xlabel("Time"); ylabel("Value");
+subplot(2,2,4); plot([0,1,2,3],[3,2,4,1]); plotstyle(style); title("Fourth curve"); xlabel("Time");
+exportgraphics("default.png",options(width_cm=24,height_cm=16,dpi=180));
+exportgraphics("compact.png",options(width_cm=24,height_cm=16,dpi=180,layout="compact"));
+exportgraphics("default-again.png",options(width_cm=24,height_cm=16,dpi=180));
+figure(2);
+plot([0,1,2,3],[0,2,1,3]); plotstyle(style); xlabel("Time"); ylabel("Value");
+legend("Single curve",options(location="northwest"));
+exportgraphics("single.png",options(width_cm=15,height_cm=8,dpi=300));
+exportgraphics("single-compact.png",options(width_cm=15,height_cm=8,dpi=300,layout="compact"));
+)p"));
+    window.resize(1000,700);
+    window.show();
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),8000);
+    QVERIFY2(window.runCurrentDocument(&error),qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),16000);
+    QCOMPARE(window.problemCount(),0);
+
+    const QImage standard(output.filePath(QStringLiteral("default.png")));
+    const QImage compact(output.filePath(QStringLiteral("compact.png")));
+    const QImage standardAgain(output.filePath(QStringLiteral("default-again.png")));
+    QVERIFY2(!standard.isNull()&&!compact.isNull()&&!standardAgain.isNull(),qPrintable(window.resultsText()));
+    QCOMPARE(standard.size(),QSize(qRound(24*180/2.54),qRound(16*180/2.54)));
+    QVERIFY(compact.width()<standard.width());
+    QVERIFY(compact.height()<standard.height());
+    const int expectedResolution=qRound(180/0.0254);
+    QCOMPARE(standard.dotsPerMeterX(),expectedResolution);
+    QCOMPARE(standard.dotsPerMeterY(),expectedResolution);
+    QCOMPARE(compact.dotsPerMeterX(),expectedResolution);
+    QCOMPARE(compact.dotsPerMeterY(),expectedResolution);
+    QVERIFY(standardAgain==standard);
+
+    const auto nonwhitePixels=[](const QImage& image){
+        const QImage rgb=image.convertToFormat(QImage::Format_RGB32);
+        std::vector<QRgb> values;
+        for(int y=0;y<rgb.height();++y){
+            const auto* row=reinterpret_cast<const QRgb*>(rgb.constScanLine(y));
+            for(int x=0;x<rgb.width();++x)
+                if(row[x]!=qRgb(255,255,255)) values.push_back(row[x]);
+        }
+        return values;
+    };
+    const auto before=nonwhitePixels(standard);
+    QVERIFY(before.size()>1000);
+    QVERIFY2(nonwhitePixels(compact)==before,"Compact export changed plot or text pixels.");
+
+    const QImage single(output.filePath(QStringLiteral("single.png")));
+    const QImage trimmed(output.filePath(QStringLiteral("single-compact.png")));
+    QVERIFY(!single.isNull()&&!trimmed.isNull());
+    QCOMPARE(single.size(),QSize(qRound(15*300/2.54),qRound(8*300/2.54)));
+    QVERIFY(trimmed.width()<single.width());
+    QVERIFY(trimmed.height()<single.height());
+    QCOMPARE(trimmed.dotsPerMeterX(),single.dotsPerMeterX());
+    QCOMPARE(trimmed.dotsPerMeterY(),single.dotsPerMeterY());
+    QVERIFY2(nonwhitePixels(trimmed)==nonwhitePixels(single),"Compact single panel changed plot or legend pixels.");
+
+    const auto middleGap=[](const QImage& image, bool measureRows){
+        const QImage rgb=image.convertToFormat(QImage::Format_RGB32);
+        const int across=measureRows?rgb.width():rgb.height();
+        const int along=measureRows?rgb.height():rgb.width();
+        int gap=0;
+        int longest=0;
+        for(int scan=along*35/100;scan<along*65/100;++scan){
+            bool white=true;
+            for(int pixel=0;pixel<across&&white;++pixel){
+                white=rgb.pixel(measureRows?pixel:scan,measureRows?scan:pixel)==qRgb(255,255,255);
+            }
+            gap=white?gap+1:0;
+            longest=std::max(longest,gap);
+        }
+        return longest;
+    };
+    const int rowGap=middleGap(compact,true);
+    const int columnGap=middleGap(compact,false);
+    QVERIFY(rowGap>0);
+    QVERIFY(columnGap>0);
+    QCOMPARE(standard.height()-compact.height(),middleGap(standard,true)-rowGap);
+    QCOMPARE(standard.width()-compact.width(),middleGap(standard,false)-columnGap);
+}
+
 void RasterPresentationTests::workbookActionsDoNotChangeHiddenSource(){
     QTemporaryDir temp;QVERIFY(temp.isValid());MainWindow window(false);QString error;
     QVERIFY2(window.createProjectAt(temp.path(),QStringLiteral("MixedDocuments"),&error),qPrintable(error));

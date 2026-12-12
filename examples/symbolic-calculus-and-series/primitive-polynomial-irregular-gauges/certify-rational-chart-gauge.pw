@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-rational-chart-gauge",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify the irregular sector connection after discovering a primitive polynomial basis with a rational coordinate graph."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A hidden gauge has first column [u;u+1], which defines a rational coordinate graph.\nsymbolic_matrix coefficients=symexactmatrix(\"[-1,-1,-1,2;1,0,3,-2;-2,-2,1,2;1,3,1,-2]\");\nsymbolic_matrix rays=symexactmatrix(\"[1,0;-1,0]\");\nrecord r=symadvanced(\"irregular_riccati_connection\",coefficients,options(rays=rays,rational_graph=1,bits=96));\nassert(r.outcome==\"enclosed\" && r.normalization_verified==1 && r.vector_degree==1);\nassert(symzero(r.gauge_basis(1,2)-1)==\"proved\");\nassert(symzero(r.gauge_basis(3,1)-1)==\"proved\");\nassert(symtruth(sympredicate(\"gt\",r.value(2,1)-symexact(\"1772/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",r.value(2,2)-symexact(\"1773/1000\")))==\"true\");\ndisplay(r.text);\n"
+    }
+  ]
+}

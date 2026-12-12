@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-quadratic-diffusion-fem",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check an adaptive tetrahedral energy bound for quadratic diffusion. The inverse is generally rational in space. Positive-definite Bernstein control tensors give an exact polynomial upper bound for its quadratic form."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% On the unit tetrahedron the homogeneous coarse P2 field is zero.\n% A=(1+x^2)I has an inverse Bernstein envelope (1-x^2/2)I.\nmatrix vertices=[0,0,0;1,0,0;0,1,0;0,0,1];\nmatrix cells=[1,2,3,4];\nmatrix tensor=[1,0,0,0,1,0,0,0,0,0];\nrecord result=femsolve3_certified(vertices,cells,options(\n    diffusion_quadratic=tensor,physical_flux=[5,0,0,1,0,0],\n    forcing_polynomial=[4,0,0,-5],tolerance=0.1,max_refinements=0));\nassert(result.diffusion_model==\"quadratic_tensor\" && result.has_certified_bound==1);\nassert(result.forcing_polynomial_verified==1);\nassert(abs(result.diffusion_quadratic(5,1)-1)<1e-14);\nreal moment_bound=sqrt(1/1716-1/5460);\nassert(abs(moment_bound-result.certified_energy_bound)<1e-14);\ndisplay(\"Certified energy bound with quadratic diffusion\",result.certified_energy_bound);"
+    }
+  ]
+}

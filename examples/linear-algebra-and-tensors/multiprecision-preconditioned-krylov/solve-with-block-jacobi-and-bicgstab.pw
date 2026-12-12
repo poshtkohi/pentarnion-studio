@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-preconditioned-krylov",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use matrix-free GMRES with real-linear block Jacobi and sparse BiCGSTAB."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms z w complex;\nmpcomplex imaginary_unit=mpcomplex(\"I\",90);\nsymbolic_matrix F=[conj(z)+imaginary_unit*w;z+(2-imaginary_unit)*w];\ntensor<mpcomplex,2> b=tensor((mpcomplex(\"2+I\",90),mpcomplex(\"4-3*I\",90)),[2],\"mpcomplex\");\nrecord block=mpoperatorgmres(F,[z;w],b,90,\n    options(preconditioner=\"jacobi\",restart=4,rtol=rational(\"1e-58\")));\nassert(block.converged==1 && block.preconditioner==\"jacobi\");\nassert(abs(block.value_tensor(1,1)-mpcomplex(\"1+I\",90))<mpreal(\"1e-55\",90));\nassert(abs(block.value_tensor(2,1)-mpcomplex(\"2-I\",90))<mpreal(\"1e-55\",90));\n\nrecord iterative=mpoperatorbicgstab(F,[z;w],b,90,\n    options(preconditioner=\"jacobi\",restart=8,rtol=rational(\"1e-58\")));\nassert(iterative.converged==1);\nassert(abs(iterative.value_tensor(1,1)-block.value_tensor(1,1))<mpreal(\"1e-55\",90));\nassert(abs(iterative.value_tensor(2,1)-block.value_tensor(2,1))<mpreal(\"1e-55\",90));\n\n% A nonsymmetric sparse solve with a precision-tensor RHS.\ntensor<mpreal,2> rhs=tensor((mpreal(\"8\",90),mpreal(\"-1\",90)),[2],\"mpreal\");\nrecord sparse_fit=mpsparsebicgstab([1,1,2,2],[1,2,1,2],symexact([4;2;1;-1]),rhs,90,\n    options(preconditioner=\"jacobi\",rtol=rational(\"1e-58\"),restart=8));\nassert(sparse_fit.converged==1 && sparse_fit.has_tensor_outputs==1);\nassert(abs(sparse_fit.value_tensor(1,1)-mpreal(\"1\",90))<mpreal(\"1e-55\",90));\nassert(abs(sparse_fit.value_tensor(2,1)-mpreal(\"2\",90))<mpreal(\"1e-55\",90));\nmathdisplay(sparse_fit.value);\n"
+    }
+  ]
+}

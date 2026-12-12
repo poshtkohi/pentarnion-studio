@@ -1,0 +1,13 @@
+symbolic_matrix a=symexactmatrix("[1,1e-60;1e-60,1]");
+record coarse=mpeigsym(a,30);
+record refined=mpeigsym(a,100);
+assert(coarse.outcome=="diagonalized");
+assert(refined.outcome=="diagonalized");
+assert(evalf(vpa(coarse.values(2,1)-coarse.values(1,1),110))==0);
+symbolic gap=vpa(refined.values(2,1)-refined.values(1,1),110);
+assert(abs(evalf(gap)/2e-60-1)<1e-14);
+assert(abs(evalf(refined.relative_residual_inf))<1e-95);
+assert(abs(evalf(refined.orthogonality_defect_inf))<1e-95);
+display(refined.text);
+mathdisplay(gap);
+mathdisplay(refined.vectors);

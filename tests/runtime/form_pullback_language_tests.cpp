@@ -10,6 +10,6 @@ run("native function [real a,real b,real c] form(real x,real y,real z){return 1.
 run("native function real field(real y){return y;}native function real map(real x){return 0.0;}record a=formpullback(field,map,[2.0],0);",false);
 run("native function real field(real x,real y){return x+y;}native function [real x,real y] map(real u,real v){return u,v;}native function [real a,real b,real c,real d] metric(real x,real y){return 1+x*x,0.0,0.0,1+y*y;}record a=formpullback(field,map,[1.0,2.0],0,options(metric=metric));assert(norm(a.metric-[2,0;0,5],\"fro\")<1e-12);assert(abs(a.metric_first(1,1)-2)<1e-12);assert(abs(a.metric_second(4,4)-2)<1e-12);assert(abs(a.second(1,1))<1e-12);");
 #ifdef PENTA_SOURCE_DIR
-std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/intrinsic-geometry/native-form-pullback-jets.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
+std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-and-physical-models/intrinsic-geometry/native-form-pullback-jets.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
 #endif
 std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" form pullback language checks, "<<failures<<" failures\n";return failures?1:0;}

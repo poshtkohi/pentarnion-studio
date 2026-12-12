@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact nondimensionalization of two-point boundary conditions",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "scale-two-point-conditions.p",
+    "scale-two-point-conditions.pw"
+  ]
+}

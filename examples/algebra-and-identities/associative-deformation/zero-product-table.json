@@ -1,0 +1,13 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "Zero product algebra",
+  "dimension": 2,
+  "basis": [
+    "a",
+    "b"
+  ],
+  "coefficient_domain": "rational",
+  "omitted_products": "zero",
+  "products": []
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exhaustive spatial orbits in a nonlinear chart",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exhaustive-nonlinear-chart.p",
+    "exhaustive-nonlinear-chart.pw"
+  ]
+}

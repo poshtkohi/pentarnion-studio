@@ -1,6 +1,6 @@
 F131: Checkpointed stochastic map ensembles and native progress observers
 Authorized inventory-group1 extension,27 October2026.
-Status: implemented bounded adapter; platform acceptance is recorded in docs/VALIDATION.md.
+Status: implemented bounded adapter; platform acceptance is recorded in HANDOFF.txt.
 
 Existing ensemble calls support atomic completed-run ledgers, safe resume/retry,
 independent seed/task stochastic streams and owner-thread batch progress. Native

@@ -11,7 +11,7 @@ Captures count toward retained-data bounds and must not create ownership cycles.
 No concurrent worker calls into interpreter callbacks.
 
 Authority: language.txt L39 and specs/foundations_v0_2.txt section 1.
-Acceptance: foundation_language_tests; examples/language-foundations/project.pprj. Verify
+Acceptance: foundation_language_tests; examples/core-programming/language-foundations/project.pprj. Verify
 capture survives changing/clearing its original value and later submissions.
 Out of scope: mutable closures, automatic native callback compilation, arbitrary
-parallel interpreter callbacks. Actual platform/test status: docs/VALIDATION.md.
+parallel interpreter callbacks. Actual platform/test status: HANDOFF.txt.

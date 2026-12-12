@@ -3,7 +3,11 @@
         if(const auto* item=std::get_if<UniversalElement>(&value))output.insert(output.end(),item->coefficients().begin(),item->coefficients().end());
         else if(const auto* item=std::get_if<std::complex<double>>(&value)){output.push_back(item->real());output.push_back(item->imag());}
         else if(const auto* item=std::get_if<P>(&value))output.insert(output.end(),item->coefficients().begin(),item->coefficients().end());
-        else if(const auto* tensor=std::get_if<TensorValue>(&value))output.insert(output.end(),(*tensor)->values.begin(),(*tensor)->values.end());
+        else if(const auto* tensor=std::get_if<TensorValue>(&value)) {
+            if(language::precisionScalarType((*tensor)->entryType))
+                fail("R2530","Precision tensors do not have a packed binary64 callback representation.",span);
+            output.insert(output.end(),(*tensor)->values.begin(),(*tensor)->values.end());
+        }
         else if(const auto* matrix=std::get_if<UniversalMatrix>(&value))output.insert(output.end(),(*matrix)->values.begin(),(*matrix)->values.end());
         else if(const auto* matrix=std::get_if<MatrixValue>(&value)){const auto components=(*matrix)->pentarnion?5u:1u;for(const auto& entry:(*matrix)->values)output.insert(output.end(),entry.coefficients().begin(),entry.coefficients().begin()+components);}
         else output.push_back(real(value,span));

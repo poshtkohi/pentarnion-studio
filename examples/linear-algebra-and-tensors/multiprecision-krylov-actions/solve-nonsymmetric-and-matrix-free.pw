@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-krylov-actions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Resolve a nonsymmetric sparse linear system, then use a precision-native matrix-free action with a coefficient contrast below binary64 resolution."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% The nonsymmetric sparse system has exact solution [1;2;3].\ntensor<rational,3> b=tensor(rational(0,1),[3]);\nb(1)=rational(8,1);\nb(2)=rational(5,1);\nb(3)=rational(17,1);\nrecord sparse_fit=mpsparsegmres([1,1,2,2,3,3],[1,2,2,3,1,3],symexact([4,2,4,-1,2,5]),b,95,\n    options(preconditioner=\"jacobi\",restart=3,rtol=rational(\"1e-65\")));\nassert(sparse_fit.converged==1 && sparse_fit.has_tensor_outputs==1);\nassert(abs(sparse_fit.value_tensor(2,1)-2)<mpreal(\"1e-64\",95));\nassert(evalf(sparse_fit.input_residual_inf)<1e-64);\n\n% The callback acts directly on the MPFR Arnoldi vector.\nsyms x y real;\nrational delta=rational(\"1e-45\");\nsymbolic_matrix F=[x+y;x+y+delta*y];\nsymbolic_matrix rhs=symexactmatrix(\"[0;-1e-45]\");\nrecord free=mpoperatorgmres(F,[x;y],rhs,120,options(restart=2,rtol=rational(\"1e-30\")));\nassert(free.converged==1 && free.operator_kind==\"matrix_free_symbolic_tape\");\nassert(abs(evalf(free.value(1,1)-1))<1e-55);\nassert(abs(evalf(free.value(2,1)+1))<1e-55);\nmathdisplay(free.value);\nmathdisplay(free.input_residual_inf);"
+    }
+  ]
+}

@@ -1,9 +1,6 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',[string]$LockFile='')
+param([string]$ProjectRoot=(Split-Path -Parent $PSScriptRoot),[string]$LockFile='')
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $third=Join-Path ([IO.Path]::GetFullPath($ProjectRoot)) 'third-party'
 if(!$LockFile){$LockFile=Join-Path $third 'numerical-dependencies.lock.json'}
 $lock=Get-Content -LiteralPath $LockFile -Raw | ConvertFrom-Json

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "compare-inputs-and-times",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Rank experiments by varying the starting state, input protocol and observation schedule. Compare a discrete map and a continuous model."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "native function real candidate_transition(real time,real x,real u,real rate) {\n    return rate*x + u*rate^2;\n}\nnative function real candidate_observation(real time,real x,real u,real rate) {\n    return x^2 + rate*time;\n}\nrecord design_baseline=options(initial=1,grid=[0;1],inputs=0,schedule=[2,1],noise=1);\nrecord design_initial=options(initial=2,grid=[0;1],inputs=0,schedule=[2,1],noise=1);\nrecord design_protocol=options(initial=1,grid=[0;1],inputs=1,schedule=[2,1;1,1],noise=[1,0.5;0.5,1]);\nrecord discrete_design=bayes_trajectory_design(@candidate_transition,@candidate_observation,2,1,\n    (design_baseline,design_initial,design_protocol));\nassert(discrete_design.best_index==3);\nassert(abs(discrete_design.best_sensitivity(1,1)-61)<1e-12);\nassert(abs(discrete_design.best_sensitivity(2,1))<1e-12);\nassert(discrete_design.best_schedule(1,1)==2 && discrete_design.best_schedule(2,1)==1);\nassert(abs(discrete_design.information_gain(1,1)-0.5*log(26))<1e-12);\nassert(abs(discrete_design.information_gain(3,1)-0.5*log(1+61^2/0.75))<1e-12);\n\nnative function real driven_rate(real time,real x,real u,real rate) {\n    return rate*u;\n}\nnative function real read_state(real time,real x,real u,real rate) {\n    return x;\n}\nrecord design_cancel=options(initial=2,grid=[0;0.5;2],inputs=[3;-1],schedule=[3,1],noise=1);\nrecord design_gain=options(initial=2,grid=[0;0.5;2],inputs=[1;2],schedule=[3,1],noise=1);\nrecord continuous_design=bayes_trajectory_design(@driven_rate,@read_state,2,1,\n    (design_cancel,design_gain),options(method=\"rk4\"));\nassert(continuous_design.best_index==2);\nassert(abs(continuous_design.best_mean(1,1)-9)<1e-12);\nassert(abs(continuous_design.best_sensitivity(1,1)-3.5)<1e-12);\ndisplay(\"Discrete experiment scores\",discrete_design.information_gain);\ndisplay(\"Continuous experiment scores\",continuous_design.information_gain);\n\n% Unsorted schedules can select different channels of a multistate model.\nnative function [real next_x,real next_y] transition_pair(real time,real x,real y,real u,real v,real r1,real r2) {\n    return r1*x+u,r2*y+v;\n}\nnative function [real total,real contrast] observation_pair(real time,real x,real y,real u,real v,real r1,real r2) {\n    return x+y,x-y+r2;\n}\nrecord sample_pair_initial=options(initial=[2;3],grid=[0;1],inputs=[1,4],schedule=[1,1;1,2],noise=[1,0;0,1]);\nrecord sample_pair_final=options(initial=[2;3],grid=[0;1],inputs=[1,4],schedule=[2,2;2,1],noise=[1,0;0,1]);\nrecord pair_design=bayes_trajectory_design(@transition_pair,@observation_pair,[2;3],[1,0;0,1],\n    (sample_pair_initial,sample_pair_final));\nassert(pair_design.best_index==2);\nassert(pair_design.best_mean(1,1)==-5 && pair_design.best_mean(2,1)==18);\nassert(pair_design.best_sensitivity(1,1)==2 && pair_design.best_sensitivity(1,2)==-2);\nassert(pair_design.best_sensitivity(2,1)==2 && pair_design.best_sensitivity(2,2)==3);\nassert(abs(pair_design.information_gain(2,1)-0.5*log(122))<1e-12);"
+    }
+  ]
+}

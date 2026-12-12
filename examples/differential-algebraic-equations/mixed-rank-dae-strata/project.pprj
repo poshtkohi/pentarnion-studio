@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Mixed-rank polynomial DAE strata",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "crossing-and-persistent-rank-loss.p",
+    "crossing-and-persistent-rank-loss.pw"
+  ]
+}

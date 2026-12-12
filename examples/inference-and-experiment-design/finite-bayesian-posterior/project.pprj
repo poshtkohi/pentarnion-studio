@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Finite Bayesian inference for two coin hypotheses",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "posterior-for-two-coin-hypotheses.p",
+    "posterior-for-two-coin-hypotheses.pw"
+  ]
+}

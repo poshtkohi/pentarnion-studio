@@ -26,6 +26,7 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/file.h>
 #include <unistd.h>
 #endif
 
@@ -319,6 +320,31 @@ void validateSheet(const std::string& sheet) {
 }
 }
 
+struct FileLease::State {
+#ifdef _WIN32
+    HANDLE file=INVALID_HANDLE_VALUE;
+    ~State(){if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);}
+#else
+    int file=-1;
+    ~State(){if(file>=0)close(file);}
+#endif
+};
+
+FileLease::FileLease(const std::filesystem::path& path):state_(std::make_unique<State>()) {
+#ifdef _WIN32
+    state_->file=CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,
+        FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    OVERLAPPED offset{};
+    if(state_->file==INVALID_HANDLE_VALUE||
+       !LockFileEx(state_->file,LOCKFILE_EXCLUSIVE_LOCK|LOCKFILE_FAIL_IMMEDIATELY,0,1,0,&offset))
+#else
+    state_->file=open(path.c_str(),O_CREAT|O_RDWR|O_CLOEXEC,0600);
+    if(state_->file<0||flock(state_->file,LOCK_EX|LOCK_NB)!=0)
+#endif
+        throw Error("The checkpoint lock could not be acquired. Another process may own this path.");
+}
+FileLease::~FileLease()=default;
+
 std::string readBytes(const std::filesystem::path& path,const Options& o) {return readFileBytes(path,o);}
 void writeBytesAtomic(const std::filesystem::path& path,std::string_view bytes,const Options& o) {
     cancelled(o);
@@ -341,14 +367,23 @@ NumericTable readMatrixBytes(std::string_view bytes,const std::filesystem::path&
     if(format==".csv"){if(!sheet.empty())throw Error("The Sheet option is valid only for XLSX files.");return readCsv(bytes,o);}
     std::string captured(bytes);return readXlsx(captured,sheet,o);
 }
-void writeMatrix(const std::filesystem::path& path,const NumericTable& table,const std::string& sheet,const Options& o) {
+void writeMatrix(const std::filesystem::path& path,const NumericTable& table,const std::string& sheet,const Options& o,std::string_view csvHeader) {
     const auto format=extension(path);validateTable(table,o);
     if(format==".csv"&&!sheet.empty())throw Error("The Sheet option is valid only for XLSX files.");
     const std::string selected=sheet.empty()?"Sheet1":sheet;if(format==".xlsx")validateSheet(selected);
     if(format==".xlsx"&&(table.rows>1048576||table.columns>16384))throw Error("The table exceeds the XLSX worksheet dimension limits.");
+    if (!csvHeader.empty()) {
+        if (format != ".csv" || csvHeader.size() > 4096 || csvHeader.front() == ',' || csvHeader.back() == ',' ||
+            csvHeader.find(",,") != std::string_view::npos ||
+            static_cast<std::size_t>(std::count(csvHeader.begin(), csvHeader.end(), ',')) + 1 != table.columns ||
+            !std::ranges::all_of(csvHeader, [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                (c >= '0' && c <= '9') || c == '_' || c == ','; }))
+            throw Error("CSV header must supply one comma-separated column name per column, using ASCII letters, digits, and underscores.");
+    }
     TemporaryFile temporary(path);
     if(format==".csv"){
         std::ofstream stream(temporary.path(),std::ios::binary|std::ios::trunc);if(!stream)throw Error("Cannot open the temporary CSV destination.");
+        if (!csvHeader.empty()) stream << csvHeader << '\n';
         std::array<char,64> buffer{};
         for(std::size_t row=0;row<table.rows;++row){cancelled(o);
             for(std::size_t col=0;col<table.columns;++col){if(col)stream.put(',');const double value=table.values[row*table.columns+col];
@@ -372,7 +407,13 @@ void writeMatrix(const std::filesystem::path& path,const NumericTable& table,con
     }
     // Verify the produced file, including XML/ZIP integrity and exact numbers,
     // before the atomic rename. This also catches XLSXIO's void write failures.
-    auto bytes=readFileBytes(temporary.path(),o);const auto check=format==".csv"?readCsv(bytes,o):readXlsx(bytes,selected,o);
+    auto bytes=readFileBytes(temporary.path(),o);
+    if (!csvHeader.empty()) {
+        if (!bytes.starts_with(csvHeader) || bytes.size() <= csvHeader.size() || bytes[csvHeader.size()] != '\n')
+            throw Error("The generated CSV header did not pass round-trip verification.");
+        bytes.erase(0, csvHeader.size() + 1);
+    }
+    const auto check=format==".csv"?readCsv(bytes,o):readXlsx(bytes,selected,o);
     if(check.rows!=table.rows||check.columns!=table.columns||check.values!=table.values)throw Error("The generated data file did not pass round-trip verification; the previous destination was preserved.");
     cancelled(o);temporary.commit();
 }

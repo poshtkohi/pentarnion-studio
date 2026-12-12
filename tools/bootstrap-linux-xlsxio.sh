@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build-support.sh"
-PENTA_BUILD_JOBS=$(penta_build_jobs "${PENTA_BUILD_JOBS:-1}")
-export PENTA_BUILD_JOBS
 root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 prefix="${2:-$root/third-party/linux}"
 version=0.2.37
@@ -21,7 +18,7 @@ if [[ ! -f "$source/include/xlsxio_version.h" ]]; then tar -xf "$archive" -C "$(
 printf '%s  %s\n' 49bc3b91b80b4de3ed10662247308debd80bd0b9046c5e57cfa7a81f9e5aea4a "$root/tools/patch-xlsxio-styles.cmake" | sha256sum -c -
 cmake -DXLSXIO_SOURCE_DIR="$source" -P "$root/tools/patch-xlsxio-styles.cmake"
 cmake -S "$source" -B "$build" -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_STATIC=OFF -DBUILD_SHARED=ON -DBUILD_TOOLS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOCUMENTATION=OFF
-cmake --build "$build" --parallel "${PENTA_BUILD_JOBS:-1}"
+cmake --build "$build" --parallel "${PENTA_BUILD_JOBS:-2}"
 cmake --install "$build"
 mkdir -p "$prefix/share/licenses/xlsxio"
 cp "$source/LICENSE.txt" "$prefix/share/licenses/xlsxio/LICENSE.txt"

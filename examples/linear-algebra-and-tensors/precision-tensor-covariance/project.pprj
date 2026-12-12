@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Exact and multiprecision tensor covariance",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "exact-covariance.p",
+    "exact-covariance.pw",
+    "hermitian-covariance.p",
+    "hermitian-covariance.pw"
+  ]
+}

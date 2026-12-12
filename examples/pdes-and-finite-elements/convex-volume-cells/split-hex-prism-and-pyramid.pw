@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "split-hex-prism-and-pyramid",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Convert three convex 3D cell geometries and solve a constant Dirichlet benchmark on the tetrahedralized hexahedra."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Pull both hexahedra using common global vertex numbers.\nmatrix corners=[0,0,0;1,0,0;1,1,0;0,1,0;0,0,1;1,0,1;1,1,1;0,1,1;\n                2,0,0;2,1,0;2,0,1;2,1,1];\nmatrix hexes=[1,2,3,4,5,6,7,8;3,10,9,2,7,12,11,6];\nrecord hex_split=tetrahedralize_volume(corners,hexes);\nassert(size(hex_split.tetrahedra,1)==12);\nassert(hex_split.cell_volume(1)==1 && hex_split.cell_volume(2)==1);\nassert(hex_split.parent_cells(6)==1 && hex_split.parent_cells(7)==2);\nnative function real no_source(real x,real y,real z) {return 0.0;}\nrecord field_solution=femsolve3(hex_split.vertices,hex_split.tetrahedra,@no_source,options(order=2,dirichlet=1));\nassert(norm(field_solution.dof_values-1)<1e-9);\n\nmatrix prism_vertices=[0,0,0;1,0,0;0,1,0;0,0,1;1,0,1;0,1,1];\nrecord prism_split=tetrahedralize_volume(prism_vertices,[1,2,3,4,5,6]);\nassert(size(prism_split.tetrahedra,1)==3 && prism_split.cell_volume(1)==0.5);\n\nmatrix pyramid_vertices=[0,0,0;1,0,0;1,1,0;0,1,0;0.5,0.5,1];\nrecord pyramid_split=tetrahedralize_volume(pyramid_vertices,[1,2,3,4,5]);\nassert(size(pyramid_split.tetrahedra,1)==2 && abs(pyramid_split.cell_volume(1)-1/3)<1e-15);\ndisplay(\"Converted volumes\",hex_split.cell_volume,prism_split.cell_volume,pyramid_split.cell_volume);"
+    }
+  ]
+}

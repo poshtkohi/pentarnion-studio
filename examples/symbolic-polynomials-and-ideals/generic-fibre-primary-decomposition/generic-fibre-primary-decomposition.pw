@@ -1,0 +1,27 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "generic-fibre-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose algebraic covers over rational functions, then recover exceptional primary components on the closed fibre."
+    },
+    {
+      "id": "covers",
+      "kind": "code",
+      "source": "% Neither equation gives a linear graph in the original coordinates.\nsyms x y z real;\nrecord covers=sympoly(\"ideal_decompose\",[x^2+y^2;y^2+z^2],[x;y;z]);\nassert(covers.complete==1 && covers.component_count==2);\nassert(covers.decomposition_method==\"generic_fibre_primary_decomposition\");\nassert(covers.generic_dimension==4 && covers.generic_radical_dimension==4);\nmathdisplay(covers.radical_components);"
+    },
+    {
+      "id": "exceptional",
+      "kind": "code",
+      "source": "% At z=0 two exceptional components retain their doubled structure.\nrecord exceptional=sympoly(\"ideal_decompose\",[x^2-z^2-1;z^2*(y^2-z^2-2)],\n    [x;y;z],options(generic_first=1,max_trials=8));\nassert(exceptional.complete==1 && exceptional.component_count==3);\nassert(exceptional.decomposition_method==\"generic_fibre_primary_decomposition\");\nassert(exceptional.generic_dimension==4);\nmathdisplay(exceptional.value);"
+    }
+  ]
+}

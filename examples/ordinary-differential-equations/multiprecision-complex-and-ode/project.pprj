@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "Complex multiprecision and MPFR ODEs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "complex-cancellation-and-branches.p",
+    "complex-cancellation-and-branches.pw",
+    "mpfr-ode-tangent-and-clock.p",
+    "mpfr-ode-tangent-and-clock.pw",
+    "mpfr-dense-linear-solve.p",
+    "mpfr-dense-linear-solve.pw"
+  ]
+}

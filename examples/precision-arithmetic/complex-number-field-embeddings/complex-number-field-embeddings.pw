@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-number-field-embeddings",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use exact rectangles to select the two conjugate embeddings. The same coordinate vector represents the reciprocal in each embedding."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Select the two nonreal embeddings of Q[a]/(a^2+1).\nsyms a real;\nsymbolic_matrix coefficients=symexactmatrix(\"[1;0;1]\");\nsymbolic_matrix above=symexactmatrix(\"[-1/4,1/4;3/4,5/4]\");\nsymbolic_matrix below=symexactmatrix(\"[-1/4,1/4;-5/4,-3/4]\");\nrecord positive=sympoly(\"algebraic_field\",1/a,a,options(modulus=coefficients,complex_box=above));\nrecord negative=sympoly(\"algebraic_field\",1/a,a,options(modulus=coefficients,complex_box=below));\nassert(positive.generator_embedding==\"isolated_complex\" && negative.generator_embedding==\"isolated_complex\");\nassert(positive.complex_root_index==1 && negative.complex_root_index==2);\nassert(symtext(positive.value)==symtext(negative.value));\nassert(evalf(positive.value(1,1))==0 && evalf(positive.value(1,2))==-1);\nmathdisplay(positive.value);\ndisplay(\"Selected root indices: \",positive.complex_root_index,\", \",negative.complex_root_index);"
+    }
+  ]
+}

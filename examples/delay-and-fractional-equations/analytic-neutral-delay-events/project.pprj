@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Analytic neutral delays and event certificates",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-nonrational-history-and-crossings.p",
+    "certify-nonrational-history-and-crossings.pw"
+  ]
+}

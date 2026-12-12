@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "event-aligned-state-delays",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Follow two solution-dependent retarded times as they cross the initial history point and its descendants. The manufactured trajectory is x(t)=t−3."
+    },
+    {
+      "id": "delay",
+      "kind": "code",
+      "source": "% Align two feedback delays at the initial point and its propagated crossings.\nuse_algebra(\"A_gamma\",gamma=1);\nnative function real short_lag(real t,real current) { return .625+.125*current; }\nnative function real long_lag(real t,real current) { return .9375+.125*current; }\nnative function real feedback(real t,real current,real first,real second) {\n    return 1+2*(first-current+.625+.125*current)+.5*(second-current+.9375+.125*current);\n}\nrecord aligned=ddesolve_state(@feedback,(@short_lag,@long_lag),[-1.25;0],\n    options(t0=3,duration=2,step=.375,min_delay=[.625,.9375],max_delay=[.875,1.25],\n        align_events=1,event_tolerance=1e-11));\nassert(aligned.events_aligned==1 && aligned.event_count==5);\nassert(abs(aligned.values(end)-2)<1e-12);\nassert(abs(aligned.events(1,1)-(3+5/7))<1e-9 && aligned.events(1,2)==1);\nassert(abs(aligned.events(2,1)-(3+15/14))<1e-9 && aligned.events(2,2)==2);\nassert(abs(aligned.events(3,1)-(3+75/49))<1e-9);\nassert(aligned.events(2,3)==3 && aligned.events(3,3)==aligned.events(1,1));\ndisplay(\"Event time, lag index, and source time\",aligned.events);\n"
+    }
+  ]
+}

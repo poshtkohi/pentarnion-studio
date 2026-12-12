@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "Symbolic coordinate transformations of ODEs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "pentarnion-square-polar-charts.p",
+    "moving-affine-chart.p",
+    "native-trajectory-reconstruction.p"
+  ]
+}

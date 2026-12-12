@@ -1,14 +1,96 @@
 LOCAL LINUX BUILD, GUI AND RELOCATION QA
 
+BUILD FROM A COPY OF THE SOURCE FOLDER
+
+Use glibc-based x86-64 Linux with GNU C and a GNU C++ compiler with C++20
+support, CMake 3.24 or newer, Ninja, Make, Bash, curl, tar with bzip2 support,
+unzip, pkg-config, binutils and GNU coreutils. Keep Internet access available for the first
+build. Run the graphical tests from a desktop session or install Xvfb.
+Use the distribution's normal packages to supply these host tools.
+
+Copy or extract the Studio source folder to a writable location. Run the
+following commands from the folder that contains CMakeLists.txt.
+
+  bash tools/linux-source-build.sh
+  bash tools/linux-source-build.sh test
+  bash tools/linux-source-build.sh install "$HOME/PentarnionStudio"
+  "$HOME/PentarnionStudio/bin/pentarnion-studio"
+
+Choose an installation directory that does not already exist. PENTA_BUILD_JOBS
+sets the number of build and test jobs and defaults to four. The script keeps
+downloads and its SDK under third-party and builds in build/linux-release.
+The Release build uses -O1 and NDEBUG to limit compiler memory usage.
+
+The first command uses the dependency lock in third-party for prebuilt Qt,
+VTK and other libraries. It stages the previously verified GNU OpenMP
+OpenBLAS RPM library when its exact bytes are available and builds OpenBLAS
+from pinned sources otherwise. CMake checks that the selected library
+provides LP64 BLAS and LAPACKE with OpenMP enabled. The script builds SUNDIALS,
+XLSXIO, fitting, pagmo, MFEM and math-text dependencies. The standard source
+build includes worksheets and symbolic computation. PETSc and the optional
+full-toolbox integrations have separate setup paths. A Git checkout is
+unnecessary. Keep a compatible system C++ compiler available when running
+examples that compile native callbacks.
+
+To verify the installed application with a paper project, copy
+examples/published-studies/paper1-bracketing to a writable test directory
+and run penta-check and penta-run from the installed bin directory. The
+example integrates 40,001 output samples in five coordinates.
+
+The clean recipient test used openSUSE Tumbleweed 20260410 on x86-64 VMware
+with GNU C++ 15.2.1 and CMake 4.2.3. The source archive contained no Git
+metadata, build products or SDK. Git was unavailable during the run.
+The private SDK was installed from the explicit lock, with Qt 6.11.3
+and VTK 9.6.2. The verified guest's GNU OpenMP OpenBLAS 0.3.29 RPM was
+staged with compatible LP64 headers from the locked SDK.
+
+The host tools on this openSUSE guest came from gcc, gcc-c++, cmake-full,
+ninja, make, bash, curl, tar, bzip2, unzip, pkgconf-pkg-config, binutils,
+coreutils and xorg-x11-server-Xvfb. The guest already had those host tools.
+The source build downloaded its dependencies and used the source bootstraps
+in this folder. SUNDIALS and MFEM were started first using the same included
+bootstrap scripts, then the build script reused that work. All 976 tests
+passed with zero skips in 280.25 seconds.
+
+The installed Studio loaded its bundled Qt xcb plugin and its bundled GNU
+OpenMP OpenBLAS. The build tree, private SDKs and host OpenBLAS were hidden
+for these checks. All six OpenMP worker checks and the installed linear
+algebra example passed. The bundled penta-run also reproduced the
+paper1-bracketing example with 40,001 samples, an analytic Jacobian and
+53,011 BDF steps. A first run compiled the native ODE and the second
+reused it from the cache.
+
+In a separate scratch build on the same guest, the locked GNU Fortran
+compiler and host GCC built the pinned OpenBLAS 0.3.29 fallback. That
+library passed the OpenMP LP64 and LAPACKE configure probe and all six
+matrix-worker checks when loaded in place of the prebuilt library.
+
 The native project uses the same CMake build through the Linux Code::Blocks
 project. A full CMake build followed by a Code::Blocks incremental build checks
 both entry points; Code::Blocks does not maintain a separate compiler backend.
 
-A tested host is Ubuntu24.04 amd64 with GCC13, CMake3.28, Qt6.4, Eigen3.4 and
-system OpenBLAS. Install the development prerequisites listed in
-.github/workflows/build.yml. Code::Blocks and patchelf are additional tools for
-its build-entry and runtime-package checks. Xvfb permits actual Qt/VTK rendering
-and application lifecycle tests without a physical desktop/GPU.
+A previous build was tested on Ubuntu 24.04 amd64 with GCC 13, CMake 3.28,
+Qt 6.4 and Eigen 3.4. Install the development prerequisites listed in
+.github/workflows/build.yml, plus the ICU and PCRE2 development packages
+(libicu-dev and libpcre2-dev on Ubuntu). Use classic MiniZip or its compatible
+API, including the minizip/unzip.h header. Code::Blocks and patchelf are
+additional tools for the build-entry and runtime-package checks. Xvfb permits
+Qt/VTK rendering and application lifecycle tests without a physical desktop.
+
+Use development libraries from the same distribution snapshot as the existing
+runtime libraries. On a Tumbleweed VM whose repositories have moved to a
+newer snapshot, a separate SDK prefix can supply the development libraries
+without upgrading the guest. Set CMAKE_PREFIX_PATH for the dependency scripts
+and pass both the project-local and external prefixes to the Studio configure.
+Keep Eigen 3.4 available to Ceres and pagmo and use a consistent Qt 6 SDK for
+Studio and JKQTMathText. A build with external SDK libraries verifies the
+application in that environment. The relocatable package needs its own check.
+
+To exercise the exact and multiple-precision symbolic suites, configure with
+PENTA_FLINT_ROOT, PENTA_MPFR_ROOT and PENTA_MPC_ROOT pointing to compatible
+SDK prefixes. One SDK can provide FLINT 3, MPFR, GMP and MPC. Some integration
+examples in the full test suite use these backends even though Studio can
+be built without them.
 
 From the source root:
   PENTA_BUILD_JOBS=2 bash tools/linux-acceptance-dependencies.sh
@@ -20,9 +102,29 @@ From the source root:
 First use of Code::Blocks may ask to accept its detected GCC compiler. This is
 ordinary application setup; the project uses its custom CMake build command.
 The release preset recognizes the project-local SDK. Optional PETSc is selected
-when its compatible local/system installation is discovered. Explicit
+when its compatible local/system installation is discovered. Install that SDK
+separately when testing PETSc. Explicit
 -DPENTA_BUILD_PETSC=ON requests it and rejects missing/incompatible prerequisites.
 Bootstrap downloads/builds remain explicit; normal configure never downloads.
+
+GNU OpenMP OpenBLAS is the Linux default for BLAS and LAPACKE in all presets.
+The dependency script builds the pinned OpenBLAS release with GCC and GNU
+Fortran. Install this dependency on its own with the following command.
+  PENTA_BUILD_JOBS=4 bash tools/bootstrap-linux-openblas.sh
+
+The SDK is installed under third-party/linux/openblas-openmp. To reuse a
+compatible offline SDK, supply a prefix with lib/libopenblas.so.0, its LP64
+headers under include/ and notices under share/licenses/.
+  bash tools/bootstrap-linux-openblas.sh --from-sdk "$openblas_sdk"
+
+CMake checks OpenMP threading, 32-bit BLAS and LAPACKE integers, and a
+LAPACKE solve before it configures the build. Use GNU C++ for the Studio
+coordinator and unset LD_LIBRARY_PATH and LD_PRELOAD during QA. If migrating
+from an older build, use a fresh build directory so its SDK and runtime lookup
+settings are picked up from the current configuration.
+Existing builds that deliberately use a different BLAS installation can
+set -DPENTA_LINUX_USE_OPENMP_OPENBLAS=OFF to use system or explicitly
+configured OpenBLAS and LAPACKE again.
 
 The disposable local QA VM used -O1 -DNDEBUG and one compiler job to fit its
 memory allowance. That is compilation/numerical correctness evidence, not an
@@ -31,34 +133,246 @@ algorithms remain independently checked. Record the source snapshot manifest,
 compiler options, test outputs and any focused fixes with each acceptance run.
 
 Create a new installed runtime package (the output must not already exist):
-  python3 tools/package-linux.py --build-dir build/linux-release \
+  cmake --build --preset linux-release --target penta-package-linux
+  build/linux-release/bin/penta-package-linux --build-dir build/linux-release \
+    --output build/linux-runtime-package
+
+The packager automatically includes the selected OpenMP OpenBLAS library
+and its notices. If the build used a separate SDK for Boost or other shared
+libraries, give the packager its prefix explicitly. Repeat --sdk-prefix for
+each additional SDK. When Qt also comes from that SDK, include the matching
+plugin directory. For example, a Conda-based Qt SDK typically uses:
+  build/linux-release/bin/penta-package-linux --build-dir build/linux-release \
+    --sdk-prefix "$sdk" --qt-plugin-dir "$sdk/lib/qt6/plugins" \
     --output build/linux-runtime-package
 
 The tool installs via CMake, resolves every installed ELF dependency, copies
-project-local SDK shared libraries and SONAME aliases, retains vendor notices,
+required SDK shared libraries and SONAME aliases, retains SDK notices where supplied,
 and rewrites runtime paths on PACKAGE COPIES only. SDK/source installations are
-never modified. It verifies all installed ELF files using ldd with
+never modified. A bundled Qt SDK includes the selected X11 and component
+plugins with a relative qt.conf. It verifies all installed ELF files using ldd with
 LD_LIBRARY_PATH/LD_PRELOAD removed; unresolved and source-SDK paths reject. Path-bearing DT_NEEDED entries and installed runtime
 symlinks escaping the verified bin tree also reject; package output cannot be
-inside a source SDK. Contract regression: python3 tests/tools/linux_package_tests.py.
+inside a source SDK. Run ctest with -R linux_package_contract for contract tests.
 runtime-manifest.json records packaging-host/ABI information, original/copied
 hashes, bundled vendor libraries and remaining system SONAME dependencies.
 
-This is a package for a compatible Linux system ABI. Qt/platform/graphics,
-OpenBLAS, libc and compiler-runtime prerequisites remain explicit; it is not a
-universal self-contained AppImage. New destination OS/toolchain combinations
+The package requires a compatible Linux system ABI. The runtime manifest lists
+libraries still supplied by the system. Install or relocate the package by
+copying or extracting its entire directory tree, then launch bin/pentarnion-studio.
+New destination OS/toolchain combinations
 require their own build and acceptance. No artifact is published by this tool.
 
 For relocation acceptance, move only the freshly generated package to a new
-path, remove LD_LIBRARY_PATH/LD_PRELOAD, and run at least:
+path and remove LD_LIBRARY_PATH, LD_PRELOAD, QT_PLUGIN_PATH and
+QT_QPA_PLATFORM_PLUGIN_PATH. Run a native ODE and launch the desktop:
   <new-package>/bin/penta-run --headless-figures \
-    examples/native-petsc/sparse-poisson-ksp.p
-  <new-package>/bin/penta-run --headless-figures \
-    examples/native-petsc/cached-native-snes-root.p
+    examples/published-studies/paper1-bracketing/main.p
   xvfb-run -a <new-package>/bin/pentarnion-studio --smoke-test --no-session
+
+When PETSc is enabled, also run:
+  <new-package>/bin/penta-run --headless-figures \
+    examples/pdes-and-finite-elements/native-petsc/sparse-poisson-ksp.p
+  <new-package>/bin/penta-run --headless-figures \
+    examples/pdes-and-finite-elements/native-petsc/cached-native-snes-root.p
 
 Use a fresh script/cache directory for one native callback solve to prove the
 relocated application can compile a new shared object, then repeat it to verify
 cache reuse. Measure actual module loading, GUI/figure rendering and clean
 shutdown; a successful linker invocation alone does not establish these.
 The ordinary system GCC toolchain is required for native callback compilation.
+
+VERIFIED VMWARE OPENMP OPENBLAS PROCEDURE
+
+The guest was openSUSE Tumbleweed x86_64, snapshot 20260410, with GCC 15.2.1
+and CMake 4.2.3. Project-local dependencies were already staged. A private
+SDK supplied Qt 6.11.3, VTK 9.6.2, FLINT, MPFR and MPC. The guest's
+libopenblas_openmp0-0.3.29-7.2.x86_64 provided OpenBLAS and LAPACKE.
+Its LP64 CBLAS/LAPACKE headers came from the private development SDK.
+The build used Release with -O1 to fit the guest's memory.
+
+1. Set the paths and stage the OpenMP library and its headers.
+
+  work="$HOME/pentarnion-linux-build-20261211"
+  src="$work/pentarnion-studio-source"
+  sdk="$work/sdk-vtk"
+  offline="$work/openmp-openblas-import"
+  cd "$src"
+  unset LD_LIBRARY_PATH LD_PRELOAD
+  mkdir -p "$offline/include" "$offline/lib" "$offline/share/licenses"
+  cp "$sdk/include/"{cblas.h,openblas_config.h,lapack.h,lapacke.h,lapacke_config.h,lapacke_mangling.h,lapacke_utils.h} "$offline/include/"
+  cp -L /usr/lib64/openblas-openmp/libopenblas.so.0 "$offline/lib/"
+  cp -a "$work/openmp-openblas-sdk/share/licenses/openblas" "$offline/share/licenses/"
+  bash tools/bootstrap-linux-openblas.sh --from-sdk "$offline"
+  bash tools/bootstrap-linux-openblas.sh
+  cmp "$offline/lib/libopenblas.so.0" third-party/linux/openblas-openmp/lib/libopenblas.so.0
+
+  The earlier offline SDK's notice directory contained the OpenBLAS and
+  LAPACK LICENSE files from GitHub tag v0.3.29 and a provenance record
+  with the binary RPM, source RPM and original library SHA-256.
+
+2. Configure with the private SDK, build, and run CTest on Xvfb.
+
+  export PKG_CONFIG_PATH="$sdk/lib/pkgconfig:$sdk/share/pkgconfig"
+  build="$src/build/linux-openmp-blas"
+  configure() {
+    cmake --preset linux-release -B "$1" \
+      -U 'PENTA_OPENBLAS*' -U 'PENTA_LAPACKE*' -U CMAKE_BUILD_RPATH \
+      -DPENTA_BUILD_IDE=ON -DPENTA_BUILD_TESTS=ON -DPENTA_BUILD_WORKSHEETS=ON \
+      -DPENTA_BUILD_SYMBOLIC_WORKFLOW=ON \
+      -DPENTA_FLINT_ROOT="$sdk" -DPENTA_MPFR_ROOT="$sdk" -DPENTA_MPC_ROOT="$sdk" \
+      -DCMAKE_PREFIX_PATH="$src/third-party/linux;$sdk" \
+      -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG"
+  }
+  configure "$src/build/linux-openmp-default-clean"
+  configure "$build"
+  ctest --test-dir "$build" -N
+  cmake --build "$build" --parallel 6
+  ldd "$build/bin/libpenta_blas.so" | grep -E 'libopenblas|libgomp'
+  ldd "$build/bin/modules/libpenta_linalg.so" | grep -E 'libopenblas|libgomp'
+  ldd "$build/bin/penta_blas_worker_scope_tests" | grep -E 'libopenblas|libgomp'
+
+  Both configurations reported GNU OpenMP OpenBLAS (LP64). The first
+  used a fresh directory. The second reconfigured the existing full test
+  build after dropping the old explicit OpenBLAS and RPATH cache entries.
+  All three binaries resolved to the staged libopenblas.so.0 and libgomp.
+
+  (
+    export DISPLAY=:104 XAUTHORITY="$work/openmp-default-xauth"
+    touch "$XAUTHORITY"
+    chmod 600 "$XAUTHORITY"
+    xauth add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$(mcookie)"
+    Xvfb "$DISPLAY" -screen 0 1600x1000x24 -nolisten tcp -auth "$XAUTHORITY" &
+    server=$!
+    trap 'kill "$server" 2>/dev/null || true' EXIT
+    for ((attempt=0; attempt<30; ++attempt)); do
+      [[ ! -S /tmp/.X11-unix/X104 ]] || break
+      kill -0 "$server" 2>/dev/null || exit 2
+      sleep 0.2
+    done
+    ctest --test-dir "$build" --output-on-failure -j 6 > "$work/openmp-default-ctest.log" 2>&1
+  )
+  grep 'shared_blas_openmp_workers.*Passed' "$work/openmp-default-ctest.log"
+  grep -Ec '^[[:space:]]*[0-9]+/976 Test .* +Passed[[:space:]]' "$work/openmp-default-ctest.log"
+
+  All 976 tests passed with zero skips in 169.39 seconds. After adding
+  the same-SONAME package regression, all 976 passed again with zero
+  skips in 185.40 seconds. The missing-SDK and pthread-substitution
+  checks both failed at configure time with the expected diagnostic.
+  The explicit system-BLAS option also configured successfully in
+  a separate headless build directory.
+
+3. Package and extract to a new directory.
+
+  export PATH="$sdk/bin:$PATH"
+  candidate="$work/installer-candidate-openmp-default"
+  archive="$work/pentarnion-studio-linux-x86_64-v0.2-test-openmp-default.tar.gz"
+  installed="$HOME/pentarnion-studio-linux-v0.2-test-openmp-default"
+  cmake --build "$build" --target penta-package-linux --parallel 4
+  "$build/bin/penta-package-linux" --build-dir "$build" --sdk-prefix "$sdk" \
+    --qt-plugin-dir "$sdk/lib/qt6/plugins" --output "$candidate"
+  tar -C "$candidate" -czf "$archive" .
+  mkdir "$installed"
+  tar -C "$installed" -xzf "$archive"
+  sha256sum "$archive"
+
+  Compare the original library's SHA-256 with the OpenBLAS vendor entry
+  in runtime-manifest.json. The manifest should list one vendor OpenBLAS
+  and no system OpenBLAS. Under share/licenses/local-sdks/openblas-openmp,
+  check that both the OpenBLAS and LAPACK notices are present.
+  The verified archive's SHA-256 was
+  a08c8fdb955eeb39b94b397a609098fee408da9d6480707dc0be2cfc0285e8da.
+
+4. Verify the extracted application with the build dependencies hidden.
+
+  The installed test ran under an Xvfb X11 display. Bubblewrap used
+  --tmpfs to hide the source tree, both private development SDKs, both
+  offline OpenBLAS SDK paths, and /usr/lib64/openblas-openmp. It cleared
+  LD_LIBRARY_PATH, LD_PRELOAD, QT_PLUGIN_PATH and
+  QT_QPA_PLATFORM_PLUGIN_PATH. Before entering that environment, a scratch
+  copy of the worker-scope test was prepared with the following commands.
+
+  qa="$work/installed-app-qa-openmp-default"
+  cp "$build/bin/penta_blas_worker_scope_tests" "$qa/openmp-worker-probe"
+  patchelf --set-rpath "$installed/bin" "$qa/openmp-worker-probe"
+
+  Run the worker-scope and desktop commands inside the isolated environment.
+
+  LD_DEBUG=libs OPENBLAS_NUM_THREADS=8 OMP_NUM_THREADS=8 PENTA_TASK_WORKERS=2 \
+    "$qa/openmp-worker-probe" "$installed/bin/modules"
+  QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 "$installed/bin/pentarnion-studio" \
+    --smoke-test --no-session --project "$qa/studio-project/project.pprj"
+
+  The loader trace is checked for one OpenBLAS, supplied by the installed
+  package, one libgomp, and the installed linalg module. The relocated
+  worker probe passed all six checks. Additional checks
+  use scratch copies of the paper1-bracketing ODE, ordered-fields native
+  extension and wave-movie examples. They exercise first-time ODE compilation,
+  its subsequent cache hit, extension compilation against the installed SDK,
+  and a 24-frame PNG export using the bundled Qt offscreen plugin.
+
+  The isolation command makes the same paths unavailable to the installed app.
+
+  export installed qa
+  bwrap --unshare-user --uid "$(id -u)" --gid "$(id -g)" \
+    --bind / / --dev /dev --proc /proc \
+    --tmpfs "$src" --tmpfs "$sdk" --tmpfs "$work/sdk" \
+    --tmpfs "$offline" --tmpfs "$work/openmp-openblas-sdk" \
+    --tmpfs /usr/lib64/openblas-openmp \
+    --unsetenv LD_LIBRARY_PATH --unsetenv LD_PRELOAD --unsetenv QT_PLUGIN_PATH \
+    --unsetenv QT_QPA_PLATFORM_PLUGIN_PATH --unsetenv CMAKE_PREFIX_PATH --unsetenv BASH_ENV \
+    --setenv PATH /usr/bin:/bin --setenv XDG_RUNTIME_DIR "$qa/runtime" \
+    --setenv XDG_CONFIG_HOME "$qa/config" --setenv XDG_CACHE_HOME "$qa/cache" \
+    --setenv XDG_DATA_HOME "$qa/data" \
+    bash
+
+  Create the private XDG directories before entering the shell and use
+  mode 0700 for the runtime directory. The test used a live Xvfb display
+  with DISPLAY=:98 and the same xauth setup as step 2.
+
+The pinned source bootstrap was exercised separately in a scratch tree
+on the same VM. GNU Fortran 15.2.0 came from a private conda-forge prefix
+and GCC 15.2.1 came from the guest. The OpenBLAS v0.3.29 release
+archive was already cached under third-party/downloads in that tree.
+The script verified its SHA-256 and built the shared library with LAPACKE.
+
+  q="$work/openblas-fortran-tools"
+  scratch="$work/openblas-source-bootstrap"
+  cd "$scratch"
+  PATH="$q/wrappers:$PATH" LIBRARY_PATH="$q/conda/lib" \
+    PENTA_BUILD_JOBS=5 nice -n 10 bash tools/bootstrap-linux-openblas.sh
+
+The wrappers directory contained a gfortran symlink to
+$q/conda/bin/x86_64-conda-linux-gnu-gfortran. CMake then ran the same
+OpenMP, LP64 and LAPACKE configuration probe on the installed SDK.
+
+  cp "$src/cmake/PentaLinuxOpenBLAS.cmake" "$scratch/"
+  printf '%s\n' 'cmake_minimum_required(VERSION 3.24)' \
+    'project(VerifyOpenBLAS LANGUAGES CXX)' \
+    'include("${CMAKE_CURRENT_SOURCE_DIR}/PentaLinuxOpenBLAS.cmake")' > "$scratch/CMakeLists.txt"
+  cmake -S "$scratch" -B "$scratch/build"
+
+For the focused worker check, the test binary was the one built in
+step 2 and the loader path selected the source-built OpenBLAS.
+
+  source_sdk="$scratch/third-party/linux/openblas-openmp"
+  OPENBLAS_NUM_THREADS=8 OMP_NUM_THREADS=8 PENTA_TASK_WORKERS=2 \
+    LD_LIBRARY_PATH="$source_sdk/lib" LD_DEBUG=libs \
+    "$build/bin/penta_blas_worker_scope_tests" "$build/bin/modules"
+
+The source build passed all six worker checks. The loader trace confirmed
+that this probe used the source-built library. pkg-config reported 0.3.29
+with libdir pointing to the final SDK directory.
+
+The packager also passed with the source-built SDK mounted over the staged
+SDK for that process. It verified the clean loader closure and installed
+the versioned library, its libopenblas.so.0 symlink and both licence notices.
+
+  export PATH="$sdk/bin:$PATH"
+  out="$work/installer-candidate-openmp-source-built"
+  bwrap --unshare-user --uid "$(id -u)" --gid "$(id -g)" \
+    --bind / / --dev /dev --proc /proc \
+    --ro-bind "$source_sdk" "$src/third-party/linux/openblas-openmp" \
+    "$build/bin/penta-package-linux" --build-dir "$build" --sdk-prefix "$sdk" \
+    --qt-plugin-dir "$sdk/lib/qt6/plugins" --output "$out"
+  test -L "$out/bin/libopenblas.so.0"

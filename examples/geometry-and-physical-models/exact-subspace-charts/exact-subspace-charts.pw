@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-subspace-charts",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare a continuous chart of ideals with a chart that has nontrivial subalgebra closure equations."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms s t real;\nalgebra SquareZero=import_algebra(\"square-zero-radical-table.json\");\n\n% Every line in this chart is contained in the two-dimensional square-zero radical.\nsymbolic_matrix radical_chart=[0;1;t];\nrecord family=symstructure(\"subspace_closure\",SquareZero,\n    options(chart=radical_chart,pivots=2,kind=\"two_sided_ideal\"));\nassert(family.closure_status==\"all_chart_parameters\");\nassert(symzero(family.value(1,1))==\"proved\");\ndisplay(family.text);\nmathdisplay(family.value);\n\n% A line with chart vector (1,s,t) is a subalgebra exactly when both residuals vanish.\nsymbolic_matrix graph_chart=[1;s;t];\nrecord graph_family=symstructure(\"subspace_closure\",SquareZero,\n    options(chart=graph_chart,pivots=1,kind=\"subalgebra\"));\nassert(graph_family.closure_status==\"conditions_required\");\nassert(symzero(graph_family.value(1,1)-s)==\"proved\");\nassert(symzero(graph_family.value(2,1)-t)==\"proved\");\nmathdisplay(graph_family.value);"
+    }
+  ]
+}

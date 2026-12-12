@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "controlled-affine-dae-velocity-graph",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Free controls in an affine DAE\nCertify a coupled rank-two velocity block, pick a nonleading pivot on a guarded state constraint, and retain a nonlinear control restriction as unresolved."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x y z u v w real;\n\n% This coupled rank-two block leaves z' free on the stated domain.\nrecord controlled=sympoly(\"dae_decompose\",[x*u+y*v-z*w-1;y*u-x*v],[x;y;z],\n    options(velocities=[u;v;w],nonzero=x^2+y^2));\nassert(controlled.complete==1 && controlled.jet_graph_kind==\"rational\");\nassert(controlled.free_velocity_count==1);\nmathdisplay(controlled.value);\n\n% Differentiating z=x^2 gives w=2*x*u. The guard x!=0 permits solving for v\n% even if y is zero, so u remains a free control.\nrecord constrained=sympoly(\"dae_decompose\",[z-x^2;y*u-x*v-1],[z;x;y],\n    options(velocities=[w;u;v],nonzero=x));\nassert(constrained.complete==1 && constrained.free_velocity_count==1);\nassert(constrained.prolongation_rounds>=1);\nmathdisplay(constrained.value);\n\n% Requiring w^2=1 cannot be absorbed into a free smooth control.\nrecord unresolved=sympoly(\"dae_decompose\",[x*u+y*v-z*w-1;y*u-x*v;w^2-1;symexact(0)],[x;y;z],\n    options(velocities=[u;v;w],nonzero=x^2+y^2));\nassert(unresolved.complete==0);"
+    }
+  ]
+}

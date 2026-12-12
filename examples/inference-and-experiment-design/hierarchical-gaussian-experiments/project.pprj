@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Hierarchical Gaussian experiments",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "shared-and-local-effects.p",
+    "shared-and-local-effects.pw"
+  ]
+}

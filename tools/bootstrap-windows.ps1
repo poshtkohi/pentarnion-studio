@@ -1,11 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='', [string]$LockPath, [switch]$Offline)
+param([string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot), [string]$LockPath)
 $ErrorActionPreference = 'Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $ProjectRoot = [IO.Path]::GetFullPath($ProjectRoot)
-if($Offline){Assert-PentaOfflineCache $ProjectRoot}
 $thirdParty = Join-Path $ProjectRoot 'third-party'
 $cache = Join-Path $thirdParty 'downloads'
 $prefix = Join-Path $thirdParty 'windows-deps'
@@ -61,7 +57,7 @@ foreach($script in @('bootstrap-xlsxio.ps1','bootstrap-evolution.ps1','bootstrap
     & (Join-Path $ProjectRoot ('tools\'+$script)) -ProjectRoot $ProjectRoot
 }
 $mfemMsysRoot=if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}
-& (Join-Path $ProjectRoot 'tools\bootstrap-mfem.ps1') -ProjectRoot $ProjectRoot `
+& (Join-Path $ProjectRoot 'tools\bootstrap-mfem.ps1') `
     -CMake (Join-Path $prefix 'ucrt64\bin\cmake.exe') `
     -Ninja (Join-Path $prefix 'ucrt64\bin\ninja.exe') `
     -Cxx (Join-Path $mfemMsysRoot 'ucrt64\bin\g++.exe')

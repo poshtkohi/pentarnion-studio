@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "variable-rate-spatial-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Radius-dependent spatial periods\nClassify two rotating circles, a stationary circle, and a punctured radial family with a variable transverse lift."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "% Two rotating circles and one stationary circle share a radial drift.\nsyms x y z real;\nsymbolic radius_sq=x^2+y^2;\nsymbolic drift=(radius_sq-1)*(radius_sq-4)*(radius_sq-9);\nsymbolic omega=radius_sq-4;\n\nrecord family=sympoly(\"classify_radial_orbits\",\n    [x*drift-omega*y;y*drift+omega*x;-z+x],[x;y;z]);\nassert(family.coverage_complete==1 && family.orbit_count==2);\nassert(family.least_period_verified==1 && family.orbit_embedding_materialized==1);\nassert(family.period_over_pi==\"\");\nassert(symnumeric(family.stationary_radius_squared_intervals(1,1))<4);\nassert(symnumeric(family.stationary_radius_squared_intervals(1,2))>4);\n\n% Each row encloses its own least period divided by pi.\nassert(abs(symnumeric(family.period_over_pi_intervals(1,1))-2/3)<0.00001);\nassert(abs(symnumeric(family.period_over_pi_intervals(2,2))-2/5)<0.00001);\nsymbolic lift_on_circle=symsubs(symsubs(family.orbit_embedding(3),x,1),y,0);\nassert(symzero(lift_on_circle-1/10)==\"proved\");\nmathdisplay(family.period_over_pi_intervals);\nmathdisplay(family.orbit_embedding);\n\n% The lift rate can depend on squared radius independently of the angular rate.\nrecord punctured=sympoly(\"classify_radial_orbits\",\n    [-(radius_sq-1)*y;(radius_sq-1)*x;-(radius_sq+1)*z+x],[x;y;z]);\nassert(punctured.coverage_complete==1 && punctured.continuum==1);\nassert(punctured.least_period_verified==1 && punctured.orbit_embedding_materialized==1);\nassert(symnumeric(punctured.stationary_radius_squared_intervals(1,1))<1);\nassert(symnumeric(punctured.stationary_radius_squared_intervals(1,2))>1);"
+    }
+  ]
+}

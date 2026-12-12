@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "implicit-input-law-certificates",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Verify a regular implicit input, retain its singular exclusion, select a nonlinear rational derivative branch and eliminate a state under differentiated input constraints."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Analyze two copies with the same regular input trajectory.\nsyms x a b xr ar br u du w dw y y1 y2 real;\nsymbolic_matrix experiment=[a+b*u;x];\nrecord varying=sympoly(\"trajectory_identifiability\",experiment,x,\n    options(parameters=[a;b],replica=[xr;ar;br],inputs=u,input_derivatives=du,\n    input_residuals=(u+1)*(du-u),input_initial=1));\nassert(varying.input_law_status==\"implicit_full_column_rank_certified\");\nassert(varying.closure==1 && varying.identified_parameters==2);\nassert(symzero(varying.input_regularity_guard-u-1)==\"proved\");\nmathdisplay(varying.input_derivative_graph);\n\n% The original residual loses rank at u=-1, even though the reduced law is u'=u.\nrecord singular=sympoly(\"trajectory_identifiability\",experiment,x,\n    options(parameters=[a;b],replica=[xr;ar;br],inputs=u,input_derivatives=du,\n    input_residuals=(u+1)*(du-u),input_initial=-1));\nassert(singular.domain_status==\"empty_admissible_domain\");\n\n% A chosen rational branch solves the nonlinear implicit law du^2=u^2 on u!=0.\nrecord decay_branch=sympoly(\"trajectory_identifiability\",experiment,x,\n    options(parameters=[a;b],replica=[xr;ar;br],inputs=u,input_derivatives=du,\n    input_residuals=du^2-u^2,input_branch=-u,input_initial=1));\nassert(decay_branch.input_law_status==\"implicit_rational_branch_certified\");\nassert(decay_branch.identified_parameters==2);\nmathdisplay(decay_branch.input_derivative_graph);\n\n% Differentiate the invariant input relation w=u^2 to determine its rate.\nrecord relations=sympoly(\"constrained_output_eliminate\",[w;x],x,\n    options(inputs=[u;w],input_derivatives=[du;dw],input_residuals=du-u,\n    input_constraints=w-u^2,jets=[y,y1,y2]));\nassert(relations.input_law_equations==2 && relations.outcome==\"elimination_ideal_verified\");\nrecord residual_check=sympoly(\"reduce\",y2-2*u^2,[u;w;y;y1;y2],options(rhs=relations.value));\nassert(symzero(residual_check.value)==\"proved\");\nmathdisplay(relations.value);\n\n% Retain an algebraic derivative as an extra known input coordinate.\nsyms v dv y3 real;\nrecord lifted=sympoly(\"constrained_output_eliminate\",[u;x],x,\n    options(inputs=[u;v],input_derivatives=[du;dv],input_residuals=du-v,\n    input_constraints=v^2-u,jets=[y,y1,y2,y3]));\nassert(lifted.outcome==\"elimination_ideal_verified\" && lifted.input_law_equations==2);\nrecord algebraic_check=sympoly(\"reduce\",2*y3-1,[u;v;y;y1;y2;y3],options(rhs=lifted.value));\nassert(symzero(algebraic_check.value)==\"proved\");\nmathdisplay(lifted.value);\n"
+    }
+  ]
+}

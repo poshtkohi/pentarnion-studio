@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rank over exact algebraic parameter intervals",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "classify-rank-on-open-parameter-intervals.p",
+    "classify-rank-on-open-parameter-intervals.pw"
+  ]
+}

@@ -28,13 +28,15 @@ public:
     explicit CopilotPanel(QWidget* parent = nullptr);
     QSize sizeHint() const override;
     ContextMode contextMode() const;
+    QString draftPrompt() const;
+    void setWorksheetContext(bool worksheet);
     bool includeReference() const;
     bool hasConversation() const;
     void setConfigured(bool configured, const QString& providerAndModel = {});
     void setBusy(bool busy);
     void setScienceBusy(bool busy);
     void setContextDescription(const QString& description);
-    void appendUser(const QString& text);
+    void appendUser(const QString& text,bool clearDraft=true);
     void beginAssistant();
     void appendAssistantDelta(const QString& text);
     void finishAssistant(const QString& error = {});
@@ -106,6 +108,7 @@ private:
     QString reply_;
     QString pendingText_;
     QString reviewSource_;
+    bool worksheetContext_ = false;
     bool configured_ = false;
     bool busy_ = false;
     bool scienceBusy_ = false;

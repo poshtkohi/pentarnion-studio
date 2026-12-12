@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-robin-tetrahedra",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Verify a positive Robin boundary term in the certified energy bound for a cubic tetrahedral reaction–diffusion solve."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% The exact solution is one. The deliberately different flux witness leaves a known Robin residual.\nmatrix vertices=[0,0,0;1,0,0;0,1,0;0,0,1];\nmatrix tetrahedra=[1,2,3,4];\nmatrix tags=[1,2,3,72;1,2,4,71;1,3,4,71;2,3,4,73];\nrecord robin_model=femsolve3_certified(vertices,tetrahedra,\n    options(order=3,boundary=tags,dirichlet_groups=[71,73],dirichlet=1,robin=[72,2,2],\n        reaction_affine=[1,1,0,0],forcing_polynomial=[0,0,0,1;1,0,0,1],\n        physical_flux=[0,0,0,0,0,1],max_refinements=0,tolerance=1));\nassert(robin_model.has_certified_bound==1 && robin_model.robin(1,2)==2);\nassert(abs(robin_model.dof_values(1)-1)<1e-9);\nassert(abs(robin_model.certified_energy_bound-sqrt(5/12))<1e-9);\ndisplay(\"Certified energy bound with Robin trace\",robin_model.certified_energy_bound);"
+    }
+  ]
+}

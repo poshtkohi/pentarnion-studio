@@ -1,8 +1,10 @@
 #include "inference_noise_helpers.inc"
+#include "discrete_bayes_helpers.inc"
 #include "uncertainty_helpers.inc"
 #include "coverage_helpers.inc"
 #include "solver_inference_helpers.inc"
     std::optional<Value> inferenceCall(const Expr& expression,const std::vector<Value>& arguments,bool coverageInternal=false){
+        if(auto posterior=discreteBayesCall(expression,arguments))return posterior;
         if(auto coverage=coverageCall(expression,arguments))return coverage;
         if(auto uncertainty=uncertaintyCall(expression,arguments))return uncertainty;
         if(auto result=solverInferenceCall(expression,arguments))return result;

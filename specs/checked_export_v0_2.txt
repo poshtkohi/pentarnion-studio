@@ -203,8 +203,6 @@ silently substituting finite differences.
 Target binary64/int operations do not reproduce all Studio extended-accumulator
 underflow/overflow and exact int64 edge behavior; the report exposes those limits.
 
-Tests: tests/export/export_tests.cpp emits both targets; validate_python_exports.py
-executes emitted Python bundles. MATLAB target bundles and the analytic dual
-calculus have independent numerical/finite-difference references. Record exact
-executed platform results in HANDOFF; a generated bundle is not proof of target
-runtime acceptance.
+Tests: tests/export/export_tests.cpp checks both bundle generators. MATLAB
+target bundles and the analytic dual calculus have independent numerical
+references. Historical target runtime results are recorded in HANDOFF.

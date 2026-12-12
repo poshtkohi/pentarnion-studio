@@ -1,4 +1,5 @@
 #include "orbits_api.h"
+#include <cstddef>
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 #include <algorithm>
@@ -87,17 +88,44 @@ int periodic(const penta_orbits_host_v1* host,penta_orbits_periodic_v1* r,char* 
 int continuation(const penta_orbits_host_v1* host,penta_orbits_continue_v1* r,char* error,uint64_t capacity)noexcept{
     try{
         hostValid(host);
-        if(!r||r->struct_size<sizeof(*r)||r->dimension<1||r->dimension>33||!r->initial||!r->residual||!r->states||!r->parameters||!r->tangents||!r->residuals||!r->step_sizes||r->points<2||r->points>1000||r->row_capacity<r->points||r->max_iterations<1||r->max_iterations>100)throw std::runtime_error("Invalid continuation layout/buffers.");
+        if(!r||r->struct_size<offsetof(penta_orbits_continue_v1,restart_tangent)||r->dimension<1||r->dimension>33||!r->initial||!r->residual||!r->states||!r->parameters||!r->tangents||!r->residuals||!r->step_sizes||r->points<2||r->points>1000||r->row_capacity<r->points||r->max_iterations<1||r->max_iterations>100)throw std::runtime_error("Invalid continuation layout/buffers.");
         for(const double x:{r->parameter,r->step,r->min_step,r->max_step,r->min_parameter,r->max_parameter,r->tolerance,r->max_seconds})if(!std::isfinite(x))throw std::runtime_error("Continuation settings must be finite.");
         if(r->step==0||r->min_step<=0||r->max_step<r->min_step||r->min_parameter>=r->max_parameter||r->parameter<r->min_parameter||r->parameter>r->max_parameter||r->tolerance<=0||r->max_seconds<=0)throw std::runtime_error("Invalid continuation parameter/step/tolerance bounds.");
         const auto n=static_cast<Eigen::Index>(r->dimension);Guard guard{host,Clock::now(),r->max_seconds};Vector point(n+1),value(n);point.head(n)=Eigen::Map<const Vector>(r->initial,n);point[n]=r->parameter;Matrix jacobian(n,n+1);r->rows=r->evaluations=r->iterations=0;r->completed=0;
         if(!point.allFinite())throw std::runtime_error("Continuation initial state must be finite.");
         auto evaluate=[&](const Vector& z,Vector& f,Matrix& J){guard.check(static_cast<uint64_t>(n*n));char failure[1024]{};++r->evaluations;if(r->residual(r->context,z.data(),z[n],f.data(),J.data(),failure,sizeof(failure)))throw std::runtime_error(failure[0]?failure:"Native continuation residual failed.");if(!f.allFinite()||!J.allFinite())throw std::runtime_error("Continuation residual/Jacobian is nonfinite.");};
-        // Correct the supplied equilibrium at fixed parameter before tracking.
-        for(uint64_t k=0;;++k){evaluate(point,value,jacobian);if(norm(value)<=r->tolerance)break;if(k==r->max_iterations){text(r->status,sizeof(r->status),"initial_corrector_failed");return 0;}Vector delta=newtonStep(jacobian.leftCols(n),value);point.head(n)+=delta;++r->iterations;}
+        const bool extended=r->struct_size>=sizeof(*r);
+        const bool restarting=extended&&r->restart_tangent;
+        if(restarting) {
+            evaluate(point,value,jacobian);
+            if(norm(value)>r->tolerance)
+                throw std::runtime_error("Saved continuation state failed its residual check.");
+        } else {
+            // Correct a fresh equilibrium at fixed parameter before tracking.
+            for(uint64_t k=0;;++k){evaluate(point,value,jacobian);if(norm(value)<=r->tolerance)break;if(k==r->max_iterations){text(r->status,sizeof(r->status),"initial_corrector_failed");return 0;}Vector delta=newtonStep(jacobian.leftCols(n),value);point.head(n)+=delta;++r->iterations;}
+        }
         auto tangent=[&](const Matrix& J,const Vector& previous){Eigen::JacobiSVD<Matrix> decomposition(J,Eigen::ComputeFullV);if(decomposition.singularValues().size()!=n||decomposition.singularValues()[n-1]<=1e-12*std::max(1.0,J.norm()))throw std::runtime_error("Continuation augmented Jacobian lost rank.");Vector t=decomposition.matrixV().col(n);if(previous.size()){if(t.dot(previous)<0)t=-t;}else if((r->step>0&&t[n]<0)||(r->step<0&&t[n]>0))t=-t;return t.normalized().eval();};
-        Vector direction=tangent(jacobian,Vector{});double stepSize=std::clamp(std::abs(r->step),r->min_step,r->max_step);
-        auto save=[&](double step){const auto row=r->rows;std::copy_n(point.data(),n,r->states+row*static_cast<uint64_t>(n));r->parameters[row]=point[n];std::copy_n(direction.data(),n+1,r->tangents+row*static_cast<uint64_t>(n+1));r->residuals[row]=norm(value);r->step_sizes[row]=step;++r->rows;};save(0);
+        Vector direction(n+1);
+        double stepSize=std::clamp(std::abs(r->step),r->min_step,r->max_step);
+        if(restarting) {
+            direction=Eigen::Map<const Vector>(r->restart_tangent,n+1);
+            if(!direction.allFinite()||std::abs(direction.stableNorm()-1)>1e-10||
+                norm(jacobian*direction)>1e-9*std::max(1.0,jacobian.norm())||
+                !std::isfinite(r->restart_step)||r->restart_step<r->min_step||r->restart_step>r->max_step)
+                throw std::runtime_error("Saved continuation tangent or predictor step failed validation.");
+            stepSize=r->restart_step;
+        } else direction=tangent(jacobian,Vector{});
+        auto save=[&](double acceptedStep){
+            const auto row=r->rows;
+            std::copy_n(point.data(),n,r->states+row*static_cast<uint64_t>(n));
+            r->parameters[row]=point[n];
+            std::copy_n(direction.data(),n+1,r->tangents+row*static_cast<uint64_t>(n+1));
+            r->residuals[row]=norm(value);
+            r->step_sizes[row]=acceptedStep;
+            if(extended&&r->next_step_sizes)r->next_step_sizes[row]=stepSize;
+            ++r->rows;
+        };
+        save(0);
         while(r->rows<r->points){
             bool accepted=false;Vector next(n+1),nextValue(n);Matrix nextJacobian(n,n+1);
             while(stepSize>=r->min_step){
@@ -117,7 +145,10 @@ int continuation(const penta_orbits_host_v1* host,penta_orbits_continue_v1* r,ch
                 stepSize*=.5;
             }
             if(!accepted){text(r->status,sizeof(r->status),"minimum_step_reached");return 0;}
-            point=next;value=nextValue;jacobian=nextJacobian;direction=tangent(jacobian,direction);save(stepSize);stepSize=std::min(r->max_step,stepSize*1.2);
+            point=next;value=nextValue;jacobian=nextJacobian;direction=tangent(jacobian,direction);
+            const auto acceptedStep=stepSize;
+            stepSize=std::min(r->max_step,stepSize*1.2);
+            save(acceptedStep);
         }
         r->completed=1;text(r->status,sizeof(r->status),"completed");return 0;
     }catch(const std::exception& e){text(error,capacity,e.what());return host&&host->cancelled&&host->cancelled(host->context)?3:1;}catch(...){text(error,capacity,"Unknown native continuation failure.");return 1;}
@@ -130,7 +161,7 @@ int spectrum(penta_orbits_spectrum_v1* r,char* error,uint64_t capacity)noexcept{
         for(Eigen::Index k=0;k<n;++k){r->real_parts[k]=values[order[static_cast<std::size_t>(k)]].real();r->imaginary_parts[k]=values[order[static_cast<std::size_t>(k)]].imag();}return 0;
     }catch(const std::exception& e){text(error,capacity,e.what());return 1;}catch(...){text(error,capacity,"Unknown native spectral failure.");return 1;}
 }
-const penta_orbits_api_v1 api{sizeof(penta_orbits_api_v1),PENTA_ORBITS_ABI_V1,7,periodic,continuation,spectrum};
+const penta_orbits_api_v1 api{sizeof(penta_orbits_api_v1),PENTA_ORBITS_ABI_V1,7|PENTA_ORBITS_CAP_CONTINUATION_RESTART,periodic,continuation,spectrum};
 }
 #ifdef _WIN32
 #define PENTA_ORBITS_EXPORT __declspec(dllexport)

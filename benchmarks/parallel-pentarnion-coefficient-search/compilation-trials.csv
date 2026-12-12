@@ -1,0 +1,3 @@
+cache_state,workload,rows,workers_requested,workers_granted,workers_peak,compiler_attempts,translation_units,peak_compiler_jobs,compilation_seconds,warm_batch_seconds,process_wall_seconds
+cold,mixed,256,2,2,2,1,1,1,0.4736089,1.5694845,5.5780352
+warm,mixed,256,2,2,2,0,1,0,0,1.5157012,4.8441756

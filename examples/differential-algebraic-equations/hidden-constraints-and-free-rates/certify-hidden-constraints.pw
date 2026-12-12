@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-hidden-constraints",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "introduction",
+      "kind": "narrative",
+      "source": "## Hidden constraints and free rates\nRecover necessary consistency equations through exact projection, then certify an anchored analytic trajectory."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Hidden constraints require x=v=y=w=0. The remaining rate c is free.\nsyms x v y w z c real;\nsymbolic_matrix equations=[x;v-y];\nrecord family=sympoly(\"differential_characteristic_decompose\",equations,[x,v;y,w;z,c]);\nassert(family.complete==1 && family.hidden_constraint_rounds>=1);\nassert(family.free_rate_component_count==1);\ndisplay(family.components);\n\n% Verify a local analytic trajectory through an admissible anchored jet.\nrecord lifted=sympoly(\"dae_analytic_lift\",equations,[x,v;y,w;z,c],\n    options(initial_jet=symexactmatrix(\"[0,0;0,0;2,3]\")));\nassert(lifted.outcome==\"verified\");\nassert(symzero(lifted.initial_jet(3,2)-3)==\"proved\");\nmathdisplay(lifted.value);\n\n% These starting values satisfy the input polynomials but violate dx/dt=0.\nrecord impossible=sympoly(\"dae_analytic_lift\",equations,[x,v;y,w;z,c],\n    options(initial_jet=symexactmatrix(\"[0,1;1,0;2,3]\")));\nassert(impossible.outcome==\"initial_jet_mismatch\");\n\n% The nonzero pivot is impossible here. Its zero-pivot complement has c free.\nrecord singular=sympoly(\"differential_characteristic_decompose\",[x^2-y^2;v-y;w],\n    [x,v;y,w;z,c]);\nassert(singular.complete==1 && singular.hidden_constraint_rounds>=1);\nassert(singular.free_rate_component_count==1);\n"
+    }
+  ]
+}

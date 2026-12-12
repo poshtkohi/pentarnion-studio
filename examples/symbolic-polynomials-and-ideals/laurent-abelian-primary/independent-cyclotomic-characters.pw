@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "laurent-abelian-primary",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Two independent cubic coordinates yield nine Laurent characters and five rational prime ideals. A second tower has torsion of orders two and four."
+    },
+    {
+      "id": "decompose",
+      "kind": "code",
+      "source": "syms x y z t real;\n\n% Nine characters split into one rational and four quadratic orbits.\nrecord cubic=sympoly(\"ideal_decompose\",[x^3-t^4;y^3-t^4;z^3-t^4],[x;y;z;t]);\nassert(cubic.complete==1 && cubic.component_count==5);\nassert(cubic.decomposition_method==\"monic_laurent_abelian_torsion\");\ndisplay(\"Number of rational prime components\",cubic.component_count);\nmathdisplay(cubic.radical_components);\n\n% The character group has unequal invariant factors 2 and 4.\nrecord unequal=sympoly(\"ideal_decompose\",[x^4-t^5;y^2-t^5;z^4-t^5],[x;y;z;t]);\nassert(unequal.complete==1 && unequal.component_count==6);\nassert(unequal.decomposition_method==\"monic_laurent_abelian_torsion\");\ndisplay(\"Rational primes of the mixed-order tower\",unequal.component_count);"
+    }
+  ]
+}

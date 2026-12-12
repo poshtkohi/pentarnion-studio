@@ -1,0 +1,10 @@
+syms r theta radial angular real;
+symbolic_matrix metric=[symexact("1"),symexact("0");symexact("0"),r^2];
+record polar=sympoly("geodesic_field",metric,[r;theta],options(velocities=[radial;angular]));
+assert(polar.metric_speed_verified==1 && polar.state_count==4);
+assert(symzero(polar.value(1)-radial)=="proved" && symzero(polar.value(2)-angular)=="proved");
+assert(symzero(polar.value(3)-r*angular^2)=="proved");
+assert(symzero(r*polar.value(4)+2*radial*angular)=="proved");
+assert(abs(symnumeric(polar.value(3),options(r=2,radial=3,angular=4))-32)<1e-12);
+assert(abs(symnumeric(polar.value(4),options(r=2,radial=3,angular=4))+12)<1e-12);
+mathdisplay(polar.value);

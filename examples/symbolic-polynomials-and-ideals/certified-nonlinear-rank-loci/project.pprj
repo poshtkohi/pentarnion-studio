@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certify nonlinear feasibility and exceptional rank",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-polynomial-graph-and-exceptional-rank.p",
+    "certify-polynomial-graph-and-exceptional-rank.pw"
+  ]
+}

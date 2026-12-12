@@ -16,5 +16,6 @@ struct BuildReport {
 // its actual call site to diagnose, preserving normal source control flow.
 BuildReport prepareProgram(const language::Program&,const Options& callbacks,
     const ode::NativeOptions& models,std::size_t requestedJobs=0,
-    const std::vector<std::shared_ptr<const language::FunctionDefinition>>& availableFunctions={});
+    const std::vector<std::shared_ptr<const language::FunctionDefinition>>& availableFunctions={},
+    const std::filesystem::path& completeProjectSource={});
 }

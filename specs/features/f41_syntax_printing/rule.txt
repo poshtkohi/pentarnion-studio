@@ -1,7 +1,7 @@
 FEATURE F41: Source printing with syntax colors
 Version: GUI 0.2 extension
 Authority: user request, 26 October 2026; language.txt L33
-Status: implemented; final verification recorded in docs/VALIDATION.md
+Status: implemented; final verification recorded in HANDOFF.txt
 
 F41-R1: File Print/Ctrl+P, Print Preview and Page Setup act on the active source.
 F41-R2: Materialize complete current syntax colors/font styles in an independent

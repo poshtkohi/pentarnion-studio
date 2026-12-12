@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-function-coefficients",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Reduce rational expressions in independent parameters and solve a matrix with exact parameter-dependent coefficients. Input denominators and generic pivot exclusions accompany the results. This multivariate example uses FLINT."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y real;\nrecord reduced=sympoly(\"rational_field\",[(x^2-y^2)/(x-y),1/(x*y)+1/x],[x;y]);\nassert(reduced.has_value==1);\nassert(symnumeric(reduced.value(1,1),options(x=2,y=3))==5);\nassert(abs(symnumeric(reduced.value(1,2),options(x=2,y=3))-2/3)<1e-14);\nsymbolic_matrix a=[x,1;y,1];\nsymbolic_matrix b=symexact([1;2]);\nrecord fit=sympoly(\"rational_matrix\",a,[x;y],options(rhs=b));\nassert(fit.rank==2);\nassert(fit.solution_kind==\"unique\");\nassert(symnumeric(fit.particular(1,1),options(x=2,y=3))==1);\nassert(symnumeric(fit.particular(2,1),options(x=2,y=3))==-1);\nrecord exceptional=symadvanced(\"exact_matrix\",symexact([2,1;2,1]),options(rhs=symexact([1;2])));\nassert(exceptional.rank==1);\nassert(exceptional.solution_kind==\"inconsistent\");\ndisplay(\"Conditions for the generic solution: \",fit.conditions);\nmathdisplay(reduced.value);\nmathdisplay(fit.particular);"
+    }
+  ]
+}

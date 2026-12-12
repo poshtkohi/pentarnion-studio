@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-tensor-solve",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve a complex triangular system and preserve an imaginary component of order 10^-90."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The real and imaginary parts go into the native solve at working precision.\nmpcomplex z=mpcomplex(\"0\",175);\nmpcomplex a=mpcomplex(\"1+I\",175);\nmpcomplex b=mpcomplex(\"1-I\",175);\ntensor<mpcomplex,2,2> A=tensor((a,z,mpcomplex(\"2\",175),b),[2,2],\"mpcomplex\");\ntensor<mpcomplex,2> rhs=tensor((mpcomplex(\"1+I+4e-90*I\",175),mpcomplex(\"2e-90+2e-90*I\",175)),[2],\"mpcomplex\");\nrecord solved=mplinsolve(A,rhs,175);\nassert(solved.has_tensor_outputs==1 && solved.outcome==\"solved\");\nassert(abs(solved.value_tensor(1,1)-1)<mpreal(\"1e-155\",175));\nassert(abs(solved.value_tensor(2,1)-mpcomplex(\"2e-90*I\",175))<mpreal(\"1e-160\",175));\nassert(realpart(solved.value_tensor(2,1))==0);\nassert(imagpart(solved.value_tensor(2,1))>0);\nmathdisplay(solved.value);"
+    }
+  ]
+}

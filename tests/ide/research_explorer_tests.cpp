@@ -1,12 +1,17 @@
 #include "ide/research_explorer.hpp"
+#include "ide/main_window.hpp"
 #include "ode/native_ode.hpp"
+#include <QAction>
 #include <QComboBox>
+#include <QDockWidget>
 #include <algorithm>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QTableWidget>
@@ -21,6 +26,57 @@ penta::runtime::ExecutionOptions execution(const QTemporaryDir& directory){penta
 class ResearchExplorerTests:public QObject {
     Q_OBJECT
 private slots:
+    void openingExplorerKeepsTheCommandWindowOnScreen() {
+        penta::MainWindow window(false);
+        window.resize(875,620);
+        window.show();
+
+        auto* explorer=window.findChild<QDockWidget*>("researchExplorerDock");
+        auto* command=window.findChild<QDockWidget*>("resultsDock");
+        QVERIFY(explorer && command);
+        const auto commandFits=[&window,command] {
+            const QRect bounds(command->mapTo(&window,QPoint{}),command->size());
+            return command->isVisible() && window.rect().contains(bounds);
+        };
+        QTRY_VERIFY(commandFits());
+        const int startingHeight=window.height();
+        explorer->toggleViewAction()->trigger();
+        QTRY_VERIFY(explorer->isVisible());
+        QCOMPARE(window.height(),startingHeight);
+        QVERIFY(commandFits());
+
+        command->toggleViewAction()->trigger();
+        QVERIFY(command->isHidden());
+        explorer->toggleViewAction()->trigger();
+        QVERIFY(explorer->isHidden());
+        explorer->toggleViewAction()->trigger();
+        QTRY_VERIFY(explorer->isVisible());
+        QVERIFY(command->isHidden());
+    }
+    void shortPanelScrollsToBottomControls() {
+        penta::ResearchExplorer panel;
+        panel.resize(580,300);
+        panel.show();
+
+        auto* scroll=panel.findChild<QScrollArea*>("researchExplorerScroll");
+        auto* run=panel.findChild<QPushButton*>("researchRun");
+        auto* replay=panel.findChild<QPushButton*>("researchReplay");
+        auto* policy=panel.findChild<QLabel*>("researchUsagePolicy");
+        QVERIFY(scroll && run && replay && policy);
+        auto* vertical=scroll->verticalScrollBar();
+        QTRY_VERIFY(vertical->isVisible() && vertical->maximum()>0);
+        const auto visible=[scroll](QWidget* control) {
+            const auto origin=control->mapTo(scroll->viewport(),QPoint{});
+            return scroll->viewport()->rect().contains(QRect(origin,control->size()));
+        };
+        QVERIFY(!visible(replay));
+
+        scroll->ensureWidgetVisible(run);
+        QVERIFY(visible(run));
+        vertical->setValue(vertical->maximum());
+        QVERIFY(visible(replay));
+        QVERIFY(visible(policy));
+    }
     void nativeAlgebrasAndFixedArraysRetainEveryCoordinate(){
         QTemporaryDir directory;const auto options=execution(directory);
         for(const auto& preset:{std::string("quaternion"),std::string("sedenion")}){

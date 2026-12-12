@@ -1,3 +1,6 @@
+#include "ide/compact_scrollbar.hpp"
+#include "penta_studio_product_version.hpp"
+#include "ide/linux_qt_runtime.hpp"
 #include "main_window.hpp"
 #include "studio_branding.hpp"
 #include "distribution_paths.hpp"
@@ -14,8 +17,74 @@
 
 #include <memory>
 
+#ifdef _WIN32
+#include "pentarnion-studio-resource.h"
+
+#include <QFileInfo>
+#include <windows.h>
+#include <shellapi.h>
+#include <shobjidl.h>
+#include <propsys.h>
+#include <initguid.h>
+#include <propkey.h>
+
+namespace {
+
+constexpr wchar_t studioAppId[] = L"Pentarnion.Studio";
+
+QString studioRelaunchExecutable(const QFileInfo& module) {
+    const QString installRoot = qEnvironmentVariable("PENTA_INSTALL_ROOT");
+    if (!installRoot.isEmpty()) {
+        const QDir root(installRoot);
+        const QFileInfo managedModule(root.filePath(QStringLiteral("bin/") + module.fileName()));
+        const QFileInfo launcher(root.filePath(module.fileName()));
+        if (launcher.isFile() && managedModule.canonicalFilePath().compare(
+                module.canonicalFilePath(), Qt::CaseInsensitive) == 0) {
+            return launcher.absoluteFilePath();
+        }
+    }
+    return module.absoluteFilePath();
+}
+
+HRESULT setTaskbarText(IPropertyStore& store, const PROPERTYKEY& key, const QString& text) {
+    auto wideText = text.toStdWString();
+    PROPVARIANT value{};
+    value.vt = VT_LPWSTR;
+    value.pwszVal = wideText.data();
+    return store.SetValue(key, value);
+}
+
+void setMainWindowTaskbarIdentity(QWidget& window) {
+    if (QGuiApplication::platformName() != QStringLiteral("windows")) return;
+
+    IPropertyStore* properties = nullptr;
+    const auto handle = reinterpret_cast<HWND>(window.winId());
+    if (FAILED(SHGetPropertyStoreForWindow(handle, IID_PPV_ARGS(&properties)))) return;
+
+    const QFileInfo module(QCoreApplication::applicationFilePath());
+    const QString executable = QDir::toNativeSeparators(studioRelaunchExecutable(module));
+    const QString resourcePath = QDir::toNativeSeparators(module.absoluteFilePath());
+    const QString command = QStringLiteral("\"%1\"").arg(executable);
+    const QString name = QStringLiteral("@%1,-%2").arg(resourcePath).arg(IDS_STUDIO_DISPLAY_NAME);
+    const QString icon = QStringLiteral("%1,0").arg(executable);
+    // Explorer reads the relaunch properties when the window's AppID is set.
+    if (SUCCEEDED(setTaskbarText(*properties, PKEY_AppUserModel_RelaunchCommand, command)) &&
+        SUCCEEDED(setTaskbarText(*properties, PKEY_AppUserModel_RelaunchDisplayNameResource, name)) &&
+        SUCCEEDED(setTaskbarText(*properties, PKEY_AppUserModel_RelaunchIconResource, icon))) {
+        setTaskbarText(*properties, PKEY_AppUserModel_ID, QString::fromWCharArray(studioAppId));
+    }
+    properties->Release();
+}
+
+} // namespace
+#endif
+
 int main(int argc, char* argv[]) {
+#ifdef Q_OS_LINUX
+    penta::configureBundledFontconfig(penta::linuxExecutablePath());
+#endif
     QApplication application(argc, argv);
+    penta::installStudioScrollBarStyle(application);
     penta::DistributionActivity activity;
     if(!activity.valid()){
         QMessageBox::warning(nullptr,QObject::tr("Application unavailable"),QObject::tr("Studio could not register its running state for safe installation updates."));
@@ -24,7 +93,7 @@ int main(int argc, char* argv[]) {
     application.setWindowIcon(penta::studioApplicationIcon());
     QCoreApplication::setApplicationName(QStringLiteral("Pentarnion Studio"));
     QCoreApplication::setOrganizationName(QStringLiteral("Pentarnion"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.2"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(PENTA_STUDIO_PRODUCT_VERSION));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral(
@@ -40,6 +109,11 @@ int main(int argc, char* argv[]) {
     parser.addOption(projectOption); parser.addOption(noSessionOption); parser.addOption(smokeOption);
     parser.process(application);
     const bool smokeTest = parser.isSet(smokeOption);
+#ifdef _WIN32
+    if (!smokeTest && QGuiApplication::platformName() == QStringLiteral("windows")) {
+        SetCurrentProcessExplicitAppUserModelID(studioAppId);
+    }
+#endif
 
 #ifdef PENTA_DISTRIBUTION_BUILD
     // A direct click on the internal GUI must use the installed launcher before
@@ -86,11 +160,14 @@ int main(int argc, char* argv[]) {
     penta::MainWindow window(!smokeTest);
     if (parser.isSet(projectOption)) {
         QString error;
-        if (!window.openProjectPath(parser.value(projectOption), &error)) {
+        if (!window.openProjectPath(parser.value(projectOption), &error, !smokeTest && !parser.isSet(noSessionOption))) {
             if (smokeTest) return 3;
             QMessageBox::warning(&window, QObject::tr("Open project"), error);
         }
     }
+#ifdef _WIN32
+    if (!smokeTest) setMainWindowTaskbarIdentity(window);
+#endif
     window.show();
     if (smokeTest) {
         QTimer::singleShot(1500, &window, &QWidget::close);

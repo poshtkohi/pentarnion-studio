@@ -1,6 +1,6 @@
 FEATURE F21: Interpreter and MATLAB-style Command Window
 Version: 0.2
-Status: implemented; exact test evidence and platform limits in docs/VALIDATION.md.
+Status: implemented; exact test evidence and platform limits in HANDOFF.txt.
 Authority: language.txt; specs/interpreter_v0_2.txt; A_gamma_v1 unchanged.
 
 F21-R1: Analyse the whole source without evaluating, then execute the retained
@@ -45,5 +45,5 @@ project version upgrade, numerical fixtures and independent runtime review.
 
 NATIVE ODE / SUBPLOT EXTENSION (26 October 2026): ODE_GUIDE.txt and language.txt
 L23-L26 are current; F28-F31 supersede earlier ODE/native/curve exclusions.
-First-paper demo: examples/paper1-bracketing/project.pprj. General native scripts,
+First-paper demo: examples/published-studies/paper1-bracketing/project.pprj. General native scripts,
 PDEs, parameter sensitivities and parallel scientific execution remain deferred.

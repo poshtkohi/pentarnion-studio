@@ -1,0 +1,9 @@
+# Entire matrix functions at arbitrary precision
+
+Use `mpmatrixfun(A,name,digits)` with a closed real square matrix or a dedicated precision tensor. The supported function names are `sin`, `cos`, `sinh`, `cosh` and `phi1`. Orders one through three and precisions from 2 to 220 decimal digits are supported by the optional native MPFR workflow module.
+
+The trigonometric and hyperbolic functions use the corresponding blocks of a matrix exponential. The function phi1 is defined by the entire series sum A^k/(k+1)!. It uses the upper-right block of exp([A,I;0,0]), so singular matrices and nilpotent generators are supported. For x'=Ax+b, one constant-forcing exponential step is exp(hA)x+h*phi1(hA)b.
+
+The report has the same reusable symbolic matrix and precision tensor fields as `mpexpm`. The operator is evaluated twice, with 30 additional decimal digits on the second pass. The extracted result blocks receive their own normalized refinement check, which matters when the selected block is small compared with the full exponential. The result carries working precision, method, conditions, and refinement evidence. Check `outcome=="evaluated"` before accepting the numerical result. Agreement at two precisions supplies numerical evidence.
+
+The native tests compare all four functions on a Jordan block with independent derivative formulas, test a 70-digit small argument, and verify phi1 on a nilpotent matrix and the zero matrix. They reject unsupported functions, open entries and precision ranges. The [program and worksheet](../examples/linear-algebra-and-tensors/multiprecision-entire-matrix-functions) exercise all five functions through normal entry points.

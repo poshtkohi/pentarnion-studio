@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "automatic-regional-spatial-orbits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Build exact coordinate sections automatically and distinguish multiple returns of the same orbit."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms x y z real;\nsymbolic_matrix coordinates=[x;y;z];\n\n% This entire real three-dimensional box contracts despite containing an equilibrium.\nrecord empty_region=sympoly(\"scan_spatial_orbits\",[-x;-2*y;-3*z],coordinates,options(\n    lower=symexactmatrix(\"[-1;-1;-1]\"),upper=symexactmatrix(\"[1;1;1]\"),period=symexactmatrix(\"[1/10;10]\")));\nassert(empty_region.coverage_complete==1 && empty_region.orbit_excluded==1);\nassert(empty_region.sections_generated==0);\n\n% Narrow region around one phase of a nonplanar coupled orbit.\n% Its cut planes and their exact section domains are generated automatically.\nsymbolic_matrix field=[x*(1-x^2-y^2)/8-y;\n    y*(1-x^2-y^2)/8+x;\n    x^2-y^2-4*x*y-z];\nrecord nearby=sympoly(\"scan_spatial_orbits\",field,coordinates,options(\n    lower=symexactmatrix(\"[99999999/100000000;-1/1000000;99999999/100000000]\"),\n    upper=symexactmatrix(\"[100000002/100000000;1/1000000;100000002/100000000]\"),\n    period=symexactmatrix(\"[628318530/100000000;628318533/100000000]\"),\n    region_depth=2,initial_depth=2,section_boxes=1,pieces=12,least_period_pieces=48));\nassert(nearby.sections_generated==3 && nearby.sections_complete==3 && nearby.root_count==3);\nassert(nearby.least_period_verified_count==3 && nearby.same_orbit_pairs==3);\nassert(nearby.outside_returns==3 && nearby.orbit_excluded==1);\ndisplay(\"Section returns and certified same-orbit pairs\",nearby.root_count,nearby.same_orbit_pairs);\ndisplay(\"Contained nonconstant orbits excluded\",nearby.orbit_excluded);"
+    }
+  ]
+}

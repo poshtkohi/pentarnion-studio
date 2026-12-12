@@ -32,5 +32,5 @@ waits without polling. Reading optional BLAS status occurs off the GUI thread an
 does not load an unused scientific module. Scientific algorithms, multiplication
 order, callback compilation/cache semantics and shared CPU budgets are retained.
 
-Verification/platform results are recorded in docs/VALIDATION.md. This guide describes
+Verification/platform results are recorded in HANDOFF.txt. This guide describes
 the implemented interaction and does not assert native desktop visual acceptance.

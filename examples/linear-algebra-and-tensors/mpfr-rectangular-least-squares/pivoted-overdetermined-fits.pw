@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "mpfr-rectangular-least-squares",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve an inconsistent two-column fit with exact rational inputs. Then increase the requested precision to resolve a tiny distinction between nearly dependent columns."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% One rank-two rational tensor and two inconsistent right-hand sides.\ntensor<rational,3,2> A=tensor((rational(1,1),rational(1,1),rational(1,1),\n    rational(3,1),rational(0,1),rational(-3,1)),[3,2],\"rational\");\nsymbolic_matrix B=symexactmatrix(\"[6,-3;0,9;0,9]\");\nrecord fit=mplstsq(A,B,90);\nassert(fit.outcome==\"least_squares_solved\" && fit.has_tensor_outputs==1);\nassert(fit.estimated_numerical_rank==2 && fit.permutation(1)==2);\nmpreal tolerance=mpreal(\"1e-82\",90);\nassert(abs(fit.value_tensor(1,1)-2)<tolerance && abs(fit.value_tensor(2,1)-1)<tolerance);\nassert(abs(fit.value_tensor(1,2)-5)<tolerance && abs(fit.value_tensor(2,2)+2)<tolerance);\nassert(abs(mpreal(fit.fit_residual_inf,90)-4)<tolerance);\nassert(mpreal(fit.relative_stationarity_inf,90)<tolerance);\nmathdisplay(fit.value);\n\n% The source perturbation survives exact input transport at both precisions.\nsymbolic_matrix near=symexactmatrix(\"[1,1;1,1+1e-45;1,1-2e-45]\");\nsymbolic_matrix data=symexactmatrix(\"[3;3+2e-45;3-4e-45]\");\nrecord coarse=mplstsq(near,data,30);\nrecord fine=mplstsq(near,data,110);\nassert(coarse.outcome==\"numerically_rank_deficient\" && coarse.has_value==0);\nassert(fine.outcome==\"least_squares_solved\" && fine.has_value==1);\nsymbolic_matrix fit_values=fine.value;\nmpreal nearTolerance=mpreal(\"1e-59\",110);\nassert(abs(mpreal(fit_values(1,1),110)-1)<nearTolerance);\nassert(abs(mpreal(fit_values(2,1),110)-2)<nearTolerance);"
+    }
+  ]
+}

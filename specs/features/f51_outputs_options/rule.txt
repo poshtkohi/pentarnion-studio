@@ -15,4 +15,4 @@ Authority: language.txt L39/L46 and specs/foundations_v0_2.txt section 2.
 Acceptance: foundation_language_tests and persistence suites; language-foundations example.
 Verify multioutput atomicity, record type/field checks and workspace roundtrip.
 Out of scope: mutable record fields and dynamically changing schemas.
-Actual platform/test status: docs/VALIDATION.md.
+Actual platform/test status: HANDOFF.txt.

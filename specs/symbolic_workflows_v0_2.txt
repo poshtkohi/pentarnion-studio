@@ -1,0 +1,211 @@
+PENTARNION STUDIO 0.2
+Exact symbolic values, component ODEs, coordinate charts and worksheets
+
+BUILD SELECTION
+PENTA_BUILD_SYMBOLIC_WORKFLOW=ON builds and packages the lazy
+penta_symbolic_workflow module. It defaults to ON. With the module absent,
+typed symbolic work reports an unavailable-feature error. Numerical
+programs and the legacy cas*, sym* record and sympent* APIs continue to use
+their existing modules and signatures.
+PENTA_BUILD_WORKSHEETS controls the .pw editor and penta-run entry point.
+Worksheets can run ordinary .p code with the symbolic backend disabled.
+The Windows installer is maintained separately.
+
+SYMBOLS AND EXACT EXPRESSIONS
+In a script or worksheet, select a built-in algebra or load a multiplication
+table before declaring a formal element:
+    use_algebra("A_gamma", gamma=1);
+    pentarnion p;
+    algebra H = builtin_algebra("quaternion");
+    element<H> q;
+    real t;
+    complex z;
+    p
+    q
+A symbolic pentarnion declaration requires use_algebra in the source.
+In a worksheet the selection can be in an earlier executed group. A
+project's default gamma does not count as a source declaration. element<H>
+uses the exact algebra definition H. For an imported table use, for example,
+algebra A = import_algebra("table.json"); followed by element<A> p;.
+
+An algebra element can be initialized with named formal coordinates:
+    use_algebra("A_gamma", gamma=1);
+    syms s x y z w real;
+    pentarnion p = s + x*i + y*j + z*k + w*ell;
+    F = i*(p*p) - (p*p)*i;
+F inherits the algebra from p. An initial construction like p = s + x*i
+requires an explicit type. The algebra stays attached to the value and
+operations between incompatible algebras report an error. An initializer
+such as pentarnion p = 1+i; retains numerical declaration semantics. Bare
+declarations are quiet and accept a semicolon, newline, or the end of a
+worksheet group. symcomponents returns the ordered formal coordinates of an
+algebra element.
+
+    syms x y real;
+    f = (0.1*x+y)^2;
+    diff(f,x)
+    display("Value", symnumeric(f,options(x=10,y=2)));
+An exact numeric literal entering a checked symbolic expression keeps its
+source spelling. symexact lifts checked numeric syntax such as
+symexact(sqrt(2)*sqrt(2)) without first rounding the intermediate values.
+An existing binary64 value lifted into a symbolic expression is marked
+approximate. pi is an exact symbolic literal in an unshadowed 0.2 scope.
+Use syms z complex; for complex scalars. Complex functions follow the
+documented principal branch of the scalar backend.
+A newline or EOF terminates and echoes a complete symbolic statement.
+A semicolon suppresses that echo. Parentheses, arrays and operators allow
+continuation where the ordinary parser expects more input. Numerical .p
+statements retain the usual terminating semicolon. display and mathdisplay
+emit explicitly regardless of automatic echo.
+
+Values have types symbolic, symbolic_element, symbolic_matrix,
+symbolic_equation, symbolic_model and symbolic_chart. A new binding
+assigned a symbolic result can infer that type. Explicit declarations
+and function signatures can name it. Scalar symbolic matrices support
+addition, subtraction, multiplication, entrywise multiplication,
+scalar scaling, one-based indexing and transpose.
+symeq(a,b) stores an equality. symelement("prefix", A) is an explicit
+constructor for a named algebra A, and symelement("prefix") uses an explicit
+use_algebra selection. symfromcomponents(vector, A) constructs an element
+from its coordinates. A one-argument form requires use_algebra. Copied
+Studio source can also pass an embedded literal table or exact gamma options.
+symcomponents returns an ordered column vector. Ordered products contract
+the definition's exact table at each binary node. Unitless scalar multiplication acts on coefficients.
+Real addition to a unitless element requires a unit and reports an error.
+Use parentheses to specify the order of products. For formal gamma,
+pass symelement("A",options(gamma=g)) with a declared scalar g. Formal
+gamma values retain the interval conditions 0 <= g <= 1.
+
+simplify, expand, factor, collect, diff, subs and jacobian accept
+first-class values. The sym-prefixed spellings also work where shown in
+the examples. symcompose(f,formals,actuals) substitutes simultaneously.
+symlinsolve(A,B) performs symbolic pivoting and records conditions.
+symzero returns proved, disproved or unknown for the bounded supported
+subset. symnumeric uses options with explicit numeric bindings and checks
+domain conditions. symassume(f,x,"nonnegative") explicitly adds a
+condition. Relations include positive, nonnegative, nonzero, negative,
+nonpositive and zero. The native assumption checker detects conflicting signs
+of a fixed expression and exact contradictory single-variable affine bounds.
+Real principal sqrt(x^2) is abs(x), with a signed specialization under suitable
+bounds. Simultaneous substitution transforms the original conditions and
+retains the replacement expression's independent domain conditions.
+Use symtext and symlatex to obtain text or markup independently of display.
+evalf(expression[, options(bindings)]) returns a binary64 value. Use it with
+a closed scalar, algebra element or real matrix, or supply bindings for its
+free variables. It checks the expression's domain and reports a diagnostic
+when a numerical value cannot be computed. mathdisplay accepts a numerical
+value and displays it using mathematical notation.
+Factoring extracts rational content and common monomials. General symbolic
+factorisation, arbitrary elementary branch proofs and symbolic PDE solving
+are outside this workflow's supported subset.
+
+SYMBOLIC ODE MODELS AND COORDINATE CHARTS
+    syms t s x y z w real;
+    p = s+x*i+y*j+z*k+w*ell;
+    model = symode(p*p,[s;x;y;z;w],t);
+    model
+    spherical = symcoords(model,"hyperspherical5",options(radius="coefficient"));
+    rewritten = symtransform(model,spherical);
+    rewritten
+symode(checkedModel) derives explicit real-coordinate formulas from a
+supported checked ODE definition. symjacobian(model) differentiates the
+component RHS by its ordered state variables. symresidual(model,candidate)
+computes the residual of a candidate time trajectory. symcode(model)
+exposes the generated checked scalar ODE source. symsolve(model,initial,
+options(...)) sends it to the ordinary native solver with runtime numeric
+parameters, options and analytic Jacobian. Its record has t and values,
+with rows representing sample times and columns representing states.
+
+A chart uses x=Phi(q,t). The transformed RHS solves the chain rule
+J(q,t)*q' = F(Phi(q,t),t)-partial_t Phi with pivoting on a regular domain.
+Use cartesian, hyperspherical5, splitpolar5 or custom. Metric radius
+accepts options(radius="metric",gram=G) with an exact Gram matrix; the
+basis and multiplication table are unchanged. A custom chart takes
+options(coordinates=[u;v],forward=[...],inverse=[...]); supply an inverse
+only when available. Add domain=options(positive=[u;v],nonzero=w) and
+inverse_domain=options(...) to specify explicit local restrictions. symcompose(outer,inner) composes charts, and
+symmetric(chart) returns the pullback Gram matrix. symmap evaluates the
+forward map at a point given as named options, or accepts "inverse" as
+the third argument for a chart with a supported inverse. The maps use
+local regular branches. Read the displayed domain conditions before use.
+
+WORKSHEETS
+A .pw document is one editable page containing narrative, code, and the
+results produced by each code group. Move the caret into a group and use
+Run Group to execute it in the worksheet's current session. Run to Cursor
+rebuilds the session from the first group through the current group. Run All
+rebuilds it through the entire page. Execution stops at the first error.
+Use Run to Cursor when a definition above the caret has changed.
+In a + Math group, tan(3/2) stays exact and tan(1.5) displays a decimal.
+Explicit symexact keeps literal spelling exact. Type evalf(tan(5)) or
+insert evalf from Calculus and actions for a numerical result. To retain
+an exact output and add its decimal underneath, right-click the output
+and choose Evaluate Numerically. The action is available for stored,
+finite numerical alternatives to closed exact results. It changes only
+the display. Save the worksheet to retain the revealed row. An older
+saved result gains the action after rerunning its group.
+A project can contain .p scripts and .pw worksheets, including a worksheet
+as its first document. Opening a worksheet never runs it. Ordinary .p
+scripts and worksheet code use the same language. Copy text, LaTeX, or
+Studio source from a result. Typeset output shows radicals, fractions,
+products and derivatives such as ds/dt. Export to .p to run the worksheet's code as
+a script. CLI usage is penta-run file.pw.
+Use the same identifiers in code and graphical input. For example,
+syms α real; declares α, and diff(sin(α), α) yields cos(α). A declaration
+typed on a line above a graphical expression in the same group uses the
+regular source-editor syntax styles. Older saved Greek aliases retain
+their ASCII meaning when loaded with their original source.
+See examples/algebra-and-identities/symbolic-algebra-and-odes, examples/ordinary-differential-equations/symbolic-coordinate-odes,
+and examples/algebra-and-identities/symbolic-imported-algebra.
+
+FILES AND IMPLEMENTATION
+.pw files are UTF-8 JSON data with format "PentarnionStudioWorksheet",
+version 1, document id, language "0.2", settings containing algebra and
+gamma, and a list of cells. Each cell has an id, a kind of code or
+narrative, and source text. The optional history carries the last execution's
+sourceHash, status, algebra, gamma, execution number and dependency path/hash
+pairs. The format allows 128 cells, 256 KiB per cell and 4 MiB per file.
+A code cell may save bounded, inert result data. Its context hash covers the
+ordered source prefix and captured dependencies. A stale result is labelled
+when the source or execution context differs. Reopening displays saved results
+without restoring session variables or executing code. Named worksheets save
+results and view changes through autosave and flush pending state on a normal
+close. An optional view_state remembers Math Symbols visibility, the expanded
+sections, the active group, caret offset, and vertical scroll position.
+Clear Outputs removes the saved displays on the next save or close.
+Run All reconstructs the session. See docs/ADVANCED_SYMBOLIC_SUPPORT.md
+for current limits.
+Relative imports resolve beside a saved .pw file. An untitled worksheet
+uses the Location Bar folder. Export beside the worksheet to preserve
+relative paths. Run All reconstructs the workspace from ordered source.
+Do not use .pw as a substitute for the .pws workspace data format.
+
+.pws stores first-class symbolic values with a version-1 typed symbolic
+payload. It includes scalar expression sources, internal identities, display
+names, shape, domain, algebra definition or Pentarnion gamma, conditions and
+model/chart metadata. Load prepares and validates data without evaluating
+source statements. Existing workspace entry formats are retained.
+
+The Qt-free runtime owns immutable typed values. Checked syntax is lifted
+before double evaluation. Exact scalar DAG nodes reduce in the optional
+module under depth, size, work and cancellation limits. The module exchanges
+canonical scalars and typed metadata with the runtime over its versioned
+native interface. Products traverse the checked tree's original left and
+right operands and contract real coefficients against the selected immutable
+multiplication table. The runtime checks both definitions before combining
+elements. Scalar pivots, reciprocal exclusions, real branch conditions and
+approximation evidence travel with the value. Existing cas* and record-based
+symbolic calls retain their original implementation and compatibility.
+
+The runtime emits text and semantic mathematics events with source spans,
+plain text, LaTeX and checked Studio source for copying. The script results
+panel, command window and worksheet display the same semantic output.
+Worksheet results show full aligned systems and typeset conditions in the
+document flow. Oversized results retain a readable full-text form. Native solver lowering is limited to the checked real ODE subset.
+Solves validate the initial point and each retained sample against symbolic
+conditions. For supported real inequalities the solver adds native root
+events when there is no user-supplied event handler. Read guard_monitoring
+and monitored_guards in the result. Sample and event checks do not prove
+continuous domain membership. The optional advanced operations, documented
+in docs/ADVANCED_SYMBOLIC_SUPPORT.md, include broader scalar factorisation
+and selected closed-form equation solving through a local provider.

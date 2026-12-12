@@ -1,6 +1,6 @@
 FEATURE F27: Mandatory safe save before script execution
 Authority: language.txt L20-L22 and the user's current explicit request.
-Status: implementation with actual final results recorded in docs/VALIDATION.md.
+Status: implementation with actual final results recorded in HANDOFF.txt.
 
 All explicit script Run paths save first. Cancelled/failed/unsafe saves or stale
 disk/project metadata block execution and preserve source/workspace. Untitled

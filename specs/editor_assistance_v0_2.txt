@@ -24,12 +24,12 @@ Retained source definitions share one origin per analysis. Workspace accounting
 bounds their total storage; source functions remain saved as .p source, not code
 inside a data-only workspace file.
 
-Help > Feature Rules and Native Modules opens a nonmodal reference browser.
+The Feature Rules tab in Help > About Pentarnion Studio shows the language references.
 It displays the compiled language version, actual reference root and SHA256 of
 language.txt. Reload References refreshes documentation only; reference text is
 never executed and does not dynamically change parser rules. At most4096 files,
 512KiB per reference and16MiB aggregate are read. Canonical paths must remain under
-the selected reference root. Source editing remains available beside the browser.
+the selected reference root. Source editing remains available while About is open.
 
 record all=module_info();
 record one=module_info("linalg");
@@ -52,4 +52,4 @@ native callback pointers stay valid. CPU settings remain per numerical call;
 No global OpenBLAS or thread setting is changed by inspection or preparation.
 
 Acceptance: source_assistance_and_modules; retained_source_frames.
-Example: examples/editor-and-module-tools/project.pprj.
+Example: examples/research-tools-and-studio/editor-and-module-tools/project.pprj.

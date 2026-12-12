@@ -9,6 +9,7 @@
 #include "ide/desktop/studio_workspace_layout.hpp"
 
 #include <QApplication>
+#include <QAction>
 #include <QDir>
 #include <QDockWidget>
 #include <QFile>
@@ -22,10 +23,12 @@
 #include <QSignalSpy>
 #include <QSettings>
 #include <QSurface>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextCursor>
 #include <QWindow>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -68,9 +71,11 @@ private slots:
     void initTestCase();
     void startupIsRasterAndHasNoOpenGLWidgets();
     void floatingFrameNormalizationWaitsForShowCompletion();
-    void persistedFloatingPaneAndPinnedCopilotStartSafely();
+    void persistedFiguresStartHidden_data();
+    void persistedFiguresStartHidden();
     void tinyScriptKeepsWindowEditorDocumentAndPlotData();
     void dockAndRedockRetainTheSameCanvasAndCameraView();
+    void tabbedFiguresStayIsolatedOnResize();
     void closeAllAndReplotDiscardRetiredCanvases();
     void cachedRasterRequestsAndDestructionAreSafe();
     void cleanupTestCase();
@@ -108,7 +113,14 @@ void WindowStabilityTests::floatingFrameNormalizationWaitsForShowCompletion() {
     QCOMPARE(dock->widget(),content);QVERIFY(controller.dock());QCOMPARE(dock->titleBarWidget(),title);
 }
 
-void WindowStabilityTests::persistedFloatingPaneAndPinnedCopilotStartSafely() {
+void WindowStabilityTests::persistedFiguresStartHidden_data() {
+    QTest::addColumn<bool>("floating");
+    QTest::newRow("floating-visible") << true;
+    QTest::newRow("docked-minimized") << false;
+}
+
+void WindowStabilityTests::persistedFiguresStartHidden() {
+    QFETCH(bool, floating);
     QTemporaryDir temporary;QVERIFY(temporary.isValid());
     const QSettings original(QSettings::IniFormat,QSettings::UserScope,QStringLiteral("Pentarnion"),QStringLiteral("Workbench"));
     const auto previousRoot=QFileInfo(QFileInfo(original.fileName()).absolutePath()).absolutePath();
@@ -123,29 +135,66 @@ void WindowStabilityTests::persistedFloatingPaneAndPinnedCopilotStartSafely() {
         MainWindow first(false,nullptr,false);first.configureAutosave(false);first.resize(800,600);first.show();
         auto* layout=first.findChild<desktop::StudioWorkspaceLayout*>();QVERIFY(layout);
         auto* figures=first.findChild<QDockWidget*>(QStringLiteral("figuresDock"));QVERIFY(figures);
+        auto* figuresPanel=dynamic_cast<desktop::CollapsibleDockController*>(
+            first.findChild<QObject*>(QStringLiteral("figuresDockDockController")));
+        QVERIFY(figuresPanel);
         auto* copilot=dynamic_cast<desktop::CollapsibleDockController*>(first.findChild<QObject*>(QStringLiteral("copilotDockController")));QVERIFY(copilot);
         copilot->setAutoHide(false);copilot->setPanelVisible(true);
-        figures->setFloating(true);QApplication::processEvents();figures->hide();QApplication::processEvents();
+        figures->show();
+        if (floating) figures->setFloating(true);
+        else figuresPanel->collapse();
+        QApplication::processEvents();
+        QVERIFY(figuresPanel->panelVisible());
+        QCOMPARE(figures->isVisible(),floating);
         saved.setValue(QStringLiteral("window/geometry"),first.saveGeometry());
         saved.setValue(QStringLiteral("window/outerLayoutV2"),first.saveState(2));
         saved.setValue(QStringLiteral("workspace/layoutV2"),layout->saveWorkingState());
         saved.setValue(QStringLiteral("interface/docks/copilotDockController"),copilot->saveState());
-        saved.setValue(QStringLiteral("interface/docks/figuresDockDockController"),QByteArrayLiteral("{\"schema\":3,\"autoHide\":false,\"collapsed\":false,\"visible\":false,\"expandedWidth\":420,\"expandedHeight\":300}"));
+        saved.setValue(QStringLiteral("interface/docks/figuresDockDockController"),figuresPanel->saveState());
         saved.setValue(QStringLiteral("interface/mode"),QStringLiteral("ribbon"));
         saved.setValue(QStringLiteral("autosave/enabled"),false);saved.sync();QVERIFY(first.close());
     }
-    MainWindow restored(true,nullptr,false);restored.configureAutosave(false);restored.show();QApplication::processEvents();QTest::qWait(100);
+    MainWindow restored(true,nullptr,false);
+    auto* figures=restored.findChild<QDockWidget*>(QStringLiteral("figuresDock"));
+    QVERIFY(figures);
+    auto* figuresPanel=dynamic_cast<desktop::CollapsibleDockController*>(
+        restored.findChild<QObject*>(QStringLiteral("figuresDockDockController")));
+    QVERIFY(figuresPanel);
+    QVERIFY(!figuresPanel->panelVisible());
+    restored.configureAutosave(false);restored.show();restored.restoreStartupState();
+    QApplication::processEvents();QTest::qWait(100);
     auto* layout=restored.findChild<desktop::StudioWorkspaceLayout*>();QVERIFY(layout);
     auto* copilot=restored.findChild<QDockWidget*>(QStringLiteral("copilotDock"));QVERIFY(copilot);
     auto* controller=dynamic_cast<desktop::CollapsibleDockController*>(restored.findChild<QObject*>(QStringLiteral("copilotDockController")));QVERIFY(controller);
     QVERIFY(!controller->autoHide());QVERIFY(controller->panelVisible());QVERIFY(!controller->drawerOpen());QVERIFY(copilot->isVisible());
     QCOMPARE(copilot->parentWidget(),&restored);QCOMPARE(restored.findChildren<QDockWidget*>(QString(),Qt::FindDirectChildrenOnly).size(),1);
     for(auto* pane:layout->workingDocks()){
-        QCOMPARE(pane->parentWidget(),layout->workingHost());
+        QCOMPARE(pane->parentWidget(),layout->hostForDock(pane));
         for(int i=0;i<restored.layout()->count();++i)QVERIFY(restored.layout()->itemAt(i)->widget()!=pane);
     }
-    auto* figures=restored.findChild<QDockWidget*>(QStringLiteral("figuresDock"));QVERIFY(figures&&figures->isFloating());QVERIFY(figures->isHidden());
+    QCOMPARE(figures->isFloating(),floating);
+    QVERIFY(figures->isHidden());
+    QVERIFY(!figuresPanel->panelVisible());
     QCOMPARE(restored.figureManager()->figureCount(),0);QVERIFY(!restored.isWorking());QCOMPARE(restored.currentDocument(),nullptr);
+
+    QFile source(temporary.filePath(QStringLiteral("show-figure.p")));
+    QVERIFY(source.open(QIODevice::WriteOnly));
+    const QByteArray script("figure(7); plot([0,1],[1,2]);\n");
+    QCOMPARE(source.write(script),script.size());
+    source.close();
+    QString error;
+    QVERIFY2(restored.openSourcePath(source.fileName(),&error),qPrintable(error));
+    QVERIFY(figures->isHidden());
+    QSignalSpy finished(&restored,&MainWindow::workFinished);
+    QVERIFY2(restored.runCurrentDocument(&error),qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!finished.isEmpty(),10000);
+    QVERIFY2(restored.problemCount()==0,qPrintable(restored.resultsText()));
+    QTRY_VERIFY(figures->isVisible());
+    QCOMPARE(figures->isFloating(),floating);
+    QVERIFY(restored.figureManager()->figureState(7));
+    figures->hide();
+    figures->toggleViewAction()->trigger();
+    QVERIFY(figures->isVisible());
     QVERIFY(restored.close());
 }
 
@@ -192,6 +241,59 @@ void WindowStabilityTests::dockAndRedockRetainTheSameCanvasAndCameraView() {
     QTRY_COMPARE_WITH_TIMEOUT(canvas->size(),originalSize,5000);QTRY_VERIFY_WITH_TIMEOUT(canvas->frameCurrent(),5000);
     QCOMPARE(canvas->grabFramebuffer(),cameraView);QCOMPARE(manager.figureState(1)->vectors.front().coefficients,coefficients);
     QCOMPARE(manager.findChildren<QOpenGLWidget*>().size(),0);QCOMPARE(errors.size(),0);
+}
+
+void WindowStabilityTests::tabbedFiguresStayIsolatedOnResize() {
+    FigureManager manager(nullptr,true);
+    manager.resize(820,640);
+    manager.show();
+    const std::array ids{11,12,21};
+    const std::array rows{2,1,2};
+    const std::array columns{2,2,3};
+    for (std::size_t i=0;i<ids.size();++i) {
+        manager.apply({select(ids[i])});
+        for (int index=1;index<=rows[i]*columns[i];++index) {
+            runtime::FigureAction panel;
+            panel.kind=runtime::FigureActionKind::Subplot;
+            panel.rows=rows[i];
+            panel.columns=columns[i];
+            panel.subplotIndex=index;
+            manager.apply({panel,plot(ids[i],2)});
+        }
+    }
+    auto* tabs=manager.findChild<QTabWidget*>(QStringLiteral("figureTabs"));
+    QVERIFY(tabs);
+    manager.showTabs();
+    QCOMPARE(tabs->count(),static_cast<int>(ids.size()));
+
+    const auto verifyTab=[&](int active) {
+        QVERIFY(active>=0 && active<tabs->count());
+        QCOMPARE(manager.currentFigureNumber(),ids[active]);
+        for (int index=0;index<tabs->count();++index) {
+            auto* page=tabs->widget(index);
+            QCOMPARE(page->isVisible(),index==active);
+            if (index!=active) QVERIFY(page->visibleRegion().isEmpty());
+        }
+        const auto canvases=visibleCanvases(manager);
+        QCOMPARE(canvases.size(),rows[active]*columns[active]);
+        for (auto* canvas:canvases) QVERIFY(tabs->currentWidget()->isAncestorOf(canvas));
+    };
+    verifyTab(tabs->currentIndex());
+
+    for (int index=0;index<tabs->count();++index) {
+        tabs->setCurrentIndex(index);
+        manager.resize(520+40*index,450+30*index);
+        QCoreApplication::processEvents();
+        verifyTab(index);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(framesReady(manager),6000);
+
+    QString error;
+    QVERIFY2(manager.tileStudio(2,2,&error),qPrintable(error));
+    QCOMPARE(visibleCanvases(manager).size(),12);
+    manager.showTabs();
+    verifyTab(tabs->currentIndex());
+    QCOMPARE(manager.figureCount(),3);
 }
 
 void WindowStabilityTests::closeAllAndReplotDiscardRetiredCanvases() {

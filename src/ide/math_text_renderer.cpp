@@ -7,14 +7,21 @@
 #include <cmath>
 
 namespace penta {
-QImage renderMathText(const QString& text, const QFont& requestedFont,
-                      const QColor& color, bool latex, QString* error) {
+namespace {
+enum class MathLayout { Label, Worksheet, Help };
+
+QImage render(const QString& text, const QFont& requestedFont, const QColor& color,
+              bool latex, MathLayout layout, QString* error, int* baseline = nullptr) {
     if (error) error->clear();
     const auto reject=[error](const QString& message) {
         if(error) *error=message;
         return QImage{};
     };
-    if(text.toUtf8().size()>4096) return reject(QStringLiteral("A figure label is limited to 4096 UTF-8 bytes."));
+    const bool worksheetEquation = layout == MathLayout::Worksheet;
+    const int byteLimit=worksheetEquation?12288:4096;
+    const int maxWidth=worksheetEquation?6144:2048;
+    const int maxHeight=worksheetEquation?2048:1024;
+    if(text.toUtf8().size()>byteLimit) return reject(QStringLiteral("Mathematical text exceeds its UTF-8 byte limit."));
     if(text.isEmpty()) {QImage empty(1,1,QImage::Format_ARGB32_Premultiplied);empty.fill(Qt::transparent);return empty;}
     QFont font=requestedFont;
     if(font.pointSizeF()<=0) font.setPointSizeF(14);
@@ -41,22 +48,26 @@ QImage renderMathText(const QString& text, const QFont& requestedFont,
                 "quad qquad color textcolor boxed phantom begin end displaystyle textstyle").split(QLatin1Char(' '),Qt::SkipEmptyParts);
             return QSet<QString>(names.cbegin(),names.cend());
         }();
-        static const QRegularExpression command(QStringLiteral("\\\\([A-Za-z]+)"));
+        // Consume row breaks and other single-character escapes as tokens.
+        // Otherwise a row starting with a letter looks like a TeX command.
+        static const QRegularExpression command(QStringLiteral(R"(\\([A-Za-z]+|[^\r\n]))"));
+        static const QSet<QString> environments{QStringLiteral("matrix"),QStringLiteral("pmatrix"),QStringLiteral("bmatrix"),QStringLiteral("Bmatrix"),QStringLiteral("vmatrix"),QStringLiteral("Vmatrix"),QStringLiteral("array"),QStringLiteral("aligned"),QStringLiteral("align"),QStringLiteral("gathered"),QStringLiteral("cases"),QStringLiteral("smallmatrix")};
+        static const QRegularExpression environment(QStringLiteral(R"(\s*\{([^}]+)\})"));
         auto matches=command.globalMatch(text);
         while(matches.hasNext()) {
-            const auto name=matches.next().captured(1);
-            if(!commands.contains(name))
+            const auto token=matches.next();
+            const auto name=token.captured(1);
+            if(name.front().isLetter()&&!commands.contains(name))
                 return reject(QStringLiteral("Unsupported LaTeX label command: \\%1").arg(name));
+            if(name==QStringLiteral("begin")||name==QStringLiteral("end")) {
+                const auto match=environment.match(text,token.capturedEnd(),
+                    QRegularExpression::NormalMatch,QRegularExpression::AnchorAtOffsetMatchOption);
+                if(match.hasMatch()&&!environments.contains(match.captured(1)))
+                    return reject(QStringLiteral("Unsupported LaTeX label environment: %1").arg(match.captured(1)));
+            }
         }
-        static const QSet<QString> environments{QStringLiteral("matrix"),QStringLiteral("pmatrix"),QStringLiteral("bmatrix"),QStringLiteral("Bmatrix"),QStringLiteral("vmatrix"),QStringLiteral("Vmatrix"),QStringLiteral("array"),QStringLiteral("aligned"),QStringLiteral("align"),QStringLiteral("gathered"),QStringLiteral("cases"),QStringLiteral("smallmatrix")};
-        static const QRegularExpression environment(QStringLiteral("\\\\(?:begin|end)\\s*\\{([^}]+)\\}"));
-        auto environmentMatches=environment.globalMatch(text);
-        while(environmentMatches.hasNext()) {
-            const auto name=environmentMatches.next().captured(1);
-            if(!environments.contains(name))return reject(QStringLiteral("Unsupported LaTeX label environment: %1").arg(name));
-        }
-        if(text.count(QLatin1Char('\\'))>256 ||
-           text.count(QLatin1Char('^'))+text.count(QLatin1Char('_'))>128)
+        if(text.count(QLatin1Char('\\'))>(worksheetEquation?512:256) ||
+           text.count(QLatin1Char('^'))+text.count(QLatin1Char('_'))>(worksheetEquation?384:128))
             return reject(QStringLiteral("LaTeX label complexity exceeds the rendering limit."));
         int depth=0;
         bool escaped=false;
@@ -75,30 +86,72 @@ QImage renderMathText(const QString& text, const QFont& requestedFont,
         if(font.bold()) options|=JKQTMathText::BaseFontBold;
         if(font.italic()) options|=JKQTMathText::BaseFontItalic;
         renderer.setFontOptions(options);
-        if(!renderer.parse(text)||renderer.hadErrors())
+        auto parseOptions = JKQTMathText::ParseOptions(JKQTMathText::DefaultParseOptions);
+        if (layout != MathLayout::Label)
+            parseOptions |= JKQTMathText::StartWithMathMode;
+        if(worksheetEquation) {
+            renderer.setMathoperatorWidthFactor(1.7);
+            renderer.setMatrixXSeparationFactor(1.6);
+            renderer.setMatrixYSeparationFactor(1.0);
+            renderer.setMatrixXPaddingFactor(1.0);
+        }
+        if(!renderer.parse(text,JKQTMathText::DefaultParser,parseOptions)||renderer.hadErrors())
             return reject(QStringLiteral("Invalid or unsupported LaTeX label: %1").arg(renderer.getErrorList().join(QStringLiteral("; "))));
-        const QSizeF measured=renderer.getSize(probe);
-        if(!std::isfinite(measured.width())||!std::isfinite(measured.height())||
-           measured.width()<0||measured.height()<0||measured.width()>2040||measured.height()>1016)
-            return reject(QStringLiteral("Figure label is too large to render (maximum 2048 by 1024 pixels)."));
-        size=QSize(static_cast<int>(std::ceil(measured.width()))+8,static_cast<int>(std::ceil(measured.height()))+8);
+        if (layout == MathLayout::Help) {
+            double width, ascent, descent, strikeout;
+            renderer.getSizeDetail(probe, width, ascent, descent, strikeout);
+            const auto valid = [](double extent, double limit) {
+                return std::isfinite(extent) && extent >= 0 && extent <= limit;
+            };
+            if (!valid(width, maxWidth - 2) || !valid(ascent, maxHeight) ||
+                !valid(descent, maxHeight) || std::ceil(ascent) + std::ceil(descent) > maxHeight - 2)
+                return reject(QStringLiteral("Mathematical text exceeds its render dimensions."));
+            *baseline = static_cast<int>(std::ceil(ascent)) + 1;
+            size = QSize(static_cast<int>(std::ceil(width)) + 2,
+                         *baseline + static_cast<int>(std::ceil(descent)) + 1);
+        } else {
+            const QSizeF measured=renderer.getSize(probe);
+            if(!std::isfinite(measured.width())||!std::isfinite(measured.height())||
+               measured.width()<0||measured.height()<0||measured.width()>maxWidth-8||measured.height()>maxHeight-8)
+                return reject(QStringLiteral("Mathematical text exceeds its render dimensions."));
+            size=QSize(static_cast<int>(std::ceil(measured.width()))+8,static_cast<int>(std::ceil(measured.height()))+8);
+        }
     } else {
         probe.setFont(font);
         const auto bounds=probe.boundingRect(QRectF(0,0,40000,40000),Qt::AlignLeft|Qt::AlignTop,text);
         size=QSize(static_cast<int>(std::ceil(bounds.width()))+8,static_cast<int>(std::ceil(bounds.height()))+8);
     }
     probe.end();
-    if(size.width()>2048||size.height()>1024||size.width()<1||size.height()<1)
-        return reject(QStringLiteral("Figure label is too large to render (maximum 2048 by 1024 pixels)."));
+    if(size.width()>maxWidth||size.height()>maxHeight||size.width()<1||size.height()<1||
+        static_cast<qint64>(size.width())*size.height()>4*1024*1024)
+        return reject(QStringLiteral("Mathematical text exceeds its image size allowance."));
     QImage image(std::max(1,size.width()),std::max(1,size.height()),QImage::Format_ARGB32_Premultiplied);
     if(image.isNull()) return reject(QStringLiteral("Cannot allocate a figure-label image."));
     image.fill(Qt::transparent);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setRenderHint(QPainter::TextAntialiasing);
-    if(latex) renderer.draw(painter,Qt::AlignCenter,QRectF(image.rect()),false);
+    if (layout == MathLayout::Help) renderer.draw(painter, 1, *baseline);
+    else if(latex) renderer.draw(painter,Qt::AlignCenter,QRectF(image.rect()),false);
     else {painter.setFont(font);painter.setPen(color);painter.drawText(image.rect().adjusted(4,4,-4,-4),Qt::AlignLeft|Qt::AlignTop,text);}
     return image;
+}
+}
+
+QImage renderMathText(const QString& text, const QFont& font, const QColor& color,
+                      bool latex, QString* error) {
+    return render(text,font,color,latex,MathLayout::Label,error);
+}
+
+QImage renderWorksheetEquation(const QString& latex, const QFont& font, const QColor& color,
+                               QString* error) {
+    return render(latex,font,color,true,MathLayout::Worksheet,error);
+}
+
+EquationImage renderHelpEquation(const QString& latex, const QFont& font, const QColor& color) {
+    EquationImage result;
+    result.image = render(latex, font, color, true, MathLayout::Help, nullptr, &result.baseline);
+    return result;
 }
 
 bool paintMathText(QPainter& painter,const QRectF& target,const QString& text,

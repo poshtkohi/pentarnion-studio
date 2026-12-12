@@ -1,159 +1,246 @@
 #include "thread_budget.hpp"
+#include "task_scheduler.hpp"
+
 #include <algorithm>
-#include <bit>
-#include <condition_variable>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
-#include <vector>
 
 namespace penta::runtime {
 namespace {
-thread_local bool insideNumericalTask=false;
-thread_local bool ownsNumericalReservation=false;
-thread_local const std::function<void()>* ownerPump=nullptr;
+thread_local bool insideNumericalCallback = false;
+thread_local tasks::NativeComputeReservation* currentReservation = nullptr;
+thread_local std::size_t nativeLeaseLimit = tasks::maximumWorkers;
+thread_local const std::function<void()>* ownerPump = nullptr;
+
+struct CallbackScope {
+    bool previous = insideNumericalCallback;
+    tasks::NativeZone zone;
+    CallbackScope() { insideNumericalCallback = true; }
+    ~CallbackScope() { insideNumericalCallback = previous; }
+};
+
+bool cancelled(const tasks::Cancellation& cancellation) noexcept {
+    return (cancellation && cancellation->load(std::memory_order_relaxed)) || tasks::cancellationRequested();
 }
-struct ThreadBudget::State {
-    std::mutex executionMutex,mutex,errorMutex;
-    std::condition_variable ready,finished;
-    std::vector<std::thread> workers;
-    bool stopping=false;
-    std::uint64_t generation=0;
-    std::size_t activeWorkers=0,remainingWorkers=0,count=0,grain=512;
-    penta_numeric_range_task_v1 task=nullptr;void* context=nullptr;
-    std::shared_ptr<std::atomic_bool> cancellation;
-    std::atomic_size_t next{0},active{0},peak{0};
-    std::atomic_uint64_t participants{0};
-    std::atomic_uint64_t activitySequence{0};
-    std::atomic_int status{0};
+
+struct Invocation {
+    const std::size_t count;
+    const std::size_t grain;
+    const penta_numeric_range_task_v1 task;
+    void* const context;
+    const tasks::Cancellation cancellation;
+    std::atomic_size_t next{0};
+    std::atomic_size_t participants{0};
+    std::atomic_size_t active{0};
+    std::atomic_size_t peak{0};
+    std::atomic_int status{PENTA_NUMERIC_OK};
+    std::mutex errorMutex;
     std::string error;
-    void work(std::size_t participant) noexcept {
-        while(status.load(std::memory_order_relaxed)==0) {
-            if(cancellation&&cancellation->load(std::memory_order_relaxed)){status.store(PENTA_NUMERIC_CANCELLED);break;}
-            const auto begin=next.fetch_add(grain,std::memory_order_relaxed);if(begin>=count)break;
-            participants.fetch_or(std::uint64_t{1}<<participant,std::memory_order_relaxed);
-            const auto now=active.fetch_add(1,std::memory_order_relaxed)+1;
-            auto maximum=peak.load(std::memory_order_relaxed);while(maximum<now&&!peak.compare_exchange_weak(maximum,now,std::memory_order_relaxed)){}
-            char message[512]{};int result=PENTA_NUMERIC_INTERNAL;
-            struct Scope {bool previous=insideNumericalTask;Scope(){insideNumericalTask=true;}~Scope(){insideNumericalTask=previous;}} scope;
-            try{result=task(context,begin,std::min(count,begin+grain),message,sizeof(message));}
-            catch(...){std::strncpy(message,"A numerical worker threw across its C ABI.",sizeof(message)-1);}
-            active.fetch_sub(1,std::memory_order_relaxed);
-            if(result!=PENTA_NUMERIC_OK){
-                int expected=0;if(status.compare_exchange_strong(expected,result)){
-                    try{std::lock_guard lock(errorMutex);error=message;}catch(...){}
+
+    Invocation(std::size_t count, std::size_t grain, penta_numeric_range_task_v1 task,
+               void* context, tasks::Cancellation cancellation)
+        : count(count), grain(grain), task(task), context(context), cancellation(std::move(cancellation)) {}
+
+    void work() noexcept {
+        bool participated = false;
+        CallbackScope scope;
+        while (status.load(std::memory_order_relaxed) == PENTA_NUMERIC_OK) {
+            if (cancelled(cancellation)) {
+                int expected = PENTA_NUMERIC_OK;
+                status.compare_exchange_strong(expected, PENTA_NUMERIC_CANCELLED);
+                break;
+            }
+            auto begin = next.load(std::memory_order_relaxed);
+            std::size_t end = begin;
+            do {
+                if (begin >= count) return;
+                end = begin + std::min(grain, count - begin);
+            } while (!next.compare_exchange_weak(begin, end, std::memory_order_relaxed));
+            if (!participated) {
+                participated = true;
+                participants.fetch_add(1, std::memory_order_relaxed);
+            }
+            const auto now = active.fetch_add(1, std::memory_order_relaxed) + 1;
+            auto maximum = peak.load(std::memory_order_relaxed);
+            while (maximum < now && !peak.compare_exchange_weak(maximum, now, std::memory_order_relaxed)) {}
+            char message[512]{};
+            int result = PENTA_NUMERIC_INTERNAL;
+            try { result = task(context, begin, end, message, sizeof(message)); }
+            catch (...) { std::strncpy(message, "A numerical worker threw across its C ABI.", sizeof(message) - 1); }
+            active.fetch_sub(1, std::memory_order_relaxed);
+            if (result != PENTA_NUMERIC_OK) {
+                int expected = PENTA_NUMERIC_OK;
+                if (status.compare_exchange_strong(expected, result)) {
+                    try {
+                        const std::lock_guard lock(errorMutex);
+                        error = message;
+                    } catch (...) {}
                 }
                 break;
             }
         }
     }
-    void worker(std::size_t index) noexcept {
-        std::uint64_t seen=0;
-        for(;;){
-            std::unique_lock lock(mutex);ready.wait(lock,[&]{return stopping||generation!=seen;});
-            if(stopping)return;
-            seen=generation;
-            if(index>=activeWorkers)continue;
-            lock.unlock();work(index+1);lock.lock();
-            if(--remainingWorkers==0)finished.notify_one();
-        }
-    }
 };
-ThreadBudget::ThreadBudget():state_(std::make_unique<State>()){}
-ThreadBudget::~ThreadBudget(){
-    {std::lock_guard lock(state_->mutex);state_->stopping=true;}
-    state_->ready.notify_all();for(auto& worker:state_->workers)if(worker.joinable())worker.join();
+} // namespace
+
+ThreadBudget::~ThreadBudget() = default;
+
+ThreadBudget& ThreadBudget::instance() {
+    static ThreadBudget pool;
+    return pool;
 }
-ThreadBudget& ThreadBudget::instance(){static ThreadBudget pool;return pool;}
-ThreadActivity ThreadBudget::activity()const noexcept{
-    return {state_->active.load(std::memory_order_relaxed),state_->peak.load(std::memory_order_relaxed),state_->activitySequence.load(std::memory_order_relaxed)};
+
+ThreadActivity ThreadBudget::activity() const noexcept {
+    const auto observed = tasks::Scheduler::instance().activity();
+    return {observed.active, observed.peak, observed.sequence};
 }
-bool ThreadBudget::inNumericalTask() noexcept{return insideNumericalTask;}
-std::size_t ThreadBudget::backendThreadLimit(std::size_t requested){
-    const auto effective=effectiveThreads(requested);
-    return insideNumericalTask?1:effective;
+
+bool ThreadBudget::inNumericalTask() noexcept {
+    return insideNumericalCallback || tasks::currentTaskId() != 0;
 }
-void ThreadBudget::withReservation(const std::function<void()>& action){
-    if(insideNumericalTask||ownsNumericalReservation){action();return;}
-    std::lock_guard lock(state_->executionMutex);
-    struct Reservation {Reservation(){ownsNumericalReservation=true;}~Reservation(){ownsNumericalReservation=false;}} reservation;
-    action();
+
+std::size_t ThreadBudget::backendThreadLimit(std::size_t requested) {
+    const auto effective = effectiveThreads(requested);
+    if (inNumericalTask()) return 1;
+    auto limit = std::min({effective, ParallelSettings::maximumThreads, nativeLeaseLimit,
+                           tasks::Scheduler::instance().workerCount()});
+    if (currentReservation) limit = std::min(limit, currentReservation->granted());
+    return limit;
 }
-void ThreadBudget::withOwnerPump(const std::function<void()>& pump,const std::function<void()>& action){
-    struct Scope {
-        const std::function<void()>* previous=ownerPump;
-        explicit Scope(const std::function<void()>& service){ownerPump=&service;}
-        ~Scope(){ownerPump=previous;}
-    } scope(pump);
-    action();
-}
-std::size_t ThreadBudget::effectiveThreads(std::size_t requested){
-    if(requested>ParallelSettings::maximumThreads)throw std::invalid_argument("Thread count must be 0 (automatic) or between 1 and 64.");
-    return requested?requested:std::clamp<std::size_t>(std::thread::hardware_concurrency(),1,ParallelSettings::maximumThreads);
-}
-int ThreadBudget::run(std::size_t count,std::size_t cost,penta_numeric_range_task_v1 task,void* context,
-    const ParallelSettings& settings,const std::shared_ptr<std::atomic_bool>& cancellation,
-    ParallelStatistics& statistics,std::string& error){
-    const auto effective=effectiveThreads(settings.threads);
-    if(!task){error="A numerical task callback is missing.";return PENTA_NUMERIC_ARGUMENT;}
-    if(cancellation&&cancellation->load()){error="Numerical execution cancelled.";return PENTA_NUMERIC_CANCELLED;}
-    if(insideNumericalTask){
-        // A module may reuse a numerical kernel inside an existing worker.
-        // Execute that nested operation inline, without acquiring the outer
-        // execution lock, creating workers, or racing on its aggregate stats.
-        for(std::size_t begin=0;begin<count;begin+=512){
-            if(cancellation&&cancellation->load()){error="Numerical execution cancelled.";return PENTA_NUMERIC_CANCELLED;}
-            char local[512]{};const int status=task(context,begin,std::min(count,begin+512),local,sizeof(local));
-            if(status){error=local;return status;}
+
+tasks::WaitStatus ThreadBudget::withReservation(std::size_t requested, const tasks::Cancellation& cancellation,
+                                               const std::function<void(std::size_t)>& action,
+                                               tasks::Clock::time_point deadline) {
+    const auto wanted = backendThreadLimit(requested);
+    const auto admission = [&] {
+        if (cancelled(cancellation)) return tasks::WaitStatus::Cancelled;
+        return deadline != tasks::Clock::time_point{} && tasks::Clock::now() >= deadline
+            ? tasks::WaitStatus::Timeout : tasks::WaitStatus::Ready;
+    };
+    const auto invoke = [&](std::size_t granted) {
+        const auto status = admission();
+        if (status == tasks::WaitStatus::Ready) {
+            struct LeaseScope {
+                std::size_t previous = nativeLeaseLimit;
+                explicit LeaseScope(std::size_t limit) { nativeLeaseLimit = limit; }
+                ~LeaseScope() { nativeLeaseLimit = previous; }
+            } allowance(granted);
+            tasks::NativeZone zone;
+            action(granted);
         }
-        return PENTA_NUMERIC_OK;
+        return status;
+    };
+    if (inNumericalTask() || currentReservation) return invoke(wanted);
+
+    tasks::NativeComputeReservation reservation(wanted, false, cancellation, deadline);
+    if (const auto status = reservation.admission(); status != tasks::WaitStatus::Ready) return status;
+    struct Install {
+        explicit Install(tasks::NativeComputeReservation& value) { currentReservation = &value; }
+        ~Install() { currentReservation = nullptr; }
+    } install(reservation);
+    return invoke(reservation.granted());
+}
+
+void ThreadBudget::withReservation(const std::function<void()>& action) {
+    // Serial native calls do not need to claim a legacy thread pool.
+    const auto status = withReservation(1, {}, [&](std::size_t) { action(); });
+    if (status != tasks::WaitStatus::Ready)
+        throw std::runtime_error("Native compute admission cancelled.");
+}
+
+void ThreadBudget::withOwnerPump(const std::function<void()>& pump, const std::function<void()>& action) {
+    struct Install {
+        const std::function<void()>* previous = ownerPump;
+        explicit Install(const std::function<void()>& value) { ownerPump = &value; }
+        ~Install() { ownerPump = previous; }
+    } install(pump);
+    action();
+}
+
+std::size_t ThreadBudget::effectiveThreads(std::size_t requested) {
+    return tasks::resolveWorkerRequest(requested, tasks::cpuCapabilities().workerLimit);
+}
+
+int ThreadBudget::run(std::size_t count, std::size_t cost, penta_numeric_range_task_v1 task, void* context,
+                      const ParallelSettings& settings, const std::shared_ptr<std::atomic_bool>& cancellation,
+                      ParallelStatistics& statistics, std::string& error) {
+    const auto effective = effectiveThreads(settings.threads);
+    if (!task) {
+        error = "A numerical task callback is missing.";
+        return PENTA_NUMERIC_ARGUMENT;
     }
-    statistics.requestedThreads=settings.threads;statistics.effectiveThreads=effective;statistics.lastElements=count;
-    statistics.threadsUsed=statistics.peakActiveThreads=count?1:0;
-    if(count==0){++statistics.serialCalls;return PENTA_NUMERIC_OK;}
-    const auto workCost=std::max<std::size_t>(1,cost);
-    const auto threshold=std::max<std::size_t>(1,settings.serialThreshold);
-    const bool parallel=effective>1&&count>1&&count>=((threshold-1)/workCost+1);
-    // One execution lock is shared by all callers/modules, preventing nested
-    // independent pools from multiplying the process-wide CPU worker budget.
-    auto& state=*state_;std::unique_lock execution(state.executionMutex,std::defer_lock);
-    if(!ownsNumericalReservation)execution.lock();
-    std::unique_lock lock(state.mutex);
-    state.count=count;state.grain=std::clamp<std::size_t>(2048/workCost,1,512);state.next=0;state.active=0;state.peak=0;state.participants=0;state.status=0;state.error.clear();
-    state.activitySequence.fetch_add(1,std::memory_order_relaxed);
-    state.task=task;state.context=context;state.cancellation=cancellation;
-    std::size_t available=effective;
-    if(settings.threads==0&&parallel){
-        const long double worthwhile=std::ceil(static_cast<long double>(count)*workCost/threshold);
-        available=std::min(effective,static_cast<std::size_t>(std::clamp<long double>(worthwhile,2,effective)));
+    if (cancelled(cancellation)) {
+        error = "Numerical execution cancelled.";
+        return PENTA_NUMERIC_CANCELLED;
     }
-    const std::size_t threads=parallel?std::min(available,(count+state.grain-1)/state.grain):1;
-    while(state.workers.size()+1<threads){const auto index=state.workers.size();state.workers.emplace_back([&state,index]{state.worker(index);});}
-    state.activeWorkers=threads-1;state.remainingWorkers=threads-1;++state.generation;
-    if(threads>1){++statistics.parallelCalls;state.ready.notify_all();}else ++statistics.serialCalls;
-    lock.unlock();state.work(0);lock.lock();
-    std::exception_ptr pumpFailure;
-    if(ownerPump&&*ownerPump){
-        // A worker may be waiting for an immutable iteration snapshot to be
-        // observed by this owner. Never pump under the pool state mutex. Mark
-        // the owner's reserved CPU slot active so callback native array math
-        // cannot overwrite the currently dispatched persistent-pool job.
-        do{
-            lock.unlock();
-            struct Scope {bool previous=insideNumericalTask;Scope(){insideNumericalTask=true;}~Scope(){insideNumericalTask=previous;}} scope;
-            try{(*ownerPump)();}catch(...){if(!pumpFailure)pumpFailure=std::current_exception();}
-            lock.lock();
-            if(state.remainingWorkers)state.finished.wait_for(lock,std::chrono::milliseconds(2));
-        }while(state.remainingWorkers);
-    }else state.finished.wait(lock,[&]{return state.remainingWorkers==0;});
-    statistics.threadsUsed=std::popcount(state.participants.load());statistics.peakActiveThreads=state.peak.load();
-    const auto status=state.status.load();error=state.error;
-    state.task=nullptr;state.context=nullptr;state.cancellation.reset();
-    if(pumpFailure)std::rethrow_exception(pumpFailure);
-    if(status==PENTA_NUMERIC_CANCELLED&&error.empty())error="Numerical execution cancelled.";
+    const auto workCost = std::max<std::size_t>(1, cost);
+    const bool idleAssistance = settings.useIdleWorkers && !currentReservation &&
+        !insideNumericalCallback && tasks::canUseIdleNativeWorkers();
+    const bool nested = inNumericalTask() && !idleAssistance;
+    Invocation call(count, nested ? 512 : std::clamp<std::size_t>(2048 / workCost, 1, 512), task, context, cancellation);
+    if (nested) {
+        // The backend's raw pointer and any leases stay on this owner. An
+        // inner operation never waits for an extra compute participant.
+        call.work();
+    } else {
+        statistics.requestedThreads = settings.threads;
+        statistics.effectiveThreads = 1;
+        statistics.lastElements = count;
+        statistics.threadsUsed = statistics.peakActiveThreads = 0;
+        if (count == 0) {
+            ++statistics.serialCalls;
+            return PENTA_NUMERIC_OK;
+        }
+        const auto threshold = std::max<std::size_t>(1, settings.serialThreshold);
+        const bool parallel = effective > 1 && count > 1 && count >= ((threshold - 1) / workCost + 1);
+        std::size_t wanted = parallel ? std::min(effective, (count - 1) / call.grain + 1) : 1;
+        if (settings.threads == 0 && parallel) {
+            const long double worthwhile = std::ceil(static_cast<long double>(count) * workCost / threshold);
+            wanted = std::min(wanted, static_cast<std::size_t>(std::clamp<long double>(worthwhile, 2, effective)));
+        }
+        std::unique_ptr<tasks::NativeComputeReservation> reserved;
+        if (idleAssistance)
+            reserved = std::make_unique<tasks::NativeComputeReservation>(wanted, tasks::NativeComputeReservation::IdleHelpers{}, cancellation);
+        else if (!currentReservation)
+            reserved = std::make_unique<tasks::NativeComputeReservation>(wanted, false, cancellation);
+        auto& reservation = currentReservation ? *currentReservation : *reserved;
+        if (cancelled(cancellation) || reservation.admission() != tasks::WaitStatus::Ready) {
+            statistics.effectiveThreads = 0;
+            error = "Numerical execution cancelled before acquiring a worker slot.";
+            return PENTA_NUMERIC_CANCELLED;
+        }
+        const auto granted = std::min({wanted, reservation.granted(), nativeLeaseLimit});
+        statistics.effectiveThreads = granted;
+        if (granted > 1) ++statistics.parallelCalls;
+        else ++statistics.serialCalls;
+
+        // Construct the pump before submission so even an allocation failure
+        // cannot leave a callback accessing this stack-owned invocation.
+        std::function<void()> service;
+        if (ownerPump && *ownerPump) service = [] {
+            CallbackScope scope;
+            (*ownerPump)();
+        };
+        std::exception_ptr submitFailure;
+        try {
+            for (std::size_t index = 1; index < granted; ++index)
+                if (!reservation.submit([&call] { call.work(); })) break;
+        }
+        catch (...) { submitFailure = std::current_exception(); }
+        call.work();
+        const auto childFailure = reservation.drain(service);
+        statistics.threadsUsed = call.participants.load(std::memory_order_relaxed);
+        statistics.peakActiveThreads = call.peak.load(std::memory_order_relaxed);
+        if (submitFailure) std::rethrow_exception(submitFailure);
+        if (childFailure) std::rethrow_exception(childFailure);
+    }
+    const auto status = call.status.load(std::memory_order_relaxed);
+    error = std::move(call.error);
+    if (status == PENTA_NUMERIC_CANCELLED && error.empty()) error = "Numerical execution cancelled.";
     return status;
 }
-}
+
+} // namespace penta::runtime

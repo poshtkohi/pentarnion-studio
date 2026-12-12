@@ -1,0 +1,51 @@
+Validated periodic orbit discovery, language 0.2
+
+    sympoly("discover_periodic_orbit", F, [x;y],
+        options(inner_radius="11/10", outer_radius="6/5"))
+
+Supply an exact autonomous planar rational field and two positive exact
+radii that bracket a candidate crossing of the section. The section is the
+ray extending in the positive x direction from the chosen center. Use
+center=symexact([a;b]) to move that center. The radius bracket restricts the
+starting/returning section points. The orbit can leave that radial range
+during a revolution. No invariant curve or trapping boundary is supplied.
+
+Four rational half-angle charts represent a directed full turn. On each
+chart the solver verifies the original source guards and positive time
+speed, then uses interval Picard inclusion and contraction to bound
+solutions of the scalar radial equation. A centered Taylor step transports
+radius uncertainty with a rigorous bound on the radial flow derivative.
+The two endpoint shots must give opposite strict signs of P(r)-r, and the
+full retained interval must have a certified continuous return map P. A
+fixed point supplies a nonstationary orbit with exactly one turn in its
+minimal period. Interval quadrature accumulates the corresponding elapsed
+time. The calculation is a proof on its reported section interval.
+
+Refinements use strictly resolved midpoint return signs. The method
+reports orbit_exists, unique_on_section, direction, and stability.
+If the interval for log(P') lies below or above zero throughout the retained
+section interval, the fixed point is unique there and hyperbolic attracting
+or repelling, respectively. The interval may be inconclusive for stability
+even when existence is proved. Read proof_report for the endpoint
+displacement signs and enclosures and the full-section validation outcome.
+
+Use direction="either" (default), "cw", or "ccw". Options bits, pieces,
+max_steps, and refine_rounds control 32 to 1024 bits (default 128),
+4 to 256 planned steps per chart (default 48), 1 to 32768 total attempts
+(default 4096), and 0 to 24 refinement rounds (default 6). Failed interval
+steps can subdivide up to ten levels. An inconclusive proof never excludes
+an orbit. This method requires a strictly monotone angular coordinate
+around the supplied center along the proven trajectories. It covers a
+bounded planar shooting problem and does not discover arbitrary spatial
+orbits or handle angular reversals.
+
+When has_binary64_radius and has_binary64_period are 1, the corresponding
+radius_lower / radius_upper and period_lower / period_upper are outward
+binary64 bounds. Exact dyadic section_radius_bounds, section_bounds (the
+Cartesian crossing coordinates), and period_bounds are in data.
+For background on rigorous Poincare return-map enclosures, see Fabian Immler,
+A Verified ODE Solver and the Lorenz Attractor,
+https://link.springer.com/article/10.1007/s10817-017-9448-y
+
+The paired examples in examples/validated-dynamics/validated-periodic-orbit-discovery verify
+the independently derived noncircular section radius and minimal period.

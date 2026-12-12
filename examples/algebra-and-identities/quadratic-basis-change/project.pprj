@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact quadratic change of algebra basis",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "quadratic-basis-change.p",
+    "quadratic-basis-change.pw"
+  ]
+}

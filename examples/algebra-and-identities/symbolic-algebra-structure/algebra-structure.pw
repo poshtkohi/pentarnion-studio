@@ -1,0 +1,96 @@
+{
+  "cells": [
+    {
+      "id": "summary",
+      "kind": "narrative",
+      "source": "Exact algebra structure\nRun All to compute verified derivation bases, compare the Jordan commutant and centre, and check dual-number loci and a quaternion automorphism. The final group differentiates two bracketings in the active Pentarnion algebra."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "a9b1870b8df5d4b2551ad4633bfd34728c89a29b6abbfa787dcd72058ad0da7c",
+        "status": "completed"
+      },
+      "id": "structures",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"67248d683789759003c452b4a88a409d0286643085df0f846afd72ac270bf4fc\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}1\\\\\\\\0\\\\\\\\1\\\\end{bmatrix}\",\"math\":true,\"source\":\"symbolic_matrix copied_result = [symexact(\\\"1\\\"); symexact(\\\"0\\\"); symexact(\\\"1\\\")]\\n\",\"text\":\"[1; 0; 1]\",\"views\":[{\"latex\":\"\",\"source\":\"\",\"text\":\"completed | algebraic_certificate_verified | complete_within_stated_domain_or_search_class\",\"title\":\"Calculation details\"}]}],\"version\":1}",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\nalgebra H = builtin_algebra(\"quaternion\");\nalgebra L = builtin_algebra(\"lie_so3\");\nalgebra J = builtin_algebra(\"jordan_sym2\");\nrecord h_derivations = symstructure(\"derivations\", H);\nrecord l_derivations = symstructure(\"derivations\", L);\nrecord j_commutant = symstructure(\"commutant\", J);\nrecord j_centre = symstructure(\"centre\", J);\nassert(h_derivations.execution == \"completed\");\nassert(h_derivations.verification == \"algebraic_certificate_verified\");\nassert(l_derivations.verification == \"algebraic_certificate_verified\");\nmatrix h_basis = symnumeric(h_derivations.value);\nmatrix l_basis = symnumeric(l_derivations.value);\nassert(size(h_basis,1) == 16 && size(h_basis,2) == 3);\nassert(size(l_basis,1) == 9 && size(l_basis,2) == 3);\nassert(size(symnumeric(j_commutant.value),2) == 3);\nassert(size(symnumeric(j_centre.value),2) == 1);\nmathdisplay(j_centre);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "2442823dc5acf5a9194b6ddb423952686e0b8fa1cb6263ef0e9e8f202f957590",
+        "status": "completed"
+      },
+      "id": "loci",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"6bcf9e5621bdc3fd844e2a60dfcf1e64e71e225d8d94e6b7b7987a8df0ed447d\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}\\\\mathrm{dual\\\\_point\\\\_0}^{2}\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms dual_point_0 real;\\nsymbolic_matrix copied_result = [symexact(\\\"(dual_point_0^2)\\\")]\\n\",\"text\":\"[dual_point_0²]\",\"views\":[]}],\"version\":1}",
+      "source": "algebra D = builtin_algebra(\"dual\");\nelement<D> dual_point;\nrecord singular_dual = symstructure(\"singular_left_equation\", D, dual_point);\nsymbolic_matrix singular_value = singular_dual.value;\ndual_coordinates = symcomponents(dual_point);\nat_unit = symcompose(singular_value, dual_coordinates, symexact([1;0]));\nat_infinitesimal = symcompose(singular_value, dual_coordinates, symexact([0;1]));\nassert(symzero(at_unit(1)-1) == \"proved\");\nassert(symzero(at_infinitesimal(1)) == \"proved\");\nrecord left_kernel_basis = symstructure(\"left_kernel\", D, D.eps);\nassert(size(symnumeric(left_kernel_basis.value),2) == 1);\nelement<H> quaternion_point;\nrecord idempotent_formula = symstructure(\"idempotent_equations\", H, quaternion_point);\nunit_residual = symcompose(idempotent_formula.value, symcomponents(quaternion_point), symexact([1;0;0;0]));\nassert(symzero(unit_residual(1)) == \"proved\" && symzero(unit_residual(2)) == \"proved\");\nassert(symzero(unit_residual(3)) == \"proved\" && symzero(unit_residual(4)) == \"proved\");\nrecord inner_map = symstructure(\"verify_automorphism\", H,\n    symexact([1,0,0,0;0,-1,0,0;0,0,-1,0;0,0,0,1]));\nassert(inner_map.verification == \"exact_residual_verified\");\nmathdisplay(singular_dual);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 3,
+        "gamma": 1.0,
+        "sourceHash": "32ac0cae3a0a79ddf7de153cad58c20fbb3d2166429bcb210656aca1fb2e1f0f",
+        "status": "completed"
+      },
+      "id": "derivatives",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"131569957d30c64e6873140aebf9d74b2e0907c091236c424ac6b8a54e2eb8c3\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\0\\\\\\\\0\\\\\\\\0\\\\\\\\0\\\\end{bmatrix}\",\"math\":true,\"numeric\":{\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\0\\\\\\\\0\\\\\\\\0\\\\\\\\0\\\\end{bmatrix}\",\"shown\":false,\"text\":\"[0; 0; 0; 0; 0]\"},\"source\":\"symbolic_matrix copied_result = [symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"0\\\")]\\n\",\"text\":\"[0; 0; 0; 0; 0]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\0\\\\\\\\\\\\frac{1}{2}\\\\\\\\-\\\\frac{1}{2}\\\\\\\\0\\\\end{bmatrix}\",\"math\":true,\"numeric\":{\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\0\\\\\\\\0.5\\\\\\\\-0.5\\\\\\\\0\\\\end{bmatrix}\",\"shown\":false,\"text\":\"[0; 0; 0.5; -0.5; 0]\"},\"source\":\"symbolic_matrix copied_result = [symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"(1/2)\\\"); symexact(\\\"(-1/2)\\\"); symexact(\\\"0\\\")]\\n\",\"text\":\"[0; 0; 1 / 2; −1 / 2; 0]\",\"views\":[]}],\"version\":1}",
+      "source": "pentarnion p;\npent_coordinates = symcomponents(p);\nk_direction = symexact([0;0;0;1;0]);\nj_point = symexact([0;0;1;0;0]);\nderiv_outer = symfrechet(i*(p*p), pent_coordinates, k_direction);\nderiv_inner = symfrechet((i*p)*p, pent_coordinates, k_direction);\nouter_at_j = symcompose(symcomponents(deriv_outer), pent_coordinates, j_point);\ninner_at_j = symcompose(symcomponents(deriv_inner), pent_coordinates, j_point);\nassert(symzero(outer_at_j(3)) == \"proved\");\nassert(symzero(inner_at_j(3)-symexact(1/2)) == \"proved\");\nassert(symzero(inner_at_j(4)+symexact(1/2)) == \"proved\");\nmathdisplay(outer_at_j);\nmathdisplay(inner_at_j);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 4,
+        "gamma": 1.0,
+        "sourceHash": "55bcacb2747bd814bcea02792dfa8fcc6159c313e884cea902c624463998bfcd",
+        "status": "completed"
+      },
+      "id": "variational",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"187a8a3247dc872176e3d276003ce25fddc1b1c28e99b4ed3c4e1429ddb9c631\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}\\\\mathrm{displacement}\\\\,\\\\mathrm{stiffness} + \\\\mathrm{acceleration}\\\\,\\\\mathrm{mass}\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms displacement acceleration mass stiffness real;\\nsymbolic_matrix copied_result = [symexact(\\\"((displacement*stiffness)+(acceleration*mass))\\\")]\\n\",\"text\":\"[displacement stiffness + acceleration mass]\",\"views\":[]},{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}\\\\xi + \\\\mathrm{ax}\\\\\\\\\\\\eta + \\\\mathrm{ay}\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms xi eta ax ay real;\\nsymbolic_matrix copied_result = [symexact(\\\"(xi+ax)\\\"); symexact(\\\"(eta+ay)\\\")]\\n\",\"text\":\"[xi + ax; eta + ay]\",\"views\":[]}],\"version\":1}",
+      "source": "syms displacement speed acceleration mass stiffness real;\nspring_action = (mass*speed^2-stiffness*displacement^2)/2;\nspring_equations = symeulerlagrange(spring_action, displacement, speed, acceleration);\nassert(symzero(spring_equations(1)-mass*acceleration-stiffness*displacement) == \"proved\");\nenergy = (mass*speed^2+stiffness*displacement^2)/2;\nenergy_rate = symfrechet(energy, [displacement;speed], [speed;-stiffness*displacement/mass]);\nassert(symzero(energy_rate) == \"proved\");\n\nsyms xi eta vx vy ax ay real;\nqin = symfromcomponents([0;xi;eta;0], H);\nvin = symfromcomponents([0;vx;vy;0], H);\npotential = symcomponents(qin*qin);\nkinetic = symcomponents(vin*vin);\nscalar_action = (potential(1)-kinetic(1))/2;\nequations = symeulerlagrange(scalar_action, [xi;eta], [vx;vy], [ax;ay]);\nassert(symzero(equations(1)-ax-xi) == \"proved\");\nassert(symzero(equations(2)-ay-eta) == \"proved\");\nmathdisplay(spring_equations);\nmathdisplay(equations);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 5,
+        "gamma": 1.0,
+        "sourceHash": "ffb56f64eb8fe9a3867c33ea0f5b15b8055d15c0982b5ed9f4e8aa3fa0a51f46",
+        "status": "completed"
+      },
+      "id": "forms",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"3ab84e7c3231c0cd5bf6e81eac754f3fe0900586bf185dd5b7cf137367e56bb1\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\\\\\mathrm{formy}\\\\\\\\\\\\mathrm{formx}\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms formx formy real;\\nsymbolic_matrix copied_result = [symexact(\\\"0\\\"); symexact(\\\"formy\\\"); symexact(\\\"formx\\\")]\\n\",\"text\":\"[0; formy; formx]\",\"views\":[]}],\"version\":1}",
+      "source": "syms formx formy formz real;\nform_coordinates = [formx;formy;formz];\nfirst_form = [0;0;formx*formy];\nfirst_exterior = symform(\"exterior\", first_form, form_coordinates, options(degree=1));\nassert(symzero(first_exterior(1)) == \"proved\");\nassert(symzero(first_exterior(2)-formy) == \"proved\");\nassert(symzero(first_exterior(3)-formx) == \"proved\");\nsecond_exterior = symform(\"exterior\", first_exterior, form_coordinates, options(degree=2));\nassert(symzero(second_exterior(1)) == \"proved\");\ndx_form = symexact([1;0;0]);\ndy_form = symexact([0;1;0]);\nwedge_form = symform(\"wedge\", dx_form, form_coordinates, options(degree=1, other_degree=1, other=dy_form));\nreversed_wedge = symform(\"wedge\", dy_form, form_coordinates, options(degree=1, other_degree=1, other=dx_form));\nassert(symzero(wedge_form(1)-1) == \"proved\");\nassert(symzero(reversed_wedge(1)+1) == \"proved\");\nmathdisplay(first_exterior);"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "native-symbolic-structure",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "summary",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 1717
+  }
+}

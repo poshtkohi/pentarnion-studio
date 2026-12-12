@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision Radau with guarded complex functions",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "integrate-guarded-trigonometric-stiff-flow.p",
+    "integrate-guarded-trigonometric-stiff-flow.pw"
+  ]
+}

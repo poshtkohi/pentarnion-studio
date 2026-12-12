@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "polynomial-jets-and-invariant-branches",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute exact finite jet normal forms, split a nonlinear DAE into rank strata, and discover an invariant parabola automatically."
+    },
+    {
+      "id": "verified-polynomial-jets",
+      "kind": "code",
+      "source": "% Exact jet normal forms and invariant branches for polynomial systems.\nsyms x u a y v b t p real;\nrecord normal=sympoly(\"differential_normal_form\",y-x^2,[x,u,a;y,v,b],\n    options(query=[v-2*x*u;b-2*u^2-2*x*a;u],ranking=\"orderly\"));\nassert(normal.execution==\"completed\" && normal.jet_order==2 && normal.prolonged_count==3);\nassert(symzero(normal.value(1))==\"proved\" && symzero(normal.value(2))==\"proved\");\nassert(symzero(normal.value(3)-u)==\"proved\");\nmathdisplay(normal.value);\n\n% The explicit clock advances and the parameter stays constant.\nrecord clock=sympoly(\"differential_normal_form\",x-p*t^2,[x,u,a],\n    options(time=t,parameters=p,query=a-2*p));\nassert(symzero(clock.value(1))==\"proved\");\n\n% The velocity equation is nonlinear: the determinant is zero exactly at u=0.\nrecord implicit=sympoly(\"dae_jet_decompose\",u^2-x,[x,u,a],options(keep_order=0));\nassert(implicit.execution==\"completed\" && implicit.component_count==2 && implicit.unsaturated_count==0);\ndisplay(implicit.components);\n\n% Differentiating x=0 in the coupled system yields the hidden constraint y=0.\nrecord hidden=sympoly(\"dae_jet_decompose\",[u-y;x],[x,u,a;y,v,b]);\nassert(hidden.execution==\"completed\" && hidden.prolonged_count==5 && hidden.component_count==1);\nmathdisplay(hidden.value);\n\n% No hypersurface is supplied. The degree-two search finds x^2-y=0.\nrecord branches=sympoly(\"discover_invariant_branches\",[1;2*x],[x;y]);\nassert(branches.execution==\"completed\" && branches.component_count==1);\nassert(symzero(branches.value(1)-(x^2-y))==\"proved\");\nmathdisplay(branches.value);"
+    }
+  ]
+}

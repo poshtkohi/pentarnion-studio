@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-dae-jet-graph",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Rational jet graphs\nRecover a square singular system's hidden constraints using a positive denominator. Compare a rational jet chart with and without its declared nonzero domain."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x z u w t real;\n\n% The constraints on x and x' force z and its first derivative.\nrecord chain=sympoly(\"dae_decompose\",[u-z;(1+t^2)*x-t],[x;z],\n    options(velocities=[u;w],time=t));\nassert(chain.complete==1 && chain.jet_graph_kind==\"rational\");\nassert(chain.prolongation_rounds>=2);\nmathdisplay(chain.value);\n\n% The constraint x=t*z forces t*w+z=1. The factor t needs a proof.\nrecord open_chart=sympoly(\"dae_decompose\",[u-1;t*z-x;symexact(0)],[x;z],\n    options(velocities=[u;w],time=t,nonzero=t));\nassert(open_chart.complete==1 && open_chart.jet_graph_kind==\"rational\");\nassert(symzero(open_chart.jet_guard-t)==\"proved\");\nmathdisplay(open_chart.value);\n\nrecord unresolved=sympoly(\"dae_decompose\",[u-1;t*z-x;symexact(0)],[x;z],\n    options(velocities=[u;w],time=t));\nassert(unresolved.complete==0);\n"
+    }
+  ]
+}

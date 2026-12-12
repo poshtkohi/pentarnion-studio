@@ -1,6 +1,6 @@
 NATIVE ALGEBRAS - GETTING STARTED
 
-Open examples/native-algebras/project.pprj. Run a named script with F5 or Run File.
+Open examples/algebra-and-identities/native-algebras/project.pprj. Run a named script with F5 or Run File.
 quaternion-rotations-and-products.p prints ordered Hamilton products and draws
 a quaternion-generated rotation. octonion-bracketing.p and
 sedenion-zero-divisors.p show why parentheses and equation uniqueness matter.
@@ -8,15 +8,20 @@ native-quaternion-jacobians-and-odes.p generates a native 4x4 Jacobian, checks i
 independently, integrates a quaternion ODE and plots selected coefficient series.
 
   algebra H=builtin_algebra("quaternion");
-  element<H> p=1+H.i+2*H.j;
+  element<H> p=1+i+j+k;
+  element<H> ordered=i*j;
   element q=element(H,[2,-1,0,1]);
+  assert(ordered==H.k);
   display("p*q:",p*q);
   display("q*p:",q*p);
   display("a*x=b:",solveleft(p,p*q));
 
-Use H.i for the quaternion basis; unqualified i remains the original Pentarnion
-basis. Native definitions can coexist. Real scalar promotion uses the actual
-unit vector. Nonunital Lie products support real scaling without inventing a unit.
+Inside element<H> initializers, bare i, j and k use the declared Hamilton basis.
+Use H.i, H.j and H.k in other quaternion expressions. Bare i outside these
+initializers keeps its original Pentarnion meaning. A bare ell inside a Hamilton
+initializer is an error because Hamilton quaternions have no such unit.
+Real scalar promotion uses the actual unit vector. Nonunital Lie products support
+real scaling without inventing a unit.
 The native-algebras README lists all13 preset families and their conventions.
 
 import-custom-multiplication-table.p shows strict rational JSON definitions.
@@ -43,5 +48,5 @@ parameters reuse compiled code. Exact source/table bytes remain dependencies.
 Keep native body formulas parenthesized when products are nonassociative.
 
 The complete syntax, capability gates, mathematical semantics and limits are in
-specs/native_algebras_v0_2.txt (languageL100/featureF112). Read docs/VALIDATION.md for
+specs/native_algebras_v0_2.txt (languageL100/featureF112). Read HANDOFF.txt for
 actual accepted builds/tests; cross-platform source support is not a Linux test.

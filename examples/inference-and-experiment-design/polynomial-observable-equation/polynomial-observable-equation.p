@@ -1,0 +1,12 @@
+syms x y real;
+record closed=sympoly("observable_ode",[x;x^2-y;y],[x;y],options(max_order=4));
+assert(closed.has_value==1);
+assert(closed.derivative_order==2);
+assert(symzero(closed.value(1,1))=="proved");
+assert(symzero(closed.value(2,1)-2)=="proved");
+assert(symzero(closed.value(3,1)-1)=="proved");
+mathdisplay(closed);
+record unclosed=sympoly("observable_ode",[x^2;x],x,options(max_order=4));
+assert(unclosed.has_value==0);
+assert(unclosed.execution=="partial");
+display(unclosed.text);

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiparameter regions for quadratic and cubic roots",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "degree-and-real-root-counts.p",
+    "degree-and-real-root-counts.pw"
+  ]
+}

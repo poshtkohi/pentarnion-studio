@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Symmetric derivatives and repeated directions",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "compress-and-contract-an-order-132-differential.p",
+    "compress-and-contract-an-order-132-differential.pw"
+  ]
+}

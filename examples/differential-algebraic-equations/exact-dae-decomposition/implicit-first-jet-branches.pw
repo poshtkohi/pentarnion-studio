@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-dae-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Verified polynomial DAE branches\nSplit regular first jets, verify the effect of a polynomial domain restriction, and compare a provably inconsistent singular jet with a singular jet that needs further analysis."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x z u w t real;\n\n% x'=x on either of the constant algebraic sheets z=+1 or z=-1.\nrecord regular=sympoly(\"dae_decompose\",[u-x;z^2-1],[x;z],options(velocities=[u;w]));\nassert(regular.complete==1 && regular.component_count==2);\nassert(symzero(regular.velocity_jacobian_determinant-2*z)==\"proved\");\nmathdisplay(regular.value);\n\n% z=-1 lies outside the declared nonzero domain.\nrecord selected=sympoly(\"dae_decompose\",[u-x;z^2-1],[x;z],options(velocities=[u;w],nonzero=z+1));\nassert(selected.complete==1 && selected.component_count==1);\n\n% An explicit clock and a nonlinear velocity residual.\n% At the singular jet u=t=0, differentiating u^2=t forces 0=1.\nrecord clocked=sympoly(\"dae_decompose\",u^2-t,x,options(velocities=u,time=t));\nassert(clocked.complete==1 && clocked.singular_status==\"excluded\");\nassert(clocked.singular_acceleration_checked==1);\nmathdisplay(clocked.acceleration_numerators);\n\n% u^2=x has a verified polynomial continuation through x=u=0.\nrecord singular=sympoly(\"dae_decompose\",u^2-x,x,options(velocities=u));\nassert(singular.complete==1 && singular.regular_complete==1 && singular.component_count==2);\nassert(singular.singular_status==\"resolved_by_stratification\");\ndisplay(singular.singular_status);"
+    }
+  ]
+}

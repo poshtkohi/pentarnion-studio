@@ -1,6 +1,22 @@
 #include "linear_dae_frontend.inc"
+#include "linear_delay_frontend.inc"
+#include "nonlinear_delay_frontend.inc"
+#include "linear_ito_frontend.inc"
+#include "geometric_ito_frontend.inc"
+#include "ito_refinement_frontend.inc"
+#include "ito_system_frontend.inc"
+#include "fractional_frontend.inc"
+#include "threshold_passage_frontend.inc"
 #include "structural_dae_frontend.inc"
     std::optional<Type> checkDaeCall(const ExprPtr& value){
+        if(auto delay=checkLinearDelayCall(value))return delay;
+        if(auto delay=checkNonlinearDelayCall(value))return delay;
+        if(auto stochastic=checkLinearItoCall(value))return stochastic;
+        if(auto geometric=checkGeometricItoCall(value))return geometric;
+        if(auto refinement=checkItoRefinementCall(value))return refinement;
+        if(auto system=checkItoSystemCall(value))return system;
+        if(auto fractional=checkFractionalCall(value))return fractional;
+        if(auto passage=checkSampledPassageCall(value))return passage;
         if(auto linear=checkLinearDaeCall(value))return linear;
         if(auto structural=checkStructuralDaeCall(value))return structural;
         if(value->text=="masssolve"){

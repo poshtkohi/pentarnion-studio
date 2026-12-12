@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact closure equations for continuous subspace families",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-subspace-charts.p",
+    "exact-subspace-charts.pw"
+  ]
+}

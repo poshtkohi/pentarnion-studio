@@ -1,0 +1,74 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "MPFR dense linear solve\nCompare the same exact inputs at two working precisions and inspect the condition estimate separately from the residual."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 8,
+        "gamma": 1.0,
+        "sourceHash": "787bb47b6bce15983f694ca641574817a250a9de9f20420cd982340a55536446",
+        "status": "completed"
+      },
+      "id": "workflow",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"9d2c24f279cb1ff72bee2f654ec56687bb9ec2c96eaab4a44aeadf5e03fe193c\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"MPFR numerical solve. Estimated infinity-norm condition number 4e+45 and input residual norm 2.857468e-101.\",\"views\":[]},{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0.9999999999999999999999999999999999999999999999999999999714253152179431254446054112923664760137022501\\\\\\\\2.00000000000000000000000000000000000000000000000000000002857468478205687455539458870763352398629775\\\\end{bmatrix}\",\"math\":true,\"source\":\"symbolic_matrix copied_result = [symexact(\\\"(mpf(34996011596528190789960035633881941845650710894291398981812329702559247987190014771576210832368861183,-334,334))+0*approx(1)\\\"); symexact(\\\"(mpf(1989292945639146568621528992587283360401824603189390869790277617003041995484978472835349,-289,334))+0*approx(1)\\\")]\\n\",\"text\":\"[0.9999999999999999999999999999999999999999999999999999999714253152179431254446054112923664760137022501; 2.00000000000000000000000000000000000000000000000000000002857468478205687455539458870763352398629775]\\n[Contains approximate coefficients]\",\"views\":[]},{\"label\":\"\",\"latex\":\"4000000000000000000000000000000000000000000004.000000000146775458575583104507910278416315756145894931389533717748275\",\"math\":true,\"source\":\"symbolic copied_result = symexact(\\\"(mpf(1725436586697640946858688965569256363112777244768033225551584939372421741743680862365450600573645192743342502062431,-228,382))+0*approx(1)\\\")\\n\",\"text\":\"4000000000000000000000000000000000000000000004.000000000146775458575583104507910278416315756145894931389533717748275\\n[Contains approximate coefficients]\",\"views\":[]},{\"label\":\"\",\"latex\":\"2.857468478205687455539458870763352398629774987056996653037814608069081589766845489188620054650430074122957635883435\\\\times 10^{-101}\",\"math\":true,\"source\":\"symbolic copied_result = symexact(\\\"(mpf(1,-334,382))+0*approx(1)\\\")\\n\",\"text\":\"2.857468478205687455539458870763352398629774987056996653037814608069081589766845489188620054650430074122957635883435e-101\\n[Contains approximate coefficients]\",\"views\":[]}],\"version\":1}",
+      "source": "% Both matrices retain exact source digits.\nsymbolic_matrix coefficient_matrix=symexact([1,1;1,1+1e-45]);\nsymbolic_matrix right_hand_side=symexact([3;3+2e-45]);\nrecord coarse=mplinsolve(coefficient_matrix,right_hand_side,30);\nassert(coarse.outcome==\"singular_at_working_precision\");\nrecord refined=mplinsolve(coefficient_matrix,right_hand_side,100);\nassert(refined.outcome==\"solved\");\nassert(abs(evalf(vpa(refined.value(1,1)-1,100)))<2e-54);\nassert(abs(evalf(vpa(refined.value(2,1)-2,100)))<2e-54);\nassert(abs(evalf(vpa(refined.condition_estimate_inf*symexact(\"1e-45\"),100))-4)<1e-12);\ndisplay(refined.text);\nmathdisplay(refined.value);\nmathdisplay(refined.condition_estimate_inf);\nmathdisplay(refined.input_residual_inf);"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 9,
+        "gamma": 1.0,
+        "sourceHash": "159f900423a5c1e799aa88b5a4030398ed9a1722f442b60f63a2466a2c5e71c8",
+        "status": "completed"
+      },
+      "id": "faf7579c-acb2-4893-9e53-ee44efd56bd3",
+      "kind": "code",
+      "math": [
+        "sequence",
+        [
+          "value",
+          ""
+        ],
+        [
+          "power",
+          [
+            "value",
+            "10"
+          ],
+          [
+            "value",
+            "300"
+          ]
+        ],
+        [
+          "value",
+          ""
+        ]
+      ],
+      "recorded_output": "{\"context\":\"3bdc82c289a1870d0597d063f5c193d7867672153a2f423926292d6853b4dc41\",\"events\":[{\"label\":\"\",\"latex\":\"1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"math\":true,\"numeric\":{\"latex\":\"1\\\\times 10^{300}\",\"shown\":false,\"text\":\"1e+300\"},\"source\":\"symbolic copied_result = symexact(\\\"1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\")\\n\",\"text\":\"1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symexact(((10)^(300))));"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "mpfr-dense-linear-solve",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "faf7579c-acb2-4893-9e53-ee44efd56bd3",
+    "cursor_offset": 1,
+    "expanded_symbols": [],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

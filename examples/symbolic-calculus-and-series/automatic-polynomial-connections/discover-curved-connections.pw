@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "discover-curved-connections",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Automatic curved connecting orbits"
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y real;\nrecord curved_front=sympoly(\"discover_polynomial_connections\",\n    [x*(1-x);2*x*x*(1-x)-3*(y-x*x)],[x;y],options(kind=\"heteroclinic\",graph_degree=2));\nassert(curved_front.outcome==\"verified\" && curved_front.connection_type==\"heteroclinic\");\nassert(curved_front.connection_count==1 && symzero(curved_front.value(2,2)-1)==\"proved\");\n% The second search reconstructs the energy level and locates its turning point.\nrecord loop=sympoly(\"discover_polynomial_connections\",[y;x-3*x*x/2],[x;y],options(kind=\"homoclinic\"));\nassert(loop.outcome==\"verified\" && loop.connection_type==\"homoclinic\" && loop.connection_count==1);\ndisplay(curved_front.connections);\ndisplay(loop.connections);\n% Exact Sturm isolation also locates both irrational Duffing turns.\nrecord duffing=sympoly(\"discover_polynomial_connections\",[y;x-x*x*x],[x;y],options(kind=\"homoclinic\"));\nassert(duffing.outcome==\"verified\" && duffing.connection_count==2);"
+    }
+  ]
+}

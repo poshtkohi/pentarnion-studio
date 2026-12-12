@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "algebra-properties-and-domain",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Use exact algebra property evidence and test whether a rational formula is defined at an excluded point."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% Quaternion associativity and an octonion counterexample are exact evidence.\nalgebra H=builtin_algebra(\"quaternion\");\nalgebra O=builtin_algebra(\"octonion\");\nrecord associative=sympredicate(\"algebra_property\",H,\"associative\");\nrecord octonion_associative=sympredicate(\"algebra_property\",O,\"associative\");\nassert(symtruth(associative)==\"true\");\nassert(symtruth(octonion_associative)==\"false\");\n\n% A numerically checked floating multiplication table leaves this claim unknown.\nalgebra F=import_algebra(\"floating-coefficient-table.json\");\nrecord undecided=sympredicate(\"algebra_property\",F,\"associative\");\nassert(symtruth(undecided)==\"unknown\");\nassert(symfeasible(undecided).status==\"unknown\");\n\n% An exact pole is outside the membership domain and selects the fallback.\nsyms x real;\nrecord regular=sympredicate(\"defined\",1/x);\nrecord response=sympiecewise(regular,1/x,0);\nassert(symtruth(regular,options(x=0))==\"false\");\nassert(symtruth(regular,options(x=\"1/3\"))==\"true\");\nrecord fallback=symselect(response,options(x=0));\nassert(fallback.status==\"otherwise\");\nassert(symzero(fallback.value)==\"proved\");\nrecord singular=symfeasible(sympredicate(\"and\",associative,sympredicate(\"not\",regular)));\nassert(singular.status==\"feasible\");\nassert(singular.witness_kind==\"isolated_real_root\");\ndisplay(singular.text);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "algebra-word-refinement-and-certificate",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "introduction",
+      "kind": "narrative",
+      "source": "From a Pentarnion equation to a certified scalar equilibrium\nExplore matched parameter rows, refine the equilibrium, certify an interval, and export a research archive and figure."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% A matched Pentarnion scalar-slice experiment with exact coefficient lowering.\nuse_algebra(\"A_gamma\",gamma=1);\node word_model(t,pentarnion state;real decay,real forcing) {\n    state'=forcing-decay*(state*state);\n}\nmatrix rows=[1,2;1,3;2,2];\nmatrix initial_state=[1,0,0,0,0];\nrecord plan=discoverplan(word_model,initial_state,options(parameter_rows=rows));\nassert(plan.runs==3);\nrecord runs=discover(word_model,initial_state,options(parameter_rows=rows,threads=2,\n    t1=3.0,sample_step=0.05,rtol=1e-10,atol=1e-12));\nassert(runs.completed==3);\nrecord replay=experimentrun(word_model,runs,1);\nassert(norm(replay.values(:,2:5),\"fro\")<1e-14);\nfigure(1,\"Name\",\"Pentarnion scalar-slice trajectory\");\nplot(replay.t,replay.values(:,1));\ntitle(\"First joint parameter row\");\nxlabel(\"Physical time\");\nylabel(\"Scalar coefficient\");\n\n% Preserve the original algebra equation and verify the scalar slice.\nsyms scalar_state physical_time chart_state chart_time real;\npentarnion exact_state=scalar_state+0*i;\npentarnion exact_field=2-(exact_state*exact_state);\nsymbolic_matrix lowered=symcomponents(exact_field);\nassert(symzero(lowered(1)-(2-scalar_state^2))==\"proved\");\nassert(symzero(lowered(2))==\"proved\" && symzero(lowered(3))==\"proved\");\nassert(symzero(lowered(4))==\"proved\" && symzero(lowered(5))==\"proved\");\nmathdisplay(exact_field);\n\n% Use the actual binary64 candidate, then verify a separate exact rational box.\nreal candidate=replay.values(end,1);\nrecord refined=sympoly(\"mp_refine_root\",lowered(1),scalar_state,\n    options(initial=exactbinary(candidate),digits=100,tolerance=\"1e-75\"));\nassert(refined.evidence==\"numerical_convergence\");\nmathdisplay(refined);\nrecord certificate=sympoly(\"certify_equilibrium\",lowered(1),scalar_state,\n    options(lower=symexact(\"1.4142\"),upper=symexact(\"1.4143\"),bits=192));\nassert(certificate.evidence==\"interval_certified\");\nmathdisplay(certificate);\n\n% Compactification and physical time are separate claims from the preceding run.\nrecord escape_case=sympoly(\"compactify\",scalar_state^2,\n    [scalar_state;chart_state;physical_time;chart_time],options(initial=2));\nassert(escape_case.evidence==\"exact_identity_checked\");\nmathdisplay(escape_case);\n\n% Persist the scientific records and reproduce the figure.\nrecord study=options(experiments=runs,refinement=refined,certificate=certificate,compactification=escape_case);\nsavearchive(\"algebra-word-study.archive.json\",study,options(name=\"Pentarnion scalar-slice equilibrium\",overwrite=1));\nexportgraphics(\"algebra-word-trajectory.png\",options(width_cm=16,height_cm=10,dpi=120,overwrite=1));\n\nrecord multiple_root=sympoly(\"mp_refine_root\",(scalar_state-1)^4,scalar_state,\n    options(initial=\"1\",digits=80,tolerance=\"1e-30\"));\nassert(multiple_root.evidence==\"numerical_convergence\");"
+    }
+  ]
+}

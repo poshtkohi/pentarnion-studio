@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Trajectory signs, ambiguity witnesses, and hidden input constraints",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-sign-and-hidden-input-laws.p",
+    "certify-sign-and-hidden-input-laws.pw"
+  ]
+}

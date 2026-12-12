@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "symbolic-cubic-root-partition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Classify the cubic root counts across parameter cells, check exact rational samples, and inspect boundary degeneracies."
+    },
+    {
+      "id": "cubic",
+      "kind": "code",
+      "source": "syms t real;\n% The boundaries t = -2 and t = 2 separate one- and three-real-root regions.\nsymbolic_matrix coefficients=[1;0;-3;t];\nrecord family=sympoly(\"cubic_root_partition\",coefficients,t);\nassert(family.cell_count>=5 && family.sample_checks>=3);\nmathdisplay(family.value);\nmathdisplay(family.rational_samples);\n\nrecord boundary=sympoly(\"cubic_root_partition\",coefficients,t,options(rhs=2));\nsymbolic_matrix double_root=boundary.value;\nassert(boundary.sample_checks==1 && evalf(double_root(1,2))==2 && evalf(double_root(1,4))==2);\n\nrecord triple=sympoly(\"cubic_root_partition\",[1;0;0;t],t,options(rhs=0));\nsymbolic_matrix triple_root=triple.value;\nassert(evalf(triple_root(1,2))==1 && evalf(triple_root(1,4))==3);\n\nrecord degenerate=sympoly(\"cubic_root_partition\",[t;1;0;-1],t,options(rhs=0));\nsymbolic_matrix quadratic=degenerate.value;\nassert(evalf(quadratic(1,1))==2 && evalf(quadratic(1,2))==2);\n\nrecord excluded=sympoly(\"cubic_root_partition\",[t/t;0;0;t],t,options(rhs=0));\nsymbolic_matrix pole=excluded.value;\nassert(excluded.sample_checks==0 && evalf(pole(1,5))==0);"
+    }
+  ]
+}

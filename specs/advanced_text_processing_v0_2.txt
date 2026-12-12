@@ -1,0 +1,67 @@
+ADVANCED STRINGS AND REGULAR EXPRESSIONS
+Language 0.2
+
+The text and regex namespaces work on UTF-8 strings. Position one denotes
+the first Unicode scalar value. An index counts Unicode scalar values even
+when one uses several UTF-8 bytes. Combining marks each count as one scalar.
+Text operations leave input strings unchanged and report invalid encoding or
+invalid numeric values as checked runtime errors. Filesystem byte offsets
+remain zero-based. The namespace names are contextual and may be shadowed by
+ordinary bindings.
+
+TEXT
+
+text.length(s) reports the scalar count. text.slice(s,first,last) includes
+the first and last positions. text.copy(s) copies the value and the three-
+argument form uses the same endpoints as slice. text.codepoint(s,index) and
+text.from_codepoint(n) convert one scalar. text.codepoints(s) returns a typed
+integer sequence and text.from_codepoints(sequence) builds a string.
+
+text.find(s,needle[,first=1]) returns the first matching position or zero.
+text.contains, text.starts_with and text.ends_with are Boolean literal tests.
+text.replace(s,needle,replacement[,limit]) replaces literal matches. A limit
+of zero replaces none. text.split(s,separator[,max_parts]) retains empty
+fields and uses an empty separator to split by scalar value. A max_parts
+of zero returns an empty list. text.join(sequence,separator) joins a typed
+string sequence. text.concat(parts...) combines string arguments. For a large
+output, append fragments to a typed string sequence and call text.join once.
+
+text.trim(s), text.lower(s), text.upper(s), and text.casefold(s) use Unicode
+character data. text.normalize(s[,form="NFC"]) accepts NFC, NFD, NFKC and NFKD.
+Case conversion and normalization can change the length. These operations
+are locale-independent. text.to_bytes(s) returns a byte buffer, and
+text.from_bytes(buffer) validates and decodes UTF-8.
+
+text.parse_integer(s[,base=10]) reads a checked signed 64-bit integer.
+text.parse_real(s) reads a finite real. Both parse complete inputs. Use
+text.format_integer(n[,base=10]) and text.format_real(x[,format[,precision]])
+for locale-independent output. The integer base is 2 through 36. The real
+format is general, fixed or scientific.
+
+REGULAR EXPRESSIONS
+
+regex.is_match(s,pattern[,flags]) searches for a match anywhere.
+regex.matches(s,pattern[,flags]) tests the whole string. regex.match
+returns a record with found, start, end, text and captures. A capture has
+found, start, end, text and name. Match and capture positions are inclusive.
+An empty match has end = start - 1. Missing captures have zero positions.
+When writing a regex in a source string, escape each backslash. For example,
+"\\p{L}+" matches one or more Unicode letters.
+
+    record tokens = regex.find_all("α=2.5", "\\p{L}+|[0-9.]+|=");
+    boolean integer_text = regex.matches("008", "[0-9]+");
+
+regex.find_all(s,pattern[,flags[,limit]]) yields nonoverlapping matches.
+regex.split(s,pattern[,flags[,max_splits]]) returns the intervening text.
+regex.replace(s,pattern,replacement[,flags[,limit]]) substitutes matches.
+The flags i, m and s select case-insensitive, multiline-anchor and
+dot-matches-line-break modes. An empty flag string preserves the defaults.
+A zero regex limit uses all results up to the execution bounds. Replacement
+references include $0 for the match, $1 for a numbered capture, ${name} for
+a named capture, and $$ for a literal dollar. regex.escape(s) produces a
+pattern that matches the supplied literal text.
+
+UTF-8, result counts and retained data are checked. Matching uses bounded
+engine work, stack depth and heap usage. Global find, split and replace
+advance after zero-width matches while still allowing an adjacent consuming
+match. Cancellation and resource limits use Studio's execution mechanisms.

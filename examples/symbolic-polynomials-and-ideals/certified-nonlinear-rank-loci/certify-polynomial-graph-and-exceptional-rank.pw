@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-nonlinear-rank-loci",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overall",
+      "kind": "narrative",
+      "source": "Certify an unbounded polynomial graph, isolate an irrational tuple, and compare a real rank-zero locus with a matrix that can only lose rank at nonreal points. The rank cases require the FLINT build."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% The feasibility search has no user-supplied bounds.\nsyms x y real;\nrecord unbounded=symfeasible(sympredicate(\"and\",\n    sympredicate(\"eq\",y,x^2),sympredicate(\"gt\",y,2),sympredicate(\"lt\",x)));\nassert(unbounded.status==\"feasible\" && unbounded.coverage==\"complete_polynomial_graph_real\");\ndisplay(unbounded.witness);\n\n% Only the positive point survives the final inequality.\nrecord isolated=symfeasible(sympredicate(\"and\",\n    sympredicate(\"eq\",x^2,2),sympredicate(\"eq\",y,x^3),sympredicate(\"gt\",y)));\nassert(isolated.status==\"feasible\" && isolated.satisfying_cells==1);\nassert(isolated.witness_kind==\"isolated_algebraic_tuple\");\ndisplay(isolated.witness);\n\n% Rank zero is attained only at two irrational parameter tuples.\nrecord real_locus=sympoly(\"rational_system_cases\",[x^2-2,y-x^3,y-2*x],\n    [x;y],options(rows=1,columns=2,augmented=1));\nrecord nonreal_locus=sympoly(\"rational_system_cases\",[x^2+1,y-x^3,y-2*x],\n    [x;y],options(rows=1,columns=2,augmented=1));\nassert(real_locus.generic_rank==1 && nonreal_locus.generic_rank==1);\nassert(real_locus.case_count==3 && nonreal_locus.case_count==1);\nmathdisplay(real_locus);\n"
+    }
+  ]
+}

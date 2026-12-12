@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "sampled-sde-threshold-passage",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check inclusive sampled hits, censoring and confidence intervals on fixed and simulated paths."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Rows are sample times, columns are separate paths.\nmatrix times=[0;0.25;1;2];\nmatrix paths=[1,0,0,0;0,1,0.5,0;1,1,0.7,0;2,2,0.9,1];\nrecord crossing=sde_passage(times,paths,1);\nassert(crossing.event_count==3 && crossing.censored_count==1);\nassert(crossing.first_hit_index==[1;2;0;4]);\nassert(crossing.event_or_censor_time==[0;0.25;2;2]);\nassert(crossing.hit(3)==0 && crossing.hit(4)==1);\nassert(crossing.probability==0.75);\nassert(abs(crossing.probability_lower-0.3006418425824)<1e-12);\nassert(abs(crossing.probability_upper-0.9544127391903)<1e-12);\n\n% A seeded simulation supplies the same time-by-path layout.\nrecord model=sdesolve_geometric(0.25,0,2,options(duration=1,steps=8,paths=12,seed=2026));\nrecord threshold_report=sde_passage(model.t,model.values,2.2,options(direction=\"above\",confidence=0.9));\nassert(threshold_report.event_count==12);\nassert(threshold_report.first_hit_index(1)==5 && threshold_report.event_or_censor_time(1)==0.5);\nassert(threshold_report.probability_upper==1);\ndisplay(\"Sampled hit probability\",crossing.probability);\ndisplay(\"Wilson confidence limits\",[crossing.probability_lower,crossing.probability_upper]);"
+    }
+  ]
+}

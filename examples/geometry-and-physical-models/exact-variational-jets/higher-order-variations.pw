@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-variational-jets",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Derive Euler–Lagrange equations, boundary momenta and energy identities for higher-order and coupled polynomial models."
+    },
+    {
+      "id": "variations",
+      "kind": "code",
+      "source": "% Higher-order Lagrangian with explicit time.\nsyms x0 x1 x2 x3 x4 time_symbol real;\nsymbolic lagrangian=(x2^2-x1^2)/2+time_symbol*x0;\nrecord timed=sympoly(\"variational_jets\",lagrangian,[x0,x1,x2,x3,x4],\n    options(time=time_symbol));\nassert(timed.derivative_order==2 && timed.time_translation_invariant==0);\nassert(symzero(timed.value(1)-x4-x2-time_symbol)==\"proved\");\nassert(symzero(timed.momenta(1,1)+x1+x3)==\"proved\");\nassert(symzero(timed.momenta(1,2)-x2)==\"proved\");\nassert(symzero(timed.energy_identity_residual)==\"proved\");\nmathdisplay(timed.value);\n\n% Autonomous coupled coordinates and their exact conserved energy.\nsyms x y u v ax ay stiffness real;\nsymbolic coupled_model=(u^2+v^2-stiffness*(x-y)^2)/2;\nrecord coupled=sympoly(\"variational_jets\",coupled_model,[x,u,ax;y,v,ay],\n    options(parameters=stiffness));\nassert(coupled.coordinate_count==2 && coupled.time_translation_invariant==1);\nassert(symzero(coupled.value(1)+ax+stiffness*(x-y))==\"proved\");\nassert(symzero(coupled.value(2)+ay-stiffness*(x-y))==\"proved\");\nassert(symzero(coupled.energy-(u^2+v^2+stiffness*(x-y)^2)/2)==\"proved\");\nmathdisplay(coupled.energy);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "wide-generic-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose a high-degree generic fibre, a fibre over four parameters, and a nonprincipal ideal with a verified embedded component."
+    },
+    {
+      "id": "ideals",
+      "kind": "code",
+      "source": "syms x y t u v w real;\nsymbolic s=t^2+u^2+v^2+w^2;\n\n% Two degree-17 covers over four independent variables.\nrecord high=sympoly(\"ideal_decompose\",(x^17+s)*(x^17+s+1),[x;t;u;v;w],options(generic_first=1,max_trials=6));\nassert(high.complete==1 && high.component_count==2 && high.generic_dimension==34);\nassert(high.generic_certificate==\"primitive_principal_fibre\");\nmathdisplay(high.radical_components);\n\n% A finite quotient in two dependent variables over four independent ones.\nrecord multi=sympoly(\"ideal_decompose\",[x^2-s-1;y^2-s-1],[x;y;t;u;v;w],options(generic_first=1,max_trials=6));\nassert(multi.complete==1 && multi.generic_dimension==4 && multi.component_count==2);\nmathdisplay(multi.value);\n\n% The second component is embedded on t=0 and retains multiplicity.\nsymbolic f=x^2+s;\nrecord exceptional=sympoly(\"ideal_decompose\",[t^2*f;f^2],[x;t;u;v;w],options(generic_first=1,max_trials=6));\nassert(exceptional.complete==1 && exceptional.component_count==2);\nassert(exceptional.generic_certificate==\"primitive_principal_fibre\");\nmathdisplay(exceptional.value);\nmathdisplay(exceptional.radical_components);"
+    }
+  ]
+}

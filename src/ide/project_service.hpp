@@ -6,6 +6,8 @@
 
 namespace penta {
 
+enum class ProjectDocumentKind { Unknown, Script, Worksheet, NativeCpp };
+
 struct Project {
     QString manifestPath;
     QString rootPath;
@@ -17,10 +19,18 @@ struct Project {
     QByteArray manifestDigest; // Detect external metadata edits before writing.
 };
 
+struct ProjectDiskItem {
+    QString absolutePath;
+    bool isDirectory = false;
+    QStringList registeredSources;
+};
+
 // Project operations never execute source or change process-global settings.
 // On failure, the supplied Project/out value remains unchanged.
 class ProjectService {
 public:
+    static ProjectDocumentKind documentKind(const QString& path);
+    static bool isCppTranslationUnit(const QString& path);
     static bool create(const QString& parent, const QString& name, Project& out,
                        QString* error = nullptr);
     static bool load(const QString& manifest, Project& out, QString* error = nullptr);
@@ -34,6 +44,10 @@ public:
                              bool deleteFile = false, QString* error = nullptr);
     static bool createFolder(Project& project, const QString& relative,
                              QString* error = nullptr);
+    static bool resolveDiskItem(const Project& project, const QString& relative,
+                                ProjectDiskItem& item, QString* error = nullptr);
+    static bool trashDiskItem(Project& project, const QString& relative,
+                              QString* error = nullptr);
     static bool upgradeLanguageVersion(Project& project, const QString& version,
                                        QString* error = nullptr);
     static bool resolveSource(const Project& project, const QString& relative,

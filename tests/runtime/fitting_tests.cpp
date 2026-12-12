@@ -65,7 +65,7 @@ void runtime(){
     run("ode decay(t,real y;real rate){y'=-rate*y;}record r=odefit(decay,1.0,[0,1],[1.0;0.5],options(parameters=options(rate=0.2),fit_parameters=\"typo\"));",false);
     auto small=options;small.maxMatrixElements=4;expect(!execute("native function [real a,real b,real c] R(real x,real y){return x,y,x+y;}record r=lsqfit(R,[0,0]);",{},small).ok(),"returned Jacobian budget rejected before solve");
 #ifdef PENTA_SOURCE_DIR
-    for(const auto* name:{"main.p","ode_fit.p","pentarnion_fit.p"}){std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/least-squares"/name,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),std::string("least-squares example exists: ")+name);if(!source.empty())run(source);}
+    for(const auto* name:{"main.p","ode_fit.p","pentarnion_fit.p"}){std::ifstream stream(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/inference-and-experiment-design/least-squares"/name,std::ios::binary);const std::string source((std::istreambuf_iterator<char>(stream)),{});expect(!source.empty(),std::string("least-squares example exists: ")+name);if(!source.empty())run(source);}
 #endif
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);
 }

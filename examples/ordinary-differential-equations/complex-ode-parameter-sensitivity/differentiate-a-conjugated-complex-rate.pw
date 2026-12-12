@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-ode-parameter-sensitivity",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare the reported MPFR or MPC parameter derivatives against an analytic trajectory."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms z gain complex;\nsyms t real;\nsymbolic_model model=symode(conj(gain)*z,z,t);\nrecord flow=mpcomplexodesolve(model,mpcomplex(\"1+2*I\",75),symexactmatrix(\"[0;1/4]\"),options(\n    parameters=options(gain=mpcomplex(\"0\",75)),sensitivity=gain,\n    atol=\"1e-24\",rtol=\"1e-24\",tensor_outputs=1));\nmpreal tol=mpreal(\"1e-23\",75);\nassert(flow.execution==\"completed\" && flow.sensitivity_count==1 && flow.tangent_dimension==2);\nassert(flow.has_tensor_tangent==0 && flow.has_tensor_sensitivity==1);\nassert(abs(flow.sensitivity_tensor(2,1,1)-mpreal(\"1/4\",75))<tol);\nassert(abs(flow.sensitivity_tensor(2,2,1)-mpreal(\"1/2\",75))<tol);\nmathdisplay(flow.sensitivity);\n\n% A real parameter remains real under the complex lowering, including its log guard.\nsyms positive_gain real;\nsymbolic_model guarded=symode(log(positive_gain)*z,z,t);\nrecord real_direction=mpcomplexodesolve(guarded,mpcomplex(\"1+2*I\",75),symexactmatrix(\"[0;1/4]\"),options(\n    parameters=options(positive_gain=1),sensitivity=positive_gain,\n    atol=\"1e-24\",rtol=\"1e-24\",tensor_outputs=1));\nassert(real_direction.outcome==\"reached_last_sample\");\nassert(abs(real_direction.sensitivity_tensor(2,1,1)-mpreal(\"1/4\",75))<tol);\nassert(abs(real_direction.sensitivity_tensor(2,2,1)-mpreal(\"1/2\",75))<tol);"
+    }
+  ]
+}

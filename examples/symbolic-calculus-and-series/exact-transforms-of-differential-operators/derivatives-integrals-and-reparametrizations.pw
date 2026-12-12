@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-transforms-of-differential-operators",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Derive operators for derivatives, antiderivatives and polynomial reparametrizations while tracking regularity."
+    },
+    {
+      "id": "operators",
+      "kind": "code",
+      "source": "% Every local solution of x*f'(x)-f(x)=0 is a multiple of x on x != 0.\nsyms x real;\nsymbolic_matrix original=[-1;x];\nrecord slope=sympoly(\"operator_transform\",original,x,options(operation=\"derivative\"));\nrecord antiderivative_model=sympoly(\"operator_transform\",original,x,options(operation=\"antiderivative\"));\nassert(slope.result_order==1 && symzero(slope.value(1))==\"proved\");\nassert(symzero(slope.value(2)-1)==\"proved\");\nassert(antiderivative_model.result_order==2 && symzero(antiderivative_model.value(1))==\"proved\");\nassert(symzero(antiderivative_model.value(2)+1)==\"proved\");\nassert(symzero(antiderivative_model.value(3)-x)==\"proved\");\nmathdisplay(antiderivative_model.value);\n\n% Pull back by x^2-1. The new singular points are where x^2-1 vanishes.\nrecord composed=sympoly(\"operator_transform\",original,x,\n    options(operation=\"polynomial_pullback\",map=x^2-1));\nassert(composed.result_order==1 && composed.verification==\"algebraic_certificate_verified\");\nassert(symzero(composed.value(1)+2*x)==\"proved\");\nassert(symzero(composed.value(2)-x^2+1)==\"proved\");\nmathdisplay(composed.value);\ndisplay(composed.conditions);"
+    }
+  ]
+}

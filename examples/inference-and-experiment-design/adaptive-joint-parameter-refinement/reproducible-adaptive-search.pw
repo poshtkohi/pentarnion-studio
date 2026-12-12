@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "reproducible-adaptive-search",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Adaptive joint parameter refinement\nCompare finite-horizon outcomes in one experiment context. Propose midpoint and exploration rows, evaluate them using Studio's discovery scheduler, and replay the same checkpoint."
+    },
+    {
+      "id": "adaptive-search",
+      "kind": "code",
+      "source": "% Adaptive parameter proposals for a single model, initial state and gamma.\node growth_drift(t,real u;real rate,real forcing) {\n    u'=rate*u-forcing;\n}\nmatrix seed_rows=[-1,0.8;1,0.8;-1,1.2;1,1.2];\nmatrix seed_ids=[101;102;103;104];\nmatrix lower=[-1,0.8];\nmatrix upper=[1,1.2];\n\nrecord seed_runs=discover(growth_drift,[1],options(parameter_rows=seed_rows,t1=20,\n    sample_step=0.1,escape_radius=3,threads=2));\nmatrix classes=seed_runs.status_codes;\nfor (run_index=1:4) {\n    if(classes(run_index)>=6) { classes(run_index)=-1; }\n}\nrecord proposal=refinerows(seed_rows,classes,lower,upper,\n    options(ids=seed_ids,samples=4,explore=1,seed=17,round=1));\nrecord replay_proposal=refinerows(seed_rows,classes,lower,upper,\n    options(ids=seed_ids,samples=4,explore=1,seed=17,round=1));\nassert(proposal.count>=1);\nassert(proposal.parameter_rows==replay_proposal.parameter_rows);\nassert(proposal.candidate_ids==replay_proposal.candidate_ids);\nassert(proposal.parent_ids==replay_proposal.parent_ids);\ndisplay(\"Candidate ID, two parent IDs, and proposal type\");\ndisplay([proposal.candidate_ids,proposal.parent_ids,proposal.proposal_codes]);\n\nrecord preflight=discoverplan(growth_drift,[1],options(parameter_rows=proposal.parameter_rows,\n    t1=20,sample_step=0.1,escape_radius=3));\nassert(preflight.runs==proposal.count);\nrecord refined_runs=discover(growth_drift,[1],options(parameter_rows=proposal.parameter_rows,\n    t1=20,sample_step=0.1,escape_radius=3,threads=2,checkpoint=\"adaptive-example.checkpoint\",overwrite=1));\nrecord resumed_runs=discover(growth_drift,[1],options(parameter_rows=proposal.parameter_rows,\n    t1=20,sample_step=0.1,escape_radius=3,threads=1,checkpoint=\"adaptive-example.checkpoint\",resume=1));\nassert(refined_runs.status_codes==resumed_runs.status_codes);\nassert(resumed_runs.restored==proposal.count);\ndisplay(\"The checkpoint retained the proposed rows and their completed native runs.\");\ndisplay([proposal.candidate_ids,proposal.parameter_rows,resumed_runs.status_codes]);\n\n% Preserve the selection inputs and the proposal IDs with the numerical results.\nrecord study=options(seed_rows=seed_rows,seed_classes=classes,seed_ids=seed_ids,\n    proposal=proposal,refined_runs=resumed_runs);\nsavearchive(\"adaptive-parameter-example.archive.json\",study,\n    options(name=\"Reproducible adaptive joint parameter refinement\",overwrite=1));\n\nfigure(1,\"Name\",\"Observed statuses on the initial parameter grid\");\nimagesc([-1,1],[0.8,1.2],[classes(1),classes(2);classes(3),classes(4)]);\nxlabel(\"Linear growth rate\");\nylabel(\"Forcing\");\ntitle(\"Finite-horizon status codes: 2 equilibrium, 5 escape, -1 unresolved\");\nexportgraphics(\"adaptive-seed-grid.png\",options(width_cm=16,height_cm=10,dpi=120,overwrite=1));"
+    }
+  ]
+}

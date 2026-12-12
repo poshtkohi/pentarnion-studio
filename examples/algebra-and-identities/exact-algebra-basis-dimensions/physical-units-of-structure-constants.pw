@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-algebra-basis-dimensions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare dimensional conventions in the complex and dual number algebras."
+    },
+    {
+      "id": "dimensions",
+      "kind": "code",
+      "source": "% Give the imaginary basis vector units of sqrt(metre).\nalgebra complex_table=builtin_algebra(\"complex\");\nsymbolic_matrix dims=symexactmatrix(\"[0,0,0,0,0,0,0;1/2,0,0,0,0,0,0]\");\nrecord required=symstructure(\"basis_dimensions\",complex_table,dims);\nassert(required.structure_terms_checked==4 && required.non_dimensionless_terms==1);\nassert(required.dimensionless_compatible==0);\n% The coefficient of i*i=-1 must carry one metre with this convention.\nassert(symzero(required.value(4,4)-1)==\"proved\");\nmathdisplay(required.value);\n\n% The nilpotent square in the dual algebra imposes no corresponding constraint.\nalgebra dual_table=builtin_algebra(\"dual\");\nrecord admitted=symstructure(\"basis_dimensions\",dual_table,dims);\nassert(admitted.structure_terms_checked==3 && admitted.dimensionless_compatible==1);"
+    }
+  ]
+}

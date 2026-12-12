@@ -7,4 +7,4 @@ constraints, algebra/shape metadata and compiler-generated analytic gradients.
 Version1 requests/ABI remain unchanged. Unsupported constrained NSGA-II is an
 explicit diagnostic. Native source/fixed settings identify durable state; changed
 state or malformed bounded arrays/RNG are rejected without overwriting files.
-See specs/evolution_sessions_v0_2.txt and examples/native-evolution-sessions.
+See specs/evolution_sessions_v0_2.txt and examples/optimization-and-control/native-evolution-sessions.

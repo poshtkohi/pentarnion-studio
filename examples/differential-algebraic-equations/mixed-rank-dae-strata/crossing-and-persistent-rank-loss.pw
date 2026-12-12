@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "mixed-rank-dae-strata",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Mixed rank loss\nClassify the regular, crossing and stationary first jets of an exact polynomial DAE. Inspect an unresolved rank change on a separate clock-dependent equation."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x u t real;\n\n% The regular branch has x'=1. At x=0 there is also a persistent equilibrium.\nrecord strata=sympoly(\"dae_decompose\",x*(u-1),x,options(velocities=u));\nassert(strata.complete==1 && strata.regular_component_count==1);\nassert(strata.singular_component_count==2 && strata.component_count==3);\nassert(strata.singular_status==\"resolved_by_stratification\");\nmathdisplay(strata.value);\n\n% An open domain guard excludes the stationary singular jet u=0.\nrecord selected=sympoly(\"dae_decompose\",x*(u-1),x,options(velocities=u,nonzero=u));\nassert(selected.complete==1 && selected.singular_component_count==1);\nmathdisplay(selected.value);\n\n% The singular t=0 jet can have a smooth crossing outside the polynomial test.\nrecord outside=sympoly(\"dae_decompose\",u^2-t^2*(t+1),x,options(velocities=u,time=t));\nassert(outside.complete==0 && outside.singular_status==\"unresolved\");\ndisplay(outside.singular_status);"
+    }
+  ]
+}

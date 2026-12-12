@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "noncyclic-generic-fibre-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "In this 30-dimensional quotient over Q(z,u,v), the x projection separates both quadratic residue fields. The two primary ideals retain lengths 10 and 5 over those fields. Compare the primary ideals with their prime radicals to see the nilpotent directions."
+    },
+    {
+      "id": "cover",
+      "kind": "code",
+      "source": "% The x projection separates both quadratic residue fields.\n% The primary components retain y^5; one also retains a squared relation in x.\nsyms x y z u v real;\nsymbolic_matrix generators=[(x^2-z-u*v)^2*(x^2-z-u*v-1);y^5];\nrecord cover=sympoly(\"ideal_decompose\",generators,[x;y;z;u;v],\n    options(generic_first=1,max_fibre_dimension=32,max_projections=1,max_trials=1));\nassert(cover.complete==1 && cover.component_count==2);\nassert(cover.generic_certificate==\"sparse_coordinate_radical\");\nassert(cover.generic_dimension==30 && cover.generic_radical_dimension==4);\nmathdisplay(cover.value);\nmathdisplay(cover.radical_components);"
+    }
+  ]
+}

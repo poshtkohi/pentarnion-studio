@@ -1,10 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='',
+param([string]$ProjectRoot=(Split-Path -Parent $PSScriptRoot),
       [string]$MsysRoot=$(if($env:PENTA_MSYS2_ROOT){$env:PENTA_MSYS2_ROOT}else{'C:\msys64'}))
 $ErrorActionPreference='Stop'
-if(!$ProjectRoot){$ProjectRoot=Split-Path -Parent $PSScriptRoot}
-. (Join-Path $PSScriptRoot 'build-support.ps1')
-$buildJobs=Get-PentaBuildJobs
 $third=Join-Path ([IO.Path]::GetFullPath($ProjectRoot)) 'third-party'
 $package=(Get-Content -LiteralPath (Join-Path $third 'evolution-dependencies.lock.json') -Raw | ConvertFrom-Json).packages[0]
 $downloads=Join-Path $third 'downloads'
@@ -38,9 +35,9 @@ $previousPath=$env:PATH
 $env:PATH="$sdk\bin;$MsysRoot\ucrt64\bin;$previousPath"
 try{
     $cmake=Join-Path $sdk 'bin\cmake.exe'
-    & $cmake -S $source -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$sdk/bin/ninja.exe" "-DCMAKE_CXX_COMPILER=$MsysRoot/ucrt64/bin/g++.exe" "-DCMAKE_C_COMPILER=$MsysRoot/ucrt64/bin/gcc.exe" '-DCMAKE_BUILD_TYPE=Release' '-DPAGMO_WITH_EIGEN3=ON' '-DPAGMO_BUILD_STATIC_LIBRARY=ON' "-Dboost_serialization_DIR=$sdk/lib/cmake/boost_serialization-1.92.0-static" '-DPAGMO_BUILD_TESTS=OFF' '-DPAGMO_BUILD_BENCHMARKS=OFF' "-DCMAKE_PREFIX_PATH=$sdk" "-DCMAKE_INSTALL_PREFIX=$prefix"
+    & $cmake -S $source -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$sdk/bin/ninja.exe" "-DCMAKE_CXX_COMPILER=$MsysRoot/ucrt64/bin/g++.exe" "-DCMAKE_C_COMPILER=$MsysRoot/ucrt64/bin/gcc.exe" '-DCMAKE_BUILD_TYPE=Release' '-DPAGMO_WITH_EIGEN3=ON' '-DPAGMO_BUILD_STATIC_LIBRARY=ON' '-DPAGMO_BUILD_TESTS=OFF' '-DPAGMO_BUILD_BENCHMARKS=OFF' "-DCMAKE_PREFIX_PATH=$sdk;$MsysRoot/ucrt64" "-DCMAKE_INSTALL_PREFIX=$prefix"
     if($LASTEXITCODE -ne 0){throw 'pagmo2 configure failed (Eigen, TBB and Boost.Serialization required)'}
-    & $cmake --build $build --parallel $buildJobs
+    & $cmake --build $build --parallel 4
     if($LASTEXITCODE -ne 0){throw 'pagmo2 build failed'}
     & $cmake --install $build
     if($LASTEXITCODE -ne 0){throw 'pagmo2 installation failed'}

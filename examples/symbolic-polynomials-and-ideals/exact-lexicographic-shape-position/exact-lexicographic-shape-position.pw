@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-lexicographic-shape-position",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify an exact triangular ideal and count distinct real and complex points separately from algebraic multiplicity."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% The repeated real point contributes two dimensions to the quotient algebra.\nsyms u v t real;\nrecord points=sympoly(\"shape_position\",[u-v-1;v-t^2;(t-2)^2*(t^2+1)],[u;v;t]);\nassert(points.outcome==\"shape_position\" && points.dimension_status==\"zero_dimensional\");\nassert(points.parameter_coordinate==\"t\" && points.quotient_dimension==4);\nassert(points.has_point_counts==1 && points.is_radical==0);\nassert(points.distinct_real_points==1 && points.distinct_nonreal_points==2);\nassert(points.distinct_complex_points==3);\nassert(symzero(points.coordinate_polynomials(1)-(t^2+1))==\"proved\");\nassert(symzero(points.coordinate_polynomials(2)-t^2)==\"proved\");\nassert(symzero(points.parameter_polynomial-(t-2)^2*(t^2+1))==\"proved\");\nassert(symzero(points.squarefree_polynomial-(t-2)*(t^2+1))==\"proved\");\nmathdisplay(points.value);\nmathdisplay(points.squarefree_polynomial);\n\n% Two choices of u over each t prevent shape position for the chosen coordinate.\nrecord nonseparating=sympoly(\"shape_position\",[u^2-1;t^2-1],[u;t]);\nassert(nonseparating.outcome==\"zero_dimensional_outside_shape\");\nassert(nonseparating.quotient_dimension==4 && nonseparating.has_point_counts==0);\ndisplay(nonseparating.text);"
+    }
+  ]
+}

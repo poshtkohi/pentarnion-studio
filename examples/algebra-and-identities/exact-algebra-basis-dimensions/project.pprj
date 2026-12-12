@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Physical units of algebra structure coefficients",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "physical-units-of-structure-constants.p",
+    "physical-units-of-structure-constants.pw"
+  ]
+}

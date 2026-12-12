@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Metric-weighted constrained Galerkin reduction",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "weighted-affine-trial-space.p",
+    "weighted-affine-trial-space.pw"
+  ]
+}

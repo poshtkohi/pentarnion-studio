@@ -16,8 +16,11 @@ public:
     // when the IDE attaches its externally owned source QTextDocument.
     void setDocument(QTextDocument* document);
     SyntaxHighlighter* syntaxHighlighter() const { return m_highlighter; }
+    void setCppMode(bool enabled);
+    bool isCppMode() const noexcept;
     int lineNumberAreaWidth() const;
     void paintLineNumbers(QPaintEvent* event);
+    void setEditorFont(const QFont&);
     void setFontPointSize(int points);
     void toggleComment();
     void indentSelection(bool unindent = false);
@@ -38,6 +41,7 @@ protected:
     QMimeData* createMimeDataFromSelection() const override;
     void resizeEvent(QResizeEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
     bool viewportEvent(QEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
 
@@ -52,6 +56,7 @@ private:
     QList<QTextEdit::ExtraSelection> m_searchSelections;
     QMetaObject::Connection m_horizontalLayoutConnection;
     bool m_horizontalSyncPending=false;
+    int m_fontWheelRemainder = 0;
 };
 
 } // namespace penta

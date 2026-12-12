@@ -9,5 +9,5 @@ with rational coefficient-rank/nullspace certificates and explicit unsupported
 status outside its bounded model class. General nonlinear structural proofs and
 global continuous-domain coverage are not claimed.
 Contract: specs/inference_uncertainty_v0_2.txt.
-Examples: examples/native-uncertainty/.
+Examples: examples/statistics-and-signal-processing/native-uncertainty/.
 Regression: tests/runtime/inference_uncertainty_tests.cpp.

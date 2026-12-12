@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "keyed-collections",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Index sensor gains and repeated observations. See how sorted maps return closed ranges of keys and sets describe which planned probes are ready."
+    },
+    {
+      "id": "checks",
+      "kind": "code",
+      "source": "% Sensor readings, active groups and ordered keys\n% A key prototype is an integer or a string. Map values also have a prototype.\n\nrecord gains = keyed(\"dict\", \"\", 0.0);\ngains = keyed_put(gains, \"east\", 1.5);\ngains = keyed_put(gains, \"west\", 2.0);\nrecord adjusted = keyed_put(gains, \"east\", 1.75);\nassert(keyed_get(gains, \"east\") == 1.5);\nassert(keyed_get(adjusted, \"east\") == 1.75);\nadjusted = keyed_remove(adjusted, \"west\");\nassert(!keyed_contains(adjusted, \"west\"));\ndisplay(\"Adjusted east gain:\", keyed_get(adjusted, \"east\"));\n\n% A sorted map supports closed key ranges for timestamped acquisition data.\nrecord trace_index = keyed(\"sorted_map\", 0, 0.0);\ntrace_index = keyed_put(trace_index, 20, 2.4);\ntrace_index = keyed_put(trace_index, 5, 1.2);\ntrace_index = keyed_put(trace_index, 10, 1.8);\nrecord range_keys = keyed_range(trace_index, 6, 20);\nassert(seq_size(range_keys) == 2);\nassert(seq_get(range_keys, 1) == 10 && seq_get(range_keys, 2) == 20);\nrecord all_keys = keyed_keys(trace_index);\nassert(seq_get(all_keys, 1) == 5);\n\n% A multimap keeps repeated entries under the same probe name.\nrecord replicates = keyed(\"multimap\", \"\", 0.0);\nreplicates = keyed_put(replicates, \"east\", 12.5);\nreplicates = keyed_put(replicates, \"east\", 12.75);\nassert(keyed_count(replicates, \"east\") == 2);\nrecord east_readings = keyed_values(replicates, \"east\");\nassert(seq_get(east_readings, 1) == 12.5 && seq_get(east_readings, 2) == 12.75);\n\nrecord planned = keyed(\"set\", \"\");\nplanned = keyed_add(planned, \"east\");\nplanned = keyed_add(planned, \"west\");\nrecord present = keyed(\"sorted_set\", \"\");\npresent = keyed_add(present, \"east\");\npresent = keyed_add(present, \"north\");\nrecord ready = set_combine(planned, present, \"intersection\");\nrecord missing = set_combine(planned, present, \"difference\");\nassert(ready.size == 1 && keyed_contains(ready, \"east\"));\nassert(missing.size == 1 && keyed_contains(missing, \"west\"));\nassert(set_combine(planned, present, \"union\").size == 3);\n\n% A multiset also tracks multiplicity for each distinct key.\nrecord arrivals = keyed(\"multiset\", \"\");\narrivals = keyed_add(arrivals, \"east\");\narrivals = keyed_add(arrivals, \"east\");\narrivals = keyed_add(arrivals, \"west\");\nassert(arrivals.size == 2 && keyed_count(arrivals, \"east\") == 2);\ndisplay(\"Keyed collection checks passed.\");\n"
+    }
+  ]
+}

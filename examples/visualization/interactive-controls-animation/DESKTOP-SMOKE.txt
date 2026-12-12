@@ -1,0 +1,31 @@
+PENTARNION STUDIO INTERACTIVE CONTROLS AND ANIMATION
+
+1. Launch build/windows-release/bin/pentarnion-studio.exe. Open
+   examples/visualization/interactive-controls-animation/project.pprj. In About, check
+   Native Modules for interactive_controls_animation.
+
+2. Run octonion-controls.p. The figure panel shows Amplitude, Phase, Samples,
+   Show other grouping, and Product. Try theme="graphite" and rerun setup. Drag Amplitude, then drag Phase and
+   release. Change Samples and confirm Pending. Click Run to apply it. Change
+   Product and check that the other grouping reverses the sign of the initial
+   e6 coefficient. Tab through the controls and press Space on a button.
+
+3. Repeat in octonion-controls.pw. Scroll to the controls, check the arrow
+   cursor, and drag Amplitude. The visible worksheet region stays in place.
+   Stage a Samples edit, save the worksheet,
+   close it, and reopen it. The displayed applied and pending values should
+   agree with the saved worksheet, and the figure should keep its saved style.
+   Drag Amplitude to resume the callback. Choose Run to apply the pending
+   sample count. Use a separate copy for this save/reopen exercise.
+
+4. Run wave-movie.p and wave-movie.pw. Use Play/Pause and the timeline to
+   check frame 1, frame 13 and frame 24. The turning wave surface and its
+   centre-line section should show the same instant. Close the preview and
+   verify that the original figure still has its own view.
+
+5. For files, run a copy of wave-movie.p with save_files=true from a writable
+   project directory. The AVI and the PNG manifest should each describe
+   24 frames at 12 fps and 960 by 540 pixels. uicapabilities() reports
+   the active host and formats. When it reports MP4 support, also open the
+   player Export dialog and choose MP4 (H.264). Check the same duration,
+   dimensions and frame rate in the saved MP4. AVI is available as well.

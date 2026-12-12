@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-polynomial-sector-connection",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify sector connections between polynomial exponential modes and recover an exact quadratic pullback."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The two sector frames for P_1(u)=u^2+2*u, P_2(u)=0 differ by e*sqrt(pi).\nsymbolic_matrix modes=symexactmatrix(\"[2,1;0,0]\");\nsymbolic_matrix coupling=symexactmatrix(\"[1]\");\nsymbolic_matrix rays=symexactmatrix(\"[1,0;-1,0]\");\nrecord gaussian=symadvanced(\"irregular_polynomial_connection\",modes,coupling,options(split=1,rays=rays,bits=128));\nassert(gaussian.outcome==\"enclosed\" && gaussian.common_pullback_degree==1);\nassert(symtruth(sympredicate(\"gt\",gaussian.value(2,1)-symexact(\"4817/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",gaussian.value(2,2)-symexact(\"4819/1000\")))==\"true\");\ndisplay(gaussian.text);\n\n% Under w=u^2 the quartic example pulls back the same normalized Gaussian connection.\nsymbolic_matrix quartic_modes=symexactmatrix(\"[0,2,0,1;0,0,0,0]\");\nsymbolic_matrix quartic_coupling=symexactmatrix(\"[2]\");\nsymbolic_matrix quartic_rays=symexactmatrix(\"[1,0;0,1]\");\nsymbolic_matrix origin=symexactmatrix(\"[0,0]\");\nrecord ramified=symadvanced(\"irregular_polynomial_connection\",quartic_modes,quartic_coupling,\n    options(split=1,rays=quartic_rays,bridge=origin,min_power=1,bits=128));\nassert(ramified.outcome==\"enclosed\" && ramified.common_pullback_degree==2);\nassert(symtruth(sympredicate(\"gt\",ramified.value(2,1)-symexact(\"4817/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",ramified.value(2,2)-symexact(\"4819/1000\")))==\"true\");\ndisplay(ramified.text);\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-ranges",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use exact box endpoints to enclose the image of a real expression. A cancelled denominator still restricts its domain."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x real;\n\n% Certify the entire image over a declared exact input box.\nrecord reciprocal=sympoly(\"certify_range\",1/x,x,options(lower=symexact(\"1\"),upper=symexact(\"2\"),bits=160));\nassert(reciprocal.evidence==\"interval_certified\" && reciprocal.has_value==1);\nassert(symnumeric(reciprocal.value(1,1))<=1/2 && symnumeric(reciprocal.value(2,1))>=1);\nmathdisplay(reciprocal);\n\n% Bounded arithmetic keeps the hole removed by rational cancellation.\nrecord hole=sympoly(\"certify_range\",x/x,x,options(lower=symexact(\"-1\"),upper=symexact(\"1\")));\nassert(hole.execution==\"partial\" && hole.has_value==0 && hole.verification==\"unchecked\");\ndisplay(hole.diagnostic);\n\nrecord sine_peak=sympoly(\"certify_range\",sin(pi*x/2),x,options(lower=symexact(\"1\"),upper=symexact(\"1\"),bits=160));\nassert(sine_peak.evidence==\"interval_certified\");\nmathdisplay(sine_peak);"
+    }
+  ]
+}

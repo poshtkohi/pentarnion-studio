@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "string-processing-session",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "source-text",
+      "kind": "code",
+      "source": "string line = \"ω = 35.2\";\nrecord result = regex.match(line, \"[0-9]+[.][0-9]+\");\nassert(result.found);"
+    },
+    {
+      "id": "numeric-value",
+      "kind": "code",
+      "source": "real omega = text.parse_real(result.text);\nassert(omega == 35.2);\nassert(text.slice(line, 1, 1) == \"ω\");\ndisplay(text.concat(\"Frequency \", text.format_real(omega)));"
+    }
+  ]
+}

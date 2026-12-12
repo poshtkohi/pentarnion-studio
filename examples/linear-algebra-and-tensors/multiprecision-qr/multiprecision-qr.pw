@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-qr",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use exact matrix data to compare numerical rank at two working precisions. The economy factors and the reconstruction and orthogonality checks use MPFR."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Keep the perturbation as exact decimal source before requesting QR.\nsymbolic_matrix a=symexact([1,1;1,1+1e-45;1,1-2e-45]);\nrecord coarse=mpqr(a,30);\nrecord refined=mpqr(a,100);\nassert(coarse.outcome==\"numerically_rank_deficient\");\nassert(coarse.estimated_numerical_rank==1);\nassert(refined.outcome==\"factorized\");\nassert(refined.estimated_numerical_rank==2);\nassert(refined.permutation(1,1)==1);\nassert(refined.permutation(1,2)==2);\nassert(abs(evalf(refined.relative_residual_inf))<1e-96);\nassert(abs(evalf(refined.orthogonality_defect_inf))<1e-96);\nsymbolic_matrix product=refined.q*refined.r;\nassert(abs(evalf(vpa(product(2,2)-a(2,2),110)))<1e-96);\nassert(abs(evalf(vpa(product(3,2)-a(3,2),110)))<1e-96);\ndisplay(refined.text);\nmathdisplay(refined.q);\nmathdisplay(refined.r);\nmathdisplay(refined.numerical_rank_threshold);"
+    }
+  ]
+}

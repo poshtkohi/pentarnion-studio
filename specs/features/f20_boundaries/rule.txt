@@ -1,7 +1,7 @@
 FEATURE F20: Scope and modularity guardrails
 Version: 0.2
 Status: editor/checker/interpreter scope boundaries implemented; actual
-        verification and deferred capabilities are recorded in docs/VALIDATION.md
+        verification and deferred capabilities are recorded in HANDOFF.txt
 Implementation stage: S0-S7
 Dependencies: none
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-holonomic-variations",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Exact holonomic constraints\nVerify the reaction and rotation charge of a circular guide. Compare the energy balance of a moving guide and retain a dependent constraint block as singular."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x y u v ax ay q w aw time_symbol real;\nrecord circle=sympoly(\"variational_jets\",(u^2+v^2)/2,[x,u,ax;y,v,ay],\n    options(constraints=x^2+y^2-1,generator=[-y;x]));\nassert(circle.constraint_status==\"regular_chart_verified\" && circle.constraint_verified==1);\nassert(symzero(circle.constraint_determinant-4*(x^2+y^2))==\"proved\");\nassert(symzero(circle.constraint_acceleration_numerators(1,1)+4*x*(u^2+v^2))==\"proved\");\nassert(circle.noether_constraint_tangency_verified==1);\nassert(symzero(circle.noether_charge-(x*v-y*u))==\"proved\");\nmathdisplay(circle.constraint_acceleration_numerators);\nmathdisplay(circle.noether_charge);\n\n% A moving guide can supply work. The rate also includes explicit L_t.\nrecord moving=sympoly(\"variational_jets\",w^4/4+time_symbol*q,[q,w,aw],\n    options(time=time_symbol,constraints=q-time_symbol^2));\nassert(moving.constraint_verified==1 && symzero(moving.constraint_determinant-1)==\"proved\");\nassert(symzero(moving.constraint_acceleration_numerators(1,1)-2)==\"proved\");\nassert(symzero(moving.constraint_time_power_numerator-2*time_symbol*(6*w^2-time_symbol))==\"proved\");\nassert(symzero(moving.constraint_energy_balance_residual)==\"proved\");\nmathdisplay(moving.constraint_time_power_numerator);\n\n% Dependent constraints leave the multiplier block singular.\nrecord dependent=sympoly(\"variational_jets\",(u^2+v^2)/2,[x,u,ax;y,v,ay],options(constraints=[x;2*x]));\nassert(dependent.constraint_status==\"singular_kkt\" && dependent.constraint_verified==0);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "complex-multiprecision-krylov",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover known solutions for a complex sparse system with Jacobi and for a matrix-free action combining complex multiplication and conjugation."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "tensor<gaussian_rational,4> entries=tensor((gaussian_rational(\"1+I\"),gaussian_rational(\"2-I\"),\n    gaussian_rational(\"I\"),gaussian_rational(\"3+2*I\")),[4],\"gaussian_rational\");\ntensor<mpcomplex,2> sparse_rhs=tensor((mpcomplex(\"7\",95),mpcomplex(\"5+8*I\",95)),[2],\"mpcomplex\");\nrecord sparse_fit=mpsparsegmres([1,1,2,2],[1,2,1,2],entries,sparse_rhs,95,\n    options(preconditioner=\"jacobi\",restart=4,rtol=rational(\"1e-65\")));\nassert(sparse_fit.converged==1 && sparse_fit.has_tensor_outputs==1);\nassert(sparse_fit.diagnostic_norm==\"complex_modulus_infinity_norm\");\nmpreal tolerance=mpreal(\"1e-62\",95);\nassert(abs(sparse_fit.value_tensor(1,1)-mpcomplex(\"1-I\",95))<tolerance);\nassert(abs(sparse_fit.value_tensor(2,1)-mpcomplex(\"2+I\",95))<tolerance);\n\nsyms z w complex;\nmpcomplex imag_unit=mpcomplex(\"I\",95);\nmpcomplex slope=mpcomplex(\"2-I\",95);\nsymbolic_matrix action=[conj(z)+imag_unit*w;z+slope*w];\ntensor<mpcomplex,2> callback_rhs=tensor((mpcomplex(\"2+I\",95),mpcomplex(\"4-3*I\",95)),[2],\"mpcomplex\");\nrecord free=mpoperatorgmres(action,[z;w],callback_rhs,95,options(restart=4,rtol=rational(\"1e-65\")));\nassert(free.converged==1 && free.operator_kind==\"matrix_free_symbolic_tape\");\nassert(abs(free.value_tensor(1,1)-mpcomplex(\"1+I\",95))<tolerance);\nassert(abs(free.value_tensor(2,1)-mpcomplex(\"2-I\",95))<tolerance);\nmathdisplay(free.value);"
+    }
+  ]
+}

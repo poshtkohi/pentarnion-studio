@@ -16,6 +16,10 @@ struct Options {
     ode::NativeOptions native;
     double transient=0,returnTolerance=1e-3,equilibriumTolerance=1e-7,minReturnTime=.1;
     double escapeRadius=0,maximumWallSeconds=300;
+    bool chaosScreen=false;
+    bool spareWorkers=false;
+    std::size_t stretchWindows=4;
+    double stretchStep=1,stretchMinimum=.04;
     std::size_t maximumBytes=256*1024*1024;
     bool retainTrajectories=false,resume=false,overwriteCheckpoint=false;
     std::filesystem::path checkpoint;
@@ -27,6 +31,7 @@ struct Result {
     std::vector<std::uint32_t> status;
     std::vector<std::uint32_t> failureReasons;
     std::vector<double> states,stopTimes,maximumNorm,returnError,period,rhsNorm;
+    std::vector<double> stretchScores,stretchExponents,stretchPositiveWindows,stretchAvailable;
     std::vector<std::uint64_t> steps,evaluations;
     std::vector<std::string> messages;
     std::vector<std::shared_ptr<const ode::Solution>> trajectories;

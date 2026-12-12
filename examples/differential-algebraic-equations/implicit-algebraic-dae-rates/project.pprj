@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Implicit algebraic DAE rates",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "verify-implicit-rates.p",
+    "verify-implicit-rates.pw"
+  ]
+}

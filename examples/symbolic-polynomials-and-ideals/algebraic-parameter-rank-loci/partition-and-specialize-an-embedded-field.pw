@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "algebraic-parameter-rank-loci",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Partition rank over an exact quadratic field, specialize at an algebraic point, and preserve a canceled source pole."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Rank-one exceptions occur at a and at x^2=a, even though the latter roots\n% are not in the coefficient field. Select the positive sqrt(2) embedding.\nsyms a x y real;\nsymbolic_matrix f=symexactmatrix(\"[-2;0;1]\");\nsymbolic_matrix A=[x-a,0;0,x^2-a];\nsymbolic_matrix b=symexactmatrix(\"[1;0]\");\nrecord charts=sympoly(\"algebraic_system_cases\",A,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,rhs=b));\nassert(charts.field_degree==2 && charts.generic_rank==2 && charts.case_count==3);\nassert(charts.unresolved_feasibility_count==0 && charts.generator_embedding==\"isolated_real\");\nrecord at_a=sympoly(\"algebraic_system_cases\",A,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,rhs=b,point=a));\nassert(at_a.specialized_rank==1 && at_a.specialized_system==\"inconsistent\");\nrecord at_one=sympoly(\"algebraic_system_cases\",A,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,rhs=b,point=1));\nassert(at_one.specialized_rank==2 && at_one.specialized_system==\"consistent\");\nrecord exact=sympoly(\"algebraic_field\",at_one.value(1,1)+1+a,a,options(modulus=f));\nassert(symzero(exact.value(1,1))==\"proved\" && symzero(exact.value(1,2))==\"proved\");\n\n% The identity after cancellation does not restore the original pole.\nsymbolic pole=(x-a)/(x-a);\nrecord excluded=sympoly(\"algebraic_system_cases\",pole,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,point=a));\nassert(excluded.domain_status==\"excluded\" && excluded.case_count==0);\n\n% Reduction modulo a^2-2 controls the generic rank of this two-parameter matrix.\nsymbolic_matrix M=[(a^2-2)*x,1;0,y];\nrecord multi=sympoly(\"algebraic_system_cases\",M,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=[x;y]));\nassert(multi.generic_rank==1 && multi.case_count==1);\nmathdisplay(at_one.value);\n"
+    }
+  ]
+}

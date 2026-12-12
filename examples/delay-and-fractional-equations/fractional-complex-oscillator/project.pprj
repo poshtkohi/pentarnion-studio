@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "A half-order oscillator",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "compare-real-and-complex-phase-trajectories.p",
+    "compare-real-and-complex-phase-trajectories.pw"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-mixed-trace-fem",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify exact Neumann normal flux on oblique tetrahedral faces and on the refined faces after bisection."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% u=3*x on the tetrahedron with intercepts (2,1,1).\n% Its oblique face has unit outward normal (1,2,2)/3 and flux +1 there.\nmatrix vertices=[0,0,0;2,0,0;0,1,0;0,0,1];\nmatrix cells=[1,2,3,4];\nmatrix boundary_tags=[1,3,4,71; 2,3,4,73];\nmatrix field_flux=[0,0,0,3,0,0];\nrecord positive=femsolve3_certified(vertices,cells,options(\n    boundary=boundary_tags,dirichlet_groups=71,neumann_flux=[73,1],\n    equilibrated_flux=field_flux,tolerance=1e-9,max_refinements=0));\nassert(positive.has_certified_bound==1 && positive.essential_dofs==6);\nassert(positive.certified_energy_bound<1e-10);\n\n% The reflected tetrahedron and permuted cell ordering give outward flux -1.\nmatrix reflected=[0,0,0;-2,0,0;0,1,0;0,0,1];\nrecord negative=femsolve3_certified(reflected,[3,4,1,2],options(\n    boundary=boundary_tags,dirichlet_groups=71,neumann_flux=[73,-1],\n    equilibrated_flux=field_flux,tolerance=1e-9,max_refinements=0));\nassert(negative.has_certified_bound==1 && negative.certified_energy_bound<1e-10);\n\n% A divergence-free enrichment leaves the mixed problem unchanged.\n% Its nonzero defect drives bisection and the boundary checker runs again.\nmatrix enriched=[\n    0,0,0,3,0,0; 0,1,0,0,2,0; 1,1,0,0,-1,0; 0,2,0,0,-2,0;\n    0,1,1,0,-4,4; 0,0,1,0,0,-2; 1,0,1,0,0,1; 0,0,2,0,0,2\n];\nrecord refined=femsolve3_certified(vertices,cells,options(\n    boundary=boundary_tags,dirichlet_groups=71,neumann_flux=[73,1],\n    equilibrated_flux=enriched,tolerance=1e-9,max_refinements=1));\nassert(refined.has_certified_bound==1 && refined.elements==2);\nassert(refined.certified_energy_bound>0);\ndisplay(\"Certified errors for oriented positive and negative flux\",positive.certified_energy_bound,negative.certified_energy_bound);\ndisplay(\"Certified mesh after mixed boundary bisection\",refined.elements,refined.certified_energy_bound);"
+    }
+  ]
+}

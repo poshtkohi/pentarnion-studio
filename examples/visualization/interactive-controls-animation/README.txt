@@ -1,0 +1,8 @@
+Interactive Controls and Animation Toolbox
+
+Run this project with the Interactive Controls and Animation toolbox enabled. Run uicapabilities() to inspect the local capabilities.
+
+1. Open octonion-controls.p and run it. The Paper theme uses the custom teal
+accent in uipanel. Try theme="studio" or theme="graphite" to change appearance. Move Amplitude during a drag, then move Phase without releasing it. Change Samples; the applied count should change only after Run. Switch the product and turn on the overlay. At default phase/amplitude, the two curves start at +1 and -1. Open the worksheet partner and repeat inline. Save with Samples pending, close and reopen. Check the saved applied and pending values and the styled plot. Move Amplitude to resume the callback. Choose Run to apply pending samples. Opening the worksheet runs no calculations.
+2. Open wave-movie.p or its worksheet partner. The 24 captures include the turning 3D camera, the surface and the section at y=0. Both panels use serif typography and the section uses a fixed vertical range. Export is 960 by 540 at 12 fps, giving two seconds of playback. Pause and scrub both subplots together. In a fresh output directory, change save_files to true and run to produce wave-demo.avi, wave-demo-frames/ and wave-demo.mp4 when the H.264 encoder is available. At an output conflict, choose a fresh directory or explicitly use the documented overwrite option.
+3. Exercise each .p file as an independent Run File and each .pw as an independent document. They do not depend on a preceding example's workspace. The worksheet code is the same as the partner script. Use figure numbers 41 and 42 in these examples.

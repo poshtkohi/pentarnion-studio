@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "concurrent-ode-parameter-fits",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Fit two datasets with native ODE sensitivities, using one task group and one coordinated two-worker budget."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Fit two observed decays with the same native equations and one host budget.\nfunction record fit_decay(matrix observations) {\n    ode decay(t,real y;real rate) { y'=-rate*y; }\n    vector times=[0,0.13,0.45,0.9,1.4,2.0];\n    return odefit(decay,1.0,times,observations,\n        options(parameters=options(rate=0.2),fit_parameters=\"rate\",fit_initial=1,\n            lower=[0.01,0.1],upper=[3,5],integrator=\"bdf\",jacobian=\"analytic\",rtol=1e-9,atol=1e-11));\n}\n\nthreads(2);\nvector times=[0,0.13,0.45,0.9,1.4,2.0];\nmatrix observations_a=(2.0*exp(-0.7*times))';\nmatrix observations_b=(1.5*exp(-0.3*times))';\ntaskgroup {\n    future<record> fit_a=spawn(@fit_decay,observations_a);\n    future<record> fit_b=spawn(@fit_decay,observations_b);\n    record result_a=await(fit_a);\n    record result_b=await(fit_b);\n    assert(result_a.converged && result_b.converged);\n    assert(abs(result_a.parameters.rate-0.7)<1e-6 && abs(result_a.initial-2.0)<1e-6);\n    assert(abs(result_b.parameters.rate-0.3)<1e-6 && abs(result_b.initial-1.5)<1e-6);\n    display(\"Fitted rate and initial value for each dataset\",\n        result_a.parameters.rate,result_a.initial,result_b.parameters.rate,result_b.initial);\n}\nthreads(0);\n"
+    }
+  ]
+}

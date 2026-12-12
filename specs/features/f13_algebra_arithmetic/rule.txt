@@ -1,6 +1,6 @@
 FEATURE F13: Base arithmetic, norm and product diagnostics
 Version: 0.1
-Status: implemented in interpreter0.2; actual verification in docs/VALIDATION.md
+Status: implemented in interpreter0.2; actual verification in HANDOFF.txt
 Implementation stage: S5
 Dependencies: F12
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.

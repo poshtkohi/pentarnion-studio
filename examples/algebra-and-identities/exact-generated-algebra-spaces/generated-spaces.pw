@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "id": "exact-generated-algebra-spaces",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1,
+  "cells": [
+    {
+      "id": "summary",
+      "kind": "narrative",
+      "source": "Exact generated algebra spaces\nCompare subalgebra and ideal closures of the first matrix unit under the two ordered multiplication actions."
+    },
+    {
+      "id": "closure",
+      "kind": "code",
+      "source": "% E11 generates spaces with different ordered actions in M2(R).\nalgebra Mat = builtin_algebra(\"matrix2\");\nsymbolic_matrix seed = symexact([1;0;0;0]);\nrecord subspace = symstructure(\"generated_subalgebra\", Mat, seed);\nrecord left_ideal = symstructure(\"generated_left_ideal\", Mat, seed);\nrecord right_ideal = symstructure(\"generated_right_ideal\", Mat, seed);\nrecord two_sided = symstructure(\"generated_two_sided_ideal\", Mat, seed);\n\nassert(subspace.verification == \"algebraic_certificate_verified\");\nassert(left_ideal.verification == \"algebraic_certificate_verified\");\nassert(right_ideal.verification == \"algebraic_certificate_verified\");\nassert(two_sided.verification == \"algebraic_certificate_verified\");\nassert(size(symnumeric(subspace.value),2) == 1);\nassert(size(symnumeric(left_ideal.value),2) == 2);\nassert(size(symnumeric(right_ideal.value),2) == 2);\nassert(size(symnumeric(two_sided.value),2) == 4);\n% In basis (E11,E12,E21,E22), M2(R)*E11 contains E21 and E11*M2(R) contains E12.\nassert(symzero(left_ideal.value(3,2)-1) == \"proved\");\nassert(symzero(right_ideal.value(2,2)-1) == \"proved\");\nmathdisplay(left_ideal);\nmathdisplay(right_ideal);\nmathdisplay(two_sided);"
+    }
+  ]
+}

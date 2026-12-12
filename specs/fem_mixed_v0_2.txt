@@ -1,6 +1,6 @@
 F156 / L146: MIXED-ORDER H1 FINITE ELEMENT SPACES
 F157 / L147: NATIVE QUASILINEAR WEAK FLUXES AND GENERATED JACOBIANS
-Status: implemented candidate; executed acceptance is recorded in docs/VALIDATION.md.
+Status: implemented candidate; executed acceptance is recorded in HANDOFF.txt.
 
 record field=femmixed(native_flux,tagged_R2_mesh[,options]);
 femmixedplot(field[,options(component=zero_based_coefficient)]);
@@ -79,5 +79,5 @@ visualization refinement1..16,explicit conservative sparse/Krylov/output memory,
 native work/wall-time/cancellation. Existing compact nodal FEM APIs/ABIs remain
 unchanged. No distributed MPI or mixed de Rham/saddle-point stability claim.
 Acceptance:tests/runtime/fem_mixed_kernel_tests.cpp and fem_mixed_language_tests.cpp.
-Examples:examples/high-order-finite-elements/mixed-p1-p3-coupled-fields.p and
+Examples:examples/pdes-and-finite-elements/high-order-finite-elements/mixed-p1-p3-coupled-fields.p and
 native-quasilinear-algebra-flux.p.

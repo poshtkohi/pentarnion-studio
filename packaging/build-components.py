@@ -16,6 +16,8 @@ def main():
     p.add_argument('--python-dev',type=Path)
     p.add_argument('--matlab-sdk',type=Path)
     p.add_argument('--cython-wheel',type=Path)
+    p.add_argument('--native-controls-build',type=Path,
+                   help='CMake build directory containing the penta_native_controls target outputs.')
     a=p.parse_args();home=Path(__file__).resolve().parent
     source=a.source_root.resolve(strict=True);out=a.out.resolve()
     if out==source or source in out.parents or out in source.parents:
@@ -68,14 +70,20 @@ def main():
     elif a.step=='sdk':
         sdk=out/'runtime-sdk'
         if sdk.exists():p.error('SDK output already exists; never overwrite a previous SDK.')
+        if a.native_controls_build is None:
+            p.error('Build the penta_native_controls CMake target and supply --native-controls-build.')
         inputs={'bin/penta_native_bridge.dll':out/'native-bridge/bin/penta_native_bridge.dll',
                 'lib/libpenta_native_bridge.dll.a':out/'native-bridge/lib/libpenta_native_bridge.dll.a',
+                'bin/penta_native_controls.dll':a.native_controls_build/'bin/penta_native_controls.dll',
+                'lib/libpenta_native_controls.dll.a':a.native_controls_build/'libpenta_native_controls.dll.a',
+                'include/pentarnion/native_controls.hpp':source/'sdk/windows-distribution/include/pentarnion/native_controls.hpp',
                 'python/penta_export_runtime.pyd':components/'export-python/bin/penta_export_runtime.pyd'}
         for family in ('base','dense','dual'):
             name='native_'+family+'.hpp';inputs['include/pentarnion/'+name]=components/family/'include/pentarnion'/name
         for name in ('penta_dual.m','penta_runtime.m','penta_runtime_bind.m','penta_runtime_context.m','penta_runtime_native.mexw64'):
             inputs['matlab/'+name]=components/'exports/matlab/sdk'/name
-        if any(not file.is_file() for file in inputs.values()):p.error('Build every selected SDK component first.')
+        missing=[name for name,file in inputs.items() if not file.is_file()]
+        if missing:p.error('Build every SDK component first. Missing: '+', '.join(missing))
         for name,file in inputs.items():
             target=sdk/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,target)
         record={'format':'Pentarnion compiled distribution SDK','version':1,'declaration_only':True,

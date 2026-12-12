@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "high-index-dae-jet-closure",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Hidden DAE constraints\nFind the complete admissible first jets of a clock-driven chain, a nonlinear singular graph, an underdetermined system and an overdetermined parameter model."
+    },
+    {
+      "id": "analyze",
+      "kind": "code",
+      "source": "syms x y z u v w t a real;\n\n% The constraint on x forces two hidden state constraints and all three derivatives.\nrecord chain=sympoly(\"dae_decompose\",[u-y;v-z-t^2;x-t^4],[x;y;z],\n    options(velocities=[u;v;w],time=t));\nassert(chain.complete==1 && chain.jet_graph_verified==1);\nassert(chain.prolongation_rounds==3 && chain.free_velocity_count==0);\nmathdisplay(chain.value);\n\n% A nonlinear hidden constraint is resolved as a smooth polynomial graph.\nrecord nonlinear=sympoly(\"dae_decompose\",[u-y-x^2;x-t^2],[x;y],\n    options(velocities=[u;v],time=t));\nassert(nonlinear.complete==1 && nonlinear.singular_status==\"resolved_by_jet_closure\");\nmathdisplay(nonlinear.value);\n\n% A single residual for two states leaves z' free.\nrecord controlled=sympoly(\"dae_decompose\",u-z^2,[x;z],options(velocities=[u;v]));\nassert(controlled.jet_graph_verified==1 && controlled.free_velocity_count==1);\nmathdisplay(controlled.value);\n\n% Equality at a single clock value is insufficient. Advancing time fixes a=1.\nrecord parameterized=sympoly(\"dae_decompose\",[u-z;x-a*t^2;z-2*t],[x;z],\n    options(velocities=[u;v],time=t,parameters=a));\nassert(parameterized.complete==1 && parameterized.component_count==1);\nmathdisplay(parameterized.value);"
+    }
+  ]
+}

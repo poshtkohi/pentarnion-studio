@@ -1,3 +1,4 @@
+#include "pde_flux_frontend.inc"
 #include "pde_stiff_frontend.inc"
 #include "pde_spatial_frontend.inc"
 #include "petsc_frontend.inc"
@@ -5,6 +6,7 @@
         if(auto type=checkPetscCall(value))return type;
         if(auto type=checkPdeSpatialCall(value))return type;
         if(auto type=checkPdeStiffCall(value))return type;
+        if(auto type=checkPdeFluxCall(value))return type;
         const auto& name=value->text;if(name!="pdesolve"&&name!="pdecoeff"&&name!="pdesolve2"&&name!="pdeslice")return {};
         bool valid=true;auto require=[&](bool okay,const char* m){if(!okay){add("E2100",m,value->span);valid=false;}};
         require(m_options.languageVersion=="0.2","PDEs require language 0.2.");require(!hasNamedArguments(value),"Use positional PDE arguments and an options record.");

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-neumann-gauge-fem",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve compatible Poisson data on two disconnected Neumann components and certify the gradient error with a separate numerical gauge on each component."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% On two disconnected tetrahedra, f=0 and grad(u)=(3,0,0).\n% Pure Neumann data determine the solution only up to one constant per component.\nmatrix vertices=[0,0,0;2,0,0;0,1,0;0,0,1;4,0,0;6,0,0;4,1,0;4,0,1];\nmatrix cells=[1,2,3,4;5,6,7,8];\nmatrix faces=[1,3,4,21;2,3,4,23;5,7,8,31;6,7,8,33];\nmatrix outward=[21,-3;23,1;31,-3;33,1];\nrecord result=femsolve3_certified(vertices,cells,options(\n    boundary=faces,dirichlet_groups=0,neumann_flux=outward,neumann_gauge=1,\n    equilibrated_flux=[0,0,0,3,0,0],tolerance=1e-9,max_refinements=0));\nassert(result.essential_dofs==0 && result.has_certified_bound==1);\nassert(result.field_representation==\"p2_modulo_component_constants\");\nassert(result.neumann_gauge==\"one_vertex_per_component\");\nassert(result.certified_energy_bound<1e-10);\nfor (row=1:result.dofs) {\n    real x=result.dof_coordinates(row,1);\n    real expected=3*x;\n    if (x>=4) { expected=expected-12; }\n    assert(abs(result.dof_values(row,1)-expected)<1e-10);\n}\ndisplay(\"Certified energy seminorm bound modulo constants\",result.certified_energy_bound);"
+    }
+  ]
+}

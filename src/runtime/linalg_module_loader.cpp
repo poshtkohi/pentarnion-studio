@@ -56,16 +56,24 @@ void LinalgModule::compute(penta_linalg_request_v1 request,penta_linalg_result_v
     if(cancellation&&cancellation->load())throw NumericModuleError(PENTA_NUMERIC_CANCELLED,"Linear algebra cancelled.");
     const bool nested=ThreadBudget::inNumericalTask();
     const bool smallAutomaticDense=!nested&&settings.threads==0&&request.operation>=PENTA_LA_SOLVE&&request.operation<PENTA_LA_SPARSE_MULTIPLY&&std::max(request.a.rows,request.a.columns)<=256;
-    const auto available=ThreadBudget::backendThreadLimit(settings.threads);
+
     // On the measured32..256 dense factorization workloads a serial backend
     // avoided the substantial extra threading overhead. Explicit limits remain
     // authoritative, and GEMM retains the host pool's workload adaptation.
-    const auto granted=smallAutomaticDense?std::size_t(1):available;Host context{settings,cancellation,statistics};if(nested||smallAutomaticDense)context.settings.threads=granted;request.threads=static_cast<uint32_t>(granted);penta_numeric_host_v1 host{sizeof(host),PENTA_NUMERIC_ABI_V1,&context,cancelled,parallel};char error[1024]{};int status=PENTA_NUMERIC_INTERNAL;
-    ThreadBudget::instance().withReservation([&]{const auto& backend=api();
+    const auto chosen=smallAutomaticDense?std::size_t(1):settings.threads;
+    Host context{settings,cancellation,statistics};
+    penta_numeric_host_v1 host{sizeof(host),PENTA_NUMERIC_ABI_V1,&context,cancelled,parallel};
+    char error[1024]{};
+    int status=PENTA_NUMERIC_INTERNAL;
+    const auto admission=ThreadBudget::instance().withReservation(chosen,cancellation,[&](std::size_t granted){
+        if(nested||smallAutomaticDense||settings.threads)context.settings.threads=granted;
+        request.threads=static_cast<uint32_t>(granted);
+        const auto& backend=api();
         if((backend.capabilities&PENTA_LINALG_CAP_VALUE_ONLY)==0){if(request.operation==PENTA_LA_DETERMINANT_VALUE)request.operation=PENTA_LA_DETERMINANT;else if(request.operation==PENTA_LA_CHOLESKY_FACTOR)request.operation=PENTA_LA_CHOLESKY;}
         status=backend.compute(&host,&request,&result,error,sizeof(error));
         if(!ThreadBudget::inNumericalTask()){statistics.requestedThreads=settings.threads;statistics.effectiveThreads=granted;}
     });
+    if(admission!=tasks::WaitStatus::Ready)throw NumericModuleError(PENTA_NUMERIC_CANCELLED,"Linear algebra cancelled before acquiring a worker slot.");
     if(status)throw NumericModuleError(status,error[0]?error:"Linear algebra module failed.");
 }
 }

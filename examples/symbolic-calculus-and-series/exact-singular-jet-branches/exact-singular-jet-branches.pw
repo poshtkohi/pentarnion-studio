@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-singular-jet-branches",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify input-output relations on a specified invariant singular branch and check that a source pole stays excluded."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The invariant branch a=0 yields a stationary observation even when x starts nonzero.\nsyms x a y y1 real;\nrecord restricted=sympoly(\"differential_eliminate\",[a*x;x^2],x,\n    options(parameters=a,jets=[y,y1],branch=a));\nassert(restricted.outcome==\"certified_relations\");\nassert(restricted.branch_status==\"verified_invariant_branch\" && restricted.branch_constraint_count==1);\nrecord check_derivative=sympoly(\"reduce\",y1,[a;y;y1],options(rhs=restricted.value));\nassert(symzero(check_derivative.value)==\"proved\");\nmathdisplay(restricted.value);\ndisplay(restricted.branch_conditions);\n\n% Branch x=0 is excluded because the original model has a pole there.\nrecord excluded=sympoly(\"differential_eliminate\",[1/x;x],x,options(jets=[y,y1],branch=x));\nassert(excluded.outcome==\"no_admissible_branch\");\nassert(excluded.branch_status==\"incompatible_domain\" && excluded.relation_count==0);\ndisplay(excluded.domain_conditions);\n\n% The nearby exact nonzero branch remains admissible, with its exact reciprocal.\nsymbolic epsilon=symexact(\"1/1000000000000000000000000000000\");\nrecord near_pole=sympoly(\"differential_eliminate\",[symexact(0);1/x],x,\n    options(jets=[y,y1],branch=x-epsilon));\nassert(near_pole.branch_status==\"verified_invariant_branch\");\nrecord check_reciprocal=sympoly(\"reduce\",y-symexact(\"1000000000000000000000000000000\"),\n    [y;y1],options(rhs=near_pole.value));\nassert(symzero(check_reciprocal.value)==\"proved\");"
+    }
+  ]
+}

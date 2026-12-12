@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Differential closure and minimal primes",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "nonlinear-constraints-and-clock.p",
+    "nonlinear-constraints-and-clock.pw"
+  ]
+}

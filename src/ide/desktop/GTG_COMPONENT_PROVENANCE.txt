@@ -19,11 +19,9 @@ collapsible_dock.hpp  939ddde92939d54c4eccd5c59c59782fbbc387fe09b3c8e18968fc4e9c
 collapsible_dock.cpp  6c4f102f14815c0f4e290b102ed5e7fe0ebfcec20c37f4652168a801e585a51d
 project_file_icons.hpp  f968c13c159e126c592170f537c81ae410b19bbada0ec086d74a013122b102f4
 
-Retain this provenance alongside the adapted source. The copyright holders
-have confirmed authority to release these included GTG-derived components under
-the repository's Apache License, Version 2.0; see LICENSE and NOTICE. Original
-dependency licences and authorship notices remain applicable. This grant does
-not relicense separately maintained GTG material outside this repository.
+Retain this provenance alongside the adapted source. Existing dependency
+licences and authorship notices remain applicable; no public project licence
+is selected or changed by this adaptation.
 
 Additional retained docking components (original SHA-256):
 figure_docking.hpp  dbf9cb0fdcc1aa77fde686665e08588996e44a823f8c8ba9b4676bee9df1eda1
@@ -47,3 +45,8 @@ figure_widget.cpp  74e169d7991edfec56722c83f9b70cbc668f2e820b1c7f68afcf1d88fb240
 plot_canvas.cpp  89cae61a958b9994857c4a8082d48a0f9a6f5fa55b8ba18605e8efeb10ef0ca0
 The #0072bd two-pixel figure and one-pixel subplot perimeters remain separate
 from numerical scene data and the temporary teal pane-hover treatment.
+
+Location Bar source adaptation (original SHA-256):
+location_bar.hpp  ed1958052c328330b8e07b52e70cd7cc858c8102b93c59e1535c663ae8e4a8b4
+location_bar.cpp  13704ba819ef89ed55e9b7fb402e757491f575dd39851000606fa51cf8961dd8
+Pentarnion uses these folder controls in both Classic and Ribbon headers.

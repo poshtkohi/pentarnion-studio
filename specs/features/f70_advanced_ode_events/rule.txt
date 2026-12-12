@@ -18,7 +18,7 @@ is implied by these host controls. Dense RHS evaluations preserve domain,
 timeout and cancellation diagnostics.
 
 Authority: language.txt L58; specs/research_v0_2.txt.
-Acceptance example: examples/advanced-odes/main.p.
+Acceptance example: examples/ordinary-differential-equations/advanced-odes/main.p.
 Meaningful native/runtime/GUI acceptance and actual deployment/platform evidence
-are recorded in docs/VALIDATION.md. Linux remains unverified until explicitly validated;
+are recorded in HANDOFF.txt. Linux remains unverified until explicitly validated;
 an unexecuted check is not a passed acceptance test.

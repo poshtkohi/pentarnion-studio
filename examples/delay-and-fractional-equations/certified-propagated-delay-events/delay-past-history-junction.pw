@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "delay-past-history-junction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Certified delay propagation past prescribed history\nValidate the solution of a retarded delay equation and find a crossing that refers to its computed positive-time history."
+    },
+    {
+      "id": "proof",
+      "kind": "code",
+      "source": "syms x z t real;\n% The delayed value eventually refers to the numerically enclosed solution.\n% The exact solution for t from 1/2 to 1 is 1+t+(t-1/2)^2/2.\nsymbolic_matrix source_times=symexactmatrix(\"[-1/4;1/4]\");\nrecord constant_lag=sympoly(\"certified_history_delay_events\",z,x,options(\n    time=t,delayed=z,history=1,lag=rational(\"1/2\"),history_lower=-1,upper=1,\n    sources=source_times,pieces=32,propagate=1));\nassert(constant_lag.trajectory_complete==1 && constant_lag.coverage_complete==1);\nassert(constant_lag.post_zero_slabs>0 && constant_lag.event_count==2);\nassert(evalf(constant_lag.value(2,1))<0.75 && evalf(constant_lag.value(2,2))>0.75);\nmathdisplay(constant_lag.value);\n\n% Now q(t)=t-1/2-x(t)/20 depends on the unknown current state.\nrecord state_lag=sympoly(\"certified_history_delay_events\",z,x,options(\n    time=t,delayed=z,history=1,lag=rational(\"1/2\")+x/20,history_lower=-1,upper=1,\n    sources=rational(\"1/10\"),pieces=32,propagate=1));\nassert(state_lag.coverage_complete==1 && state_lag.event_count==1 && state_lag.post_zero_slabs>0);\nassert(evalf(state_lag.value(1,1))>0.65 && evalf(state_lag.value(1,2))<0.75);\nmathdisplay(state_lag.value);\n\n% Both delayed values participate in the RHS. Each lag has its own event track.\nsyms w real;\nsymbolic_matrix two_lags=symexactmatrix(\"[1/2;3/4]\");\nrecord double_lag=sympoly(\"certified_history_delay_events\",z+w,x,options(\n    time=t,delayed=[z;w],history=1,lag=two_lags,history_lower=-1,upper=1,\n    sources=rational(\"1/8\"),pieces=32,propagate=1));\nassert(double_lag.coverage_complete==1 && double_lag.lag_count==2 && double_lag.event_count==2);\nassert(evalf(double_lag.value(1,1))<0.625 && evalf(double_lag.value(1,2))>0.625);\nassert(evalf(double_lag.value(2,1))<0.875 && evalf(double_lag.value(2,2))>0.875);\nassert(evalf(double_lag.value(1,5))==1 && evalf(double_lag.value(2,5))==2);\nmathdisplay(double_lag.value);"
+    }
+  ]
+}

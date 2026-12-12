@@ -39,7 +39,30 @@ void native(const std::filesystem::path& artifacts){
     bool preserved=false;try{module.execute(r,many.size(),settings,{}, {},[](const double*,uint32_t,double*,uint32_t){throw std::range_error("original callback");});}catch(const std::range_error& e){preserved=std::string(e.what())=="original callback";}expect(preserved,"Original callback failure survives parallel C ABI.");
     const auto task=[&]{auto local=request(descriptor(many,{20000}),PENTA_ND_ABS);return module.execute(local,many.size(),settings).values;};auto first=std::async(std::launch::async,task);auto second=std::async(std::launch::async,task);expect(first.get()==second.get(),"Independent concurrent callers share the numerical pool safely.");
     r=request(descriptor(cube,{2,3,4}),PENTA_ND_COPY);r.max_work=1;rejects([&]{module.execute(r,24);},PENTA_ND_WORK_LIMIT,"N-D work budget enforced.");r.max_work=100000;auto cancelled=std::make_shared<std::atomic_bool>(true);rejects([&]{module.execute(r,24,{},cancelled);},PENTA_NUMERIC_CANCELLED,"N-D cancellation preflight.");rejects([&]{module.execute(r,1);},PENTA_NUMERIC_ARGUMENT,"N-D output capacity preflight.");
-    std::vector<double> field(60);for(std::size_t n=0;n<30;++n){field[2*n]=std::cos(.2*n);field[2*n+1]=std::sin(.3*n);}r=request(descriptor(field,{3,5,2},2),PENTA_ND_FFT);r.axis=2;const auto spectrum=module.execute(r,60);if(!artifacts.empty()){std::filesystem::create_directories(artifacts);std::ofstream out(artifacts/"axis-fft.csv");out<<std::setprecision(17);for(std::size_t n=0;n<30;++n)out<<spectrum.values[2*n]<<','<<spectrum.values[2*n+1]<<'\n';std::ofstream expansion(artifacts/"broadcast.csv");expansion<<std::setprecision(17);for(const auto value:broadcast.values)expansion<<value<<'\n';std::ofstream permutation(artifacts/"permutation.csv");for(const auto value:permuted.values)permutation<<value<<'\n';}
+    std::vector<double> field(60);
+    for(std::size_t n=0;n<30;++n) {
+        field[2*n]=std::cos(.2*n);
+        field[2*n+1]=std::sin(.3*n);
+    }
+    r=request(descriptor(field,{3,5,2},2),PENTA_ND_FFT);
+    r.axis=2;
+    const auto spectrum=module.execute(r,60);
+    for(std::size_t page=0;page<2;++page) {
+        for(std::size_t first=0;first<3;++first) {
+            std::vector<std::complex<double>> line;
+            for(std::size_t j=0;j<5;++j) {
+                const auto offset=2*(first+3*j+15*page);
+                line.emplace_back(field[offset],field[offset+1]);
+            }
+            const auto expected=dft(line);
+            for(std::size_t j=0;j<5;++j) {
+                const auto offset=2*(first+3*j+15*page);
+                const std::complex<double> actual{spectrum.values[offset],spectrum.values[offset+1]};
+                expect(std::abs(actual-expected[j])<1e-12,"Axis-2 complex FFT matches independent direct DFT.");
+            }
+        }
+    }
+    if(!artifacts.empty()){std::filesystem::create_directories(artifacts);std::ofstream out(artifacts/"axis-fft.csv");out<<std::setprecision(17);for(std::size_t n=0;n<30;++n)out<<spectrum.values[2*n]<<','<<spectrum.values[2*n+1]<<'\n';std::ofstream expansion(artifacts/"broadcast.csv");expansion<<std::setprecision(17);for(const auto value:broadcast.values)expansion<<value<<'\n';std::ofstream permutation(artifacts/"permutation.csv");for(const auto value:permuted.values)permutation<<value<<'\n';}
 }
 #ifndef PENTA_ND_NATIVE_ONLY
 void language(){

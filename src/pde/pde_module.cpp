@@ -89,7 +89,11 @@ Result Module::solve(const penta_pde_request_v1& request,const std::shared_ptr<s
     penta_pde_parallel_host_v1 host{};host.base={sizeof(host),PENTA_PDE_ABI_V1,&context,cancelled,charge};
     host.threads_requested=threads;host.threads_granted=context.granted;host.parallel_for=supportsParallel?parallelFor:nullptr;
     char error[2048]{};int status=0;
-    runtime::ThreadBudget::instance().withReservation([&]{status=a.solve(&host.base,&request,&r,error,sizeof(error));});
+    const auto admission=runtime::ThreadBudget::instance().withReservation(supportsParallel?threads:1,cancellation,[&](std::size_t granted){
+        context.granted=host.threads_granted=context.statistics.effectiveThreads=granted;
+        status=a.solve(&host.base,&request,&r,error,sizeof(error));
+    });
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"PDE solve cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(cancelled(&context)?3:1,error[0]?error:"Native PDE solve failed.");
     result.times.resize(r.samples);result.values.resize(r.samples*request.nodes*request.components);result.means.resize(r.samples*request.components);result.rms.resize(r.samples);
@@ -117,7 +121,11 @@ Result Module::solveGrid(const penta_pde_grid_request_v1& request,const std::sha
     penta_pde_time_result_v1 extended{};auto& r=extended.base;r.struct_size=sizeof(extended);r.times=result.times.data();r.values=result.values.data();r.means=result.means.data();r.spatial_rms=result.rms.data();r.sample_capacity=samples;r.value_capacity=result.values.size();
     Host context{cancellation,operationCharge,{}};context.requested=threads;context.granted=runtime::ThreadBudget::backendThreadLimit(threads);context.statistics.requestedThreads=threads;context.statistics.effectiveThreads=context.granted;
     penta_pde_parallel_host_v1 host{};host.base={sizeof(host),PENTA_PDE_ABI_V1,&context,cancelled,charge};host.threads_requested=threads;host.threads_granted=context.granted;host.parallel_for=parallelFor;
-    char error[2048]{};int status=0;runtime::ThreadBudget::instance().withReservation([&]{status=grid->solve(&host.base,&request,&extended,error,sizeof(error));});
+    char error[2048]{};int status=0;const auto admission=runtime::ThreadBudget::instance().withReservation(threads,cancellation,[&](std::size_t granted){
+        context.granted=host.threads_granted=context.statistics.effectiveThreads=granted;
+        status=grid->solve(&host.base,&request,&extended,error,sizeof(error));
+    });
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"Structured-grid PDE solve cancelled before acquiring a worker slot.");
     if(context.failure)std::rethrow_exception(context.failure);
     if(status)throw Error(cancelled(&context)?3:1,error[0]?error:"Native structured-grid PDE solve failed.");
     result.times.resize(r.samples);result.values.resize(r.samples*nodes*request.components);result.means.resize(r.samples*request.components);result.rms.resize(r.samples);
@@ -141,6 +149,7 @@ Mesh Module::geometry(const penta_geometry_request_v1& request,std::size_t maxim
     const auto count=std::min<std::size_t>({static_cast<std::size_t>(estimated),maximumPoints,1000000});
     Mesh mesh;mesh.xyz.resize(3*count);mesh.scalars.resize(count);mesh.faces.resize(request.operation==2?0:6*count);mesh.edges.resize(request.operation==2?count:0);
     penta_geometry_result_v1 out{};out.struct_size=sizeof(out);out.point_capacity=count;out.triangle_capacity=mesh.faces.size()/3;out.segment_capacity=mesh.edges.size()/2;out.xyz=mesh.xyz.data();out.scalars=mesh.scalars.data();out.faces=mesh.faces.data();out.edges=mesh.edges.data();
-    Host context{cancellation,operationCharge,{}};penta_pde_host_v1 host{sizeof(host),PENTA_PDE_ABI_V1,&context,cancelled,charge};char error[2048]{};int status=0;runtime::ThreadBudget::instance().withReservation([&]{status=build(&host,&request,&out,error,sizeof(error));});if(context.failure)std::rethrow_exception(context.failure);if(status)throw Error(cancelled(&context)?3:1,error[0]?error:"Native geometry failed.");mesh.xyz.resize(out.points*3);mesh.scalars.resize(out.points);mesh.faces.resize(out.triangles*3);mesh.edges.resize(out.segments*2);return mesh;
+    Host context{cancellation,operationCharge,{}};penta_pde_host_v1 host{sizeof(host),PENTA_PDE_ABI_V1,&context,cancelled,charge};char error[2048]{};int status=0;const auto admission=runtime::ThreadBudget::instance().withReservation(1,cancellation,[&](std::size_t){status=build(&host,&request,&out,error,sizeof(error));});if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"Native geometry cancelled before acquiring a worker slot.");
+    if(context.failure)std::rethrow_exception(context.failure);if(status)throw Error(cancelled(&context)?3:1,error[0]?error:"Native geometry failed.");mesh.xyz.resize(out.points*3);mesh.scalars.resize(out.points);mesh.faces.resize(out.triangles*3);mesh.edges.resize(out.segments*2);return mesh;
 }
 }

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "higher-differential-tensors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Compute all ordered sixth partials of a polynomial, then test that a symbolic direction is held fixed."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic f=x^4*y^2;\nsymbolic_matrix sixth=symfrechet(f,[x;y],options(order=6));\nassert(symzero(sixth(1,4)-48)==\"proved\");\nassert(symzero(sixth(1,1))==\"proved\");\n\nsymbolic_matrix weighted_direction=[x;0];\nsymbolic_matrix ex=symexactmatrix(\"[1;0]\");\nsymbolic_matrix ey=symexactmatrix(\"[0;1]\");\nsymbolic fixed=symfrechet(f,[x;y],weighted_direction,ex,ex,ex,ey,ey);\nassert(symzero(fixed-48*x)==\"proved\");\nmathdisplay(fixed);"
+    }
+  ]
+}

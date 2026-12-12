@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision matrix functions and singular exponential steps",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "jordan-coupling-and-singular-step.p",
+    "jordan-coupling-and-singular-step.pw"
+  ]
+}

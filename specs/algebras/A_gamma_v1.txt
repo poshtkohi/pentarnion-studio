@@ -1,5 +1,5 @@
 ALGEBRA CONTRACT A_gamma_v1 — NORMALIZED SWITCHING PENTARNIONS
-Authority: original algebra research; the normalized multiplication contract below and src/algebra define this implementation's conventions.
+Authority: QuaternionstoPentarnionsODEs.tex, Table tab:mult.
 Basis order e0=1, e1=i, e2=j, e3=k, e4=ell. Fixed real gamma in [0,1].
 Let kappa=1/sqrt(1+gamma^2), sigma=gamma/sqrt(1+gamma^2), h=1/sqrt(2).
 1 is a two-sided identity; multiplication is real-bilinear.

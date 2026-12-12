@@ -1,5 +1,5 @@
 F160 / L150: SHARED NATIVE BLAS CONFIGURATION COORDINATION
-Status: implemented candidate; executed acceptance is recorded in docs/VALIDATION.md.
+Status: implemented candidate; executed acceptance is recorded in HANDOFF.txt.
 
 The lazy penta_blas shared support library supplies one process-wide OpenBLAS
 configuration epoch for penta_linalg and penta_petsc. The application/runtime

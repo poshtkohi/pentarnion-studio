@@ -28,7 +28,7 @@
         const auto input=derivativeInput(arguments[0],arguments[1],fields,span);const auto n=input.variableCoordinates;if(n<1||n>128)fail("R2040","Evolution supports1..128 real coordinates.",span);
         std::vector<double> lower,upper;auto bounds=[&](const char* key,std::vector<double>& data){if(!option(key))fail("R2040",std::string(key)+" finite bounds are required.",span);data=numericVector(*option(key),span,false);if(data.size()==1&&n>1)data.resize(n,data.front());if(data.size()!=n)fail("R2040",std::string(key)+" must be scalar or match the variable coordinate count.",span);};bounds("lower",lower);bounds("upper",upper);
         std::vector<uint8_t> logarithmic(n,0);if(const auto* indices=option("log_coordinates"))for(const double coordinate:numericVector(*indices,span,false)){if(coordinate<1||coordinate>n||coordinate!=std::trunc(coordinate))fail("R2040","log_coordinates requires one-based variable indices.",span);logarithmic[static_cast<std::size_t>(coordinate-1)]=1;}
-        const auto threads=count("threads",static_cast<I>(parallel_.settings.threads),0,64),seed=count("seed",0,0,4294967295LL);
+        const auto threads=count("threads",static_cast<I>(legacyWorkerRequest(parallel_.settings.threads)),0,64),seed=count("seed",0,0,4294967295LL);
         try{
             auto quota=std::make_shared<EvolutionWorkQuota>();auto reserveWork=[quota](std::size_t work){quota->reserve(work);};
             auto native=derivativeNativeOptions(span);native.chargeOperations=reserveWork;native_functions::Callback callback(*input.definition,native);

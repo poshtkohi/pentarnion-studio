@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified rectangular trapping region",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certified-rectangular-trapping-region.p",
+    "certified-rectangular-trapping-region.pw"
+  ]
+}

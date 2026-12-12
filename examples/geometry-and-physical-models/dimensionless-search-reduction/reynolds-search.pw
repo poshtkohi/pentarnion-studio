@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dimensionless-search-reduction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Reynolds-number search. Four exact choices of speed, length, and viscosity give two distinct dimensionless regimes."
+    },
+    {
+      "id": "reduction",
+      "kind": "code",
+      "source": "% One column per quantity: speed, length, kinematic viscosity.\nsymbolic_matrix D=symexactmatrix(\"[1,1,2;-1,0,-1]\");\nsymbolic_matrix candidates=symexactmatrix(\"[1,2,1/10;2,3,3/10;1,3,1/10;3,4,2/5]\");\nrecord reduction=symadvanced(\"reduce_dimensionless_search\",D,candidates);\nassert(reduction.has_value==1 && reduction.groups==1 && reduction.class_count==2);\nassert(reduction.candidate_count==4 && reduction.discarded_count==2);\nsymbolic_matrix partition=reduction.value;\nassert(evalf(partition(2,1))==1 && evalf(partition(2,2))==1);\nassert(evalf(partition(4,1))==2 && evalf(partition(4,2))==3);\nsymbolic_matrix exponents=reduction.group_exponents;\nassert(symzero(exponents(1,1)+exponents(2,1)+2*exponents(3,1))==\"proved\");\nassert(symzero(-exponents(1,1)-exponents(3,1))==\"proved\");\nmathdisplay(partition);\nmathdisplay(exponents);\nmathdisplay(reduction.group_values);"
+    }
+  ]
+}

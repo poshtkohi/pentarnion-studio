@@ -2,6 +2,7 @@
 #include "algebra/elementary.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -37,6 +38,24 @@ int main(){
             const auto reference=std::string(name)=="sin"?algebra::sine(p):std::string(name)=="cos"?algebra::cosine(p):std::string(name)=="exp"?algebra::exponential(p):std::string(name)=="sinh"?algebra::hyperbolicSine(p):algebra::hyperbolicCosine(p);
             expect(near(actual.value.coefficients,reference),"native whole-Pentarnion elementary function agrees with paper-based core");
         }
+        const auto reciprocal=function(
+            "native function pentarnion reciprocal(pentarnion p){return sech(p)+atanh(tanh(p));}");
+        const auto actualReciprocal=native_functions::evaluate(*reciprocal,1,{pent(p)},options);
+        expect(near(actualReciprocal.value.coefficients,algebra::add(algebra::trigonometric(p,"sech"),p)),
+               "native whole-Pentarnion functions support reciprocal and inverse hyperbolic operations");
+        const auto cachedReciprocal=native_functions::evaluate(*reciprocal,1,{pent(algebra::Pentarnion::scalar(context,0))},options);
+        expect(cachedReciprocal.cacheHit&&cachedReciprocal.key==actualReciprocal.key&&cachedReciprocal.value.coefficients[0]==1,
+               "native elementary functions reuse the compiled body for different values");
+        const auto scalarElementary=function(
+            "native function real scalar_elementary(real x){return cbrt(x)+sec(0.0)+fix(-1.25)+sign(x)+ln(1.0);}");
+        const auto actualScalar=native_functions::evaluate(*scalarElementary,1,{real(-8)},options);
+        expect(std::abs(actualScalar.value.coefficients[0]+3)<1e-12,
+               "native scalar functions support real roots, reciprocal trig, rounding aliases, sign and ln");
+        const auto branch=function("native function pentarnion branch(pentarnion p){return acosh(p);}");
+        bool branchRejected=false;
+        try{(void)native_functions::evaluate(*branch,1,{pent(algebra::Pentarnion::scalar(context,0))},options);}
+        catch(const ode::OdeError& error){branchRejected=error.code=="N1005"&&std::string(error.what()).find("has no direction")!=std::string::npos;}
+        expect(branchRejected,"native inverse function reports a pure-real branch that needs an imaginary direction");
         auto inverse=function("native function pentarnion inverse_power(pentarnion p){return p^(-1);}");
         expect(near(native_functions::evaluate(*inverse,1,{pent(p)},options).value.coefficients,algebra::inverse(p)),"native negative power uses published scalar inverse");
         auto changed=function("native function real cubic(real x){return x*x*x+2.0;}");auto newValue=native_functions::evaluate(*changed,1,{real(2)},options);

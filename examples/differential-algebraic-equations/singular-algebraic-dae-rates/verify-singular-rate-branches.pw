@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-singular-rate-branches",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Singular implicit DAE rates\nRemove repeated factors and verify two different analytic continuations through an intersection, then recover a hidden rate equation by ideal combinations."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% A squared cubic has vanishing raw rate Jacobian at this exact anchor.\nsyms x v a y w real;\nsymbolic F=v^3+v-x^2-1;\nsymbolic G=v^3+v-2*x^2;\nrecord repeated=sympoly(\"dae_analytic_lift\",F^2,[x,v],\n    options(initial_jet=symexactmatrix(\"[1,1]\")));\nassert(repeated.outcome==\"verified\" && repeated.source_jet_rank==0);\nassert(repeated.regularized_branch_count==1);\n\n% The product has two local analytic rate laws through the same position and velocity.\nrecord crossing=sympoly(\"dae_analytic_lift\",F*G,[x,v],\n    options(initial_jet=symexactmatrix(\"[1,1]\")));\nassert(crossing.outcome==\"verified\" && crossing.regularized_branch_count==2);\n\n% Prescribing the acceleration makes only one of those local laws consistent.\nrecord selected=sympoly(\"dae_analytic_lift\",F*G,[x,v,a],\n    options(initial_jet=symexactmatrix(\"[1,1,1]\")));\nassert(selected.outcome==\"verified\" && selected.regularized_branch_count==1);\nmathdisplay(selected.value);\n\n% The constraint F^2=0 only becomes explicit after combining the source equations.\nsymbolic H=w^3+w-y^2-1;\nrecord coupled=sympoly(\"dae_analytic_lift\",[H+F^2;H-F^2],[x,v;y,w],\n    options(initial_jet=symexactmatrix(\"[1,1;1,1]\")));\nassert(coupled.outcome==\"verified\" && coupled.source_jet_rank==1);\nassert(coupled.regularized_branch_count==1 && coupled.algebraic_coordinates==2);\n\n% No branch admits this exact acceleration.\nrecord impossible=sympoly(\"dae_analytic_lift\",F*G,[x,v,a],\n    options(initial_jet=symexactmatrix(\"[1,1,2]\")));\nassert(impossible.outcome==\"initial_jet_mismatch\");\n"
+    }
+  ]
+}

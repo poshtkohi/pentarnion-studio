@@ -89,7 +89,9 @@ public:
     int figureCount() const;
     int currentFigureNumber() const;
     bool containsFigure(int number) const;
+    QWidget* interactiveFigureHost(int number) const;
     std::optional<FigureState> figureState(int number) const;
+    std::shared_ptr<const plotting::MovieView> movieViewSnapshot(bool authoritative) const;
     bool savePlotTemplate(int figure,int panel,const QString& path,bool overwrite=false,QString* error=nullptr)const;
     bool renderingEnabled() const { return m_renderingEnabled; }
     bool dockFigure(int number, QString* error = nullptr);
@@ -145,6 +147,7 @@ private:
     Entry* selectFigure(int number);
     int nextAvailableFigure() const;
     bool applyOne(const runtime::FigureAction& action, QString* error);
+    void flushPlotRebuilds();
     void closeFigure(int number);
     void updateToolbar();
     void updateSelectionBorders();
@@ -183,6 +186,7 @@ private:
     bool m_rearranging = false;
     bool m_destroying = false;
     bool m_linkingAxes = false;
+    bool m_coalescingPlotChanges = false;
     int m_rows = 0, m_columns = 0;
     int m_desktopRows = 0, m_desktopColumns = 0;
     TileLayoutSpec m_studioLayout,m_desktopLayout;
@@ -200,6 +204,7 @@ private:
     bool m_nativeMoveActive=false,m_nativeInputDrag=false;
     quintptr m_nativeMoveWindow=0;
     unsigned m_dragEpoch=0;
+    std::vector<QPointer<QWidget>> m_moviePlayers;
     std::vector<std::unique_ptr<Entry>> m_figures;
 };
 

@@ -16,5 +16,5 @@ Acceptance: root_tests, bad-ABI fixture, discontinuity/no-root/cancel tests, roo
 
 Authority: language.txt L52; specs/advanced_numerics_v0_2.txt.
 Windows staged acceptance: all37 registered suites passed. Final installed
-Release/Code::Blocks/native GUI status is recorded in docs/VALIDATION.md; Linux execution
+Release/Code::Blocks/native GUI status is recorded in HANDOFF.txt; Linux execution
 remains unverified. Dependencies/notices stay project-local under third-party.

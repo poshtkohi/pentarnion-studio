@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Interacting prime-field primary decomposition",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "decompose-a-doubled-cone-and-a-twisted-cubic.p",
+    "decompose-a-doubled-cone-and-a-twisted-cubic.pw"
+  ]
+}

@@ -72,8 +72,30 @@
         else for(size_t index=0;index<batches;++index)results.push_back(linalgProduct(Value(a[index]),Value(b[index]),options,span));
         return TupleValue(std::make_shared<TupleData>(TupleData{std::move(results)}));
     }
+#include "precision_tensor_matmul_runtime.inc"
+#include "linalg_pod.inc"
+#include "linalg_balanced_truncation.inc"
+#include "linalg_galerkin.inc"
+#include "linalg_pde_krylov.inc"
+
     std::optional<Value> linalgCall(const Expr& expression,const std::vector<Value>& args){if(auto reduction=linalgReduction(expression,args))return reduction;const auto& name=expression.text;const auto span=expression.span;
-        if(name=="matmul"){const auto options=linalgOptions(args.size()>2?&args[2]:nullptr,span);return linalgProduct(args.at(0),args.at(1),options,span);}
+        if(name=="pod")return linalgPod(args,span);
+        if(name=="balanced_truncation")return linalgBalancedTruncation(args,span);
+        if(name=="galerkin_reduce")return linalgGalerkin(args,span);
+        if(name=="pde_discretize")return linalgPdeDiscretize(args,span);
+        if(name=="pde_krylov_reduce")return linalgPdeKrylov(args,span);
+        if(name=="tensor_contract")return precisionTensorAxisContract(args,span);
+        if(name=="tensor_reduce")return precisionTensorAxisReduction(args,span);
+        if(name=="tensor_weighted_reduce")return precisionTensorWeightedReduction(args,span);
+        if(name=="tensor_moment")return precisionTensorAxisMoment(args,span);
+        if(name=="tensor_quantile")return precisionTensorAxisQuantile(args,span);
+        if(name=="tensor_symmetry")return precisionTensorSymmetry(args,span);
+        if(name=="tensor_covariance")return precisionTensorCovariance(args,span);
+        if(name=="matmul") {
+            if(expression.type==Type::Tensor)return precisionTensorMatmul(args,span);
+            const auto options=linalgOptions(args.size()>2?&args[2]:nullptr,span);
+            return linalgProduct(args.at(0),args.at(1),options,span);
+        }
         if(name=="batchmul")return linalgBatch(args,span);
         if(name=="sparse")return linalgSparseCreate(args,span);
         if(name=="full"||name=="nnz"||name=="sparsemul"||name=="sparsetranspose"||name=="sparsesolve"||name=="sparse_solve_report")return linalgSparseOperation(expression,args);

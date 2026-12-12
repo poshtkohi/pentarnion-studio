@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Interactive controls and general figure animation",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "octonion-controls.p",
+    "octonion-controls.pw",
+    "wave-movie.p",
+    "wave-movie.pw"
+  ]
+}

@@ -17,7 +17,7 @@ bool stamp(const QString& path,SourceDependency* result){
 }
 }
 bool sourceSnapshotMatches(const SourceSnapshot& expected,const SourceSnapshot& current){
-    return expected.valid()&&current.valid()&&expected.identity==current.identity&&expected.path==current.path&&expected.projectRoot==current.projectRoot&&expected.text==current.text&&expected.algebraId==current.algebraId&&expected.gamma==current.gamma&&expected.languageVersion==current.languageVersion;
+    return expected.valid()&&current.valid()&&expected.identity==current.identity&&expected.path==current.path&&expected.projectRoot==current.projectRoot&&expected.worksheetGroup==current.worksheetGroup&&expected.text==current.text&&expected.algebraId==current.algebraId&&expected.gamma==current.gamma&&expected.languageVersion==current.languageVersion;
 }
 bool sourceDependenciesMatch(const SourceValidation& validation,bool hashContents,QString* error){
     for(const auto& expected:validation.dependencies){
@@ -29,6 +29,7 @@ bool sourceDependenciesMatch(const SourceValidation& validation,bool hashContent
 SourceValidation validateSourceSuggestion(const SourceSnapshot& snapshot,QString candidate,const std::shared_ptr<std::atomic_bool>& cancellation){
     SourceValidation result;result.candidate=std::move(candidate);
     if(!snapshot.valid()){result.message=QStringLiteral("Select a source document before applying a suggestion.");return result;}
+    if(snapshot.worksheetGroup){result.message=QStringLiteral("Copy suggestions into a worksheet code group to edit them.");return result;}
     const auto original=snapshot.text.toUtf8(),bytes=result.candidate.toUtf8();
     if(original.size()>4*1024*1024||bytes.size()>4*1024*1024){result.message=QStringLiteral("Source exceeds the 4 MiB review limit.");return result;}
     try {

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "finite-prime-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Prime-field primary components\nRecover finite local factors, including nonreduced components, using exact Frobenius computations in characteristic two."
+    },
+    {
+      "id": "decompose",
+      "kind": "code",
+      "source": "syms x y real;\n\n% Three rational points over GF(2), which one field-valued coordinate cannot separate.\nrecord points=sympoly(\"modular_primary_decompose\",[x^2-x;y^2-y;x*y],[x;y],options(prime=2));\nassert(points.complete==1 && points.component_count==3);\nassert(points.quotient_dimension==3 && points.radical_dimension==3);\nmathdisplay(points.projectors);\n\n% Two isomorphic residue fields of degree two, each with nilpotent length two.\nrecord layered=sympoly(\"modular_primary_decompose\",[(x^2+x+1)^2;y^2-y],[x;y],options(prime=2));\nassert(layered.complete==1 && layered.component_count==2);\nassert(layered.quotient_dimension==8 && layered.radical_dimension==4);\nassert(symzero(layered.component_lengths(1)-2)==\"proved\");\nassert(symzero(layered.component_lengths(2)-2)==\"proved\");\nmathdisplay(layered.value);\nmathdisplay(layered.radical_components);\n\n% The hyperbola gives one certified prime component of dimension one.\nrecord unbounded=sympoly(\"modular_primary_decompose\",x*y+1,[x;y],options(prime=2));\nassert(unbounded.complete==1 && unbounded.outcome==\"primary_decomposition_certified\");\nassert(unbounded.component_count==1 && unbounded.krull_dimension==1);\nassert(symzero(unbounded.radical_components(1,2)-(x*y+1))==\"proved\");"
+    }
+  ]
+}

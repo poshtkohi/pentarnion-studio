@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-bivariate-polynomial-feasibility",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overall",
+      "kind": "narrative",
+      "source": "Classify two unbounded rational-polynomial regions and isolate a nested radical solution with verified algebraic conjugates. This example uses the optional FLINT backend."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% Inspect an unbounded rational-polynomial region and its exact witness.\nsyms x y real;\nrecord region=symfeasible(sympredicate(\"and\",\n    sympredicate(\"gt\",x*y,1000),sympredicate(\"gt\",x),sympredicate(\"gt\",y)));\nassert(region.status==\"feasible\" && region.coverage==\"complete_bivariate_real\");\nassert(region.witness_kind==\"rational_tuple\");\ndisplay(region.text);\n\n% Exclusion here covers every real x and y.\nrecord empty_region=symfeasible(sympredicate(\"and\",\n    sympredicate(\"gt\",x*y,1),sympredicate(\"gt\",x),sympredicate(\"lt\",y)));\nassert(empty_region.status==\"contradictory\" && empty_region.coverage==\"complete_bivariate_real\");\n\n% A genuinely algebraic fibre uses the chosen conjugate of each coordinate.\nrecord positive=sympredicate(\"and\",sympredicate(\"eq\",x^2,2),\n    sympredicate(\"eq\",y^2,x),sympredicate(\"gt\",x),sympredicate(\"gt\",y));\nrecord nonphysical=sympredicate(\"and\",sympredicate(\"eq\",x^2,2),\n    sympredicate(\"eq\",y^2,-x),sympredicate(\"gt\",x),sympredicate(\"gt\",y));\nrecord isolated=symfeasible(sympredicate(\"or\",positive,nonphysical));\nassert(isolated.status==\"feasible\" && isolated.satisfying_cells==1);\nassert(isolated.witness_kind==\"bivariate_algebraic_tuple\");\ndisplay(isolated.text);\n\n% Over the entire plane, x^2+y^2+1 cannot create a rank-zero branch.\nrecord full_row=sympoly(\"rational_system_cases\",x^2+y^2+1,[x;y],\n    options(rows=1,columns=1));\nassert(full_row.case_count==1 && full_row.unresolved_feasibility_count==0);\n\n% Three independent nonlinear blocks retain an exact product witness.\nsyms z real;\nrecord independent=symfeasible(sympredicate(\"and\",sympredicate(\"gt\",x^2,2),\n    sympredicate(\"eq\",y^2,3),sympredicate(\"gt\",y),sympredicate(\"lt\",z^2,1)));\nassert(independent.status==\"feasible\" && independent.coverage==\"complete_separable_real\");\nassert(independent.witness_kind==\"separable_tuple\");\ndisplay(independent.text);\n"
+    }
+  ]
+}

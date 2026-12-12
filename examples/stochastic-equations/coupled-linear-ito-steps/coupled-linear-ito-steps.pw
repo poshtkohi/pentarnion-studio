@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "coupled-linear-ito-steps",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Simulate a scalar mean-reverting Itô process. Compare exact distributional moments to the Euler model and its sampled population. The coarse and fine grids share Brownian increments, so their terminal difference measures the effect of time discretization on the same noise."
+    },
+    {
+      "id": "experiment",
+      "kind": "code",
+      "source": "% Mean-reverting scalar Itô process dX=(1-2X)dt+0.75 dW.\nrecord q=sdesolve_linear(-2,1,0.75,3,options(duration=1,steps=64,paths=4096,seed=2026));\nassert(q.status==\"completed\");\nassert(abs(q.analytical_mean-(0.5+2.5*exp(-2)))<1e-12);\nassert(abs(q.analytical_variance-0.75^2*(1-exp(-4))/4)<1e-12);\nassert(abs(q.sample_mean-q.euler_population_mean)<0.025);\nassert(abs(q.sample_variance-q.euler_population_variance)<0.015);\nassert(abs(norm(q.terminal-q.coarse_terminal,\"fro\")/sqrt(q.paths)-q.coarse_fine_rms)<1e-12);\nrecord repeat_prefix=sdesolve_linear(-2,1,0.75,3,options(duration=1,steps=64,paths=1,seed=2026));\nassert(repeat_prefix.terminal(1)==q.terminal(1) && repeat_prefix.coarse_terminal(1)==q.coarse_terminal(1));\ndisplay(\"Continuous analytical mean and variance\",q.analytical_mean,q.analytical_variance);\ndisplay(\"Fine-grid Euler population mean and variance\",q.euler_population_mean,q.euler_population_variance);\ndisplay(\"Simulated mean and sample variance\",q.sample_mean,q.sample_variance);\ndisplay(\"Coupled terminal RMS difference\",q.coarse_fine_rms);\n\nrecord stationary_mean=sdesolve_linear(12000,-12000,0,1,\n    options(duration=1,steps=2,paths=1,seed=0));\nassert(stationary_mean.analytical_mean==1);\nrecord decay_mean=sdesolve_linear(-100,0,0,1,\n    options(duration=1,steps=2,paths=1,seed=0));\nassert(abs(decay_mean.analytical_mean/exp(-100)-1)<1e-14);"
+    }
+  ]
+}

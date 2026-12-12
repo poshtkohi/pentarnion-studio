@@ -45,7 +45,7 @@ int main(){
     expect(dense.ok(),"cubic Hermite solution evaluation");
     if(dense.output.size()==4){const auto e1=std::abs(std::stod(dense.output[0])-std::exp(-.125)),e2=std::abs(std::stod(dense.output[1])-std::exp(-.0625));expect(e1>e2*8&&e1<e2*30,"Hermite midpoint error shows fourth-order refinement");expect(std::abs(std::stod(dense.output[2])-1)<1e-12,"dense left endpoint exact");expect(std::abs(std::stod(dense.output[3])-std::exp(-1))<1e-9,"dense right endpoint matches solve");}else expect(false,"dense output count");
     const auto sourceRoot=std::filesystem::path(__FILE__).parent_path().parent_path().parent_path();
-    for(const auto& category:std::vector<std::pair<std::string,std::size_t>>{{"array-shapes",12},{"numerical-calculus",504}}){
+    for(const auto& category:std::vector<std::pair<std::string,std::size_t>>{{"core-programming/array-shapes",12},{"symbolic-calculus-and-series/numerical-calculus",504}}){
         const auto exampleFile=sourceRoot/"examples"/category.first/"main.p";
         std::ifstream stream(exampleFile);const std::string source((std::istreambuf_iterator<char>(stream)),{});
         expect(!source.empty(),category.first+" runnable example exists");
@@ -55,7 +55,7 @@ int main(){
         expect(example.ok(),category.first+" original example executes including figure commands");
         std::size_t plotCount=0,pointCount=0;
         for(const auto& action:example.figureActions)if(action.kind==penta::runtime::FigureActionKind::Plot){++plotCount;for(const auto& curve:action.curves)pointCount+=curve.points.size();}
-        expect(plotCount==(category.first=="array-shapes"?2:4),category.first+" emits expected subplot plots");
+        expect(plotCount==(exampleFile.parent_path().filename()=="array-shapes"?2:4),category.first+" emits expected subplot plots");
         expect(pointCount==category.second,category.first+" retains every plotted sample");
     }
     std::error_code ignored;std::filesystem::remove_all(ode.odeCacheDirectory,ignored);

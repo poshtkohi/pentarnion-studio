@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact algebraic-number tensors",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "contract-and-reduce-an-exact-number-field.p",
+    "contract-and-reduce-an-exact-number-field.pw"
+  ]
+}

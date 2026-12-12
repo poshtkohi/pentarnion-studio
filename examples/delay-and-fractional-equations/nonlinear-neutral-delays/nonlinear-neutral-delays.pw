@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "nonlinear-neutral-delays",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "summary",
+      "kind": "narrative",
+      "source": "## Nonlinear neutral delay equations\nUse constant, state-dependent and mixed lags for x(t)=1+t+t^2/4. A five-coordinate Pentarnion example uses automatic history differentiation."
+    },
+    {
+      "id": "solve",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\n\n% A manufactured nonlinear equation with two delayed derivatives.\nnative function real neutral_two(real t, real now, real past1, real past2, real rate1, real rate2) {\n    real e=rate1-(1+(t-.5)/2);\n    real f=rate2-(1+(t-.75)/2);\n    % The nonlinear slope correction vanishes along the sampled quadratic.\n    real y=past1-(1+(t-.5)+(t-.5)*(t-.5)/4);\n    return 1+t/2+.2*e/(1+e*e)+.15*f/(1+f*f)+.05*y*y;\n}\nmatrix htime=[-.75;-.5;-.25;0];\nmatrix hstate=1+htime+htime.^2/4;\nmatrix hderivative=1+htime/2;\nrecord two=ddesolve_neutral_native(@neutral_two,[.5;.75],hstate,hderivative,\n    options(duration=1.5,step=.125,align_events=1,event_scan_substeps=4,neutral_gain_limit=.5));\nassert(two.lag_count==2 && two.event_count>0);\nassert(abs(two.values(end)-3.0625)<1e-10);\nassert(abs(two.derivatives(end)-1.75)<1e-10);\nassert(abs(two.sampled_neutral_gain-.35)<1e-10);\n\n% The same exact trajectory with a genuinely state-dependent lag.\nnative function real changing_lag(real t, real state) {\n    return .75+.125*state/(1+state*state);\n}\nnative function real neutral_variable(real t, real now, real past, real rate) {\n    real model=1+t+t*t/4;\n    real q=t-(.75+.125*model/(1+model*model));\n    real e=rate-(1+q/2);\n    return 1+t/2+.2*e/(1+e*e)+.05*(now-model)*(past-(1+q+q*q/4));\n}\nmatrix vtime=[-.8125;-.609375;-.40625;-.203125;0];\nmatrix vstate=1+vtime+vtime.^2/4;\nmatrix vderivative=1+vtime/2;\nrecord changing=ddesolve_neutral_native(@neutral_variable,@changing_lag,vstate,vderivative,\n    options(duration=1.5,step=.125,min_delay=.6875,max_delay=.8125));\nassert(abs(changing.values(end)-3.0625)<1e-7);\nassert(abs(changing.derivatives(end)-1.75)<1e-7);\nreal last_state=changing.values(end);\nassert(abs(changing.lags(end)-(.75+.125*last_state/(1+last_state^2)))<1e-12);\ndisplay(\"Observed maximum delayed-derivative gains \",two.sampled_neutral_gain,\" \",changing.sampled_neutral_gain);\n\n% Mix one fixed lag with the state-dependent lag, preserving argument order.\nnative function real neutral_mixed(real t, real now, real past1, real past2, real rate1, real rate2) {\n    real model=1+t+t*t/4;\n    real q=t-(.75+.125*model/(1+model*model));\n    real deviation=rate2-(1+q/2);\n    return 1+t/2+.125*(rate1-(1+(t-.5)/2))+.1*deviation/(1+deviation*deviation);\n}\n\nrecord mixed=ddesolve_neutral_native(@neutral_mixed,(.5,@changing_lag),vstate,vderivative,\n    options(duration=1.5,step=.125,min_delay=[.5;.6875],max_delay=[.5;.8125],\n        align_events=1,event_search=\"stationary\",event_scan_substeps=4));\nassert(mixed.lag_count==2 && mixed.event_count>0 && mixed.lag_evaluations>0);\nassert(mixed.lags(end,1)==.5 && abs(mixed.lags(end,2)-changing.lags(end))<1e-7);\nassert(abs(mixed.values(end)-3.0625)<1e-7);\nassert(abs(mixed.sampled_neutral_gain-.225)<1e-10);\n\n% A five-coordinate neutral equation. Preserve the grouping of the slope term.\nnative function pentarnion neutral_algebra(real t, pentarnion now, pentarnion past, pentarnion rate) {\n    pentarnion target=1+i+j+ell;\n    return target+.05*(rate-target)+.001*((rate*rate)*i-(target*target)*i);\n}\n\nnative function pentarnion algebra_history(real t) {\n    return 1+t*(1+i+j+ell);\n}\n\nrecord five=ddesolve_neutral_native(@neutral_algebra,.5,@algebra_history,\"automatic\",\n    options(duration=1,step=.125,history_samples=5,neutral_gain_limit=.5));\nassert(five.dimension==5 && five.history_rows==5);\nassert(norm(five.values(end,:)-[2,1,1,0,1])<1e-12);\nassert(norm(five.derivatives(end,:)-[1,1,1,0,1])<1e-12);\nassert(five.sampled_neutral_gain>.05 && five.sampled_neutral_gain<.5);"
+    }
+  ]
+}

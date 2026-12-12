@@ -1,14 +1,40 @@
 #include "interpreter.hpp"
+#include "filesystem_operations.hpp"
+#include "serialization_io.hpp"
+#include "regex_operations.hpp"
+#include "text_operations.hpp"
+#include "symbolic_data.hpp"
+#include "trajectory_word_fit.hpp"
+#include "algebra/elementary_capabilities.hpp"
 #include "matrix_value.hpp"
+#include "task_scheduler.hpp"
+#include "task_synchronization.hpp"
+#include "galerkin_reduction.hpp"
+#include "pde_krylov.hpp"
 #include "numeric_module_loader.hpp"
 #include "module_inventory.hpp"
+#include "runtime/interactive_toolbox.hpp"
+#include "ml_module.hpp"
+#include "ml_value.hpp"
+#include "research/ordered_identity.hpp"
+#include "research/lean_replay.hpp"
 #include "research_capture.hpp"
 #include "research/research_archive.hpp"
 #include "science/extended_science.hpp"
 #include "dae/linear_dae.hpp"
+#include "ode/linear_delay.hpp"
+#include "ode/linear_ito.hpp"
+#include "ode/geometric_ito.hpp"
+#include "ode/ito_refinement.hpp"
+#include "ode/ito_system.hpp"
+#include "ode/fractional.hpp"
 #include "dae/structural_dae.hpp"
 #include "native_functions/dependency_pattern.hpp"
 #include "arrays/typed_tensor.hpp"
+#include "language/precision_contraction.hpp"
+#include "language/core_structure_names.hpp"
+#include "language/special_structure_names.hpp"
+#include "language/extension_manifest.hpp"
 #include "modules/calculus_api.h"
 #include <complex>
 #include <sstream>
@@ -28,24 +54,38 @@
 #include "ode/hybrid_ode.hpp"
 #include "fitting/fit_module.hpp"
 #include "inference/inference_module.hpp"
+#include "inference/discrete_bayes.hpp"
+#include "inference/gaussian_bayes.hpp"
+#include "inference/metropolis_bayes.hpp"
+#include "inference/threshold_passage.hpp"
 #include "inference/solver_model.hpp"
 #include "optimization/opt_module.hpp"
 #include "maps/map_module.hpp"
 #include "maps/ensemble.hpp"
 #include "pde/pde_module.hpp"
+#include "pde_flux/solver.hpp"
+#include "language/pde_flux_signature.hpp"
 #include "petsc/petsc_solver.hpp"
 #include "symbolic/cas_module.hpp"
+#include "symbolic/advanced_operations.hpp"
+#include "symbolic/predicate_contract.hpp"
+#include "symbolic/ordered_rewrite.hpp"
 #include "pde/pde_experiment_module.hpp"
 #include "chaos/chaos_module.hpp"
 #include "discovery/discovery_module.hpp"
+#include "runtime/lazy_module.hpp"
+#include "discovery/parameter_design.hpp"
+#include "discovery/adaptive_parameter_rows.hpp"
 #include "discovery/verification.hpp"
 #include "orbits/orbits_module.hpp"
+#include "orbits/boundary_value.hpp"
 #include "graph/graph_module.hpp"
 #include "graph/graph_tools.hpp"
 #include "graph/network_solver.hpp"
 #include "geometry/geometry_module.hpp"
 #include "geometry/extra_geometry.hpp"
 #include "fem/fem_solver.hpp"
+#include "fem/volume_cell_conversion.hpp"
 #include "orbits/bifurcation.hpp"
 #include "research/experiment_bundle.hpp"
 #include "sensitivity/sensitivity_module.hpp"
@@ -56,9 +96,13 @@
 #include "units/quantity_module.hpp"
 #include "arrays/nd_module.hpp"
 #include "plotting/native_export.hpp"
+#include "plotting/vector_export.hpp"
 #include "plotting/plot_template.hpp"
 #include "plotting/field_animation.hpp"
 #include "plotting/field_video.hpp"
+#include "plotting/movie_recording.hpp"
+#include "plotting/trajectory_movie.hpp"
+#include "runtime/interactive_toolbox.hpp"
 #include "plotting/graph_view.hpp"
 #include "symbolic/pent_symbolic.hpp"
 #include "science/science_module.hpp"
@@ -70,7 +114,9 @@
 #include <iterator>
 
 #include <algorithm>
+#include <bit>
 #include <charconv>
+#include <deque>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -86,6 +132,7 @@
 #include <mutex>
 
 namespace penta::runtime {
+#include "background_jobs.inc"
 namespace {
 using I = std::int64_t;
 using P = algebra::Pentarnion;
@@ -113,15 +160,47 @@ struct ArraySeries { std::shared_ptr<const ode::Solution> data; std::size_t offs
 using Matrix = detail::DenseMatrix;
 using MatrixValue = detail::MatrixValue;
 using TensorValue = detail::TensorValue;
+using MlTensorValue = detail::MlTensorValue;
 using Random = detail::RandomState;
-using Value = std::variant<I, double, P, IntegerRange, RealRange, std::string,ModelValue,SolutionValue,RealSeries,PentSeries,MatrixValue,FunctionValue,std::complex<double>,TupleValue,RecordValue,UniversalDefinition,UniversalElement,UniversalSeries,UniversalMatrix,ArraySeries,TensorValue>;
+#include "ml_model_value.inc"
+#include "symbolic_workflow_value.inc"
+struct ParallelObject;
+using ParallelValue = std::shared_ptr<ParallelObject>;
+struct BooleanValue { bool value; };
+struct PathValue {std::filesystem::path path;};
+using Value = std::variant<I, double, P, IntegerRange, RealRange, std::string,ModelValue,SolutionValue,RealSeries,PentSeries,MatrixValue,FunctionValue,std::complex<double>,TupleValue,RecordValue,UniversalDefinition,UniversalElement,UniversalSeries,UniversalMatrix,ArraySeries,TensorValue,SymbolicValue,ParallelValue,MlTensorValue,MlModelValue,BooleanValue,PathValue>;
 using Environment = std::map<std::string, Value>;
 struct CapturedEnvironment {Environment values;};
 struct TupleData {std::vector<Value> values;};
-struct RecordData {std::map<std::string,Value> fields;};
+struct RecordData {
+    std::map<std::string,Value> fields;
+    std::shared_ptr<plotting::MovieClip> movie;
+    std::shared_ptr<const std::map<std::string,Value>> objectFields;
+    std::shared_ptr<const language::ObjectClass> objectClass;
+    std::shared_ptr<const language::ObjectClass> objectView;
+    bool objectTypeName=false;
+    bool extensionNamespace=false;
+    bool errorValue=false;
+};
+bool isObjectTypeName(const Value& value) {
+    const auto* record=std::get_if<RecordValue>(&value);
+    return record&&(*record)->objectTypeName;
+}
+bool isExtensionNamespace(const Value& value) {
+    const auto* record=std::get_if<RecordValue>(&value);
+    return record&&(*record)->extensionNamespace;
+}
 using Timer = detail::TimerState;
+#include "interactive_control_state.inc"
+#include "task_value.inc"
 Type valueType(const Value& value) {
+    if(std::holds_alternative<BooleanValue>(value))return Type::Boolean;
+    if(std::holds_alternative<PathValue>(value))return Type::Path;
+    if(const auto* object=std::get_if<ParallelValue>(&value))return (*object)->type;
+    if(const auto* symbolic=std::get_if<SymbolicValue>(&value))return (*symbolic)->type;
     if(std::holds_alternative<TensorValue>(value))return Type::Tensor;
+    if(std::holds_alternative<MlModelValue>(value))return Type::MlModel;
+    if(std::holds_alternative<MlTensorValue>(value))return Type::MlTensor;
     if(std::holds_alternative<UniversalMatrix>(value))return Type::ElementMatrix;
     if(std::holds_alternative<ArraySeries>(value))return Type::ArraySeries;
     if(std::holds_alternative<UniversalSeries>(value))return Type::ElementSeries;
@@ -130,7 +209,7 @@ Type valueType(const Value& value) {
     if(std::holds_alternative<FunctionValue>(value))return Type::Function;
     if(std::holds_alternative<std::complex<double>>(value))return Type::Complex;
     if(std::holds_alternative<TupleValue>(value))return Type::Tuple;
-    if(std::holds_alternative<RecordValue>(value))return Type::Record;
+    if(const auto* record=std::get_if<RecordValue>(&value))return (*record)->errorValue?Type::Error:Type::Record;
     if(const auto* matrix=std::get_if<MatrixValue>(&value)) return (*matrix)->pentarnion?Type::PentarnionMatrix:(*matrix)->logical?Type::LogicalMatrix:Type::RealMatrix;
     constexpr Type types[]{Type::Integer, Type::Real, Type::Pentarnion,
                            Type::IntegerRange, Type::RealRange, Type::String,Type::OdeModel,Type::Solution,Type::RealSeries,Type::PentarnionSeries};
@@ -141,13 +220,18 @@ struct Failure final : std::runtime_error {
     std::string code;
     SourceSpan span;
     std::vector<language::DiagnosticFrame> frames;
+    std::optional<std::string> originalMessage;
     Failure(std::string c, std::string message, SourceSpan s)
         : std::runtime_error(std::move(message)), code(std::move(c)), span(s) {}
+    const char* caughtMessage() const noexcept {
+        return originalMessage ? originalMessage->c_str() : what();
+    }
 };
 Failure functionFailure(std::string code,std::string message,SourceSpan callSpan,
     const language::FunctionDefinition& function,SourceSpan bodySpan,
-    std::vector<language::DiagnosticFrame> frames={}) {
+    std::vector<language::DiagnosticFrame> frames={},std::optional<std::string_view> originalMessage={}) {
     Failure failure(std::move(code),std::move(message),callSpan);failure.frames=std::move(frames);
+    if(originalMessage)failure.originalMessage.emplace(*originalMessage);
     const bool duplicate=!failure.frames.empty()&&function.origin&&failure.frames.back().function==function.name&&failure.frames.back().source==function.origin->source;
     if(!duplicate&&function.origin&&function.origin->source&&failure.frames.size()<32){
         const auto& text=function.origin->source;const auto offset=std::min(bodySpan.offset,text->size());
@@ -169,6 +253,11 @@ Failure functionFailure(std::string code,std::string message,SourceSpan callSpan
 double finite(double value, SourceSpan span) {
     if (!std::isfinite(value)) fail("R1001", "The result is outside the finite real domain.", span);
     return value;
+}
+double realElementary(std::string_view name, double value, SourceSpan span) {
+    try { return algebra::scalar_math::evaluateReal(name, value); }
+    catch (const std::domain_error& error) { fail("R1001", error.what(), span); }
+    catch (const std::overflow_error& error) { fail("R1001", error.what(), span); }
 }
 I integerAdd(I a, I b, SourceSpan span) {
     if ((b > 0 && a > std::numeric_limits<I>::max() - b) ||
@@ -202,10 +291,30 @@ std::string integerText(I value) {
     const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
     return {buffer, result.ptr};
 }
+std::string_view structureFormat(const std::map<std::string,Value>& fields);
+bool structurePublicField(std::string_view format,std::string_view name);
+
 std::string valueText(const Value& value) {
+    if(const auto* path=std::get_if<PathValue>(&value))return filesystem_ops::toUtf8(path->path);
+    if(const auto* flag=std::get_if<BooleanValue>(&value))return flag->value?"true":"false";
+    if(const auto* object=std::get_if<ParallelValue>(&value))return taskValueText(**object);
+    if(const auto* item=std::get_if<SymbolicValue>(&value))return symbolicPlain(**item);
+    if(const auto* ml=std::get_if<MlTensorValue>(&value)){
+        const auto& t=**ml;
+        std::string text="mltensor "+t.type().dtype+" [";
+        for(std::size_t axis=0;axis<t.shape.size();++axis){
+            if(axis)text+=", ";
+            text+=std::to_string(t.shape[axis]);
+        }
+        text+="] on ";
+        return text+(t.native.device.kind==PENTA_ML_CPU?"cpu":"cuda:"+std::to_string(t.native.device.index));
+    }
     if(const auto* x=std::get_if<TensorValue>(&value)){
         const auto& tensor=**x;std::string text="tensor<"+std::string(language::typeName(tensor.entryType))+"> shape=[";
-        for(std::size_t n=0;n<tensor.shape.size();++n){if(n)text+=",";text+=std::to_string(tensor.shape[n]);}text+="] full_coefficients=[";
+        for(std::size_t n=0;n<tensor.shape.size();++n){if(n)text+=",";text+=std::to_string(tensor.shape[n]);}
+        if(language::precisionScalarType(tensor.entryType))
+            return text+"] ("+std::to_string(tensor.precisionValues.size())+" typed entries)";
+        text+="] full_coefficients=[";
         const auto count=std::min<std::size_t>(tensor.values.size(),128);for(std::size_t n=0;n<count;++n){if(n)text+=", ";text+=realText(tensor.values[n]);}if(count<tensor.values.size())text+=" ...";return text+"]";
     }
     if(const auto* x=std::get_if<ArraySeries>(&value))return "array series: "+std::to_string(x->data->times.size())+" samples, "+std::to_string(language::coordinateWidth(x->valueType,x->schema))+" coordinates per sample";
@@ -223,8 +332,33 @@ std::string valueText(const Value& value) {
         return text+"]";
     }
     if(const auto* x=std::get_if<std::complex<double>>(&value))return "complex("+realText(x->real())+", "+realText(x->imag())+")";
+    if(const auto* ml=std::get_if<MlModelValue>(&value))return "ML model "+(*ml)->forward.definition->name+" ("+std::to_string((*ml)->parameters.size())+" parameters)";
     if(const auto* x=std::get_if<TupleValue>(&value)){std::string text="(";for(std::size_t n=0;n<(*x)->values.size();++n){if(n)text+=", ";text+=valueText((*x)->values[n]);if(text.size()>4096){text+=" ...";break;}}return text+")";}
-    if(const auto* x=std::get_if<RecordValue>(&value)){std::string text="options(";bool first=true;for(const auto& [name,item]:(*x)->fields){if(!first)text+=", ";first=false;text+=name+"="+valueText(item);if(text.size()>4096){text+=" ...";break;}}return text+")";}
+    if(const auto* x=std::get_if<RecordValue>(&value)){
+        if((*x)->objectClass){
+            const auto& type=*(*x)->objectClass;
+            if((*x)->objectTypeName)return (type.isInterface?"interface ":type.isAbstract?"abstract class ":"class ")+type.name;
+            return type.name+" object";
+        }
+        const auto& fields=(*x)->fields;
+        const auto format=structureFormat(fields);
+        if(format=="PentaCore/sequence"||format=="PentaCore/keyed"){
+            const auto kind=fields.find("kind"),size=fields.find("size");
+            if(kind!=fields.end()&&size!=fields.end()&&std::holds_alternative<std::string>(kind->second)&&
+               std::holds_alternative<I>(size->second))
+                return std::get<std::string>(kind->second)+" ("+integerText(std::get<I>(size->second))+" entries)";
+        }
+        std::string text=format.empty()?"options(":std::string(format.substr(format.find('/')+1))+"(";
+        bool first=true;
+        for(const auto& [name,item]:fields){
+            if(!structurePublicField(format,name)||(!format.empty()&&name=="format"))continue;
+            if(!first)text+=", ";
+            first=false;
+            text+=name+"="+valueText(item);
+            if(text.size()>4096){text+=" ...";break;}
+        }
+        return text+")";
+    }
     if (const auto* x = std::get_if<I>(&value)) return integerText(*x);
     if (const auto* x = std::get_if<double>(&value)) return realText(*x);
     if (const auto* x = std::get_if<std::string>(&value)) return *x;
@@ -285,23 +419,49 @@ std::string valueText(const Value& value) {
 #include "foundation_value.inc"
 class Evaluator {
 public:
-    Evaluator(ExecutionResult& result, const ExecutionOptions& options, Environment& variables,Timer& timer,double& compilationSeconds,Random& random,detail::ParallelState& parallel,detail::ResearchCapture& researchCapture,std::string_view executedSource)
-        : result_(result), options_(options), executedSource_(executedSource), context_(result.analysis.program.gamma), variables_(variables),timer_(timer),compilationSeconds_(compilationSeconds),random_(random),parallel_(parallel),researchCapture_(researchCapture) {}
+    Evaluator(ExecutionResult& result, const ExecutionOptions& options, Environment& variables,Timer& timer,double& compilationSeconds,Random& random,detail::ParallelState& parallel,detail::ResearchCapture& researchCapture,std::string_view executedSource,StagedBackgroundJobs* stagedJobs=nullptr,
+              bool completeNativeSource=false)
+        : result_(result), options_(options), programLimitCeilings_(parallelLimitCeilings(options)), executedSource_(executedSource), completeNativeSource_(completeNativeSource), context_(result.analysis.program.gamma), variables_(variables),timer_(timer),compilationSeconds_(compilationSeconds),random_(random),parallel_(parallel),researchCapture_(researchCapture),stagedJobs_(stagedJobs) {
+        if (options_.odeProjectLibrary) {
+            documentCallbacks_ = native_functions::makeDocumentCallbacks();
+            if (!options_.uiSourceIdentity.empty() && !options_.uiSourceIdentity.starts_with('<'))
+                nativeSourceOwner_ = ode::detail::canonicalNativeSource(options_.uiSourceIdentity);
+        }
+    }
+    void wrapUpMovieScene(){commitMovieScene();}
     void run(bool automaticEcho = false) {
-        prepareNativeUses();
-        runStatements(result_.analysis.program.statements);
-        if (automaticEcho && lastValue_)
-            emitLine((lastName_.empty() ? std::string() : lastName_ + " = ") + valueText(*lastValue_), currentSpan_);
+        if (!options_.uiRestoringWorksheet) prepareNativeUses();
+        try {
+            runTaskScope([&]{runStatements(result_.analysis.program.statements);});
+        } catch (const RestoredPanelReady&) {
+            // Resume only the selected control action, leaving the rest of the group to explicit Run.
+        }
+        processInteractiveFigureActions();
+        if(taskBudget_)result_.operations=taskBudget_->operations.load(std::memory_order_relaxed);
+        if (automaticEcho && lastValue_ && std::holds_alternative<SymbolicValue>(*lastValue_))
+            emitSymbolic(*std::get<SymbolicValue>(*lastValue_),currentSpan_,lastName_);
+        else if (automaticEcho && lastValue_) {
+            if(auto advanced=advancedDisplay(*lastValue_,currentSpan_))
+                emitMathEvent(std::move(*advanced),lastName_);
+            else emitLine((lastName_.empty() ? std::string() : lastName_ + " = ") + valueText(*lastValue_), currentSpan_);
+        }
     }
     void runStatements(const std::vector<language::Statement>& statements) {
         for (const auto& statement : statements) {
             tick(statement.span);
             lastValue_.reset(); lastName_.clear();
             currentTarget_.clear();
+            if (options_.uiRestoringWorksheet && (statement.kind == language::StatementKind::Import ||
+                statement.kind == language::StatementKind::ParallelFor ||
+                statement.kind == language::StatementKind::TaskGroup || statement.kind == language::StatementKind::Toc))
+                rejectWorksheetControlSetup(statement.span);
             switch (statement.kind) {
             case language::StatementKind::Directive: break;
+            case language::StatementKind::SymbolicDeclaration: declareSymbols(statement);break;
             case language::StatementKind::Destructure:runDestructure(statement);break;
             case language::StatementKind::Import:runImport(statement);break;
+            case language::StatementKind::ObjectDefinition: declareObjectType(statement);break;
+            case language::StatementKind::ObjectFieldAssignment: assignObjectField(statement);break;
             case language::StatementKind::FunctionDefinition:
                 if(variables_.size()>=options_.maxWorkspaceVariables)fail("R1005","Workspace variable limit reached.",statement.span);
                 checkFoundationWorkspace(statement.name,FunctionValue{statement.function,{},{}},statement.span);
@@ -309,6 +469,9 @@ public:
             case language::StatementKind::If:
                 runBlock(truth(evaluate(*statement.expression),statement.span)?statement.body:statement.alternative);
                 lastValue_.reset();lastName_.clear();break;
+            case language::StatementKind::TryCatch:
+                runTryCatch(statement);lastValue_.reset();lastName_.clear();break;
+            case language::StatementKind::Throw:runThrow(statement);
             case language::StatementKind::While:
                 while(truth(evaluate(*statement.expression),statement.span)) {
                     tick(statement.span);
@@ -316,6 +479,8 @@ public:
                 }
                 lastValue_.reset();break;
             case language::StatementKind::For:runFor(statement);lastValue_.reset();break;
+            case language::StatementKind::ParallelFor:runParallelFor(statement);lastValue_.reset();break;
+            case language::StatementKind::TaskGroup:runTaskScope([&]{runBlock(statement.body);},true);lastValue_.reset();break;
             case language::StatementKind::Break:throw LoopFlow{false};
             case language::StatementKind::Continue:throw LoopFlow{true};
             case language::StatementKind::Return:
@@ -332,13 +497,21 @@ public:
                 variables_.insert_or_assign(statement.name,ModelValue{statement.ode});
                 break;
             case language::StatementKind::Clear:
-                if (statement.names.empty()) variables_.clear();
+                invalidateInteractiveBindings(statement.names);
+                if (statement.names.empty()) {
+                    variables_.clear();
+                    if(stagedJobs_)stagedJobs_->reset=true;
+                }
                 else for (const auto& name : statement.names) variables_.erase(name);
                 break;
             case language::StatementKind::ClearConsole:
                 result_.clearConsole = true;
                 result_.output.clear();
+                result_.consoleInputShown = 0;
+                result_.outputEvents.clear();
                 result_.warningOutputLines.clear();
+                if (options_.immediateEffect && options_.immediateEffect(ImmediateEffect::ClearConsole,result_))
+                    result_.clearConsole = false;
                 break;
             case language::StatementKind::Figure: {
                 auto action = figureAction(statement.expression ? FigureActionKind::Select : FigureActionKind::SelectNew,
@@ -382,6 +555,15 @@ public:
                     statement.kind == language::StatementKind::SetZLabel ? FigureActionKind::SetZLabel : FigureActionKind::SetCaption;
                 auto action = figureAction(kind, statement.span);
                 action.text = statement.text;
+                if (statement.expression) {
+                    const auto value = evaluate(*statement.expression);
+                    const auto* integerValue = std::get_if<I>(&value);
+                    const auto number = integerValue ? std::to_string(*integerValue) : realText(real(value, statement.span));
+                    const auto slot = action.text.find("{}");
+                    if (slot == std::string::npos || action.text.size() - 2 + number.size() > 4096)
+                        fail("R1020", "Formatted figure text requires a placeholder and at most 4096 UTF-8 bytes.", statement.span);
+                    action.text.replace(slot, 2, number);
+                }
                 action.latex = statement.latex;
                 result_.figureActions.push_back(std::move(action));
                 break;
@@ -416,8 +598,10 @@ public:
                         }
                         curve.points.push_back(point);
                     }
+                    if (usedPentarnion_) action.algebraId = result_.analysis.program.algebraId;
                     action.curves.push_back(std::move(curve));result_.figureActions.push_back(std::move(action));break;
                 }
+                if (!plotAlgebra) action.algebraId = result_.analysis.program.algebraId;
                 action.vectors.reserve(statement.arguments.size());
                 for (std::size_t index = 0; index < statement.arguments.size(); ++index) {
                     const auto& argument = statement.arguments[index];
@@ -482,6 +666,11 @@ public:
             }
             case language::StatementKind::CloseAllFigures:
                 result_.figureActions.push_back(figureAction(FigureActionKind::CloseAll, statement.span));
+                if (!options_.uiWorksheet && options_.immediateEffect &&
+                    options_.immediateEffect(ImmediateEffect::CloseAllFigures,result_)) {
+                    result_.figureActionsShown = result_.figureActions.size();
+                    shownPlotPoints_ = plotPoints_;
+                }
                 break;
             case language::StatementKind::Declaration:
                 if (variables_.size() >= options_.maxWorkspaceVariables)
@@ -489,6 +678,8 @@ public:
                 currentTarget_=statement.name;
                 {
                     Value value=convert(evaluate(*statement.expression),statement.declaredType,statement.span,statement.declaredSchema);
+                    if(statement.text=="typed_pentarnion")
+                        value=workflowCheckDeclaredPentarnion(std::get<SymbolicValue>(value),statement.span);
                     if(statement.text=="vector") {
                         const auto rows=std::holds_alternative<UniversalMatrix>(value)?std::get<UniversalMatrix>(value)->rows:std::get<MatrixValue>(value)->rows;
                         const auto columns=std::holds_alternative<UniversalMatrix>(value)?std::get<UniversalMatrix>(value)->columns:std::get<MatrixValue>(value)->columns;
@@ -503,13 +694,21 @@ public:
                 const auto found = variables_.find(statement.name);
                 if (found == variables_.end()) fail("R1999", "Missing checked assignment target.", statement.span);
                 currentTarget_=statement.name;
-                Value replacement=convert(evaluate(*statement.expression),valueType(found->second),statement.span,runtimeSchema(found->second));
+                const auto targetType=valueType(found->second);
+                Value replacement=convert(evaluate(*statement.expression),targetType,statement.span,runtimeSchema(found->second));
+                if(targetType==Type::Record&&structureFormat(std::get<RecordValue>(found->second)->fields).starts_with("PentaCore/")&&
+                   !sameDataSchema(found->second,replacement))
+                    fail("R2790","Collection assignment requires the same type and prototype.",statement.span);
+                if(targetType==Type::SymbolicElement&&
+                   !workflowSameElementAlgebra(*std::get<SymbolicValue>(found->second),*std::get<SymbolicValue>(replacement)))
+                    fail("R2560","Symbolic element assignment cannot change the algebra definition or gamma.",statement.span);
                 checkMatrixWorkspace(statement.name,replacement,statement.span);checkFoundationWorkspace(statement.name,replacement,statement.span);
                 found->second=std::move(replacement);
                 lastValue_ = found->second; lastName_ = statement.name;
                 break;
             }
             case language::StatementKind::IndexedAssignment: {
+                if(writeParallelElement(statement))break;
                 const auto found=variables_.find(statement.name);
                 if(found==variables_.end() || (!std::holds_alternative<MatrixValue>(found->second)&&!std::holds_alternative<UniversalMatrix>(found->second)&&!std::holds_alternative<TensorValue>(found->second)))fail("R1999","Missing checked array target.",statement.span);
                 Value candidate=std::holds_alternative<TensorValue>(found->second)?tensorWriteIndex(std::get<TensorValue>(found->second),statement.arguments,*statement.expression,statement.span,0):std::holds_alternative<UniversalMatrix>(found->second)?universalArrayWriteIndex(std::get<UniversalMatrix>(found->second),statement.arguments,*statement.expression,statement.span,0):Value(writeIndex(std::get<MatrixValue>(found->second),statement.arguments,*statement.expression,statement.span,0));
@@ -525,8 +724,38 @@ public:
             case language::StatementKind::Display: {
                 std::string line;
                 bool first = true;
-                for (const auto& argument : statement.arguments) {
-                    const auto text = valueText(evaluate(*argument));
+                const bool math=statement.name=="mathdisplay";
+                const bool live=statement.name=="displayprogress";
+                const bool decimal=math&&statement.arguments.size()==2;
+                const auto count=decimal?std::size_t{1}:statement.arguments.size();
+                for (std::size_t index=0;index<count;++index) {
+                    const auto& argument=statement.arguments[index];
+                    auto value=evaluate(*argument);
+                    if (!live) {
+                        if(const auto* item=std::get_if<SymbolicValue>(&value)) {
+                            if(decimal) {
+                                if(auto numeric=workflowNumericIfClosed(**item,argument->span)) {
+                                    emitMathEvent(workflowNumericResult(*numeric,argument->span),{});
+                                    break;
+                                }
+                            }
+                            emitSymbolic(**item,argument->span,std::move(line));
+                            line.clear();
+                            first=true;
+                            continue;
+                        }
+                        if (auto advanced=advancedDisplay(value,argument->span);advanced) {
+                            emitMathEvent(std::move(*advanced),std::move(line));
+                            line.clear();
+                            first=true;
+                            continue;
+                        }
+                        if(math) {
+                            emitMathEvent(workflowNumericResult(value,argument->span),{});
+                            break;
+                        }
+                    }
+                    const auto text = valueText(value);
                     if (text.size() > options_.maxOutputBytes ||
                         line.size() > options_.maxOutputBytes - text.size())
                         fail("R1005", "Display output exceeds the configured byte budget.", statement.span);
@@ -534,11 +763,28 @@ public:
                     first = false;
                     line += text;
                 }
-                emitLine(std::move(line), statement.span);
+                if (!first) {
+                    if (live) emitConsoleProgress(std::move(line), statement.span);
+                    else emitLine(std::move(line), statement.span);
+                }
                 break;
             }
             }
+            reportWorksheetPlotProgress();
+            if(statement.symbolicEcho&&lastValue_) {
+                if(const auto* item=std::get_if<SymbolicValue>(&*lastValue_))emitSymbolic(**item,statement.span,lastName_);
+                else if(auto advanced=advancedDisplay(*lastValue_,statement.span))
+                    emitMathEvent(std::move(*advanced),lastName_);
+            }
         }
+    }
+    void runInteractiveInput(const UiInput& input) {
+        runTaskScope([&] { tick({}); uiEvent(input, {}); });
+        processInteractiveFigureActions();
+        if (taskBudget_) result_.operations = taskBudget_->operations.load(std::memory_order_relaxed);
+    }
+    void adoptArchivedResult(std::string_view bytes,std::string_view binding) {
+        restoreArchivedBinding(bytes,binding,{});
     }
     void snapshots() {
         for (const auto& [name, value] : variables_)
@@ -547,15 +793,31 @@ public:
 private:
 #include "matrix_operations.inc"
 #include "workspace_operations.inc"
+#include "archived_job_result.inc"
+#include "symbolic_workflow_runtime.inc"
 #include "research_capture_helpers.inc"
+#include "extension_runtime.inc"
 #include "foundation_runtime.inc"
+#include "object_runtime.inc"
 #include "numeric_helpers.inc"
 #include "universal_helpers.inc"
 #include "universal_array_helpers.inc"
 #include "tensor_helpers.inc"
+#include "ml_runtime.inc"
+#include "ml_algebra.inc"
+#include "ml_model_core.inc"
+#include "ml_model_optimization.inc"
+#include "ml_model_checkpoint.inc"
+#include "ml_model_fit.inc"
 #include "coordinate_values.inc"
 #include "developer_tools_helpers.inc"
+#include "interactive_controls_runtime.inc"
+#include "ordered_evidence_helpers.inc"
 #include "parallel_helpers.inc"
+#include "task_runtime.inc"
+#include "task_sync_runtime.inc"
+#include "task_checkpoint.inc"
+#include "task_histogram.inc"
 #include "vector_threading_helpers.inc"
 #include "linalg_helpers.inc"
 #include "derivative_helpers.inc"
@@ -574,6 +836,7 @@ private:
 #include "advanced_ode_helpers.inc"
 #include "fitting_helpers.inc"
 #include "inference_helpers.inc"
+#include "trajectory_word_fit_helpers.inc"
 #include "ode_fitting_helpers.inc"
 #include "curve_fitting_helpers.inc"
 #include "optimization_helpers.inc"
@@ -590,12 +853,21 @@ private:
 #include "publication_helpers.inc"
 #include "animation_helpers.inc"
 #include "video_helpers.inc"
+#include "movie_helpers.inc"
 #include "discovery_helpers.inc"
 #include "hybrid_ode_helpers.inc"
 #include "verification_helpers.inc"
+#include "candidate_export_helpers.inc"
 #include "orbits_helpers.inc"
 #include "graph_helpers.inc"
 #include "graph_tools_helpers.inc"
+#include "core_structures_helpers.inc"
+#include "filesystem_runtime.inc"
+#include "string_operations_runtime.inc"
+#include "serialization_value.inc"
+#include "serialization_runtime.inc"
+#include "exception_runtime.inc"
+#include "special_structures_runtime.inc"
 #include "network_helpers.inc"
 #include "graph_view_helpers.inc"
 #include "science_data_helpers.inc"
@@ -609,20 +881,51 @@ private:
             std::lock_guard lock(origins->mutex);origins->usedKeys.insert(key);if(origins->keys.erase(key))return false;return hit;
         };
     }
-    void recordCompilation(double seconds) {
+    void recordCompilation(double seconds,bool sourceCompile=true) {
         if(!std::isfinite(seconds)||seconds<0)return;
         std::lock_guard lock(preparedOrigins_->mutex);
         compilationSeconds_+=seconds;
-        ++result_.nativeCompilation.compilerAttempts;
+        if(jobObservation_)jobObservation_->compilationSeconds.fetch_add(seconds,std::memory_order_relaxed);
+        if(sourceCompile)++result_.nativeCompilation.compilerAttempts;
         result_.nativeCompilation.compilationWallSeconds+=seconds;
         result_.nativeCompilation.peakCompilerJobs=std::max<std::size_t>(1,result_.nativeCompilation.peakCompilerJobs);
     }
+    ode::NativeOptions odeNativeOptions() {
+        ode::NativeOptions native;
+        native.cacheDirectory=options_.odeCacheDirectory;
+        native.cancellation=options_.cancellation;
+        native.projectLibrary=options_.odeProjectLibrary;
+        if(native.projectLibrary) {
+            if (native.cacheDirectory.empty())
+                native.cacheDirectory=native.projectLibrary->identity.parent_path()/".penta-cache"/"odes";
+            native.projectMemberOwner=nativeSourceOwner_;
+            native.projectLinkFinished=[this](double seconds){recordCompilation(seconds,false);};
+        }
+        return native;
+    }
+    native_functions::Options nativeFunctionOptions(const char* standaloneCache) {
+        native_functions::Options native;
+        native.build = odeNativeOptions();
+        if (!native.build.projectLibrary) {
+            const auto root = options_.odeCacheDirectory.empty()
+                ? options_.dataDirectory/".penta-cache" : options_.odeCacheDirectory.parent_path();
+            native.build.cacheDirectory = root/standaloneCache;
+        }
+        native.documentCallbacks = documentCallbacks_;
+        return native;
+    }
     void prepareNativeUses() {
         if(options_.odeCacheDirectory.empty()&&options_.dataDirectory.empty())return;
-        native_functions::Options callbacks;
-        callbacks.build.cacheDirectory=options_.odeCacheDirectory.empty()?options_.dataDirectory/".penta-cache"/"callbacks":options_.odeCacheDirectory.parent_path()/"callbacks";
-        callbacks.build.cancellation=options_.cancellation;
-        ode::NativeOptions models;models.cacheDirectory=options_.odeCacheDirectory;models.cancellation=options_.cancellation;
+        const auto callbacks=nativeFunctionOptions("callbacks");
+        auto models=odeNativeOptions();
+        if (completeNativeSource_ && !nativeSourceOwner_.empty()) {
+            models.projectSourceRevision=result_.sourceHash;
+            if (options_.nativeWorksheetCells) {
+                auto& owners=models.projectWorksheetOwners.emplace();
+                for (const auto& identity : *options_.nativeWorksheetCells)
+                    owners.push_back(ode::detail::canonicalNativeSource(identity));
+            }
+        }
         std::vector<std::shared_ptr<const language::FunctionDefinition>> availableFunctions;
         std::unordered_set<const void*> visited;
         std::function<void(const Value&,std::size_t)> collect=[&](const Value& value,std::size_t depth){
@@ -646,7 +949,18 @@ private:
         if(!reading&&!writing)return {};
         const std::size_t pathIndex=name=="writematrix"?1:0;
         const auto path=dataPath(std::get<std::string>(arguments.at(pathIndex)),span);
-        const std::string sheet=arguments.size()>(reading?1u:2u)?std::get<std::string>(arguments.back()):std::string();
+        std::string sheet, header;
+        if (arguments.size() > (reading ? 1u : 2u)) {
+            if (const auto* text = std::get_if<std::string>(&arguments.back())) sheet = *text;
+            else {
+                const auto* settings = recordFields(arguments.back());
+                if (!settings || settings->size() != 1 || !settings->contains("header"))
+                    fail("R2001", "CSV write options require exactly one header string.", span);
+                const auto* columns = std::get_if<std::string>(&settings->at("header"));
+                if (!columns || columns->empty()) fail("R2001", "CSV header must be a nonempty string.", span);
+                header = *columns;
+            }
+        }
         try {
             if(reading){const auto table=dataio::readMatrix(path,sheet,dataOptions());auto matrix=newMatrix(table.rows,table.columns,false,span);
                 for(const auto value:table.values){tick(span);matrix->values.push_back(P::scalar(context_,finite(value,span)));}return Value(MatrixValue(std::move(matrix)));}
@@ -659,17 +973,76 @@ private:
                 table.rows=series->data->times.size();table.columns=1;table.values.reserve(table.rows);
                 for(std::size_t n=0;n<table.rows;++n){tick(span);table.values.push_back(seriesValue(*series,n,span));}
             }else{table.rows=table.columns=1;table.values.push_back(real(value,span));}
-            dataio::writeMatrix(path,table,sheet,dataOptions());return Value(I{0});
+            dataio::writeMatrix(path,table,sheet,dataOptions(),header);return Value(I{0});
         }catch(const dataio::Error& error){fail(options_.cancellation&&options_.cancellation->load()?"R1006":"R2001",error.what(),span);}
     }
     struct LoopFlow {bool continuing=false;};
     struct ReturnFlow {std::optional<Value> value;SourceSpan span{};};
+    struct RestoredPanelReady {};
+
+    [[noreturn]] void rejectWorksheetControlSetup(SourceSpan span) const {
+        fail("R2740", "This control needs setup that can only run from the worksheet. Run to Cursor once to enable it.", span);
+    }
+
+    void checkWorksheetControlSetupCall(const Expr& expression) const {
+        if (!options_.uiRestoringWorksheet) return;
+        const auto& name = expression.text;
+        if (const auto found = variables_.find(name);
+            found != variables_.end() && std::holds_alternative<FunctionValue>(found->second)) return;
+        // These built-ins only calculate workspace values or configure the isolated plot/panel.
+        // Guard before both ordinary calls and the symbolic/precision dispatch paths.
+        static constexpr std::string_view allowed[] = {
+            "options", "assert", "integer", "real", "boolean", "complex", "abs", "sign", "min", "max",
+            "floor", "ceil", "round", "mod", "rem", "sqrt", "exp", "log", "log10", "log2", "pow",
+            "sin", "cos", "tan", "cot", "sec", "csc", "asin", "acos", "atan", "atan2", "acot", "asec", "acsc",
+            "sinh", "cosh", "tanh", "coth", "sech", "csch", "asinh", "acosh", "atanh", "acoth", "asech", "acsch",
+            "realpart", "imagpart", "conj", "size", "length", "numel", "zeros", "ones", "eye", "linspace",
+            "reshape", "meshgrid", "sum", "prod", "mean", "norm", "coeff", "basis", "builtin_algebra",
+            "algebra_info", "interactive_info", "plotstyle", "plotcamera", "axis", "grid", "hold", "legend", "mesh",
+            "uipanel", "uislider", "uicheckbox", "uidropdown", "uibutton", "uion", "uishow", "uiclose"
+        };
+        if (std::ranges::find(allowed, std::string_view(name)) == std::end(allowed))
+            rejectWorksheetControlSetup(expression.span);
+    }
     std::size_t callDepth_=0;
+    const Failure* activeLanguageFailure_=nullptr;
     std::vector<const Environment*> outerFrames_;
-    bool truth(const Value& value,SourceSpan span) const {return real(value,span)!=0;}
+    bool truth(const Value& value,SourceSpan span) const {
+        if(const auto* flag=std::get_if<BooleanValue>(&value))return flag->value;
+        return real(value,span)!=0;
+    }
+    static Value truthResult(Type type,bool value) {
+        return type==Type::Boolean?Value(BooleanValue{value}):Value(I(value));
+    }
     bool equalValues(const Value& left,const Value& right,SourceSpan span) {
+        const auto aType=valueType(left), bType=valueType(right);
+        if(aType==Type::Boolean||bType==Type::Boolean) {
+            const auto flagInteger=[](const Value& item) -> std::optional<I> {
+                if(const auto* flag=std::get_if<BooleanValue>(&item))return I(flag->value);
+                if(const auto* number=std::get_if<I>(&item))return *number;
+                return {};
+            };
+            const auto leftFlag=flagInteger(left);
+            return leftFlag&&leftFlag==flagInteger(right);
+        }
+        if(language::precisionScalarType(aType)||language::precisionScalarType(bType)) {
+            const auto compatibleScalar=[](Type type) {
+                return language::precisionScalarType(type)||type==Type::Integer||type==Type::Real||type==Type::Complex;
+            };
+            if(!compatibleScalar(aType)||!compatibleScalar(bType))return false;
+            const bool point=language::pointScalarType(aType)||language::pointScalarType(bType);
+            if(!point&&(aType==Type::Real||bType==Type::Real||aType==Type::Complex||bType==Type::Complex))
+                return false;
+            return precisionTensorCellsEqual(left,right,span);
+        }
         tick(span);
-        if(const auto* a=std::get_if<TensorValue>(&left)){const auto* b=std::get_if<TensorValue>(&right);if(!b||!detail::sameTensorDescriptor(**a,**b))return false;chargeNumericWork((*a)->values.size(),span);return (*a)->values==(*b)->values;}
+        if(const auto* a=std::get_if<TensorValue>(&left)) {
+            const auto* b=std::get_if<TensorValue>(&right);
+            if(!b||!detail::sameTensorDescriptor(**a,**b))return false;
+            if(language::precisionScalarType((*a)->entryType))return precisionTensorsEqual(**a,**b,span);
+            chargeNumericWork((*a)->values.size(),span);
+            return (*a)->values==(*b)->values;
+        }
         if(std::holds_alternative<TensorValue>(right))return false;
         if(const auto* a=std::get_if<UniversalMatrix>(&left)){const auto* b=std::get_if<UniversalMatrix>(&right);if(!b||(*a)->algebra->hash()!=(*b)->algebra->hash()||(*a)->rows!=(*b)->rows||(*a)->columns!=(*b)->columns)return false;chargeNumericWork((*a)->values.size(),span);return (*a)->values==(*b)->values;}
         if(std::holds_alternative<UniversalMatrix>(right))return false;
@@ -739,19 +1112,47 @@ private:
         if(matrix.pentarnion||(matrix.rows>1&&matrix.columns>1))fail("R1902","A for loop requires a real row or column vector.",statement.span);
         for(const auto& value:matrix.values)if(!iteration(value.coefficients()[0]))break;
     }
+    std::shared_ptr<const language::FunctionDefinition> specializeNativeMatrices(
+        const std::shared_ptr<const language::FunctionDefinition>& original,
+        const std::vector<Value>& arguments,SourceSpan span) {
+        if(!native_functions::hasRuntimeNativeArrayParameters(*original))return original;
+        auto function=std::make_shared<language::FunctionDefinition>(*original);
+        function->parameterSchemas.resize(function->parameters.size());
+        std::size_t coordinates=0;
+        for(std::size_t n=0;n<arguments.size();++n){
+            auto& parameter=function->parameters[n];
+            if((parameter.type==Type::RealMatrix||parameter.type==Type::PentarnionMatrix)&&
+                (!parameter.schema||parameter.schema->shape.empty())){
+                const auto value=convert(arguments[n],parameter.type,span);
+                const auto& matrix=*std::get<MatrixValue>(value);
+                auto schema=std::make_shared<language::ValueSchema>();
+                schema->shape={matrix.rows,matrix.columns};
+                parameter.schema=std::move(schema);
+            }
+            function->parameterSchemas[n]=parameter.schema;
+            const auto width=language::coordinateWidth(parameter.type,parameter.schema);
+            if(!width||width>native_functions::expandedNativeInputCoordinates-coordinates)
+                fail("N2401","Native input shapes must be nonempty and fit the 1024-coordinate limit.",span);
+            coordinates+=width;
+        }
+        return function;
+    }
     Value callFunction(const FunctionValue& callable,const std::vector<Value>& arguments,SourceSpan span) {
-        const auto function=callable.definition;
+        auto function=callable.definition;
         if(!function||arguments.size()!=function->parameters.size())fail("R1920","User function call has an invalid signature.",span);
+        if(function->extension)return callExtension(*function,arguments,span);
         if(function->native){
-            native_functions::Options native;
+            function=specializeNativeMatrices(function,arguments,span);
+            if (options_.uiRestoringWorksheet) rejectWorksheetControlSetup(span);
             if(options_.odeCacheDirectory.empty()&&options_.dataDirectory.empty())
                 fail("N1002","Native functions require a configured project/source cache directory.",span);
-            native.build.cacheDirectory=options_.odeCacheDirectory.empty()
-                ? options_.dataDirectory/".penta-cache"/"functions":options_.odeCacheDirectory.parent_path()/"functions";
-            native.build.cancellation=options_.cancellation;
+            auto native=nativeFunctionOptions("functions");
             native.build.cacheStatus=nativeCacheStatus();
             native.build.compilationFinished=[this](double seconds){recordCompilation(seconds);};
-            native.chargeOperations=[this,span](std::size_t count){while(count--)tick(span);};
+            native.chargeOperations=[this,span,account=taskNativeWorkCharge(span)](std::size_t count) {
+                if(account)account(count);
+                while(count--)tick(span);
+            };
             if(native_functions::usesUniversalCoordinates(*function)){
                 try{
                     std::vector<double> input;
@@ -771,7 +1172,7 @@ private:
                     if(function->result==Type::Tuple)return makeTuple(std::move(output),span);
                     if(output.size()!=1)fail("N2401","Native result shape differs from its checked signature.",span);
                     return output.front();
-                }catch(const ode::OdeError& error){throw functionFailure(options_.cancellation&&options_.cancellation->load()?"R1006":error.code,std::string("In native function ")+function->name+": "+error.what(),span,*function,error.span.length?error.span:function->span,error.frames);}
+                }catch(const ode::OdeError& error){throw functionFailure(options_.cancellation&&options_.cancellation->load()?"R1006":error.code,std::string("In native function ")+function->name+": "+error.what(),span,*function,error.span.length?error.span:function->span,error.frames,error.what());}
             }
             std::vector<native_functions::Value> converted;converted.reserve(arguments.size());
             for(std::size_t n=0;n<arguments.size();++n){
@@ -795,7 +1196,7 @@ private:
                 }
                 const auto result=native_functions::evaluate(*function,context_.gamma(),converted,native);
                 return result.value.type==Type::Pentarnion?Value(P(context_,result.value.coefficients)):Value(result.value.coefficients[0]);}
-            catch(const ode::OdeError& error){throw functionFailure(options_.cancellation&&options_.cancellation->load()?"R1006":error.code,std::string("In native function ")+function->name+": "+error.what(),span,*function,error.span.length?error.span:function->span,error.frames);}
+            catch(const ode::OdeError& error){throw functionFailure(options_.cancellation&&options_.cancellation->load()?"R1006":error.code,std::string("In native function ")+function->name+": "+error.what(),span,*function,error.span.length?error.span:function->span,error.frames,error.what());}
         }
         if(callDepth_>=std::min<std::size_t>(32,options_.maxCallDepth))fail("R1005","User function call depth limit reached.",span);
         ++callDepth_;
@@ -806,7 +1207,7 @@ private:
         outerFrames_.push_back(&scope.outer);
         scope.registered=true;
         try {
-        for(const auto& [name,value]:scope.outer){tick(span);if(std::holds_alternative<FunctionValue>(value))variables_.emplace(name,value);}
+        for(const auto& [name,value]:scope.outer){tick(span);if(std::holds_alternative<FunctionValue>(value)||isObjectTypeName(value)||isExtensionNamespace(value))variables_.emplace(name,value);}
         if(callable.captures)for(const auto& [name,value]:callable.captures->values){tick(span);variables_.insert_or_assign(name,value);}
         for(std::size_t n=0;n<arguments.size();++n) {
             tick(span);
@@ -816,6 +1217,8 @@ private:
             checkMatrixWorkspace(function->parameters[n].name,converted,span);checkFoundationWorkspace(function->parameters[n].name,converted,span);
             variables_.insert_or_assign(function->parameters[n].name,std::move(converted));
         }
+        if(options_.taskEvaluatorProbe&&tasks::currentTaskId()&&!function->body.empty())
+            options_.taskEvaluatorProbe(tasks::currentTaskId(),function->body.front().span,function->name);
         try{runBlock(function->body);}catch(const ReturnFlow& returned) {
             if(function->result==Type::Void)return I(0);
             if(!returned.value)fail("R1921","This function did not return its declared result.",span);
@@ -827,11 +1230,61 @@ private:
         }catch(const Failure& error){
             // Function bodies may have been defined by an earlier request.
             // Their byte spans cannot be applied to this request's document.
-            throw functionFailure(error.code,"In function "+function->name+": "+error.what(),span,*function,error.span,error.frames);
+            throw functionFailure(error.code,"In function "+function->name+": "+error.what(),span,*function,error.span,error.frames,error.caughtMessage());
         }
     }
+    Value requestConsoleInput(const std::string& prompt, bool textMode, SourceSpan span) {
+        constexpr auto foregroundOnly = "Console input is available only in a foreground script, worksheet or Command Window.";
+        if (taskNesting_ || taskGroup_ || tasks::currentTaskId() || tasks::holdsGuard())
+            fail("R2750", foregroundOnly, span);
+        if (!options_.consoleInput)
+            fail("R2750", "Run input from the Studio Command Window or with a host that supplies console replies.", span);
+        if (prompt.size() > maximumConsoleInputBytes)
+            fail("R2750", "The input prompt exceeds 65,536 bytes.", span);
+
+        constexpr std::string_view whitespace = " \t\n\r\f\v";
+        std::string message = prompt;
+        for (;;) {
+            std::optional<std::string> reply;
+            {
+                tasks::ExternalInterpreterPause waiting;
+                if (!waiting.active()) fail("R2750", foregroundOnly, span);
+                if (options_.consoleInputProgress &&
+                    (result_.output.size() > result_.consoleInputShown || result_.clearConsole)) {
+                    options_.consoleInputProgress(result_);
+                    result_.consoleInputShown = result_.output.size();
+                    result_.clearConsole = false;
+                }
+                reply = options_.consoleInput(message, textMode);
+            }
+            if (!reply) fail("R1006", "Console input cancelled.", span);
+            tick(span);
+            if (reply->size() > maximumConsoleInputBytes) {
+                message = "Enter at most 65,536 bytes.\n" + prompt;
+                continue;
+            }
+            if (textMode) return std::move(*reply);
+
+            std::string_view number = *reply;
+            const auto start = number.find_first_not_of(whitespace);
+            if (start != std::string_view::npos) {
+                number = number.substr(start, number.find_last_not_of(whitespace) - start + 1);
+                const bool hasPlus = number.starts_with('+');
+                if (hasPlus) number.remove_prefix(1);
+                if (!number.empty() && (!hasPlus || !number.starts_with('-'))) {
+                    double value = 0;
+                    const auto* end = number.data() + number.size();
+                    const auto parsed = std::from_chars(number.data(), end, value, std::chars_format::general);
+                    if (parsed.ec == std::errc{} && parsed.ptr == end && std::isfinite(value)) return value;
+                }
+            }
+            message = "Enter one finite real number, for example -2.5 or 1e-3.\n" + prompt;
+        }
+    }
+
     std::optional<Value> utilityCall(const Expr& expression,const std::vector<Value>& arguments) {
         const auto& name=expression.text;const auto span=expression.span;
+        if (name == "input") return requestConsoleInput(std::get<std::string>(arguments.at(0)), arguments.size() == 2, span);
         if(name=="assert") {
             if(!truth(arguments.at(0),span))fail("R1922",arguments.size()==2?std::get<std::string>(arguments[1]):"Assertion failed.",span);
             return Value(I(0));
@@ -860,7 +1313,7 @@ private:
             if(topic.empty())emitLine("Pentarnion Studio language: types integer/real/pentarnion/complex/string/matrix/vector/callback/options/tuple; indexing A(:,2), A(1:end); ranges a:b or a:step:b; if/else, for, while, functions; help(\"foundations\") lists the new scientific APIs.",span);
             else if(topic=="foundations"){
                 emitLine("Foundations: callback f=@square or @(real x)=>x*x (snapshot captures); typed multiple outputs [real a,real b]=f(x); options defaults, named arguments and import \"helpers.p\" as science; native function real f(real x){return x*x;} compiles and caches the supported pure scalar subset.",span);
-                emitLine("Arrays: reshape, diag, logical masks, find, meshgrid/ndgrid, dot and norm. Calculus: interp1, deval, trapz/cumtrapz, diff, gradient, divergence, laplacian and integral(callback,a,b[,options]). CPU: threads(0) selects automatic, threads(n) sets the shared budget, parallel_info() reports execution. See examples/README.txt for language foundations, array shapes, numerical calculus and parallel vectors.",span);
+                emitLine("Arrays: reshape, diag, logical masks, find, meshgrid/ndgrid, dot and norm. Calculus: interp1, deval, trapz/cumtrapz, diff, gradient, divergence, laplacian and integral(callback,a,b[,options]). CPU: threads(0) selects automatic, threads(n) accepts 1..256 as an upper bound, and parallel_info() reports capacity and native grants. See examples/README.txt for language foundations, array shapes, numerical calculus and parallel vectors.",span);
             }
             else if(topic=="for")emitLine("for(n=1:10){ ... } iterates a real range/vector; break and continue are supported. The iterator and body declarations have local scope.",span);
             else if(topic=="while")emitLine("while(condition){ ... } repeats while a real scalar is nonzero; break and continue are supported.",span);
@@ -868,7 +1321,7 @@ private:
             else if(topic=="function")emitLine("function real square(real x){return x*x;} Typed parameters and local variables; define functions before calling them. Functions persist in the command workspace; recursion is bounded.",span);
             else if(topic=="indexing"||topic=="end")emitLine("One-based column-major A(index), A(row,column); colon selects an entire dimension; end is its last index. Range/index-vector selections retain array shape; writes cannot resize arrays.",span);
             else if(topic=="save"||topic=="load")emitLine("save(\"workspace.pws\"[,\"name\",...]); load(\"workspace.pws\"); loaded names become available to subsequent console submissions. Scripts predeclare typed targets before load.",span);
-            else if(topic=="readmatrix"||topic=="writematrix"||topic=="csvread"||topic=="csvwrite"||topic=="xlsread"||topic=="xlswrite")emitLine("matrix A=readmatrix(\"data.csv\"); writematrix(A,\"data.xlsx\"); optional sheet name for XLSX. csvread/xlsread and csvwrite/xlswrite aliases are supported.",span);
+            else if(topic=="readmatrix"||topic=="writematrix"||topic=="csvread"||topic=="csvwrite"||topic=="xlsread"||topic=="xlswrite")emitLine("matrix A=readmatrix(\"data.csv\"); writematrix(A,\"data.xlsx\"); optional sheet name for XLSX, or options(header=\"name1,name2\") for writematrix CSV output. csvread/xlsread and csvwrite/xlswrite aliases are supported.",span);
             else if(topic=="assert"||topic=="warning"||topic=="error")emitLine("assert(condition[,\"message\"]); warning(\"message\"); error(\"message\"); error and failed assertions stop the current request.",span);
             else if(topic=="who"||topic=="whos")emitLine("who; lists workspace names; whos; also shows their types and shapes.",span);
             else if(topic=="sum"||topic=="mean"||topic=="min"||topic=="max")emitLine("sum/mean(A[,dimension]); min/max(A), min/max(A,B), min/max(A,[],dimension). Array reductions use the first nonsingleton dimension by default; min/max require real entries.",span);
@@ -903,14 +1356,45 @@ private:
             sample*width+series.offset>=series.data->values.size()) fail("R1810","Invalid solution series layout.",span);
         return finite(series.data->values[sample*width+series.offset],span);
     }
+    void reportWorksheetPlotProgress() {
+        if(!options_.worksheetFigureProgress)return;
+        const auto actions=std::span<const FigureAction>(result_.figureActions);
+        if(actions.size()==worksheetPlotProgressCount_)return;
+        const auto newActions=actions.subspan(std::min(worksheetPlotProgressCount_,actions.size()));
+        worksheetPlotProgressCount_=actions.size();
+        bool closed = false;
+        for (const auto& action : newActions) {
+            if (action.kind == FigureActionKind::CloseAll) {
+                closed = true;
+                worksheetPlotSeen_ = false;
+            } else if (action.kind == FigureActionKind::Plot) {
+                worksheetPlotSeen_ = true;
+            }
+        }
+        if (worksheetPlotSeen_ || closed) {
+            try { options_.worksheetFigureProgress(result_.analysis,worksheetPlotSeen_ ? actions : std::span<const FigureAction>{}); }
+            catch(const std::exception&) { options_.worksheetFigureProgress={}; }
+        }
+    }
+
     FigureAction figureAction(FigureActionKind kind, SourceSpan span) {
         if (!options_.allowFigures)
             fail("R1010", "Plotting and figure commands require Pentarnion Studio; they are disabled in this execution mode.", span);
-        if (result_.figureActions.size() >= std::min<std::size_t>(256, options_.maxFigureActions))
+        const auto retained = result_.figureActions.size();
+        const auto sinceCapture = retained - std::min(retained, actionsThroughLastMovieCapture_);
+        // A successful capture snapshots the preceding changes for the movie.
+        // The normal request budget then applies to the next frame, while the
+        // figure actions still retained for GUI replay have a separate ceiling.
+        constexpr std::size_t maximumRecordedFigureActions = 4096;
+        if (sinceCapture >= std::min<std::size_t>(256, options_.maxFigureActions) ||
+            retained >= maximumRecordedFigureActions)
             fail("R1005", "Figure actions exceed the configured request budget.", span);
         FigureAction action;
         action.kind = kind;
-        action.algebraId = result_.analysis.program.algebraId;
+        action.sourceSpan = span;
+        // The project default is a numerical context, not proof that a plot uses it.
+        if (kind != FigureActionKind::Plot || usedPentarnion_)
+            action.algebraId = result_.analysis.program.algebraId;
         action.gamma = result_.analysis.program.gamma;
         return action;
     }
@@ -920,20 +1404,59 @@ private:
             fail("R1011", "A figure identifier must be an integer in 1..64.", expression.span);
         return static_cast<int>(identifier);
     }
+    static std::string outputEventLine(const OutputEvent& event) {
+        return event.label.empty() ? event.text : event.label + " = " + event.text;
+    }
     void emitLine(std::string line, SourceSpan span) {
         if (line.size() >= options_.maxOutputBytes ||
             outputBytes_ > options_.maxOutputBytes - line.size() - 1)
             fail("R1005", "Display output exceeds the configured byte budget.", span);
+        chargeTaskOutput(line.size()+1,span);
         outputBytes_ += line.size() + 1;
+        result_.outputEvents.push_back({OutputEvent::Kind::Text,line,{},{},{},span,{}});
         result_.output.push_back(std::move(line));
+    }
+    void emitConsoleProgress(std::string line, SourceSpan span) {
+        if (options_.consoleProgress) {
+            if (line.size() >= options_.maxOutputBytes ||
+                outputBytes_ > options_.maxOutputBytes - line.size() - 1)
+                fail("R1005", "Console progress exceeds the configured byte budget.", span);
+            try {
+                options_.consoleProgress(line, result_.clearConsole);
+                result_.clearConsole = false;
+                outputBytes_ += line.size() + 1;
+                return;
+            } catch (const std::exception&) {
+                options_.consoleProgress = {};
+            }
+        }
+        emitLine(std::move(line), span);
+    }
+    using SolverConsoleObserver = std::function<void(std::size_t,std::size_t)>;
+    SolverConsoleObserver solverConsoleObserver(std::string label, SourceSpan span) {
+        return [this, label=std::move(label), span,
+                last=std::chrono::steady_clock::time_point{},
+                reported=std::numeric_limits<std::size_t>::max()]
+                (std::size_t completed,std::size_t total) mutable {
+            const auto now=std::chrono::steady_clock::now();
+            if (completed == reported ||
+                (completed != total && now-last < std::chrono::milliseconds(100))) return;
+            if (options_.cancellation && options_.cancellation->load(std::memory_order_relaxed)) return;
+            try {
+                emitConsoleProgress(label+" "+std::to_string(completed)+" / "+std::to_string(total), span);
+            } catch (const Failure&) {
+                // An exhausted reporting allowance does not invalidate a numerical solution.
+            }
+            reported=completed;
+            last=now;
+        };
     }
     void tick(SourceSpan span) {
         currentSpan_ = span;
-        if (options_.cancellation && options_.cancellation->load(std::memory_order_relaxed))
+        if ((options_.cancellation && options_.cancellation->load(std::memory_order_relaxed)) ||
+            (taskBudget_ && tasks::cancellationRequested()))
             fail("R1006", "Execution cancelled.", span);
-        if (result_.operations >= options_.maxOperations)
-            fail("R1005", "Execution exceeds the configured operation budget.", span);
-        ++result_.operations;
+        chargeTaskWork(1,span);
     }
     double real(const Value& value, SourceSpan span) const {
         if (const auto* x = std::get_if<I>(&value)) return static_cast<double>(*x);
@@ -949,9 +1472,38 @@ private:
         return P::scalar(context_, real(value, span));
     }
     Value convert(const Value& source, Type type, SourceSpan span,const std::shared_ptr<const language::ValueSchema>& schema={}) {
+        usedPentarnion_ |= type == Type::Pentarnion || type == Type::PentarnionMatrix;
+        if(language::precisionScalarType(type)&&valueType(source)!=type) {
+            if(!language::precisionScalarAssignable(valueType(source),type))
+                fail("R2560","Use an explicit precision constructor for this conversion.",span);
+            return exactPrecisionScalar(workflowLiftValue(source,span),type,span);
+        }
+        if(language::symbolicType(type)) {
+            if(valueType(source)!=type)fail("R2560","Symbolic conversion cannot change the value kind.",span);
+            const auto& value=*std::get<SymbolicValue>(source);
+            if(schema&&schema->algebra&&(!value.algebra||schema->algebra->hash()!=value.algebra->hash()))
+                fail("R2560","Symbolic conversion cannot change the algebra definition.",span);
+            return source;
+        }
         Value value=source;
         if(type!=Type::Tuple)if(const auto* tuple=std::get_if<TupleValue>(&value)){if((*tuple)->values.empty())fail("R1951","A returned tuple has no first output.",span);value=(*tuple)->values.front();}
+        if(type==Type::Record&&schema&&schema->objectValue)return convertObjectView(value,schema,span);
+        if(type==Type::Record&&isObjectTypeName(value))fail("R2830","A class or interface name is a type, not a value.",span);
+        if(type==Type::Boolean) {
+            if(const auto* flag=std::get_if<BooleanValue>(&value))return *flag;
+            if(const auto* number=std::get_if<I>(&value);number&&(*number==0||*number==1))
+                return BooleanValue{*number==1};
+            fail("R1204","A boolean must be true, false, or an integer equal to 0 or 1.",span);
+        }
+        if(type==Type::Integer)
+            if(const auto* flag=std::get_if<BooleanValue>(&value))return I(flag->value);
         if(type==Type::Tensor)return convertTensor(value,schema,span);
+        if(type==Type::MlTensor){
+            const auto* tensor=std::get_if<MlTensorValue>(&value);
+            if(!tensor||(schema&&schema->ml&&!language::compatibleMlTensor(*schema->ml,(*tensor)->type())))
+                fail("R2782","ML tensor assignment differs from its checked shape, dtype or entry algebra.",span);
+            return value;
+        }
         const std::vector<std::size_t> fixedShape=schema?schema->shape:std::vector<std::size_t>{};
         if((type==Type::RealMatrix||type==Type::PentarnionMatrix||type==Type::ElementMatrix)&&(std::holds_alternative<IntegerRange>(value)||std::holds_alternative<RealRange>(value)))value=rangeMatrix(value,span);
         if(schema&&!schema->shape.empty()&&(type==Type::RealMatrix||type==Type::PentarnionMatrix||type==Type::ElementMatrix)){
@@ -1058,10 +1610,12 @@ private:
                 fail("R2530","Unsupported generic algebra operator.",span);
             }catch(const algebra::universal::Error& error){fail(error.code,error.what(),span);}
         }
+        if((op=="+"||op=="-")&&std::holds_alternative<MlTensorValue>(left)&&std::holds_alternative<MlTensorValue>(right))
+            return mlCoordinateBinary(op=="+"?PENTA_ML_ADD:PENTA_ML_SUBTRACT,mlRead(left,span),mlRead(right,span),span);
         if(auto result=foundationBinary(expression,left,right))return *result;
         if(auto result=linalgBinary(expression,left,right))return *result;
         if(auto result=parallelBinary(expression,left,right))return *result;
-        if(op=="=="||op=="!="||op=="~=")return I((op=="==")==equalValues(left,right,span));
+        if(op=="=="||op=="!="||op=="~=")return truthResult(expression.type,(op=="==")==equalValues(left,right,span));
         if(op=="<"||op==">"||op=="<="||op==">=") {
             const long double a=std::holds_alternative<I>(left)?static_cast<long double>(std::get<I>(left)):real(left,span);
             const long double b=std::holds_alternative<I>(right)?static_cast<long double>(std::get<I>(right)):real(right,span);
@@ -1113,16 +1667,35 @@ private:
         }
         fail("R1999", "Unknown checked binary operator.", span);
     }
+    static bool owningFileOperation(std::string_view name) {
+        static constexpr std::string_view fileOperations[]={
+            "save","load","saveanalysis","loadanalysis","savearchive","loadarchive",
+            "saveexperiment","loadexperiment","experimentbundle","exportexperiment","exportgraphics",
+            "exportframes","readmatrix","writematrix","meshread","meshwrite","import_algebra",
+            "savegraphlayout","loadgraphlayout","saveplottemplate","loadplottemplate","newcandidaterun","exportodecandidate"
+        };
+        return std::find(std::begin(fileOperations),std::end(fileOperations),name)!=std::end(fileOperations);
+    }
     Value call(const Expr& expression, const std::vector<Value>& supplied) {
         const auto span = expression.span;
         const auto& name = expression.text;
+        checkWorksheetControlSetupCall(expression);
         if(const auto found=variables_.find(name);found!=variables_.end()&&std::holds_alternative<FunctionValue>(found->second))return invokeCallable(found->second,supplied,span);
+        if(expression.taskBuiltin)
+            if(auto result=taskCall(expression,supplied))return std::move(*result);
+        if(taskNesting_&&owningFileOperation(name))
+            fail("R2702","Run this file operation from the owning script or worksheet.",span);
         std::vector<Value> arguments=supplied;
         for(auto& argument:arguments)if(std::holds_alternative<IntegerRange>(argument)||std::holds_alternative<RealRange>(argument))argument=rangeMatrix(argument,span);
         if(auto tensor=tensorCall(expression,arguments))return *tensor;
         if(auto value=universalArrayCall(expression,arguments))return *value;
         if(auto value=universalCall(expression,arguments))return *value;
         if(auto value=developerToolsCall(expression,arguments))return *value;
+        if (auto value=interactiveControlsCall(expression,arguments)) return *value;
+        if(auto value=orderedEvidenceCall(expression,arguments))return *value;
+        if(auto value=mlAlgebraCall(expression,arguments))return *value;
+        if(auto value=mlModelCall(expression,arguments))return *value;
+        if(auto value=mlCall(expression,arguments))return *value;
         if(expression.text=="compile_info") {
             const auto& r=result_.nativeCompilation;
             return makeRecord({{"requested_jobs",I(r.requestedJobs)},{"effective_jobs",I(r.effectiveJobs)},
@@ -1155,10 +1728,13 @@ private:
         if(auto value=mechanicsCall(expression,arguments))return *value;
         if(auto value=ndCall(expression,arguments))return *value;
         if(auto value=inferenceCall(expression,arguments))return *value;
+        if(auto value=wordFitCall(expression,arguments))return *value;
         if(auto value=animationCall(expression,arguments))return *value;
         if(auto value=videoCall(expression,arguments))return *value;
+        if(auto value=movieCall(expression,arguments))return *value;
         if(auto value=publicationCall(expression,arguments))return *value;
         if(auto value=verificationCall(expression,arguments))return *value;
+        if(auto value=candidateExportCall(expression,arguments))return *value;
         if(auto value=hybridOdeCall(expression,arguments))return *value;
         if(auto value=discoveryCall(expression,arguments))return *value;
         if(auto value=provenanceCall(expression,arguments))return *value;
@@ -1166,6 +1742,8 @@ private:
         if(auto value=orbitsCall(expression,arguments))return *value;
         if(auto value=graphViewCall(expression,arguments))return *value;
         if(auto value=graphToolsCall(expression,arguments))return *value;
+        if(auto value=coreStructureCall(expression,arguments))return *value;
+        if(auto value=specialStructureCall(expression,arguments))return *value;
         if(auto value=networkCall(expression,arguments))return *value;
         if(auto value=graphCall(expression,arguments))return *value;
         if(auto value=scienceDataCall(expression,arguments))return *value;
@@ -1193,54 +1771,17 @@ private:
             if(index<0||static_cast<std::size_t>(index)>=series.algebra->dimension())fail("R2530","Coefficient index lies outside the series algebra dimension.",span);
             return RealSeries{series.data,series.offset+static_cast<std::size_t>(index),false};
         }
-        if (name == "sqrt") {
-            const double x = real(arguments.at(0), span);
-            if (x < 0) fail("R1001", "sqrt requires a nonnegative real value.", span);
-            return finite(std::sqrt(x), span);
-        }
-        if (name == "sin" || name == "cos" || name == "exp" || name == "sinh" || name == "cosh") {
-            const auto& argument = arguments.at(0);
-            if (const auto* value = std::get_if<P>(&argument)) {
-                if (name == "sin") return algebra::sine(*value);
-                if (name == "cos") return algebra::cosine(*value);
+        if (algebra::scalar_math::hasRealUnary(name)) {
+            const auto& operand = arguments.at(0);
+            if (const auto* value = std::get_if<P>(&operand)) {
                 if (name == "exp") return algebra::exponential(*value);
-                if (name == "sinh") return algebra::hyperbolicSine(*value);
-                return algebra::hyperbolicCosine(*value);
+                if (algebra::scalar_math::isTrigHyperbolic(name)) return algebra::trigonometric(*value, name);
+                fail("R1001", name + " is not supported for Pentarnions.", span);
             }
-            const double value = real(argument, span);
-            if (name == "sin") return finite(std::sin(value), span);
-            if (name == "cos") return finite(std::cos(value), span);
-            if (name == "exp") return finite(std::exp(value), span);
-            if (name == "sinh") return finite(std::sinh(value), span);
-            return finite(std::cosh(value), span);
+            return realElementary(name, real(operand, span), span);
         }
-        if (name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "atan2" ||
-            name == "tanh" || name == "asinh" || name == "acosh" || name == "atanh" || name == "log" ||
-            name == "log10" || name == "log2" || name == "abs" || name == "floor" || name == "ceil" || name == "round") {
-            const double value = real(arguments.at(0), span);
-            if ((name == "asin" || name == "acos") && (value < -1 || value > 1))
-                fail("R1001", name + " requires a real value in [-1,1].", span);
-            if (name == "acosh" && value < 1) fail("R1001", "acosh requires a real value >=1.", span);
-            if (name == "atanh" && (value <= -1 || value >= 1)) fail("R1001", "atanh requires a real value strictly between -1 and 1.", span);
-            if ((name == "log" || name == "log10" || name == "log2") && value <= 0)
-                fail("R1001", name + " requires a positive real value.", span);
-            if (name == "tan") return finite(std::tan(value), span);
-            if (name == "asin") return finite(std::asin(value), span);
-            if (name == "acos") return finite(std::acos(value), span);
-            if (name == "atan") return finite(std::atan(value), span);
-            if (name == "atan2") return finite(std::atan2(value, real(arguments.at(1), span)), span);
-            if (name == "tanh") return finite(std::tanh(value), span);
-            if (name == "asinh") return finite(std::asinh(value), span);
-            if (name == "acosh") return finite(std::acosh(value), span);
-            if (name == "atanh") return finite(std::atanh(value), span);
-            if (name == "log") return finite(std::log(value), span);
-            if (name == "log10") return finite(std::log10(value), span);
-            if (name == "log2") return finite(std::log2(value), span);
-            if (name == "abs") return finite(std::abs(value), span);
-            if (name == "floor") return finite(std::floor(value), span);
-            if (name == "ceil") return finite(std::ceil(value), span);
-            return finite(std::round(value), span);
-        }
+        if (name == "atan2")
+            return finite(std::atan2(real(arguments.at(0), span), real(arguments.at(1), span)), span);
         const P first = element(arguments.at(0), span);
         if (name == "conj") return algebra::conjugate(first);
         if (name == "scalar") return algebra::scalarPart(first);
@@ -1259,11 +1800,13 @@ private:
     }
     Value solveOde(const Expr& expression,std::size_t depth) {
         if(!expression.ode) fail("R1999","Missing checked ODE model.",expression.span);
-        if(odeSolves_>=std::min<std::size_t>(64,options_.maxOdeSolves))fail("R1005","Native ODE solve count exceeds the request budget.",expression.span);
-        ++odeSolves_;
         std::map<std::string,Value> bindings;
         for(std::size_t index=0;index<expression.children.size();++index)
             bindings.insert_or_assign(expression.argumentNames[index],evaluate(*expression.children[index],depth+1));
+        return solveOdeBound(expression,bindings);
+    }
+    Value solveOdeBound(const Expr& expression,const std::map<std::string,Value>& bindings) {
+        chargeTaskOdeSolve(expression.span);
         std::vector<double> initial,parameters;
         const auto append=[&](const language::OdeVariable& variable,std::vector<double>& flattened) {
             appendNativeCoordinates(bindings.at(variable.name),variable,flattened,expression.span);
@@ -1290,7 +1833,8 @@ private:
             target=static_cast<std::size_t>(value);
         }};
         count("max_steps",settings.maxSteps);count("max_samples",settings.maxSamples);
-        ode::NativeOptions native;native.cacheDirectory=options_.odeCacheDirectory;native.cancellation=options_.cancellation;
+        auto native=odeNativeOptions();
+        native.chargeOperations=taskNativeWorkCharge(expression.span);
         native.cacheStatus=nativeCacheStatus();
         native.compilationFinished=[this](double seconds){recordCompilation(seconds);};
         try{
@@ -1327,8 +1871,22 @@ private:
     Value evaluate(const Expr& expression, std::size_t depth = 0) {
         tick(expression.span);
         if (depth > 256) fail("R1005", "Execution expression depth limit exceeded.", expression.span);
+        usedPentarnion_ |= expression.type == Type::Pentarnion ||
+            expression.type == Type::PentarnionMatrix || expression.type == Type::PentarnionSeries;
         try {
+        if (options_.uiRestoringWorksheet) {
+            if (expression.kind == ExprKind::OdeSolve) rejectWorksheetControlSetup(expression.span);
+            if (expression.kind == ExprKind::Call) checkWorksheetControlSetupCall(expression);
+        }
+        if(auto symbolic=evaluateWorkflow(expression,depth))return *symbolic;
         switch (expression.kind) {
+        case ExprKind::ObjectFactoryCall:return evaluateObjectFactory(expression,depth);
+        case ExprKind::ObjectConstruct:return evaluateObjectConstruct(expression,depth);
+        case ExprKind::ObjectMethodCall:return evaluateObjectMethod(expression,depth);
+        case ExprKind::FilesystemCall:return evaluateFilesystemCall(expression,depth);
+        case ExprKind::StringOperationCall:return evaluateStringOperation(expression,depth);
+        case ExprKind::SerializationCall:return evaluateSerialization(expression,depth);
+        case ExprKind::ErrorConstruct:return evaluateErrorConstructor(expression,depth);
         case ExprKind::FunctionHandle:return evaluateHandle(expression);
         case ExprKind::Lambda:return evaluateLambda(expression);
         case ExprKind::Invoke:{Value callable=evaluate(*expression.children[0],depth+1);std::vector<Value> arguments;for(std::size_t n=1;n<expression.children.size();++n)arguments.push_back(evaluate(*expression.children[n],depth+1));return invokeCallable(callable,arguments,expression.span);}
@@ -1354,7 +1912,12 @@ private:
                 if(found==names.end())fail("R2530","Unknown basis member in algebra definition.",expression.span);
                 return UniversalElement::basis(*definition,static_cast<std::size_t>(found-names.begin()));
             }
-            if(const auto* record=std::get_if<RecordValue>(&base)){const auto found=(*record)->fields.find(expression.text);if(found==(*record)->fields.end())fail("R1952","Unknown record member: "+expression.text,expression.span);return found->second;}
+            if(const auto* record=std::get_if<RecordValue>(&base)){
+                if((*record)->objectClass)return readObjectField(**record,expression);
+                const auto found=(*record)->fields.find(expression.text);
+                if(found==(*record)->fields.end()||!structurePublicField(structureFormat((*record)->fields),expression.text))fail("R1952","Unknown record member: "+expression.text,expression.span);
+                return found->second;
+            }
             const auto solution=std::get<SolutionValue>(base);
             if(expression.text=="t")return RealSeries{solution.data,0,true};
             std::size_t offset=0;
@@ -1390,6 +1953,7 @@ private:
         case ExprKind::StringLiteral: return expression.text;
         case ExprKind::Reference: {
             if(expression.type==Type::Algebra&&expression.schema&&expression.schema->algebra)return expression.schema->algebra;
+            if(expression.type==Type::OdeModel&&expression.ode)return ModelValue{expression.ode};
             constexpr const char* basisNames[] = {"i", "j", "k", "ell"};
             for (std::size_t n = 0; n < 4; ++n)
                 if (expression.text == basisNames[n]) return P::basis(context_, n + 1);
@@ -1410,7 +1974,7 @@ private:
             Value value = evaluate(child, depth + 1);
             if(auto result=foundationUnary(expression,value))return *result;
             if(auto result=parallelUnary(expression,value))return *result;
-            if(expression.text=="!"||expression.text=="~")return I(!truth(value,expression.span));
+            if(expression.text=="!"||expression.text=="~")return truthResult(expression.type,!truth(value,expression.span));
             if (expression.text == "+") return value;
             if(std::holds_alternative<TensorValue>(value)){Expr scale;scale.text="*";scale.span=expression.span;return *tensorBinary(scale,value,Value(I(-1)));}
             if(std::holds_alternative<UniversalMatrix>(value)){Expr scale;scale.text="*";scale.span=expression.span;return *universalArrayBinary(scale,value,Value(I(-1)));}
@@ -1428,10 +1992,10 @@ private:
         }
         case ExprKind::Binary: {
             Value left = evaluate(*expression.children.at(0), depth + 1);
-            if(expression.text=="&&"&&!truth(left,expression.span))return I(0);
-            if(expression.text=="||"&&truth(left,expression.span))return I(1);
+            if(expression.text=="&&"&&!truth(left,expression.span))return truthResult(expression.type,false);
+            if(expression.text=="||"&&truth(left,expression.span))return truthResult(expression.type,true);
             Value right = evaluate(*expression.children.at(1), depth + 1);
-            if(expression.text=="&&"||expression.text=="||")return I(truth(right,expression.span));
+            if(expression.text=="&&"||expression.text=="||")return truthResult(expression.type,truth(right,expression.span));
             return binary(expression, left, right);
         }
         case ExprKind::PentConstructor: {
@@ -1470,10 +2034,14 @@ private:
         }
     }
     ExecutionResult& result_;
-    const ExecutionOptions& options_;
+    ExecutionOptions options_;
+    const std::array<std::size_t,4> programLimitCeilings_;
     // The caller retains these exact invocation bytes for this evaluator's
     // lifetime. Bundle export copies them as data only; loading never runs them.
     std::string_view executedSource_;
+    bool completeNativeSource_;
+    std::string nativeSourceOwner_;
+    std::shared_ptr<native_functions::DocumentCallbacks> documentCallbacks_;
     algebra::Context context_;
     Environment& variables_;
     Timer& timer_;
@@ -1486,15 +2054,50 @@ private:
     std::string currentTarget_;
     std::size_t odeSolves_=0;
     std::size_t plotPoints_=0;
+    std::size_t shownPlotPoints_=0;
+    std::size_t uiFigureIndex_=0;
     std::size_t outputBytes_ = 0;
+    bool symbolicDecimalLiterals_ = false;
     SourceSpan currentSpan_;
+    std::size_t worksheetPlotProgressCount_=0;
+    bool worksheetPlotSeen_=false;
+    bool usedPentarnion_=false;
+    std::shared_ptr<TaskWorkBudget> taskBudget_;
+    std::shared_ptr<JobObservation> jobObservation_;
+    std::shared_ptr<const std::string> taskSource_;
+    std::vector<std::shared_ptr<ParallelFuture>>* taskScope_ = nullptr;
+    std::vector<std::function<void()>>* parallelStreamScope_ = nullptr;
+    std::shared_ptr<tasks::Group> taskGroup_;
+    std::shared_ptr<const ParallelWriteTargets> taskWrites_;
+    std::size_t taskNesting_ = 0;
+    StagedBackgroundJobs* stagedJobs_=nullptr;
+    bool independentIteration_=false;
+    const LanguageTeam* taskTeam_ = nullptr;
+    tasks::sync::Member* taskTeamMember_ = nullptr;
 };
+std::optional<ode::ProjectLibraryOptions> nativeLibraryForIdentity(std::string_view identity) {
+    const auto path = [](std::string_view text) {
+        return std::filesystem::path(std::u8string_view(
+            reinterpret_cast<const char8_t*>(text.data()), text.size()));
+    };
+    if (const auto cell = identity.rfind("#cell="); cell != std::string_view::npos) {
+        const auto worksheet = path(identity.substr(0, cell));
+        auto extension = worksheet.extension().generic_u8string();
+        for (auto& c : extension) if (c >= u8'A' && c <= u8'Z') c += u8'a' - u8'A';
+        if (extension == u8".pw") return documentNativeLibraryForSource(worksheet);
+    }
+    return documentNativeLibraryForSource(path(identity));
+}
+
 ExecutionResult executeEnvironment(std::string_view source, const language::AnalysisOptions& options,
-    const ExecutionOptions& execution, Environment& variables,Timer& timer,double& compilationSeconds,Random& random,detail::ParallelState& parallel,detail::ResearchCapture& researchCapture, bool reuse, bool automaticEcho) {
+    const ExecutionOptions& execution, Environment& variables,Timer& timer,double& compilationSeconds,Random& random,detail::ParallelState& parallel,detail::ResearchCapture& researchCapture, bool reuse, bool automaticEcho, detail::ResearchInvocationMode invocationMode,StagedBackgroundJobs* stagedJobs=nullptr) {
     ExecutionResult result;
     result.sourceHash=ode::detail::sha256(source);
     auto analysisOptions = options;
-    if(analysisOptions.sourceIdentity.empty())analysisOptions.sourceIdentity=automaticEcho?"<command>":"<source>";
+    if(analysisOptions.sourceIdentity.empty()){
+        analysisOptions.sourceIdentity=invocationMode==detail::ResearchInvocationMode::Worksheet?"<worksheet-cell>":
+            invocationMode==detail::ResearchInvocationMode::Command?"<command>":"<source>";
+    }
     analysisOptions.initialSymbols.clear();
     if (reuse)
         for (const auto& [name, value] : variables) {
@@ -1526,12 +2129,28 @@ ExecutionResult executeEnvironment(std::string_view source, const language::Anal
         return result;
     }
     if (!reuse) {variables.clear();timer.reset();researchCapture={};}
+    detail::beginResearchInvocation(researchCapture,analysisOptions,invocationMode);
     {std::ostringstream randomState;randomState.imbue(std::locale::classic());randomState<<random.engine;researchCapture.currentInitialRandomState=randomState.str();}
     auto executionOptions = execution;
+    executionOptions.uiSourceIdentity = analysisOptions.sourceIdentity;
+    executionOptions.uiWorksheet = invocationMode == detail::ResearchInvocationMode::Worksheet;
     if (!executionOptions.cancellation) executionOptions.cancellation = analysisOptions.cancellation;
-    Evaluator evaluator(result, executionOptions, variables,timer,compilationSeconds,random,parallel,researchCapture,source);
+    tasks::ExternalCancellation ownerCancellation(executionOptions.cancellation);
+    tasks::ExternalInterpreterCompute ownerCompute;
+    const bool documentRun = invocationMode == detail::ResearchInvocationMode::File ||
+        invocationMode == detail::ResearchInvocationMode::Worksheet;
+    if (documentRun) {
+        if (auto native = nativeLibraryForIdentity(analysisOptions.sourceIdentity))
+            executionOptions.odeProjectLibrary = std::move(native);
+        if (executionOptions.odeProjectLibrary && executionOptions.odeCacheDirectory.empty())
+            executionOptions.odeCacheDirectory = executionOptions.odeProjectLibrary->identity.parent_path()/".penta-cache"/"odes";
+    }
+    Evaluator evaluator(result, executionOptions, variables,timer,compilationSeconds,random,parallel,researchCapture,
+        source,stagedJobs,documentRun && executionOptions.odeProjectLibrary.has_value());
     try {
         evaluator.run(automaticEcho);
+        if(!executionOptions.cancellation||!executionOptions.cancellation->load(std::memory_order_relaxed))
+            evaluator.wrapUpMovieScene();
         if (executionOptions.cancellation && executionOptions.cancellation->load(std::memory_order_relaxed))
             fail("R1006", "Execution cancelled.", {0, 0});
         result.status = ExecutionStatus::Success;
@@ -1546,7 +2165,10 @@ ExecutionResult executeEnvironment(std::string_view source, const language::Anal
         result.runtimeDiagnostics.push_back({language::Severity::Error, "R1999", error.what(), {0, 0}});
         result.status = ExecutionStatus::RuntimeError;
     }
-    if (result.status == ExecutionStatus::Cancelled) result.figureActions.clear();
+    if (result.status == ExecutionStatus::Cancelled) {
+        result.figureActions.clear();
+        result.figureActionsShown = 0;
+    }
     else evaluator.snapshots();
     return result;
 }
@@ -1555,6 +2177,54 @@ void snapshotEnvironment(ExecutionResult& result, const Environment& variables) 
     result.variables.clear();
     for (const auto& [name, value] : variables)
         result.variables.push_back({name, std::string(language::typeName(valueType(value))), valueText(value)});
+}
+
+void publishBackgroundJobs(StagedBackgroundJobs& staged,StagedBackgroundJobs& owned,
+                           const ExecutionOptions& options) {
+    if(staged.reset)owned.drain(false);
+    owned.drain(true);
+    for(auto& entry:staged.entries) {
+        if(!options.backgroundJobs)continue;
+        auto read=[history=entry->history,task=entry->task] {
+            BackgroundJobSnapshot row;
+            const auto& job=*task;
+            const auto state=job.status();
+            row.id=job.id();
+            row.origin=history->origin;
+            row.state=!job.done()&&job.cancellationRequested()?"cancellation_pending":taskStatusText(state);
+            row.sourceIdentity=history->sourceIdentity;
+            row.sourceHash=history->sourceHash;
+            row.workers=history->workers;
+            if(history->observation)row.telemetry=history->observation->snapshot();
+            const auto current=std::chrono::duration_cast<std::chrono::nanoseconds>(tasks::Clock::now()-history->start).count();
+            if(state==tasks::Status::Completed||state==tasks::Status::Failed||state==tasks::Status::Cancelled) {
+                std::int64_t unmeasured=-1;
+                history->elapsedNanos.compare_exchange_strong(unmeasured,current);
+                if(state==tasks::Status::Completed) {
+                    row.result=history->summary;
+                    if(history->archive)
+                        row.typedResult=std::shared_ptr<const std::string>(history->archive,history->archive->text.get());
+                } else if(state==tasks::Status::Failed&&job.failure()) {
+                    try{std::rethrow_exception(job.failure());}
+                    catch(const Failure& error){row.error=error.code+" "+error.what();}
+                    catch(const std::exception& error){row.error=error.what();}
+                    catch(...){row.error="Unhandled task error.";}
+                    if(row.error.size()>4096)row.error.resize(4096);
+                }
+            }
+            const auto recorded=history->elapsedNanos.load();
+            row.elapsedSeconds=static_cast<double>(recorded<0?current:recorded)/1e9;
+            return row;
+        };
+        if(detail::BackgroundJobAccess::insert(*options.backgroundJobs,entry->task,std::move(read)))
+            owned.entries.push_back(std::move(entry));
+        else {
+            if(const auto handle=entry->handle.lock())handle->cancelRequested.store(true);
+            entry->task->cancel();
+            entry->task->join();
+        }
+    }
+    staged.entries.clear();
 }
 
 std::pair<std::string, bool> consoleSource(std::string_view command) {
@@ -1571,12 +2241,19 @@ std::pair<std::string, bool> consoleSource(std::string_view command) {
 } // namespace
 
 struct InterpreterSession::State {
+    StagedBackgroundJobs ownedJobs;
+    detail::UiControlState controls;
     Environment variables;
     Timer timer;
     double compilationSeconds=0;
     Random random;
     detail::ParallelState parallel;
     detail::ResearchCapture researchCapture;
+    plotting::NativeFigureScene worksheetFigureScene;
+    std::shared_ptr<plotting::NativeFigureScene> movieScene=std::make_shared<plotting::NativeFigureScene>();
+    std::shared_ptr<const void> movieOwner=std::make_shared<const int>(0);
+    std::shared_ptr<const WorksheetFigureFrame> worksheetFrame;
+    std::size_t worksheetActions=0,worksheetPayload=0;
     language::AnalysisOptions context;
     bool initialized = false;
 };
@@ -1585,6 +2262,41 @@ InterpreterSession::~InterpreterSession() = default;
 InterpreterSession::InterpreterSession(InterpreterSession&&) noexcept = default;
 InterpreterSession& InterpreterSession::operator=(InterpreterSession&&) noexcept = default;
 void InterpreterSession::reset() { state_ = std::make_unique<State>(); }
+
+ExecutionResult InterpreterSession::restoreArchivedJobResult(std::string_view bytes,std::string_view binding,
+    const language::AnalysisOptions& options,const ExecutionOptions& execution) {
+    ExecutionResult result;
+    auto context=state_->initialized?state_->context:options;
+    auto settings=execution;
+    if(!settings.cancellation)settings.cancellation=options.cancellation;
+    result.analysis.program.algebraId=context.algebraId;
+    result.analysis.program.gamma=context.gamma;
+    result.analysis.program.gammaSource=context.gammaSource;
+    result.analysis.program.languageVersion=context.languageVersion;
+    try {
+        if(context.languageVersion!="0.2")fail("R2721","A job result requires a language 0.2 worksheet.",{});
+        tasks::ExternalCancellation ownerCancellation(settings.cancellation);
+        tasks::ExternalInterpreterCompute ownerCompute;
+        Evaluator codec(result,settings,state_->variables,state_->timer,state_->compilationSeconds,state_->random,
+                        state_->parallel,state_->researchCapture,{});
+        codec.adoptArchivedResult(bytes,binding);
+        if(!state_->initialized) {
+            context.initialSymbols.clear();
+            context.cancellation.reset();
+            state_->context=std::move(context);
+            state_->initialized=true;
+        }
+        result.status=ExecutionStatus::Success;
+    } catch(const Failure& error) {
+        result.status=error.code=="R1006"?ExecutionStatus::Cancelled:ExecutionStatus::RuntimeError;
+        result.runtimeDiagnostics.push_back({language::Severity::Error,error.code,error.what(),error.span,error.frames});
+    } catch(const std::exception& error) {
+        result.status=ExecutionStatus::RuntimeError;
+        result.runtimeDiagnostics.push_back({language::Severity::Error,"R2721",error.what(),{}});
+    }
+    snapshotEnvironment(result,state_->variables);
+    return result;
+}
 void InterpreterSession::restoreRandomState(std::string_view snapshot) {
     if(state_->initialized||!state_->variables.empty()||snapshot.empty()||snapshot.size()>32768)
         throw std::invalid_argument("Restore a bounded random state into a fresh replay session before submitting source.");
@@ -1610,13 +2322,29 @@ void InterpreterSession::restoreRandomState(std::string_view snapshot) {
 }
 
 ExecutionResult InterpreterSession::runFile(std::string_view source,
-    const language::AnalysisOptions& options, const ExecutionOptions& execution) {
+    const language::AnalysisOptions& options, const ExecutionOptions& executionInput) {
+    auto execution=executionInput;
+    execution.movieScene=state_->movieScene;
+    execution.movieOwner=state_->movieOwner;
     const auto previous = state_->variables;
     const auto previousTimer=state_->timer;
     const auto previousRandom=state_->random;
     const auto previousParallel=state_->parallel;
     const auto previousCapture=state_->researchCapture;
-    auto result = executeEnvironment(source, options, execution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, false, false);
+    StagedBackgroundJobs stagedJobs;
+    detail::UiControlState newControls;
+    newControls.published = state_->controls.published;
+    newControls.figures = state_->controls.figures;
+    auto uiExecution = execution;
+    uiExecution.uiState = &newControls;
+    auto result = executeEnvironment(source, options, uiExecution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, false, false, detail::ResearchInvocationMode::File,&stagedJobs);
+    if (result.ok()) {
+        state_->controls = std::move(newControls);
+        publishBackgroundJobs(stagedJobs,state_->ownedJobs,execution);
+    } else if (result.status == ExecutionStatus::RuntimeError) {
+        state_->controls.panels.clear();
+        state_->controls.worksheetDeclarations.clear();
+    }
     if (result.status == ExecutionStatus::Cancelled) {
         state_->variables = previous;
         state_->timer=previousTimer;
@@ -1625,21 +2353,27 @@ ExecutionResult InterpreterSession::runFile(std::string_view source,
     } else if (result.analysis.ok() && options.languageVersion == "0.2") {
         state_->context = options;
         state_->context.gamma = result.analysis.program.gamma;
+        state_->context.gammaSource = result.analysis.program.gammaSource;
         state_->context.algebraId = result.analysis.program.algebraId;
         state_->context.initialSymbols.clear(); state_->context.cancellation.reset();
         state_->initialized = true;
     } else snapshotEnvironment(result, state_->variables);
-    if(result.ok())detail::appendResearchInvocation(state_->researchCapture,source,result.analysis,options.sourceIdentity,state_->researchCapture.currentInitialRandomState);
+    if(result.ok())detail::appendResearchInvocation(state_->researchCapture,source,result.analysis);
     else if(result.status==ExecutionStatus::RuntimeError)state_->researchCapture.historyComplete=false;
+    publishInteractivePanels(result, state_->controls, state_->variables);
     return result;
 }
 
 ExecutionResult InterpreterSession::submit(std::string_view command,
-    const language::AnalysisOptions& options, const ExecutionOptions& execution) {
+    const language::AnalysisOptions& options, const ExecutionOptions& executionInput) {
+    auto execution=executionInput;
+    execution.movieScene=state_->movieScene;
+    execution.movieOwner=state_->movieOwner;
     auto actual = options;
     actual.languageVersion = "0.2";
     if (state_->initialized) {
         actual.gamma = state_->context.gamma;
+        actual.gammaSource = state_->context.gammaSource;
         actual.algebraId = state_->context.algebraId;
     }
     const auto previous = state_->variables;
@@ -1648,12 +2382,20 @@ ExecutionResult InterpreterSession::submit(std::string_view command,
     const auto previousParallel=state_->parallel;
     const auto previousCapture=state_->researchCapture;
     if (command.size() > actual.maximumSourceBytes) {
-        auto rejected = executeEnvironment(command, actual, execution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, true, false);
+        auto rejected = executeEnvironment(command, actual, execution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, true, false, detail::ResearchInvocationMode::Command);
         snapshotEnvironment(rejected, state_->variables);
         return rejected;
     }
     const auto [source, echo] = consoleSource(command);
-    auto result = executeEnvironment(source, actual, execution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, true, echo);
+    StagedBackgroundJobs stagedJobs;
+    auto newControls = state_->controls;
+    auto uiExecution = execution;
+    uiExecution.uiState = &newControls;
+    auto result = executeEnvironment(source, actual, uiExecution, state_->variables,state_->timer,state_->compilationSeconds,state_->random,state_->parallel,state_->researchCapture, true, echo, detail::ResearchInvocationMode::Command,&stagedJobs);
+    if (result.ok()) {
+        state_->controls = std::move(newControls);
+        publishBackgroundJobs(stagedJobs,state_->ownedJobs,execution);
+    }
     const bool failedContextChange=result.status==ExecutionStatus::RuntimeError&&result.analysis.ok()&&
         (result.analysis.program.gamma!=actual.gamma||result.analysis.program.algebraId!=actual.algebraId);
     if (result.status == ExecutionStatus::Cancelled || failedContextChange) {
@@ -1664,13 +2406,158 @@ ExecutionResult InterpreterSession::submit(std::string_view command,
     } else if (result.analysis.ok() && (result.runtimeDiagnostics.empty() || result.runtimeDiagnostics.front().code != "R1009")) {
         state_->context = actual;
         state_->context.gamma = result.analysis.program.gamma;
+        state_->context.gammaSource = result.analysis.program.gammaSource;
         state_->context.algebraId = result.analysis.program.algebraId;
         state_->context.initialSymbols.clear(); state_->context.cancellation.reset();
         state_->initialized = true;
     } else snapshotEnvironment(result, state_->variables);
-    if(result.ok())detail::appendResearchInvocation(state_->researchCapture,source,result.analysis,actual.sourceIdentity.empty()?"<command>":actual.sourceIdentity,state_->researchCapture.currentInitialRandomState);
+    if(result.ok())detail::appendResearchInvocation(state_->researchCapture,source,result.analysis);
     else if(result.status==ExecutionStatus::RuntimeError){state_->researchCapture=previousCapture;state_->researchCapture.historyComplete=false;}
+    publishInteractivePanels(result, state_->controls, state_->variables);
     return result;
+}
+
+ExecutionResult InterpreterSession::runCell(std::string_view source,
+    const language::AnalysisOptions& options, const ExecutionOptions& executionInput) {
+    auto execution=executionInput;
+    execution.movieScene=state_->movieScene;
+    execution.movieOwner=state_->movieOwner;
+    auto actual=options;
+    if(state_->initialized) {
+        actual.gamma=state_->context.gamma;
+        actual.gammaSource=state_->context.gammaSource;
+        actual.algebraId=state_->context.algebraId;
+    }
+    const auto variables=state_->variables;
+    const auto timer=state_->timer;
+    const auto random=state_->random;
+    const auto parallel=state_->parallel;
+    const auto research=state_->researchCapture;
+    // File effects are staged with the drawing actions and executed only once,
+    // after the cell calculation succeeds and the owning request is current.
+    auto stagedExecution=execution;
+    stagedExecution.nativeFigureExport=false;
+    auto newControls = state_->controls;
+    stagedExecution.uiState = &newControls;
+    const auto definingCell = execution.backgroundOrigin.cell.empty()
+        ? (actual.sourceIdentity.empty() ? std::string("<worksheet-cell>") : actual.sourceIdentity)
+        : execution.backgroundOrigin.cell;
+    if (const auto earlier = newControls.worksheetDeclarations.find(definingCell);
+        earlier != newControls.worksheetDeclarations.end()) {
+        for (const auto& name : earlier->second) state_->variables.erase(name);
+        newControls.worksheetDeclarations.erase(earlier);
+        std::erase_if(newControls.panels, [&](const auto& item) {
+            return item.second.spec.cell == definingCell;
+        });
+    }
+    const auto variableDeclaredEarlier = [&](const std::string& name) {
+        if (!variables.contains(name)) return false;
+        const auto earlier = state_->controls.worksheetDeclarations.find(definingCell);
+        return earlier == state_->controls.worksheetDeclarations.end() ||
+            std::find(earlier->second.begin(), earlier->second.end(), name) == earlier->second.end();
+    };
+    StagedBackgroundJobs stagedJobs;
+    auto result=executeEnvironment(source,actual,stagedExecution,state_->variables,state_->timer,state_->compilationSeconds,
+                                   state_->random,state_->parallel,state_->researchCapture,true,false,detail::ResearchInvocationMode::Worksheet,&stagedJobs);
+    commitWorksheetFigures(result, execution);
+    if(!result.ok()) {
+        state_->variables=variables;
+        state_->timer=timer;
+        state_->random=random;
+        state_->parallel=parallel;
+        state_->researchCapture=research;
+        result.figureActions.clear();
+        snapshotEnvironment(result,state_->variables);
+        return result;
+    }
+    publishBackgroundJobs(stagedJobs,state_->ownedJobs,execution);
+    if (std::any_of(newControls.panels.begin(), newControls.panels.end(), [&](const auto& item) {
+            return item.second.visible && item.second.spec.cell == definingCell;
+        })) {
+        auto& own = newControls.worksheetDeclarations[definingCell];
+        for (const auto& [name, value] : state_->variables) {
+            (void)value;
+            if (!variableDeclaredEarlier(name)) own.push_back(name);
+        }
+    }
+    state_->controls = std::move(newControls);
+    publishInteractivePanels(result, state_->controls, state_->variables);
+    state_->context=actual;
+    state_->context.gamma=result.analysis.program.gamma;
+    state_->context.gammaSource=result.analysis.program.gammaSource;
+    state_->context.algebraId=result.analysis.program.algebraId;
+    state_->context.initialSymbols.clear();
+    state_->context.cancellation.reset();
+    state_->initialized=true;
+    detail::appendResearchInvocation(state_->researchCapture,source,result.analysis);
+    return result;
+}
+
+void InterpreterSession::commitWorksheetFigures(ExecutionResult& result, const ExecutionOptions& execution) {
+    if(result.ok()&&execution.nativeFigureExport&&!result.figureActions.empty()) {
+        language::SourceSpan location{};
+        try {
+            constexpr std::size_t maximumHistoryActions=2048,maximumHistoryPayload=2000000;
+            auto count=state_->worksheetActions, payload=state_->worksheetPayload;
+            bool hasExports=false;
+            std::vector<FigureAction> display;
+            for(const auto& action:result.figureActions) {
+                location=action.sourceSpan;
+                if(plotting::worksheetExportAction(action)){hasExports=true;continue;}
+                const auto cost=plotting::worksheetFigurePayload(action);
+                if(count>=maximumHistoryActions||cost>maximumHistoryPayload-payload)
+                    fail("R1005","Worksheet figure history reached its action/payload bound. Start a clean Run All.",location);
+                ++count;
+                payload+=cost;
+                display.push_back(action);
+            }
+            auto frame=state_->worksheetFrame;
+            if(!display.empty())frame=std::make_shared<const WorksheetFigureFrame>(
+                WorksheetFigureFrame{std::move(frame),std::move(display)});
+            auto scene=state_->worksheetFigureScene;
+            if(hasExports&&execution.acceptWorksheetExports&&!execution.acceptWorksheetExports(result.analysis))
+                fail("R1006","Discarded worksheet exports from an earlier request or source revision.",location);
+            for(const auto& action:result.figureActions){
+                location=action.sourceSpan;
+                plotting::applyWorksheetFigureAction(scene,action,execution);
+            }
+            if(execution.encodeWorksheetPlotPreview&&frame!=state_->worksheetFrame) {
+                try {
+                    result.worksheetPlotPreview=scene.worksheetPlotPreview(execution.cancellation,
+                        execution.encodeWorksheetPlotPreview,execution.numericModuleDirectory);
+                } catch(const std::runtime_error&) { result.worksheetPlotPreviewUnavailable=true; }
+            }
+            if(execution.cancellation&&execution.cancellation->load(std::memory_order_relaxed))
+                fail("R1006","Worksheet calculation cancelled.",location);
+            state_->worksheetFigureScene=std::move(scene);
+            state_->worksheetFrame=std::move(frame);
+            state_->worksheetActions=count;
+            state_->worksheetPayload=payload;
+            result.worksheetFigureFrame=state_->worksheetFrame;
+            std::erase_if(result.figureActions,plotting::worksheetExportAction);
+        } catch(const Failure& error) {
+            result.status=error.code=="R1006"?ExecutionStatus::Cancelled:ExecutionStatus::RuntimeError;
+            result.runtimeDiagnostics.push_back({language::Severity::Error,error.code,error.what(),error.span,error.frames});
+        } catch(const std::exception& error) {
+            const bool cancelled=execution.cancellation&&execution.cancellation->load(std::memory_order_relaxed);
+            result.status=cancelled?ExecutionStatus::Cancelled:ExecutionStatus::RuntimeError;
+            result.runtimeDiagnostics.push_back({language::Severity::Error,cancelled?"R1006":"R1020",error.what(),location});
+        }
+    }
+}
+
+#include "interactive_control_session.inc"
+
+std::optional<ode::ProjectLibraryOptions> documentNativeLibraryForSource(
+    const std::filesystem::path& source) {
+    if (!source.is_absolute()) return std::nullopt;
+    auto extension=source.extension().generic_u8string();
+    for (auto& c : extension) if (c >= u8'A' && c <= u8'Z') c += u8'a' - u8'A';
+    if (extension != u8".p" && extension != u8".pw") return std::nullopt;
+    std::error_code error;
+    auto physical=std::filesystem::weakly_canonical(source,error);
+    if(error)return std::nullopt;
+    return ode::ProjectLibraryOptions{std::move(physical)};
 }
 
 ExecutionResult execute(std::string_view source, const language::AnalysisOptions& options,

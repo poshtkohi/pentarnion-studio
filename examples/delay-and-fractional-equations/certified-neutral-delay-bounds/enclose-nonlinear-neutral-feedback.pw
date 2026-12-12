@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-neutral-delay-bounds",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Enclose a nonlinear neutral equation with mixed lags, then inspect a prefix where the supplied history runs out."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms t x z w r s real;\n\n% One fixed lag and one state-dependent lag. The slope enters nonlinearly.\n% The manufactured solution x(t)=1+t is used only to check the result.\nsymbolic F=1+(r-1)^2/16+(s-1)^2/32+(z-w-1/4)^2/64;\nrecord proof=sympoly(\"certify_neutral_delay\",F,x,options(time=t,delayed=[z;w],\n    delayed_derivatives=[r;s],history=1+t,lag=[rational(\"1/4\");1/2+(x-1-t)/16],\n    history_lower=rational(\"-3/4\"),upper=rational(\"3/4\"),step=rational(\"1/16\")));\nassert(proof.trajectory_complete==1 && proof.slab_count==12 && proof.lag_count==2);\nassert(proof.proved_until==\"3/4\");\nassert(evalf(proof.value(12,3))<=1.6875 && evalf(proof.value(12,4))>=1.75);\nassert(evalf(proof.value(12,5))<=1 && evalf(proof.value(12,6))>=1);\ndisplay(\"Time of last rigorous bound\",proof.proved_until);\nmathdisplay([proof.value(12,3),proof.value(12,4)]);\n\n% This lag eventually demands history before the supplied start.\nrecord short_history=sympoly(\"certify_neutral_delay\",1+(r-1)^2/32,x,\n    options(time=t,delayed=z,delayed_derivatives=r,history=1+t,lag=1/2+2*t,\n        history_lower=rational(\"-3/4\"),upper=rational(\"1/2\"),step=rational(\"1/8\")));\nassert(short_history.trajectory_complete==0 && short_history.slab_count==2);\nassert(short_history.proved_until==\"1/4\");\ndisplay(\"History-limited verified prefix\",short_history.proved_until);"
+    }
+  ]
+}

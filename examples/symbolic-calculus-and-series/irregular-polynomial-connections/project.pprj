@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified irregular sector connections for polynomial exponential modes",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "certify-polynomial-sector-connection.p",
+    "certify-polynomial-sector-connection.pw"
+  ]
+}

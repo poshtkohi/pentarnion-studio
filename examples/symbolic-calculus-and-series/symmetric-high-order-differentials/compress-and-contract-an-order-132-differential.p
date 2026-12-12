@@ -1,0 +1,11 @@
+syms x y real;
+symbolic F=x^128*y^4;
+symbolic_matrix compact=symfrechet(F,[x;y],options(order=132,symmetric=1));
+symbolic_matrix selected=symfrechet(F,[x;y],options(order=132,indices=[128,4;127,5]));
+symbolic grouped=symfrechet(F,[x;y],options(directions=symexactmatrix("[1,0;0,1]"),repeats=[128,4]));
+symbolic expected=symexact("9254891576701930121656249582163127374819834630165366166691881678632961661803973045456468046124176676816721243993413992342212150374299972586386758925880944586240831473022701944619894046720000000000000000000000000000000");
+assert(symzero(grouped-expected)=="proved");
+assert(symzero(compact(1,5)-expected)=="proved");
+assert(symzero(selected(1,2))=="proved");
+assert(symzero(selected(1,1)-compact(1,5))=="proved");
+mathdisplay(grouped);

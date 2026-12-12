@@ -26,6 +26,7 @@ CandidateRefinementResult refineCandidates(const language::OdeDefinition& defini
             if(kind==PENTA_BIFURCATION_HOPF){options.auxiliary=0;for(std::size_t k=0;k<n;++k)options.auxiliary=std::max(options.auxiliary,std::abs(branch.valuesImag[row*n+k]));}
             if(kind==PENTA_BIFURCATION_FLIP){if(branch.periods.size()!=branch.rows)throw std::runtime_error("Periodic continuation is missing orbit periods.");options.auxiliary=.5*(branch.periods[row-1]+branch.periods[row]);options.minimumAuxiliary=continuation.periodic.minPeriod;options.maximumAuxiliary=continuation.periodic.maxPeriod;options.solver=continuation.periodic.solver;}
             auto selected=parameters;selected[continuation.parameterIndex]=marker.parameter;const auto result=bifurcation::refine(definition,gamma,marker.state,selected,options,native,directory);const auto& report=result.report;
+            marker.hopf=result.hopf;
             marker.state=result.state;marker.parameter=report.final_parameter;marker.auxiliary=report.final_auxiliary;marker.residual=report.residual;marker.status=report.status;marker.message=report.message;marker.fingerprint=result.fingerprint;
             marker.accepted=report.converged&&report.simple&&report.transverse&&report.step_refined&&(kind!=PENTA_BIFURCATION_FOLD||report.nondegenerate)&&report.other_critical_modes==0&&report.residual<=10*options.tolerance;
             // Suppress duplicate roots from adjacent sample intervals while

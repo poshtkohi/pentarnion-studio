@@ -1,0 +1,27 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "error-and-files-session",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "prepare-path",
+      "kind": "code",
+      "source": "path output = fs.project_root().join(\"results\", \"worksheet-file-tests\");\nfs.create_directory(output);\npath file = output.join(\"output.txt\");\nerror planned = error(\"WorksheetError\", \"stored diagnostic\");"
+    },
+    {
+      "id": "write-file",
+      "kind": "code",
+      "source": "fs.write_text(file, \"saved by the worksheet\", true);\nassert(fs.is_file(file));\nboolean recovered=false;"
+    },
+    {
+      "id": "recover-and-read",
+      "kind": "code",
+      "source": "try { throw planned; } catch (error cause) { recovered = cause.code == \"WorksheetError\"; }\nassert(recovered);\nassert(fs.read_text(file) == \"saved by the worksheet\");\ndisplay(\"Worksheet file and error features passed\");"
+    }
+  ]
+}

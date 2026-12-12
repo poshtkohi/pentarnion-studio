@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Complete-pivot multiprecision LU",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "complete-pivot-lu.p",
+    "complete-pivot-lu.pw"
+  ]
+}

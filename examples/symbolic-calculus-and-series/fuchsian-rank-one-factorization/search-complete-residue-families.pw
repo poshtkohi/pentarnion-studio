@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "search-complete-residue-families",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Search for rational first-order differential factors\nFind the Legendre factor, certify absence for an Euler operator and recover a shared exponential gauge."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% Legendre order six: the search derives the polynomial degree from infinity.\nsyms x real;\nsymbolic_matrix L=[42;-2*x;1-x^2];\nrecord legendre_factor=sympoly(\"operator_factor\",L,x,options(search=\"fuchsian_rank_one\"));\nassert(legendre_factor.outcome==\"exact_factor\" && legendre_factor.rank_one_search_complete==1);\nsymbolic monic_legendre=x^6-15*x^4/11+5*x^2/11-5/231;\nassert(symzero(legendre_factor.polynomial_witness-monic_legendre)==\"proved\");\nassert(symzero(legendre_factor.remainder(1))==\"proved\");\nmathdisplay(legendre_factor.right_factor);\n\n% Euler's equation has no rational exponents and no rational rank-one factor.\nsymbolic_matrix Euler=[-2;x;x^2];\nrecord absent=sympoly(\"operator_factor\",Euler,x,options(search=\"fuchsian_rank_one\"));\nassert(absent.outcome==\"no_rational_rank_one_factor\" && absent.rank_one_search_complete==1);\n\n% A common irregular exponential is removed automatically by the trace gauge.\nsymbolic_matrix twisted=[x^2-1-2/x^2;-2*x;1];\nrecord gauge=sympoly(\"operator_factor\",twisted,x,options(search=\"fuchsian_rank_one\"));\nassert(gauge.outcome==\"exact_factor\" && gauge.gauge_mode==\"automatic_trace_gauge\");\nassert(symzero(gauge.fuchsian_gauge-x)==\"proved\");\nmathdisplay(gauge.right_factor);\n\n% The work limit can defer the decision without falsely proving absence.\nrecord capped=sympoly(\"operator_factor\",L,x,options(search=\"fuchsian_rank_one\",max_degree=2));\nassert(capped.outcome==\"rank_one_search_unresolved\" && capped.rank_one_search_complete==0);\n"
+    }
+  ]
+}

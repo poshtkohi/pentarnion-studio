@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "finite-weight-certificates",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Search for regional Lyapunov certificates using a finite set of diagonal weights. The cubic flow needs a symmetric box generator. The translated two-state flow uses ordinary monomial squares."
+    },
+    {
+      "id": "finite-weight-search",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic lower=symexact(\"-1/2\");\nsymbolic upper=symexact(\"1/2\");\n\n% The first weight is too small. The second constructs a symmetric-box witness.\nrecord cubic=sympoly(\"search_diagonal_lyapunov\",-x+x^3,x,options(weights=symexactmatrix(\"[1/2;1;2]\"),equilibrium=0,lower=lower,upper=upper,level=\"1/8\",positive_margin=1,decrease_margin=\"3/2\"));\nassert(cubic.outcome==\"certified_invariant_attracting_sublevel\");\nassert(cubic.selected_candidate==2 && cubic.candidates_tested==2 && cubic.candidates_total==3);\nassert(cubic.positive_identity_verified==1 && cubic.decrease_identity_verified==1);\nmathdisplay(cubic.value(1));\ndisplay(cubic.search_log);\ndisplay(cubic.certificate_options);\n\n% The equilibrium can be translated and the box can have asymmetric axes.\nrecord translated=sympoly(\"search_diagonal_lyapunov\",[1-x;-1-y],[x;y],options(weights=symexactmatrix(\"[2,3]\"),equilibrium=symexactmatrix(\"[1;-1]\"),lower=symexactmatrix(\"[0;-3]\"),upper=symexactmatrix(\"[3;0]\"),level=\"1/2\",positive_margin=1,decrease_margin=2));\nassert(translated.selected_candidate==1 && translated.decrease_identity_verified==1);\nmathdisplay(translated.value(1));\n\n% This finite search leaves stability unresolved when its square template cannot be used.\nrecord unresolved=sympoly(\"search_diagonal_lyapunov\",-x+x^2,x,options(weights=1,equilibrium=0,lower=lower,upper=upper,level=\"1/8\",positive_margin=1,decrease_margin=\"3/2\"));\nassert(unresolved.outcome==\"search_exhausted\" && unresolved.selected_candidate==0 && unresolved.candidates_tested==1);\ndisplay(unresolved.search_log);"
+    }
+  ]
+}

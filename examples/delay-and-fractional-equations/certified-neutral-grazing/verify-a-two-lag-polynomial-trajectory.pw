@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-neutral-grazing",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Verify a supplied polynomial trajectory and classify a crossing and a grazing contact using both delayed values and derivatives."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms x t a b u v real;\nsymbolic q_a=-(t-1)^2;\nsymbolic q_b=t-1/2;\nsymbolic field=1+a-q_a-q_a^2+(v-1)*(b-q_b-(v-1)^2/4)+(u-1)*(a-q_a-(u-1)^2/4);\nrecord events=sympoly(\"certified_polynomial_delay_events\",field,x,options(\n    time=t,delayed=[a;b],delayed_derivatives=[u;v],history=t+t^2,continuation=t,\n    lag=[t+(x-1)^2;1/2+(x-t)^2],history_lower=-1,upper=2,sources=0));\nassert(events.witness_verified==1 && events.neutral_witness==1);\nassert(events.lag_count==2 && events.branch_pattern_count==2 && events.event_count==2);\nassert(symzero(events.value(1,5)-1)==\"proved\");\nassert(symzero(events.value(2,5)-2)==\"proved\");\nmathdisplay(events.value);\n\nrecord broken=sympoly(\"certified_polynomial_delay_events\",field,x,options(\n    time=t,delayed=[a;b],delayed_derivatives=[u;v],history=2*t+t^2,continuation=t,\n    lag=[t+(x-1)^2;1/2+(x-t)^2],history_lower=-1,upper=2,sources=0));\nassert(broken.witness_verified==0 && broken.verification==\"history_derivative_junction_mismatch\");"
+    }
+  ]
+}

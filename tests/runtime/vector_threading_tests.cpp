@@ -28,6 +28,20 @@ int main(){
         valid("threads(4);[matrix X,matrix Y]=meshgrid([0.0,1.0,2.0],[0.0,1.0,2.0],options(threads=1));matrix F=X.^2+Y.^2;[matrix gx,matrix gy]=gradient(F,options(threads=2));matrix L=laplacian(F,options(threads=1));assert(gx(2,2)==2.0&&gy(2,2)==2.0);assert(L(2,2)==4.0);assert(threads()==4);", "multi-output shape schema and sampled calculus options forward correctly");
         valid("threads(2);matrix p=[1.0+i,1.0+j];matrix q=sin(p,options(threads=1));assert(q(1)==sin(p(1)));matrix pure_part=pure(p,options(threads=4));assert(scalar(pure_part(1))==0.0);assert(threads()==2);", "ordered whole-Pentarnion math retains per-call settings");
         valid("threads(2);matrix x=[1.0,2.0];matrix y=sin(x,options(threads=0));assert(threads()==2);record r=parallel_info();assert(r.last_requested==0);assert(r.last_effective>=1);", "explicit per-call automatic selection remains distinct from session default");
+        valid(R"(
+            threads(4);
+            algebra H=builtin_algebra("quaternion");
+            matrix<H,1,2> row=[H.i,H.j];
+            matrix<H,2,1> column=transpose(row,options(threads=1));
+            record transposed=parallel_info();
+            assert(transposed.last_requested==1 && transposed.threads_used==1);
+            assert(column(1,1)==H.i && column(2,1)==H.j);
+            matrix<H,1,1> total=sum(column,1,options(threads=2));
+            record summed=parallel_info();
+            assert(summed.last_requested==2 && summed.threads_used>=1 && summed.threads_used<=2);
+            assert(total(1,1)==H.i+H.j);
+            assert(threads()==4);
+        )", "native algebra transpose and reductions use scoped thread bounds and preserve fixed shapes");
         invalid("matrix y=sin([1.0,2.0],options(thread=1));", "unknown per-call numerical setting rejected");
         invalid("matrix y=sin([1.0,2.0],options(threads=1.0));", "thread option requires Integer type");
         invalid("matrix y=sin([1.0,2.0],options(threads=65));", "per-call thread maximum checked");
@@ -44,7 +58,7 @@ int main(){
         struct Nested {runtime::NumericModule module;std::atomic_size_t calls{0};std::atomic_bool okay{true};runtime::ParallelStatistics* outerStatistics=nullptr;} nested;
         const auto worker=[](void* raw,uint64_t begin,uint64_t end,char*,uint64_t){auto& state=*static_cast<Nested*>(raw);for(auto i=begin;i<end;++i){(void)i;double input[3]{1,2,3},output[3]{};penta_numeric_vector_request_v1 request{};request.struct_size=sizeof(request);request.operation=PENTA_VEC_SIN;request.count=request.a_count=3;request.a_width=request.output_width=1;request.a=input;request.output=output;request.output_capacity=3;runtime::ParallelSettings settings;settings.threads=8;runtime::ParallelStatistics statistics;try{if(runtime::ThreadBudget::backendThreadLimit(8)!=1)state.okay=false;state.module.vector(request,settings,{},statistics);if(statistics.threadsUsed>1||settings.threads!=8)state.okay=false;double sum=0;penta_numeric_reduce_request_v1 reduction{};reduction.struct_size=sizeof(reduction);reduction.operation=PENTA_REDUCE_SUM;reduction.width=1;reduction.count=3;reduction.a=input;reduction.output=&sum;reduction.output_capacity=1;const auto before=state.outerStatistics->lastElements;state.module.reduce(reduction,settings,{},*state.outerStatistics);if(sum!=6||state.outerStatistics->lastElements!=before)state.okay=false;}catch(...){state.okay=false;}++state.calls;}return 0;};
         runtime::ParallelSettings outer;outer.threads=4;outer.serialThreshold=1;runtime::ParallelStatistics statistics;nested.outerStatistics=&statistics;std::string error;const auto nestedStatus=runtime::ThreadBudget::instance().run(16,2048,worker,&nested,outer,{},statistics,error);check(nestedStatus==0&&nested.calls==16&&nested.okay,"nested native calls receive one CPU slot without oversubscription/deadlock");check(statistics.threadsUsed<=4&&statistics.peakActiveThreads<=4&&statistics.lastElements==16,"nested reductions do not mutate shared outer-dispatch statistics");
-        const auto example=std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"parallel-vectors"/"per_call_threads.p";std::ifstream stream(example,std::ios::binary);const std::string source{std::istreambuf_iterator<char>(stream),{}};check(!source.empty(),"per-call example source exists");valid(source,"original per-call threading example");
+        const auto example=std::filesystem::path(PENTA_SOURCE_DIR)/"examples"/"parallel-computing/parallel-vectors"/"per_call_threads.p";std::ifstream stream(example,std::ios::binary);const std::string source{std::istreambuf_iterator<char>(stream),{}};check(!source.empty(),"per-call example source exists");valid(source,"original per-call threading example");
     }catch(const std::exception&e){++failures;std::cerr<<e.what()<<'\n';}
     std::cout<<checks<<" vector threading checks, "<<failures<<" failures\n";return failures?1:0;
 }

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-linear-lyapunov-certificate",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve the Lyapunov equation over the rationals. Verify a positive matrix for a stable system and exclude Hurwitz stability for a system with a growing mode."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "symbolic_matrix stable=symexactmatrix(\"[-1,2;0,-3]\");\nrecord certificate=symadvanced(\"linear_lyapunov\",stable);\nassert(certificate.outcome==\"hurwitz_certified\");\nassert(certificate.operator_rank==3);\nassert(symzero(certificate.value(1,1)-1/2)==\"proved\");\nassert(symzero(certificate.value(1,2)-1/4)==\"proved\");\nassert(symzero(certificate.value(2,2)-1/3)==\"proved\");\nmathdisplay(certificate.value);\nrecord growing=symadvanced(\"linear_lyapunov\",symexactmatrix(\"[1,0;0,-2]\"));\nassert(growing.outcome==\"not_hurwitz\");\ndisplay(growing.text);"
+    }
+  ]
+}

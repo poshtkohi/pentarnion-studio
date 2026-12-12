@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-point-rounding",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare per-operation rounding of exact rational input and the promotion of an existing binary64 value. The results are point computations."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Compare directed rounding without passing through a binary64 calculation.\nsyms x real;\nsymbolic lower=vpa(\"1/3\",5,\"down\");\nsymbolic upper=vpa(x,5,options(x=\"1/3\"),\"up\");\nsymbolic width=vpa(upper-lower,60);\nassert(evalf(width)>0);\nsymbolic signed_zero=vpa(\"-1/3\",5,\"toward_zero\");\nassert(evalf(vpa(signed_zero+lower,60))==0);\nreal stored=0.1;\nsymbolic promoted=vpa(stored,70);\nsymbolic decimal=vpa(\"0.1\",70);\nsymbolic difference=vpa(promoted-decimal,65);\nassert(evalf(difference)>0);\nmathdisplay(width);\nmathdisplay(difference);"
+    }
+  ]
+}

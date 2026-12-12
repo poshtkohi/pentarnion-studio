@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "integer-hermite-form",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Integer row lattices\r\nFind a canonical generating basis and confirm that the unimodular row transform preserves the lattice."
+    },
+    {
+      "id": "hermite",
+      "kind": "code",
+      "source": "% A rectangular generating set for an integer row lattice.\nsymbolic_matrix A=symexact([-4,-6;2,8;6,14]);\nrecord result=symadvanced(\"hermite_form\",A);\nassert(result.execution==\"completed\" && result.evidence==\"exact_identity_checked\");\nassert(result.coefficient_domain==\"Z\" && result.rank==2);\nassert(result.transform_determinant==1 || result.transform_determinant==-1);\n\n% A second generation of the same lattice has the same canonical form.\nsymbolic_matrix B=symexact([6,14;10,30;-2,-8]);\nrecord equivalent=symadvanced(\"hermite_form\",B);\nsymbolic_matrix difference=equivalent.value-result.value;\nsymbolic_matrix residual=result.transform*A-result.value;\nassert(symzero(difference(1,1)^2+difference(1,2)^2+difference(2,1)^2+difference(2,2)^2)==\n       \"proved\");\nassert(symzero(residual(1,1)^2+residual(1,2)^2+residual(2,1)^2+residual(2,2)^2+\n               residual(3,1)^2+residual(3,2)^2)==\"proved\");\nassert(symzero(result.value(1,1)-2)==\"proved\" && symzero(result.value(1,2)-8)==\"proved\");\nassert(symzero(result.value(2,2)-10)==\"proved\");\n\ndisplay(\"Canonical integer lattice basis\");\nmathdisplay(result);\ndisplay(\"Unimodular row transform\");\nmathdisplay(result.transform);\n\n% Integer coefficients beyond machine precision stay exact.\nsymbolic_matrix large=symexact([-2^80-1,0;0,2]);\nrecord exact=symadvanced(\"hermite_form\",large);\nassert(symzero(exact.value(1,1)-symexact(\"1208925819614629174706177\"))==\"proved\");\n"
+    }
+  ]
+}

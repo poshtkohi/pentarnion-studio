@@ -1,7 +1,7 @@
 FEATURE F35: Native adaptive ERK and ESDIRK ODE methods
 Version: current profile 0.2 extension
 Authority: language.txt L23-L24; user request, 26 October 2026
-Status: implemented; actual validation recorded in docs/VALIDATION.md
+Status: implemented; actual validation recorded in HANDOFF.txt
 
 F35-R1: Accept method="erk" and method="esdirk" alongside unchanged bdf/adams.
 F35-R2: ERK uses ARKODE_DORMAND_PRINCE_7_4_5; ESDIRK uses ARKODE_ESDIRK436L2SA_6_3_4.

@@ -104,12 +104,93 @@ private slots:
     void highlightingKeepsStringsCommentsAndFutureNamesSeparate();
     void highlightingPropagatesEditedBlockCommentState();
     void highlightingHandlesUnfinishedSource();
+    void cppHighlightingAndCommentsStayLanguageSpecific();
     void syntaxHighlightingVisualSample();
     void editorCopyContainsSyntaxHtmlWithoutEditingSource();
     void editorCopyPartialUnicodeAndBlankLines();
     void editorCtrlCAndCutKeepStandardBehavior();
     void editorLargeCopyFallsBackToPlainText();
 };
+
+void DocumentTests::cppHighlightingAndCommentsStayLanguageSpecific() {
+    Document document;
+    const QString source = QString::fromUtf8(R"cpp(#include <penta_native_extension.h> // SDK
+auto payload = u8R"mark(
+// class and #define are data 😀
+)mark";
+int next = 0x1.fp+2;
+/* class begins
+ still a comment
+*/ const bool valid = true;
+#include "local.hpp" // project header
+#define ORBIT_VERSION 2
+struct State {};
+using Clock = std::chrono::steady_clock;
+auto samples = std::vector<State>{};
+auto boundary = 0x1e+2;
+#if defined(ORBIT_VERSION)
+boost::multiprecision::cpp_int coordinate;
+PentaNativeCall* context = nullptr;
+#endif
+)cpp");
+    document.initializeNew(source);
+    EditorWidget editor;
+    editor.setDocument(document.textDocument());
+    editor.setCppMode(true);
+    auto block = [&](int index) { return document.textDocument()->findBlockByNumber(index); };
+    auto tokenStyle = [&](int index, const QString& token) {
+        const auto line = block(index);
+        return styleAt(line, static_cast<int>(line.text().indexOf(token)));
+    };
+    QCOMPARE(styleAt(block(0), 0), styleValue(SyntaxStyle::CppDirective));
+    QCOMPARE(styleAt(block(0), 9), styleValue(SyntaxStyle::CppHeader));
+    QCOMPARE(tokenStyle(0, QStringLiteral("// SDK")), styleValue(SyntaxStyle::Comment));
+    QCOMPARE(styleAt(block(1), 0), styleValue(SyntaxStyle::Keyword));
+    QCOMPARE(styleAt(block(1), 15), styleValue(SyntaxStyle::String));
+    QCOMPARE(styleAt(block(2), 3), styleValue(SyntaxStyle::String));
+    QCOMPARE(styleAt(block(4), 0), styleValue(SyntaxStyle::Keyword));
+    QCOMPARE(styleAt(block(4), 11), styleValue(SyntaxStyle::Number));
+    QCOMPARE(styleAt(block(6), 2), styleValue(SyntaxStyle::Comment));
+    QCOMPARE(styleAt(block(7), 3), styleValue(SyntaxStyle::Keyword));
+    QCOMPARE(tokenStyle(7, QStringLiteral("true")), styleValue(SyntaxStyle::Number));
+    QCOMPARE(tokenStyle(8, QStringLiteral("\"local.hpp\"")), styleValue(SyntaxStyle::CppHeader));
+    QCOMPARE(tokenStyle(8, QStringLiteral("// project")), styleValue(SyntaxStyle::Comment));
+    QCOMPARE(tokenStyle(9, QStringLiteral("ORBIT_VERSION")), styleValue(SyntaxStyle::CppMacro));
+    QCOMPARE(tokenStyle(10, QStringLiteral("State")), styleValue(SyntaxStyle::CppType));
+    QCOMPARE(tokenStyle(11, QStringLiteral("Clock")), styleValue(SyntaxStyle::CppType));
+    QCOMPARE(tokenStyle(12, QStringLiteral("std")), styleValue(SyntaxStyle::CppLibrary));
+    QCOMPARE(tokenStyle(12, QStringLiteral("vector")), styleValue(SyntaxStyle::CppLibrary));
+    QCOMPARE(tokenStyle(12, QStringLiteral("samples")), 0);
+    QCOMPARE(tokenStyle(13, QStringLiteral("0x1e")), styleValue(SyntaxStyle::Number));
+    QCOMPARE(tokenStyle(13, QStringLiteral("+")), styleValue(SyntaxStyle::Operator));
+    QCOMPARE(tokenStyle(13, QStringLiteral("2")), styleValue(SyntaxStyle::Number));
+    QCOMPARE(tokenStyle(14, QStringLiteral("defined")), styleValue(SyntaxStyle::CppDirective));
+    QCOMPARE(tokenStyle(14, QStringLiteral("ORBIT_VERSION")), styleValue(SyntaxStyle::CppMacro));
+    QCOMPARE(tokenStyle(15, QStringLiteral("cpp_int")), styleValue(SyntaxStyle::CppLibrary));
+    QCOMPARE(tokenStyle(16, QStringLiteral("PentaNativeCall")), styleValue(SyntaxStyle::CppLibrary));
+    QCOMPARE(tokenStyle(16, QStringLiteral("nullptr")), styleValue(SyntaxStyle::Number));
+
+    const auto position = source.indexOf(QStringLiteral("mark"));
+    QTextCursor delimiter(document.textDocument());
+    delimiter.setPosition(static_cast<int>(position));
+    delimiter.setPosition(static_cast<int>(position) + 4, QTextCursor::KeepAnchor);
+    delimiter.insertText(QStringLiteral("different"));
+    QTRY_COMPARE(styleAt(block(4), 0), styleValue(SyntaxStyle::String));
+    document.textDocument()->undo();
+    QTRY_COMPARE(styleAt(block(4), 0), styleValue(SyntaxStyle::Keyword));
+
+    QTextCursor line(block(4));
+    editor.setTextCursor(line);
+    editor.toggleComment();
+    QVERIFY(block(4).text().startsWith(QStringLiteral("// int next")));
+    editor.toggleComment();
+    QCOMPARE(document.text(), source);
+
+    editor.setCppMode(false);
+    editor.setPlainText(QStringLiteral("real value = 1;\n"));
+    QCOMPARE(styleAt(editor.document()->firstBlock(), 0), styleValue(SyntaxStyle::Keyword));
+    QVERIFY(!editor.isCppMode());
+}
 
 void DocumentTests::editorCopyContainsSyntaxHtmlWithoutEditingSource() {
     RestoreClipboard restore;
@@ -119,6 +200,7 @@ void DocumentTests::editorCopyContainsSyntaxHtmlWithoutEditingSource() {
     EditorWidget editor;editor.setDocument(document.textDocument());
     QPalette colors=editor.palette();colors.setColor(QPalette::Text,QColor("#202020"));colors.setColor(QPalette::Base,Qt::white);editor.setPalette(colors);
     showEditorForClipboard(editor);
+    const QColor plainText = editor.palette().text().color();
     QTextCursor cursor(editor.document());cursor.select(QTextCursor::Document);editor.setTextCursor(cursor);
     const auto revision=document.revision();const bool modified=document.isModified();
     editor.copy();
@@ -134,7 +216,7 @@ void DocumentTests::editorCopyContainsSyntaxHtmlWithoutEditingSource() {
     QCOMPARE(imported.toPlainText(),source);
     QCOMPARE(importedFormatAt(imported,source.indexOf("real")).foreground().color(),QColor("#0000cc"));
     QCOMPARE(importedFormatAt(imported,source.indexOf("Ω")).foreground().color(),QColor("#008000"));
-    QCOMPARE(importedFormatAt(imported,source.indexOf("value")).foreground().color(),QColor("#202020"));
+    QCOMPARE(importedFormatAt(imported,source.indexOf("value")).foreground().color(),plainText);
     QCOMPARE(importedFormatAt(imported,source.indexOf("real")).fontWeight(),QFont::Bold);
     QCOMPARE(document.text(),source);QCOMPARE(document.revision(),revision);QCOMPARE(document.isModified(),modified);
     QVERIFY(!document.textDocument()->isUndoAvailable());

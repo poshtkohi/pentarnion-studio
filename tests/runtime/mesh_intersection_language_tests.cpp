@@ -9,6 +9,6 @@ run("record a=trimesh([0,0,0;2,0,0;0,2,0],[1,2,3]);record b=trimesh([.5,-1,-1;.5
 run("record a=trimesh([0,0,0;1,0,0;0,1,0],[1,2,3]);record b=trimesh([3,3,0;4,3,0;3,4,0],[1,2,3]);record result=meshintersect(a,b);assert(result.primitive_count==0&&result.point_count==0);assert(size(result.points,2)==3);");
 run("record a=trimesh([0,0;1,0;0,1],[1,2,3]);record result=meshintersect(a,a);",false);
 #ifdef PENTA_SOURCE_DIR
-std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-queries/triangle-pair-intersections.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
+std::ifstream input(std::filesystem::path(PENTA_SOURCE_DIR)/"examples/geometry-and-physical-models/geometry-queries/triangle-pair-intersections.p");run(std::string((std::istreambuf_iterator<char>(input)),{}));
 #endif
 std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" mesh intersection language checks, "<<failures<<" failures\n";return failures?1:0;}

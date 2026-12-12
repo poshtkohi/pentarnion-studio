@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "time-dependent-jet-elimination",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Eliminate an unobserved state with an explicit clock and external forcing. Check a deliberately wrong relation as well as two exact ones, then test a moving branch and a clock pole."
+    },
+    {
+      "id": "timed-jets",
+      "kind": "code",
+      "source": "% Forced dynamics x'=t*u with the moving observation y=t*x.\nsyms x t u du ddu y dy ddy real;\nrecord clocked = sympoly(\"differential_eliminate\",[t*u;t*x],x,\n    options(time=t,jets=[y,dy,ddy],input_jets=[u,du,ddu],\n        verify_relations=[t*dy-y-t^3*u;ddy-3*t*u-t^2*du;ddy-2*t*u-t^2*du]));\nassert(clocked.outcome==\"certified_relations\" && clocked.time_symbol==\"t\");\nassert(clocked.verified_relation_count==2 && clocked.nonzero_residual_count==1);\nrecord implied = sympoly(\"reduce\",ddy-3*t*u-t^2*du,[t;u;du;ddu;y;dy;ddy],\n    options(rhs=clocked.value));\nassert(symzero(implied.value)==\"proved\");\nmathdisplay(clocked.value);\ndisplay(clocked.checked_relations);\n\n% A moving branch is invariant under x'=1, using D(x-t)=1-1.\nrecord branch = sympoly(\"differential_eliminate\",[1;x],x,\n    options(time=t,jets=[y,dy],branch=x-t,verify_relations=[y-t;dy-1]));\nassert(branch.branch_status==\"verified_invariant_branch\" && branch.verified_relation_count==2);\n\n% The rational observation y=x/t retains t!=0 during projection.\nrecord pole = sympoly(\"differential_eliminate\",[0;x/t],x,\n    options(time=t,jets=[y,dy],verify_relations=t*dy+y));\nassert(pole.verified_relation_count==1 && pole.domain_conditions!=\"[]\");"
+    }
+  ]
+}

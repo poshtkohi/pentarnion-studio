@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "student-t-metropolis",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare fixed independence and symmetric random-walk Student t proposals on a posterior with known variance."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "native function real long_tailed_target(real x) {\n    return -3*log(1+x*x/5);\n}\n\n% Use a fixed Student t proposal that agrees with the target density.\nrecord fit=bayes_metropolis(@long_tailed_target,[-2;-.5;.5;2],options(\n    proposal_df=5,proposal_center=[0],proposal_scatter=[1],seed=327,warmup=20,draws=2500));\nassert(fit.method==\"student_t_independence_metropolis_hastings_split_rank\");\nassert(fit.proposal_df==5 && fit.acceptance(1)>0.999 && fit.acceptance(2)>0.999 && fit.acceptance(3)>0.999 && fit.acceptance(4)>0.999);\nassert(abs(fit.mean(1))<0.07 && abs(fit.covariance(1,1)-5/3)<0.15);\n\n% Omit the center for a symmetric Student t random walk.\nrecord walk=bayes_metropolis(@long_tailed_target,[-2;-.5;.5;2],options(\n    proposal_df=5,scales=[1],seed=327,warmup=400,draws=2500));\nassert(walk.method==\"student_t_random_walk_metropolis_split_rank\");\nassert(abs(walk.mean(1))<0.13 && abs(walk.covariance(1,1)-5/3)<0.35);\ndisplay(\"Independence variance and random-walk variance\",fit.covariance,walk.covariance);"
+    }
+  ]
+}

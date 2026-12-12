@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "Global trajectory identifiability and constrained inputs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "identify-parameters-under-input-laws.p",
+    "identify-parameters-under-input-laws.pw"
+  ]
+}
+

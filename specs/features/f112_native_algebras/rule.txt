@@ -11,5 +11,5 @@ Checked descriptor widths/hashes drive cached native callbacks/ODEs/generated
 Jacobians and safe workspace persistence. No interpreted solver fallback or
 unproved associative shortcut is authorized.
 Authority:language.txt L100;specs/native_algebras_v0_2.txt.
-Acceptance:examples/native-algebras/project.pprj and core/runtime/native tests.
-Record actual build/test/deployment evidence in docs/VALIDATION.md; do not infer Linux.
+Acceptance:examples/algebra-and-identities/native-algebras/project.pprj and core/runtime/native tests.
+Record actual build/test/deployment evidence in HANDOFF.txt; do not infer Linux.

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "hopf-criticality-and-cycle",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Hopf criticality and its emerging orbit. The supercritical planar normal form has an analytic circle of radius sqrt(mu) for mu > 0. Use Run All to compute the first Lyapunov coefficient and check the predicted cycle with shooting and Floquet diagnostics."
+    },
+    {
+      "id": "normal-form-and-cycle",
+      "kind": "code",
+      "source": "% Isolated Hopf crossing, first Lyapunov coefficient and a periodic orbit seed.\node radial_hopf(t, real x, real y; real mu) {\n    x' = mu*x - y - (x*x+y*y)*x;\n    y' = x + mu*y - (x*x+y*y)*y;\n}\nrecord point = refinebifurcation(radial_hopf,[0,0],options(kind=\"hopf\",\n    parameters=options(mu=.01),parameter=\"mu\",tolerance=1e-8,hopf_seed_step=.01));\nrecord normal_form = point.hopf_normal_form;\nassert(normal_form.criticality==\"supercritical\");\nassert(abs(normal_form.first_lyapunov_coefficient+2)<1e-7);\nassert(normal_form.orbit_parameter_direction==1);\ndisplay(\"Hopf parameter and angular frequency:\",point.parameter,point.frequency);\ndisplay(\"First Lyapunov coefficient and criticality:\",normal_form.first_lyapunov_coefficient,normal_form.criticality);\ndisplay(\"Shooting status, period and closure:\",normal_form.orbit.status,normal_form.orbit.period,normal_form.orbit.closure_residual);\ndisplay(\"Floquet multipliers, real parts:\",normal_form.orbit.multipliers_real);\nassert(abs(normal_form.orbit.period-6.283185307179586)<1e-5);\nassert(normal_form.orbit.closure_residual<1e-7);"
+    }
+  ]
+}

@@ -20,6 +20,14 @@ namespace {
 QTextCharFormat formatAt(QTextDocument& document,int offset) {
     QTextCursor cursor(&document);cursor.setPosition(offset);cursor.setPosition(offset+1,QTextCursor::KeepAnchor);return cursor.charFormat();
 }
+int displayedSyntaxAt(const QTextDocument& document, int offset) {
+    const auto block = document.findBlock(offset);
+    const int column = offset - block.position();
+    for (const auto& span : block.layout()->formats())
+        if (span.start <= column && column < span.start + span.length)
+            return span.format.intProperty(SyntaxHighlighter::styleProperty);
+    return 0;
+}
 void configurePdf(QPrinter& printer,const QString& path) {
     printer.setOutputFormat(QPrinter::PdfFormat);printer.setOutputFileName(path);
     printer.setResolution(144);printer.setColorMode(QPrinter::Color);
@@ -31,6 +39,7 @@ class PrintingTests final:public QObject {
     Q_OBJECT
 private slots:
     void snapshotRetainsExactSyntaxAndSource();
+    void highlightsObjectSyntaxAndBuiltinsInEditorAndPrint();
     void selectionRetainsPartialUnicodeAndBlankLines();
     void fullSourceHasNoClipboardFormattingFallback();
     void multipagePdfRangesAndLongLines();
@@ -63,6 +72,117 @@ void PrintingTests::snapshotRetainsExactSyntaxAndSource() {
     QCOMPARE(editor.document()->revision(),revision);QCOMPARE(editor.document()->availableUndoSteps(),undos);
     QCOMPARE(editor.document()->isModified(),dirty);QCOMPARE(editor.textCursor().selectionStart(),4);QCOMPARE(editor.textCursor().selectionEnd(),20);
     editor.setPlainText("real changed=2;");QCOMPARE(snapshot->toPlainText(),source);
+}
+
+void PrintingTests::highlightsObjectSyntaxAndBuiltinsInEditorAndPrint() {
+    const QString source = QString::fromUtf8(R"P(interface Metrics { real energy(real amount); }
+abstract class Model
+{
+    protected real gain;
+    constructor(real amount) : gain(amount) {}
+    public abstract real energy(real amount);
+    public virtual real identity(real amount) { return amount; }
+}
+final class Quadratic extends Model implements Metrics {
+    private real coefficient;
+    constructor(real amount) : super(amount), coefficient(amount) {}
+    public override real energy(real amount) { return this.coefficient * super.identity(amount); }
+    public static real one() { return 1.0; }
+}
+integer class = 2;
+integer virtual = class;
+integer input = 9;
+record values = sequence("list", 0);
+record readings = table_create(options());
+display("λ 😀 class virtual seq_push"); values = seq_push(values, 1);
+real amount = acoth(2.0);
+input("amplitude");
+lookfor("energy");
+symbolic_matrix expressions = [pi];
+grid("on"); mesh(coordinates);
+assume(expr, parameter, "positive");
+sdesolve_linear(model); sdesolve_geometric(model);
+newcandidaterun("results"); exportodecandidate(model);
+% public override seq_push
+%{
+class Hidden { public real gain; }
+%}
+record attributes = options(public = 1, seq_push = 2);
+display(attributes.public, attributes.seq_push, virtual);
+)P");
+    EditorWidget editor;
+    editor.setPlainText(source);
+    editor.syntaxHighlighter()->rehighlight();
+    QString error;
+    auto printed = createSourcePrintSnapshot(*editor.document(), editor.font(), "object-syntax.p", &error);
+    QVERIFY2(printed, qPrintable(error));
+    QCOMPARE(printed->toPlainText(), source);
+
+    const auto check = [&](QStringView phrase, QStringView word, int expected) {
+        const auto start = source.indexOf(phrase);
+        const auto within = phrase.indexOf(word);
+        QVERIFY2(start >= 0 && within >= 0, qPrintable(phrase.toString()));
+        const int position = int(start + within);
+        QCOMPARE(displayedSyntaxAt(*editor.document(), position), expected);
+        QCOMPARE(formatAt(*printed, position).intProperty(SyntaxHighlighter::styleProperty), expected);
+    };
+    const int keyword = int(SyntaxStyle::Keyword);
+    const int builtin = int(SyntaxStyle::Builtin);
+    check(u"interface Metrics", u"interface", keyword);
+    check(u"abstract class Model", u"abstract", keyword);
+    check(u"abstract class Model", u"class", keyword);
+    check(u"protected real gain", u"protected", keyword);
+    check(u"constructor(real amount) : gain", u"constructor", keyword);
+    check(u"public abstract real energy", u"public", keyword);
+    check(u"public abstract real energy", u"abstract", keyword);
+    check(u"public virtual real identity", u"virtual", keyword);
+    check(u"final class Quadratic", u"final", keyword);
+    check(u"extends Model", u"extends", keyword);
+    check(u"implements Metrics", u"implements", keyword);
+    check(u"private real coefficient", u"private", keyword);
+    check(u"super(amount)", u"super", keyword);
+    check(u"override real energy", u"override", keyword);
+    check(u"this.coefficient", u"this", keyword);
+    check(u"super.identity", u"super", keyword);
+    check(u"static real one", u"static", keyword);
+
+    check(u"sequence(\"list\"", u"sequence", builtin);
+    check(u"table_create(options()", u"table_create", builtin);
+    check(u"seq_push(values, 1)", u"seq_push", builtin);
+    check(u"acoth(2.0)", u"acoth", builtin);
+    check(u"input(\"amplitude\"", u"input", builtin);
+    check(u"lookfor(\"energy\"", u"lookfor", builtin);
+    check(u"symbolic_matrix expressions", u"symbolic_matrix", keyword);
+    check(u"[pi]", u"pi", builtin);
+    check(u"grid(\"on\")", u"grid", builtin);
+    check(u"mesh(coordinates)", u"mesh", builtin);
+    check(u"assume(expr", u"assume", builtin);
+    check(u"sdesolve_linear(model)", u"sdesolve_linear", builtin);
+    check(u"sdesolve_geometric(model)", u"sdesolve_geometric", builtin);
+    check(u"newcandidaterun(\"results\")", u"newcandidaterun", builtin);
+    check(u"exportodecandidate(model)", u"exportodecandidate", builtin);
+    check(u"integer class = 2", u"class", 0);
+    check(u"integer virtual = class", u"virtual", 0);
+    check(u"integer virtual = class", u"class", 0);
+    check(u"integer input = 9", u"input", 0);
+    check(u"attributes.public", u"public", 0);
+    check(u"attributes.seq_push", u"seq_push", 0);
+    check(u"λ 😀 class virtual seq_push", u"class", int(SyntaxStyle::String));
+    check(u"% public override seq_push", u"override", int(SyntaxStyle::Comment));
+    check(u"class Hidden", u"class", int(SyntaxStyle::Comment));
+
+    const auto header = editor.document()->find(QStringLiteral("abstract class Model"));
+    QVERIFY(!header.isNull());
+    auto updated = header;
+    updated.insertText(QStringLiteral("integer replacement = 0;"));
+    const auto protectedPosition = [&] {
+        return int(editor.toPlainText().indexOf(QStringLiteral("protected real gain")));
+    };
+    QVERIFY(protectedPosition() >= 0);
+    QTRY_COMPARE(displayedSyntaxAt(*editor.document(), protectedPosition()), 0);
+    editor.undo();
+    QTRY_COMPARE(displayedSyntaxAt(*editor.document(), protectedPosition()), keyword);
+    QCOMPARE(printed->toPlainText(), source);
 }
 
 void PrintingTests::selectionRetainsPartialUnicodeAndBlankLines() {

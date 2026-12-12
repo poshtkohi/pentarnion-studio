@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-poisson-tensor-synthesis",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover a skew tensor from the prescribed vector field, then check Hamiltonian motion and the Jacobi and Casimir identities."
+    },
+    {
+      "id": "synthesize",
+      "kind": "code",
+      "source": "% Recover a constant Poisson tensor and a nonconstant three-coordinate tensor.\nsyms x y z real;\nsymbolic energy=(x^2+y^2)/2;\nrecord canonical_tensor=sympoly(\"poisson_synthesize\",[y;-x],[x;y],options(hamiltonian=energy));\nassert(canonical_tensor.synthesis_status==\"verified\" && canonical_tensor.unique_in_family==1);\nassert(symzero(canonical_tensor.value(1,2)-1)==\"proved\");\n\nsymbolic conserved=z+energy;\nsymbolic_matrix vector_field=[(1+z)*y;-(1+z)*x;0];\nrecord reconstructed=sympoly(\"poisson_synthesize\",vector_field,[x;y;z],\n    options(hamiltonian=energy,casimir=conserved));\nassert(reconstructed.synthesis_status==\"verified\" && reconstructed.unique_in_family==1);\nassert(reconstructed.poisson_status==\"verified\" && reconstructed.casimir_status==\"verified\");\nassert(symzero(reconstructed.multiplier-1-z)==\"proved\");\nmathdisplay(reconstructed.value);\n\n% A field that changes the requested Hamiltonian has no constant skew witness.\nrecord excluded=sympoly(\"poisson_synthesize\",[x;0],[x;y],options(hamiltonian=x));\nassert(excluded.synthesis_status==\"no_match_in_declared_family\" && excluded.has_value==0);\ndisplay(excluded.synthesis_status);"
+    }
+  ]
+}

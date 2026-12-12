@@ -16,7 +16,7 @@ Open a topic project.pprj listed in examples/README.txt in Studio, then Run main
 21: pagmo2 jDE/iDE, CMA-ES, real-coded GA, NSGA-II and explicit local polish examples.
 
 LIVE FITTING/OPTIMIZATION
-Open examples/iteration-callbacks/project.pprj. A typical monitor is:
+Open examples/optimization-and-control/iteration-callbacks/project.pprj. A typical monitor is:
 function integer monitor(matrix x,record optimValues=iterationinfo(),string state="iter") {
     if(optimValues.objective_available){display(optimValues.objective);}
     return 0;

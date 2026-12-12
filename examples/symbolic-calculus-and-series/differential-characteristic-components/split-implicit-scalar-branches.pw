@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "split-implicit-scalar-branches",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Differential decomposition of an implicit scalar ODE\nFind the moving and stationary branches, then add a higher-jet constraint that separates them."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% The persistent zero-velocity branch and the moving branch are both found.\nsyms x v a t real;\nrecord both=sympoly(\"differential_characteristic_decompose\",v^2-4*x,[x;v;a]);\nassert(both.complete==1 && both.component_count==2);\nassert(both.singular_split_count==1 && both.unresolved_count==0);\nmathdisplay(both.value);\n\n% Acceleration two retains the moving branch and excludes the stationary branch.\nrecord moving=sympoly(\"differential_characteristic_decompose\",[v^2-4*x;a-2],[x;v;a]);\nassert(moving.complete==1 && moving.component_count==1);\nmathdisplay(moving.value);\n\n% Acceleration three is incompatible on both differential branches.\nrecord impossible=sympoly(\"differential_characteristic_decompose\",[v^2-4*x;a-3],[x;v;a]);\nassert(impossible.complete==1 && impossible.outcome==\"no_admissible_branch\");\n\n% The clock derivative is one.\nrecord timed=sympoly(\"differential_characteristic_decompose\",[x-t^2;v-2*t],[x;v],options(time=t));\nassert(timed.complete==1 && timed.component_count==1);\n\n% Exhaustion is distinct from an empty component.\nrecord limited=sympoly(\"differential_characteristic_decompose\",v^2-4*x,[x;v;a],options(max_charts=1));\nassert(limited.complete==0 && limited.unresolved_count==1);\n\n% Verify an entire radical on three polynomial maps, including a nonreduced seed.\nsyms u y z s real;\nsymbolic_matrix zero_field=symexact([0;0;0]);\nsymbolic_matrix thickened=[u^2-y;y^2-u^2];\nsymbolic_matrix maps=[0,0,s;1,1,s;-1,1,s];\nrecord mapped=sympoly(\"differential_decompose\",zero_field,[u;y;z],\n    options(constraints=thickened,parameter_maps=maps,map_parameters=s,nonzero=z-1));\nassert(mapped.complete==1 && mapped.component_count==3);\n\n% The missing negative component makes a proposed two-map cover fail.\nsymbolic_matrix short_map=[0,0,s;1,1,s];\nrecord missing=sympoly(\"differential_decompose\",zero_field,[u;y;z],\n    options(constraints=thickened,parameter_maps=short_map,map_parameters=s));\nassert(missing.complete==0 && missing.unresolved_count==1);\n"
+    }
+  ]
+}

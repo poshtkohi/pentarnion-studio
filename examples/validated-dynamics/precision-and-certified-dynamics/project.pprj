@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "Precision and certified dynamics",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-and-mpfr-arithmetic.p",
+    "exact-and-mpfr-arithmetic.pw",
+    "algebra-word-refinement-and-certificate.p",
+    "algebra-word-refinement-and-certificate.pw",
+    "physical-clock-and-compactification.p",
+    "physical-clock-and-compactification.pw"
+  ]
+}

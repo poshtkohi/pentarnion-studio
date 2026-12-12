@@ -15,7 +15,7 @@ Acceptance: reconstruction/residual/condition tests and linear-algebra/main.p.
 
 Authority: language.txt L48; specs/advanced_numerics_v0_2.txt.
 Windows staged acceptance: all37 registered suites passed. Final installed
-Release/Code::Blocks/native GUI status is recorded in docs/VALIDATION.md; Linux execution
+Release/Code::Blocks/native GUI status is recorded in HANDOFF.txt; Linux execution
 remains unverified. Dependencies/notices stay project-local under third-party.
 
 LINEAR ALGEBRA PERFORMANCE AND ABI COMPATIBILITY — 26 OCTOBER2026

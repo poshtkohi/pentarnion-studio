@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multigenerator-ideal-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Exact decomposition of polynomial ideals\nA finite ideal retains the nilpotent structure of each local algebra. The same operation decomposes a monomial ideal with an embedded component and lifts primary curves through an exact triangular substitution."
+    },
+    {
+      "id": "decomposition",
+      "kind": "code",
+      "source": "% A nonreduced four-point ideal with two rational primary components.\nsyms x y z real;\nrecord system_parts=sympoly(\"ideal_decompose\",[(x^2-2)^2;y^2-2],[x;y]);\nassert(system_parts.complete==1 && system_parts.component_count==2);\nassert(system_parts.quotient_dimension==8 && system_parts.radical_dimension==4);\nassert(symzero(system_parts.component_lengths(1)-2)==\"proved\");\nassert(symzero(system_parts.component_lengths(2)-2)==\"proved\");\nassert(symzero(system_parts.projectors(1)+system_parts.projectors(2)-1)==\"proved\");\nmathdisplay(system_parts.value);\nmathdisplay(system_parts.radical_components);\n\n% The monomial ideal has two coordinate components and one embedded component.\nrecord monomial_parts=sympoly(\"ideal_decompose\",[x^2*y;x*y^2],[x;y;z]);\nassert(monomial_parts.complete==1 && monomial_parts.component_count==3);\nmathdisplay(monomial_parts.value);\n\n% A triangular relation lifts two primary curves from the free coordinates.\nrecord curves=sympoly(\"ideal_decompose\",[x-y^2;(y-z)^2*(y+1)],[x;y;z]);\nassert(curves.complete==1 && curves.component_count==2);\nassert(curves.decomposition_method==\"triangular_coordinate_substitution\");\nmathdisplay(curves.value);\n\n% Limit the search to projections with colliding point coordinates.\nrecord limited=sympoly(\"ideal_decompose\",[x^2-2;y^2-2],[x;y],options(max_trials=2));\nassert(limited.complete==0 && limited.outcome==\"separating_form_limit\");\ndisplay(limited.outcome);\n"
+    }
+  ]
+}

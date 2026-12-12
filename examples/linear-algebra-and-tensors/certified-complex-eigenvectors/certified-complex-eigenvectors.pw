@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-complex-eigenvectors",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify a paired left and right eigenbasis for a nonnormal complex matrix. Inspect exact real and imaginary bounds for each matrix entry, then compare the cluster result for a repeated eigenvalue."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Certify biorthogonal left and right eigenvectors for a nonnormal complex matrix.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix real_part=symexactmatrix(\"[1,4;0,2]\");\nsymbolic_matrix imag_part=symexactmatrix(\"[3,-1;0,-2]\");\nrecord spectral=symadvanced(\"complex_spectrum\",real_part,options(imaginary=imag_part,bits=160,vectors=1));\nassert(spectral.outcome==\"enclosed_distinct\" && spectral.evidence==\"interval_certified\");\nassert(spectral.has_eigenvectors==1 && spectral.eigenvector_status==\"certified\");\nsymbolic_matrix left_bounds=spectral.left_eigenvectors;\nsymbolic_matrix right_bounds=spectral.right_eigenvectors;\n\n% The two bound matrices list L and R entries in row-major order.\n% For the eigenvalue in row k of value, row k of L and column k of R are paired.\nassert(symtruth(sympredicate(\"ge\",left_bounds(4,2)-left_bounds(4,1)))==\"true\");\nassert(symtruth(sympredicate(\"ge\",right_bounds(4,4)-right_bounds(4,3)))==\"true\");\nmathdisplay(spectral.value);\nmathdisplay(left_bounds);\nmathdisplay(right_bounds);\n\n% A repeated eigenvalue is certified as a cluster without individual vectors.\nrecord repeated=symadvanced(\"complex_spectrum\",symexactmatrix(\"[2,0;0,2]\"),options(bits=64,max_bits=64,vectors=1));\nassert(repeated.outcome==\"enclosed_clusters\" && repeated.has_value==1);\nassert(repeated.has_eigenvectors==0 && repeated.eigenvector_status==\"unavailable\");\nmathdisplay(repeated.value);"
+    }
+  ]
+}

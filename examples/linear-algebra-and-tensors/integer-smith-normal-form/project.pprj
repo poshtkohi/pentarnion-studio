@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Integer relations and Smith normal form",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "integer-smith-normal-form.p",
+    "integer-smith-normal-form.pw"
+  ]
+}

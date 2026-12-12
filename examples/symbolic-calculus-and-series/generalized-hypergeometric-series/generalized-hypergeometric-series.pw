@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "generalized-hypergeometric-series",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Verify a convergent generalized hypergeometric series, a divergent formal series and a coefficient family with two denominator resonances."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% A 3F2 series with coefficient 1/(n+1)^2, corresponding to Li_2(z)/z.\nrecord h=symadvanced(\"hypergeometric_series\",[1,1,1],[2,2],options(order=5));\nassert(h.has_value==1);\nassert(h.verification==\"exact_residual_verified\");\nassert(h.convergence==\"unit_disk\");\nassert(symzero(h.value(3,1)-symexact(\"1/9\"))==\"proved\");\nmathdisplay(h);\n\n% A 2F0 recurrence gives factorial coefficients and zero convergence radius.\nrecord formal=symadvanced(\"hypergeometric_series\",[1,1],[],options(order=4));\nassert(formal.convergence==\"divergent_formal\");\nassert(symzero(formal.value(5,1)-24)==\"proved\");\nmathdisplay(formal);\n\n% The second resonance forces the earlier free seed to vanish.\nrecord resonant=symadvanced(\"hypergeometric_series\",0,[0,-2],options(order=5));\nassert(resonant.outcome==\"resonant_family\");\nassert(resonant.resonance_count==2);\nassert(resonant.free_count==1);\nassert(symzero(resonant.value(4,2)-1)==\"proved\");\nmathdisplay(resonant);"
+    }
+  ]
+}

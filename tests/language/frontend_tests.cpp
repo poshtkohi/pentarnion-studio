@@ -94,7 +94,7 @@ void contractFixtures() {
             require(!result.ok() && code(result, fixture.required), fixture.path);
         }
     }
-    for (const auto* example : {"basics.p", "grouping.p", "quaternion_sector.p", "ranges.p"})
+    for (const auto* example : {"core-programming/standalone-scripts/basics.p", "algebra-and-identities/standalone-scripts/grouping.p", "algebra-and-identities/standalone-scripts/quaternion_sector.p", "core-programming/standalone-scripts/ranges.p"})
         good(read(std::string("examples/") + example), old);
 }
 
@@ -148,6 +148,58 @@ void declarationsAndPromotions() {
     require(!code(good("real exact=18014398509481984;"), "W2001"), "large exactly representable integer does not falsely warn");
     bad("pentarnion q=i; pentarnion p=q^(2^3);", "E1208");
     good("pentarnion q=i; pentarnion p=q^8;");
+}
+
+void quaternionInitializerBasis() {
+    const auto result = good(R"PENTA(
+        algebra H = builtin_algebra("quaternion");
+        element<H> q = 1 + i + j + k;
+        algebra Hamilton = builtin_algebra("h");
+        element<Hamilton> grouped = (i + j) * k;
+        real factor = 3.0;
+        function element<H> scaled(real factor, element<H> offset) {
+            element<H> local = offset + factor * (j + k);
+            return local;
+        }
+        native function element<H> compiled(real factor) {
+            element<H> local = factor * (i * j) + H.i;
+            return local;
+        }
+        pentarnion original = i + j + k + ell;
+    )PENTA");
+    if (result.program.statements.size() == 8) {
+        const auto isResolved = [](const auto& unit, std::string_view alias, std::string_view basis) {
+            return unit->kind == ExprKind::Member && unit->type == Type::Element &&
+                unit->text == basis && unit->children.size() == 1 &&
+                unit->children.front()->type == Type::Algebra && unit->children.front()->text == alias &&
+                unit->schema && unit->schema->algebra && unit->schema->algebra->builtinKind() == "quaternion";
+        };
+        const auto& statements = result.program.statements;
+        const auto& sum = statements[1].expression;
+        const auto& ordered = statements[3].expression;
+        const auto& original = statements[7].expression;
+        require(sum->kind == ExprKind::Binary && isResolved(sum->children.back(),"H","k"),
+            "A bare quaternion unit uses the same checked metadata as a qualified member");
+        require(ordered->kind == ExprKind::Binary && ordered->text == "*" &&
+            ordered->children.front()->kind == ExprKind::Group && isResolved(ordered->children.back(),"Hamilton","k"),
+            "The declared alias supplies the descriptor and ordered grouping remains intact");
+        require(original->kind == ExprKind::Binary && original->type == Type::Pentarnion &&
+            original->children.back()->kind == ExprKind::Reference && original->children.back()->text == "ell",
+            "Bare Pentarnion units keep their reference form outside a quaternion initializer");
+    } else {
+        require(false,"The quaternion declarations and native function remain in the checked program");
+    }
+    constexpr std::string_view missing = "algebra H=builtin_algebra(\"quaternion\"); element<H> q=1+ell;";
+    const auto rejected = analyse(missing);
+    require(!rejected.ok() && std::any_of(rejected.diagnostics.begin(),rejected.diagnostics.end(),
+        [missing](const auto& item) {
+            return item.code == "E2530" && item.message.find("ell") != std::string::npos &&
+                item.message.find("quaternion") != std::string::npos &&
+                missing.substr(item.span.offset,item.span.length) == "ell";
+        }),"The diagnostic identifies the missing Hamilton unit and highlights its original token");
+    bad("algebra H=builtin_algebra(\"quaternion\"); algebra S=builtin_algebra(\"split_quaternion\"); "
+        "element<H> q=i+S.j;","E2530");
+    bad("algebra H=builtin_algebra(\"quaternion\"); element q=i;","E2530");
 }
 
 void groupingChains() {
@@ -347,8 +399,13 @@ void plottingAndElementaryFunctions() {
         bad(source, "E1601", old);
     for (const auto* name : {"tan", "asin", "acos", "atan", "tanh", "asinh", "acosh", "atanh", "log", "log10", "log2", "abs", "floor", "ceil", "round"}) {
         const auto typed = good("real result=" + std::string(name) + "(1);");
-        require(typed.program.statements.front().expression->type == Type::Real, "real-only function returns real");
-        bad(std::string(name) + "(i);", "E1204");
+        require(typed.program.statements.front().expression->type == Type::Real, "real input returns real");
+        const std::string function(name);
+        if (function == "log" || function == "log10" || function == "log2" ||
+            function == "abs" || function == "floor" || function == "ceil" || function == "round")
+            bad(function + "(i);", "E1204");
+        else
+            good("pentarnion result=" + function + "(i);");
         bad(std::string(name) + "();", "E1205");
         bad(std::string(name) + "(1,2);", "E1205");
         bad(std::string(name) + "(1);", "E1601", old);
@@ -430,6 +487,12 @@ void nativeOdeSyntax() {
     const auto definition=checked.program.statements[0].ode;
     require(definition && definition->timeName=="t" && definition->states.size()==1 && definition->parameters.size()==2 &&
         definition->derivatives[0]->type==Type::Pentarnion,"ODE AST preserves typed state/explicit parameter schema");
+    const auto explicitNative = good("native " + model).program.statements.front();
+    require(explicitNative.kind == StatementKind::OdeDefinition && explicitNative.ode &&
+        explicitNative.span.offset == 0 && explicitNative.span.length == definition->span.length + 7 &&
+        explicitNative.ode->parameters.size() == 2 && explicitNative.ode->derivatives[0]->type == Type::Pentarnion,
+        "An explicit native ODE uses the same checked model and includes its prefix in the source span");
+    bad("native ode restricted(t,real x){x'=rand();}", "E1804");
     const auto& solve=checked.program.statements[4].expression;
     require(solve->kind==ExprKind::OdeSolve && solve->type==Type::Solution && solve->ode==definition &&
         solve->argumentNames.front()=="p", "solver expression retains named runtime bindings and model schema");
@@ -484,7 +547,9 @@ void nativeOdeSyntax() {
     bad("clear s;display(s);","E1201",seeded);
     AnalysisOptions old;old.languageVersion="0.1";
     good("real ode=1;real solution=2;real odesolve=3;real subplot=4;real plot=5;ode;solution;odesolve;subplot;plot;",old);
+    good("real native=1;native;",old);
     bad("ode f(t,real x){x'=x;}","E1601",old);
+    bad("native ode f(t,real x){x'=x;}","E1601",old);
     bad("solution s=odesolve(f,x=1,t0=0,t1=1);","E1601",old);
     bad("subplot(1,1,1);","E1601",old);
 }
@@ -548,6 +613,9 @@ void matricesAndRandomFunctions() {
         "integer count=numel(E); integer longest=length(E); matrix T=transpose(E); vector X=linspace(0,1,9);");
     require(builtins.program.statements[0].expression->type==Type::Void,"rng is an explicit Void call");
     require(builtins.program.statements[7].declaredType==Type::RealMatrix,"dimensioned randi is a real matrix");
+    const auto shuffled=good("integer seed=rng(\"shuffle\"); rng(seed);");
+    require(shuffled.ok()&&shuffled.program.statements.front().expression->type==Type::Integer,
+        "rng shuffle yields its replay seed as an Integer");
     good("matrix A=[1]; real value=(A+1)(1);");
     good("matrix A=[1,2]; matrix B=sin(A)+sqrt(A); matrix P=[i,j]; matrix Q=exp(P)+pure(A); matrix S=scalar(P)+norm2(P);");
     for(const auto* source:{"matrix A=[1,2;3];","matrix A=[1;];"})bad(source,"E1901");
@@ -653,6 +721,17 @@ int main() {
     contractFixtures();
     astGoldensAndPrecedence();
     declarationsAndPromotions();
+    quaternionInitializerBasis();
+    const auto flags=analyse("function boolean choose(boolean first){return !first;} "
+        "boolean active=choose(false); boolean projected=(2<3); if(active&&projected){assert(active);}");
+    require(flags.ok(),"typed boolean declarations, functions, predicates and conditions");
+    require(std::any_of(flags.symbols.begin(),flags.symbols.end(),[](const auto& symbol){
+        return symbol.name=="active"&&symbol.type==Type::Boolean;
+    }),"boolean type remains distinct in the symbol table");
+    require(code(analyse("boolean active=2;"),"E1204"),"reject a nonlogical integer literal at check time");
+    require(code(analyse("boolean active=1.0;"),"E1204"),"real initializers are not boolean");
+    require(code(analyse("boolean active=true; integer total=active+2;"),"E1204"),"boolean does not admit arithmetic");
+    require(analyse("integer boolean=1; boolean=2;").ok(),"new declaration spelling is contextual");
     groupingChains();
     rangesAndLiteralChecks();
     builtinsAndUnsupportedConstructs();

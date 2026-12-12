@@ -1,0 +1,212 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Pentarnion commutator\nRun All to declare p in A_gamma, derive its five component equations and Jacobian, and plot its j component over time."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "b26a198576e7bb04f527e751d93efa263d4c9fc46fa5bb188759daa3e9aefb7a",
+        "status": "completed"
+      },
+      "id": "pentarnion",
+      "kind": "code",
+      "math": [
+        "pentarnion",
+        [
+          "value",
+          "p"
+        ],
+        [
+          "value",
+          "1"
+        ]
+      ],
+      "source": "use_algebra(\"A_gamma\", gamma=1);\npentarnion p;"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 2,
+        "gamma": 1.0,
+        "sourceHash": "ef472bdd705c637a08615e8037019dea56f5e132448dc9dc93286e06b5c19879",
+        "status": "completed"
+      },
+      "id": "clock",
+      "kind": "code",
+      "math": [
+        "real",
+        [
+          "value",
+          "t"
+        ]
+      ],
+      "source": "real t;"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 3,
+        "gamma": 1.0,
+        "sourceHash": "127e4aeb89735652c39e1e01e215a894ceda17b3bfbac8deaa8bf2517938f181",
+        "status": "completed"
+      },
+      "id": "component-equations",
+      "kind": "code",
+      "math": [
+        "ode",
+        [
+          "difference",
+          [
+            "product",
+            [
+              "value",
+              "i"
+            ],
+            [
+              "product",
+              [
+                "value",
+                "p"
+              ],
+              [
+                "value",
+                "p"
+              ]
+            ]
+          ],
+          [
+            "product",
+            [
+              "product",
+              [
+                "value",
+                "p"
+              ],
+              [
+                "value",
+                "p"
+              ]
+            ],
+            [
+              "value",
+              "i"
+            ]
+          ]
+        ],
+        [
+          "value",
+          "p"
+        ],
+        [
+          "value",
+          "t"
+        ]
+      ],
+      "recorded_output": "{\"context\":\"f5219d25b172c502357f4e4913db49a90f7e39254ee410f97479529696548a91\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{aligned}\\\\frac{\\\\mathrm{d}p_{0}}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}p_{1}}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}p_{2}}{\\\\mathrm{d}t} &= -2\\\\,\\\\sqrt{2}\\\\,p_{4}\\\\,p_{0} - 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{3}\\\\\\\\\\\\frac{\\\\mathrm{d}p_{3}}{\\\\mathrm{d}t} &= -2\\\\,\\\\sqrt{2}\\\\,p_{4}\\\\,p_{0} + 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{2}\\\\\\\\\\\\frac{\\\\mathrm{d}p_{4}}{\\\\mathrm{d}t} &= 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{2} - 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{3}\\\\end{aligned}\",\"math\":true,\"source\":\"syms p_4 t p_0 p_1 p_2 p_3 real;\\nsymbolic_element copied_rhs = symfromcomponents([symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"(((-2)*p_4*p_0*sqrt(2))+((-2)*p_0*p_3*sqrt(2)))\\\"); symexact(\\\"(((-2)*p_4*p_0*sqrt(2))+(2*p_0*p_2*sqrt(2)))\\\"); symexact(\\\"((2*p_0*p_2*sqrt(2))+((-2)*p_0*p_3*sqrt(2)))\\\")], options(gamma=symexact(\\\"1\\\")));\\nsymbolic_model copied_result = symode(copied_rhs, [p_0; p_1; p_2; p_3; p_4], t)\\n\",\"text\":\"d(p_0)/dt = 0\\nd(p_1)/dt = 0\\nd(p_2)/dt = −2 √2 p_4 p_0 − 2 √2 p_0 p_3\\nd(p_3)/dt = −2 √2 p_4 p_0 + 2 √2 p_0 p_2\\nd(p_4)/dt = 2 √2 p_0 p_2 − 2 √2 p_0 p_3\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symode(((i)*((p)*(p)))-(((p)*(p))*(i)),symcomponents(p),t));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 4,
+        "gamma": 1.0,
+        "sourceHash": "9032ba8f4745f2b804faf9ee87952bba99e57fffea10353d70011316d3ad66bd",
+        "status": "completed"
+      },
+      "id": "jacobian",
+      "kind": "code",
+      "math": [
+        "ode-jacobian",
+        [
+          "difference",
+          [
+            "product",
+            [
+              "value",
+              "i"
+            ],
+            [
+              "product",
+              [
+                "value",
+                "p"
+              ],
+              [
+                "value",
+                "p"
+              ]
+            ]
+          ],
+          [
+            "product",
+            [
+              "product",
+              [
+                "value",
+                "p"
+              ],
+              [
+                "value",
+                "p"
+              ]
+            ],
+            [
+              "value",
+              "i"
+            ]
+          ]
+        ],
+        [
+          "value",
+          "p"
+        ],
+        [
+          "value",
+          "t"
+        ]
+      ],
+      "recorded_output": "{\"context\":\"c8b70869c1f8f06326916b906394242c86ad65e2dc64640f80d2aa7ead1b517e\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0 & 0 & 0 & 0 & 0\\\\\\\\0 & 0 & 0 & 0 & 0\\\\\\\\-2\\\\,\\\\sqrt{2}\\\\,p_{4} - 2\\\\,\\\\sqrt{2}\\\\,p_{3} & 0 & 0 & -2\\\\,\\\\sqrt{2}\\\\,p_{0} & -2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\\\\\-2\\\\,\\\\sqrt{2}\\\\,p_{4} + 2\\\\,\\\\sqrt{2}\\\\,p_{2} & 0 & 2\\\\,\\\\sqrt{2}\\\\,p_{0} & 0 & -2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\\\\\2\\\\,\\\\sqrt{2}\\\\,p_{2} - 2\\\\,\\\\sqrt{2}\\\\,p_{3} & 0 & 2\\\\,\\\\sqrt{2}\\\\,p_{0} & -2\\\\,\\\\sqrt{2}\\\\,p_{0} & 0\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms p_4 p_0 p_2 p_3 real;\\nsymbolic_matrix copied_result = [symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"); symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"); symexact(\\\"(((-2)*p_4*sqrt(2))+((-2)*p_3*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"((-2)*p_0*sqrt(2))\\\"), symexact(\\\"((-2)*p_0*sqrt(2))\\\"); symexact(\\\"(((-2)*p_4*sqrt(2))+(2*p_2*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"(2*p_0*sqrt(2))\\\"), symexact(\\\"0\\\"), symexact(\\\"((-2)*p_0*sqrt(2))\\\"); symexact(\\\"((2*p_2*sqrt(2))+((-2)*p_3*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"(2*p_0*sqrt(2))\\\"), symexact(\\\"((-2)*p_0*sqrt(2))\\\"), symexact(\\\"0\\\")]\\n\",\"text\":\"[0, 0, 0, 0, 0; 0, 0, 0, 0, 0; −2 √2 p_4 − 2 √2 p_3, 0, 0, −2 √2 p_0, −2 √2 p_0; −2 √2 p_4 + 2 √2 p_2, 0, 2 √2 p_0, 0, −2 √2 p_0; 2 √2 p_2 − 2 √2 p_3, 0, 2 √2 p_0, −2 √2 p_0, 0]\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symjacobian(symode(((i)*((p)*(p)))-(((p)*(p))*(i)),symcomponents(p),t)));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 5,
+        "gamma": 1.0,
+        "sourceHash": "772fcec2be18d27989975bd29bac5b4a8d6ab1eb89bcb6206ed9a1bf55f1fa45",
+        "status": "completed"
+      },
+      "id": "simulate",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"a7919a1aba598e83528659788ac7e3392703731cad6bed4d1bb0b053c1610eaa\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{aligned}\\\\frac{\\\\mathrm{d}p_{0}}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}p_{1}}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}p_{2}}{\\\\mathrm{d}t} &= -2\\\\,\\\\sqrt{2}\\\\,p_{4}\\\\,p_{0} - 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{3}\\\\\\\\\\\\frac{\\\\mathrm{d}p_{3}}{\\\\mathrm{d}t} &= -2\\\\,\\\\sqrt{2}\\\\,p_{4}\\\\,p_{0} + 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{2}\\\\\\\\\\\\frac{\\\\mathrm{d}p_{4}}{\\\\mathrm{d}t} &= 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{2} - 2\\\\,\\\\sqrt{2}\\\\,p_{0}\\\\,p_{3}\\\\end{aligned}\",\"math\":true,\"source\":\"syms p_4 t p_0 p_1 p_2 p_3 real;\\nsymbolic_element copied_rhs = symfromcomponents([symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"(((-2)*p_4*p_0*sqrt(2))+((-2)*p_0*p_3*sqrt(2)))\\\"); symexact(\\\"(((-2)*p_4*p_0*sqrt(2))+(2*p_0*p_2*sqrt(2)))\\\"); symexact(\\\"((2*p_0*p_2*sqrt(2))+((-2)*p_0*p_3*sqrt(2)))\\\")], options(gamma=symexact(\\\"1\\\")));\\nsymbolic_model copied_result = symode(copied_rhs, [p_0; p_1; p_2; p_3; p_4], t)\\n\",\"text\":\"d(p_0)/dt = 0\\nd(p_1)/dt = 0\\nd(p_2)/dt = −2 √2 p_4 p_0 − 2 √2 p_0 p_3\\nd(p_3)/dt = −2 √2 p_4 p_0 + 2 √2 p_0 p_2\\nd(p_4)/dt = 2 √2 p_0 p_2 − 2 √2 p_0 p_3\",\"views\":[]}],\"plot_png\":\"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AQ0QlIAGCEpAAwQloAGCEtAAQfV8JWGm6/X6suR2u51wHPzLKxLW46XxclSjQQMENXSDXqoDasJZvCJhzT/WUIEGDRDU0A16Tk04l44c0PTjizdIZRo0QFAa9D/UhJhMn0/kh386DRogKA1aTQjK6xLE/AOll6YaDRogKA1aEQhHQQvCCemn06ABghq6QS+ds6EgnGX6WnhdQIMGCOrrfr+ffQwAvKFBAwQloAGCEtAAQQlogKAENEBQAhogKAENEJSABghKQAMENfS9OCgo/TU009topG+ykfPF3vn7gqZp0ABBadCUkdOCp2um18npy5oy3dOgAYLSoIlo3rJ91ToD0qABgtKgaZWvXKF7GjRAUBo0caUbsb5M9zRogKAENEBQAhogKDNoapuefZG+njB/O1Nm03RDgwYI6ut+v599DAC8oUEDBCWgAYJKBfT1X6vWeVky/43QfEnOvt4+6pJ3D52P61R7FqWOp+ASIK77gt9///3tn9PrvF2S84cN+5puIS29Ts1nkXPMmcdTZAkQWbERR+Lcptvtdr1epyvMlxTfafENbngW158+7mL+8GpLgIBS50Fnvo1fomfbm//0yDjiWez5/+MR/S/TiYOWADGlAvqZL+k380uivX3UPKpelmTu6zhHPIvNeT0v5sctAcJq5krC5zyhoYjJPM7r7Gq6j/8TFFwChLUioOd98LhPym+75zydn0V1T+5U/rz/8ZinxzN94kcsASJzJSFAUC5UAQhKQAMEJaABghLQAEEJaICg/g8Vl3E+QcS13gAAAABJRU5ErkJggg==\",\"version\":1}",
+      "source": "symbolic_model flow = symode(i*(p*p)-(p*p)*i, symcomponents(p), t);\nrecord trajectory = symsolve(flow, [0.15;0.2;-0.1;0.05;0.08],\n    options(t0=0, t1=5, sample_step=0.05, method=\"bdf\"));\nmathdisplay(flow);\nfigure(1, \"Name\", \"Pentarnion commutator\");\nplot(trajectory.t, trajectory.values(:,3));\ntitle(\"j component of the commutator flow\");\nxlabel(\"Time\");\nylabel(\"j component\");"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "graphical-commutator",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "intro",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

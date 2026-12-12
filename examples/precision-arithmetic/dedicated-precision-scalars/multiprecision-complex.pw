@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "dedicated-multiprecision-complex",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Subtract a large common part in the complex domain, keeping the much smaller imaginary coordinate."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "mpcomplex near_one = mpcomplex(\"1+I*1e-90\", 180);\nmpcomplex anchor = mpcomplex(\"1\", 180);\nmpcomplex difference = near_one - anchor;\nmpreal surviving = imagpart(difference);\nassert(difference != mpcomplex(\"0\", 180));\nassert(realpart(difference) == 0 && surviving > 0);\nassert(abs(evalf(surviving)/1e-90 - 1) < 1e-14);\nmpcomplex square_root = sqrt(mpcomplex(\"-4\", 140));\nassert(square_root == mpcomplex(\"2*I\", 140));\nmathdisplay(difference);\nmathdisplay(surviving);"
+    }
+  ]
+}

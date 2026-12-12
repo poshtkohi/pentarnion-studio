@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "rational-neutral-delay-enclosures",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify state and derivative bounds for a three-coordinate neutral delay equation with two positive lags and rational history across an exact knot."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "syms t x y v zx zy zv wx wy wv rx ry rv sx sy sv real;\n\n% The two history columns meet at t=-1/4 with equal values and slopes.\nsymbolic_matrix H=[(1+t)*(1+t^2)+(t+1/4)^2,1+t;2-t,2-t;3+2*t,3+2*t];\nsymbolic_matrix HD=[1+t^2,1;1,1;1,1];\nsymbolic_matrix F=[1+(rx-1)^2/64;-1+(sy+1)^2/64;2+(rv-2)^2/64];\nsymbolic_matrix FD=[1;1;1+(zv-5/2-2*t)^2/64];\nrecord bounds=sympoly(\"certify_neutral_delay\",F,[x;y;v],options(\n    time=t,delayed=[zx;zy;zv;wx;wy;wv],delayed_derivatives=[rx;ry;rv;sx;sy;sv],\n    history=H,history_denominator=HD,history_knots=rational(\"-1/4\"),\n    lag=[rational(\"1/4\");1/2+(x-1-t)^2/64],lag_denominator=[1;1+(y-2+t)^2/64],\n    rhs_denominator=FD,history_lower=rational(\"-3/4\"),\n    upper=rational(\"3/4\"),step=rational(\"1/32\")));\nassert(bounds.trajectory_complete==1 && bounds.history_piece_count==2);\nassert(bounds.lag_count==2 && bounds.state_count==3 && bounds.proved_until==\"3/4\");\n\n% Compare the final certified slab against the manufactured trajectory.\ninteger last=bounds.slab_count;\nassert(evalf(bounds.value(last,3))<=1.75 && evalf(bounds.value(last,4))>=1.75);\nassert(evalf(bounds.value(last,7))<=1.25 && evalf(bounds.value(last,8))>=1.25);\nassert(evalf(bounds.value(last,11))<=4.5 && evalf(bounds.value(last,12))>=4.5);\nmathdisplay(bounds.value(last,3));"
+    }
+  ]
+}

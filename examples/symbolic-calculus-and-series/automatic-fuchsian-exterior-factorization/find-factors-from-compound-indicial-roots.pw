@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "find-factors-from-compound-indicial-roots",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "# Automatic higher-order right factors\nCompute a rational factor even when the scalar indicial roots are irrational."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% The scalar indicial roots are ±sqrt(2) and ±sqrt(3).\n% Each conjugate pair supplies a rational exponent in the exterior square.\nsyms x real;\nsymbolic_matrix L=[6;-4*x;2*x^2;6*x^3;x^4];\nrecord result=sympoly(\"operator_factor\",L,x,options(search=\"fuchsian_exterior\"));\nassert(result.outcome==\"exact_factor\" && result.right_order==2 && result.exterior_search_complete==1);\nassert(symzero(result.remainder(1))==\"proved\");\ndisplay(result.exterior_attempts);\nmathdisplay(result.right_factor);\n\n% The degree is derived from indicial exponents. A smaller budget gives an unresolved report.\nrecord capped=sympoly(\"operator_factor\",L,x,options(search=\"fuchsian_exterior\",factor_order=2,max_degree=3));\nassert(capped.outcome==\"exterior_search_unresolved\" && capped.exterior_search_complete==0);\n"
+    }
+  ]
+}

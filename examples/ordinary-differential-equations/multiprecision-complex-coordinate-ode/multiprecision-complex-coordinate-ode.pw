@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-complex-coordinate-ode",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Integrate complex conjugation dynamics and verify its interleaved real tangent."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Complex conjugation dynamics and its interleaved real tangent.\nsyms z complex;\nsyms t real;\nsymbolic_model model=symode(conj(z),z,t);\ntensor<mpcomplex,1> initial=tensor(mpcomplex(\"1+2*I\",85),[1]);\ntensor<rational,2> times=tensor(rational(0,1),[2]);\ntimes(2)=rational(1,5);\nrecord flow=mpcomplexodesolve(model,initial,times,options(tangent=1,atol=\"1e-27\",rtol=\"1e-27\"));\nassert(flow.execution==\"completed\" && flow.tangent_dimension==2);\nassert(flow.has_tensor_values==1 && flow.has_tensor_tangent==1);\nmpreal threshold=mpreal(\"5e-26\",85);\nmpcomplex value=flow.values_tensor(2,1);\nassert(abs(realpart(value)-exp(mpreal(\"1/5\",85)))<threshold);\nassert(abs(imagpart(value)-2*exp(mpreal(\"-1/5\",85)))<threshold);\nassert(abs(flow.tangent_tensor(2,1,1)-exp(mpreal(\"1/5\",85)))<threshold);\nassert(abs(flow.tangent_tensor(2,2,2)-exp(mpreal(\"-1/5\",85)))<threshold);\nassert(flow.tangent_tensor(2,1,2)==0 && flow.tangent_tensor(2,2,1)==0);\nmathdisplay(value);"
+    }
+  ]
+}

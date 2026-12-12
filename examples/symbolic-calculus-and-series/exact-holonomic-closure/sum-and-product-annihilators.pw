@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-holonomic-closure",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Recover the differential equations satisfied by sums and products of solutions, without solving the original equations."
+    },
+    {
+      "id": "closure",
+      "kind": "code",
+      "source": "% Recover equations for sums and products without substituting the explicit solutions.\nsyms x real;\nsymbolic_matrix exp_equation=symexact([-1;1]);\nsymbolic_matrix linear_equation=[-1;x];\nrecord combined_sum=sympoly(\"operator_closure\",exp_equation,x,\n    options(right=linear_equation,operation=\"sum\"));\nrecord combined_product=sympoly(\"operator_closure\",exp_equation,x,\n    options(right=linear_equation,operation=\"product\"));\nassert(combined_sum.result_order==2 && combined_product.result_order==1);\nassert(combined_product.verification==\"algebraic_certificate_verified\");\nassert(symzero(combined_sum.value(1)-1)==\"proved\");\nassert(symzero(combined_sum.value(2)+x)==\"proved\");\nassert(symzero(combined_sum.value(3)-x+1)==\"proved\");\nassert(symzero(combined_product.value(1)+x+1)==\"proved\");\nassert(symzero(combined_product.value(2)-x)==\"proved\");\nmathdisplay(combined_sum.value);\nmathdisplay(combined_product.value);\ndisplay(combined_product.conditions);"
+    }
+  ]
+}

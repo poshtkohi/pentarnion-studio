@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Gaussian independence proposals for correlated inference",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "correlated-quartic-posterior.p",
+    "correlated-quartic-posterior.pw"
+  ]
+}

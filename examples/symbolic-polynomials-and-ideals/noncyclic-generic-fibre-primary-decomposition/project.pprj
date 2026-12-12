@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Noncyclic generic-fibre primary decomposition",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "noncyclic-generic-fibre-primary-decomposition.p",
+    "noncyclic-generic-fibre-primary-decomposition.pw"
+  ]
+}

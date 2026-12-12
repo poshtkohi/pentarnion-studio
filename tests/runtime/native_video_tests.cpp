@@ -1,4 +1,7 @@
 #include "plotting/field_video.hpp"
+#include "plotting/mp4_video.hpp"
+#include "plotting/vector_export.hpp"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -41,9 +44,74 @@ int main(){using namespace penta;using namespace penta::plotting;const auto fold
             expect(pixels,"independent BI_RGB decoder reproduces exact RGB pixels in the selected frame order");expect(padding,"bottom-up BGR rows include deterministic zero alignment bytes");
         }
         expect(data.values==original,"AVI export leaves every original scientific sample unchanged");auto reject=[&](auto action,const char* message){bool caught=false;try{action();}catch(const std::exception&){caught=true;}expect(caught,message);};
-        reject([&]{(void)exportFieldVideo(data,file,settings);},"AVI overwrite is explicit");expect(read(file)==bytes,"rejected AVI overwrite preserves previous bytes");auto small=settings;small.maximumBytes=1024;reject([&]{(void)exportFieldVideo(data,folder/"disk.avi",small);},"large uncompressed stream rejected by disk preflight");expect(!std::filesystem::exists(folder/"disk.avi"),"disk preflight failure creates no AVI");auto stopped=settings;stopped.image.cancellation=std::make_shared<std::atomic_bool>(true);reject([&]{(void)exportFieldVideo(data,folder/"cancelled.avi",stopped);},"video rendering obeys cancellation");expect(!std::filesystem::exists(folder/"cancelled.avi"),"cancellation leaves no partial AVI destination");auto count=settings;count.maximumFrames=1;reject([&]{(void)exportFieldVideo(data,folder/"frames.avi",count);},"video frame cap is enforced before output");reject([&]{(void)exportFieldVideo(data,folder/"wrong.mp4",settings);},"unsupported codecs/containers are not silently substituted");
+        reject([&]{(void)exportFieldVideo(data,file,settings);},"AVI overwrite is explicit");expect(read(file)==bytes,"rejected AVI overwrite preserves previous bytes");auto small=settings;small.maximumBytes=1024;reject([&]{(void)exportFieldVideo(data,folder/"disk.avi",small);},"large uncompressed stream rejected by disk preflight");expect(!std::filesystem::exists(folder/"disk.avi"),"disk preflight failure creates no AVI");auto stopped=settings;stopped.image.cancellation=std::make_shared<std::atomic_bool>(true);reject([&]{(void)exportFieldVideo(data,folder/"cancelled.avi",stopped);},"video rendering obeys cancellation");expect(!std::filesystem::exists(folder/"cancelled.avi"),"cancellation leaves no partial AVI destination");auto count=settings;count.maximumFrames=1;reject([&]{(void)exportFieldVideo(data,folder/"frames.avi",count);},"video frame cap is enforced before output");reject([&]{(void)exportFieldVideo(data,folder/"wrong.mov",settings);},"unsupported codecs/containers are not silently substituted");
 #ifndef PENTA_VIDEO_DRIVER_ONLY
-        runtime::ExecutionOptions options;options.dataDirectory=folder;const auto result=runtime::execute("record f=options(dimension=1,x=[0,0.5,1],t=[0;0.1;0.9],values=[1,0,1;0.7,0,0.7;0.4,0,0.4]);record movie=exportvideo(f,\"language.avi\",options(first=1,last=3,stride=2,fps=29.97,width=321,height=240,max_bytes=8000000));assert(movie.frames==2);assert(movie.codec==\"BI_RGB24\");assert(!movie.physical_time_interpolated);",{},options);if(!result.ok()){for(const auto& d:result.analysis.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';for(const auto& d:result.runtimeDiagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';}expect(result.ok()&&std::filesystem::is_regular_file(folder/"language.avi"),"language video command streams through the same native headless exporter");
+        std::filesystem::create_directory(folder / "movies");
+        auto savedPath = folder / "movies" / u8"\u03bb.avi";
+        runtime::ExecutionOptions options;
+        // Match the IDE's portable input path and the PDE example's nested output name.
+        options.dataDirectory = std::filesystem::path(folder.generic_u8string());
+        const auto result = runtime::execute(
+            "record f=options(dimension=1,x=[0,0.5,1],t=[0;0.1;0.9],"
+            "values=[1,0,1;0.7,0,0.7;0.4,0,0.4]);"
+            "record movie=exportvideo(f,\"movies/\xCE\xBB.avi\","
+            "options(first=1,last=3,stride=2,fps=29.97,width=321,height=240,max_bytes=8000000));"
+            "assert(movie.frames==2);assert(movie.codec==\"BI_RGB24\");"
+            "assert(!movie.physical_time_interpolated);display(movie.path);", {}, options);
+        if (!result.ok()) {
+            for (const auto& d : result.analysis.diagnostics) std::cerr << d.code << ": " << d.message << '\n';
+            for (const auto& d : result.runtimeDiagnostics) std::cerr << d.code << ": " << d.message << '\n';
+        }
+        expect(result.ok() && std::filesystem::is_regular_file(savedPath),
+               "language video command streams through the same native headless exporter");
+        const auto badStyle = runtime::execute(
+            "record f=options(dimension=1,x=[0,1],t=[0;1],values=[0,1;1,0]);"
+            "record m=exportvideo(f,\"movies/invalid.avi\",options(font_family=\"missing\"));", {}, options);
+        expect(!badStyle.ok() && !std::filesystem::exists(folder/"movies"/"invalid.avi"),
+               "a bad requested font is diagnosed before any video is written");
+
+        if(vectorPlotSupportsRgb24({})){
+            const auto styled = runtime::execute(R"penta(
+                record f=options(dimension=1,x=[0,.5,1],t=[0;.1;.9],
+                    values=[1,0,1;.7,0,.7;.4,0,.4]);
+                record m=exportvideo(f,"movies/styled.avi",
+                    options(first=1,last=3,stride=2,fps=29.97,width=321,height=240,
+                        max_bytes=8000000,font_family="serif",font_size=13,
+                        title="$\\ell$ component",xlabel="Space, s",ylabel="Coefficient"));
+                assert(m.frames==2);
+                assert(!m.physical_time_interpolated);
+            )penta", {}, options);
+            expect(styled.ok(),"language video command accepts publication labels and font options");
+            if(styled.ok()){
+                const auto styledBytes=read(folder/"movies"/"styled.avi");
+                const auto styledAvi=decode(styledBytes);
+                expect(styledAvi.metadata.find("original_samples=1:0;3:0.90000000000000002;")!=std::string::npos,
+                       "the styled renderer retains the same selected physical sample times");
+                expect(!std::equal(bytes.begin()+avi.frames.front()+8,
+                           bytes.begin()+avi.frames.front()+8+avi.imageBytes,
+                           styledBytes.begin()+styledAvi.frames.front()+8),
+                       "the styled renderer draws different labels and typography into the frame");
+            }
+            if(mp4VideoAvailable()){
+                const auto mp4=runtime::execute(R"penta(
+                    record f=options(dimension=1,x=[0,.5,1],t=[0;.1;.9],
+                        values=[1,0,1;.7,0,.7;.4,0,.4]);
+                    record m=exportvideo(f,"movies/styled.MP4",
+                        options(first=1,last=3,stride=2,fps=29.97,width=320,height=240,
+                            max_bytes=8000000,font_family="serif",font_size=13,
+                            title="$\\ell$ component",xlabel="Space, s",ylabel="Coefficient"));
+                    assert(m.frames==2);assert(m.codec=="H.264");
+                    assert(m.source_duration_seconds==.9);assert(!m.physical_time_interpolated);
+                )penta", {}, options);
+                const auto movie=read(folder/"movies"/"styled.MP4");
+                expect(mp4.ok()&&movie.size()>12&&tag(movie,4)=="ftyp",
+                       "the styled field video streams H.264 MP4 through the available native encoder");
+            }
+        }
+        const auto nativeUtf8 = savedPath.make_preferred().u8string();
+        const std::string nativePath(nativeUtf8.begin(), nativeUtf8.end());
+        expect(result.output == std::vector<std::string>{nativePath},
+               "displaying the language export path uses UTF-8 and the platform's separators");
 #endif
     }catch(const std::exception& error){++failures;std::cerr<<"EXCEPTION: "<<error.what()<<'\n';}
     std::error_code ignored;std::filesystem::remove_all(folder,ignored);std::cout<<checks<<" native AVI checks, "<<failures<<" failures\n";return failures?1:0;

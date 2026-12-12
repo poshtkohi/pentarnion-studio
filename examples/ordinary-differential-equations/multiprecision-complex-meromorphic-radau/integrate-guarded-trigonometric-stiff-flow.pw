@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-complex-meromorphic-radau",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use an exact affine trajectory to verify a stiff complex Radau problem with meromorphic terms and a principal logarithm."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms z offset velocity complex;\nsyms t real;\nsymbolic intended=offset+velocity*t;\nsymbolic rhs=velocity-1000*(z-intended)+tan(z)-tan(intended)+tanh(z)-tanh(intended)\n    +sec(z)-sec(intended)+log10(z)-log10(intended);\nsymbolic_model model=symode(rhs,z,t);\nmpcomplex initial=mpcomplex(\"1/4+I/5\",85);\nmpcomplex drift=mpcomplex(\"1/6+I/7\",85);\nsymbolic_matrix times=symexactmatrix(\"[0;1/50]\");\nrecord flow=mpcomplexodesolve(model,initial,times,\n    options(method=\"radau7\",digits=85,atol=\"1e-48\",rtol=\"0\",max_steps=64,tensor_outputs=1,\n            parameters=options(offset=initial,velocity=drift)));\nassert(flow.execution==\"completed\" && flow.method==\"radau_iia_7\");\nmpcomplex reference=mpcomplex(\"1/4+I/5+(1/6+I/7)/50\",85);\nassert(abs(flow.values_tensor(2,1)-reference)<mpreal(\"1e-46\",85));\nmathdisplay(flow.values_tensor(2,1));"
+    }
+  ]
+}

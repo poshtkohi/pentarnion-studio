@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certify grazing in a two-lag neutral equation",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "verify-a-two-lag-polynomial-trajectory.p",
+    "verify-a-two-lag-polynomial-trajectory.pw"
+  ]
+}

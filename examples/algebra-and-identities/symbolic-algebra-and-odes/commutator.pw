@@ -1,0 +1,151 @@
+{
+  "cells": [
+    {
+      "id": "summary",
+      "kind": "narrative",
+      "source": "## Pentarnion commutator\nCompare the five component formulas for $i(p^2)-(p^2)i$. Run all code cells to derive the equations and their Jacobian."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 139,
+        "gamma": 1.0,
+        "sourceHash": "a3ac79d0e76e2babedcc75acce6f6704b7309a274643f869af9191c9fb32af1b",
+        "status": "completed"
+      },
+      "id": "setup",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"6d041351b20321559ddc9ceca4eff970efdcc5255201165af7fca94729689ac0\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0\\\\\\\\0\\\\\\\\-2\\\\,\\\\sqrt{2}\\\\,s\\\\,z - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,w\\\\\\\\2\\\\,\\\\sqrt{2}\\\\,s\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,w\\\\\\\\2\\\\,\\\\sqrt{2}\\\\,s\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,z\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms s y z w real;\\nsymbolic_matrix copied_result = [symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"(((-2)*s*z*sqrt(2))+((-2)*s*w*sqrt(2)))\\\"); symexact(\\\"((2*s*y*sqrt(2))+((-2)*s*w*sqrt(2)))\\\"); symexact(\\\"((2*s*y*sqrt(2))+((-2)*s*z*sqrt(2)))\\\")]\\n\",\"text\":\"[0; 0; −2 √2 s z − 2 √2 s w; 2 √2 s y − 2 √2 s w; 2 √2 s y − 2 √2 s z]\",\"views\":[]}],\"version\":1}",
+      "source": "use_algebra(\"A_gamma\", gamma=1);\nsyms t s x y z w real;\npentarnion p = s+x*i+y*j+z*k+w*ell;\nF = i*(p*p)-(p*p)*i;\nf = symcomponents(F);\nf"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 140,
+        "gamma": 1.0,
+        "sourceHash": "09faa156fadb258587312502d2679c6567a61736966000d726aa802bf708e1e1",
+        "status": "completed"
+      },
+      "id": "equations",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"5d138f981e0e3ab4db90d5d460e5e881cfdd98151aec874ae6f73573ad2e1b6d\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\begin{aligned}\\\\frac{\\\\mathrm{d}s}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}x}{\\\\mathrm{d}t} &= 0\\\\\\\\\\\\frac{\\\\mathrm{d}y}{\\\\mathrm{d}t} &= -2\\\\,\\\\sqrt{2}\\\\,s\\\\,z - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,w\\\\\\\\\\\\frac{\\\\mathrm{d}z}{\\\\mathrm{d}t} &= 2\\\\,\\\\sqrt{2}\\\\,s\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,w\\\\\\\\\\\\frac{\\\\mathrm{d}w}{\\\\mathrm{d}t} &= 2\\\\,\\\\sqrt{2}\\\\,s\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,s\\\\,z\\\\end{aligned}\",\"math\":true,\"source\":\"syms t s x y z w real;\\nsymbolic_element copied_rhs = symfromcomponents([symexact(\\\"0\\\"); symexact(\\\"0\\\"); symexact(\\\"(((-2)*s*z*sqrt(2))+((-2)*s*w*sqrt(2)))\\\"); symexact(\\\"((2*s*y*sqrt(2))+((-2)*s*w*sqrt(2)))\\\"); symexact(\\\"((2*s*y*sqrt(2))+((-2)*s*z*sqrt(2)))\\\")], options(gamma=symexact(\\\"1\\\")));\\nsymbolic_model copied_result = symode(copied_rhs, [s; x; y; z; w], t)\\n\",\"text\":\"ds/dt = 0\\ndx/dt = 0\\ndy/dt = −2 √2 s z − 2 √2 s w\\ndz/dt = 2 √2 s y − 2 √2 s w\\ndw/dt = 2 √2 s y − 2 √2 s z\",\"views\":[]},{\"label\":\"\",\"latex\":\"\\\\begin{bmatrix}0 & 0 & 0 & 0 & 0\\\\\\\\0 & 0 & 0 & 0 & 0\\\\\\\\-2\\\\,\\\\sqrt{2}\\\\,z - 2\\\\,\\\\sqrt{2}\\\\,w & 0 & 0 & -2\\\\,\\\\sqrt{2}\\\\,s & -2\\\\,\\\\sqrt{2}\\\\,s\\\\\\\\2\\\\,\\\\sqrt{2}\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,w & 0 & 2\\\\,\\\\sqrt{2}\\\\,s & 0 & -2\\\\,\\\\sqrt{2}\\\\,s\\\\\\\\2\\\\,\\\\sqrt{2}\\\\,y - 2\\\\,\\\\sqrt{2}\\\\,z & 0 & 2\\\\,\\\\sqrt{2}\\\\,s & -2\\\\,\\\\sqrt{2}\\\\,s & 0\\\\end{bmatrix}\",\"math\":true,\"source\":\"syms s y z w real;\\nsymbolic_matrix copied_result = [symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"); symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"); symexact(\\\"(((-2)*z*sqrt(2))+((-2)*w*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"0\\\"), symexact(\\\"((-2)*s*sqrt(2))\\\"), symexact(\\\"((-2)*s*sqrt(2))\\\"); symexact(\\\"((2*y*sqrt(2))+((-2)*w*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"(2*s*sqrt(2))\\\"), symexact(\\\"0\\\"), symexact(\\\"((-2)*s*sqrt(2))\\\"); symexact(\\\"((2*y*sqrt(2))+((-2)*z*sqrt(2)))\\\"), symexact(\\\"0\\\"), symexact(\\\"(2*s*sqrt(2))\\\"), symexact(\\\"((-2)*s*sqrt(2))\\\"), symexact(\\\"0\\\")]\\n\",\"text\":\"[0, 0, 0, 0, 0; 0, 0, 0, 0, 0; −2 √2 z − 2 √2 w, 0, 0, −2 √2 s, −2 √2 s; 2 √2 y − 2 √2 w, 0, 2 √2 s, 0, −2 √2 s; 2 √2 y − 2 √2 z, 0, 2 √2 s, −2 √2 s, 0]\",\"views\":[]}],\"version\":1}",
+      "source": "model = symode(F,[s;x;y;z;w],t);\nmodel\nmathdisplay(symjacobian(model));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 141,
+        "gamma": 1.0,
+        "sourceHash": "aa8c29c1dcfbd17eef2dbf05b9887d43c66a3dbc792c3d22544699ca3ee4d143",
+        "status": "completed"
+      },
+      "id": "0e224e7a-5554-438f-8b3c-371972a01922",
+      "kind": "code",
+      "math": [
+        "sequence",
+        [
+          "value",
+          ""
+        ],
+        [
+          "group",
+          [
+            "value",
+            "1+2"
+          ]
+        ],
+        [
+          "value",
+          "+"
+        ],
+        [
+          "fraction",
+          [
+            "value",
+            "4"
+          ],
+          [
+            "value",
+            "10"
+          ]
+        ],
+        [
+          "value",
+          "+"
+        ],
+        [
+          "root",
+          [
+            "value",
+            "10"
+          ]
+        ],
+        [
+          "value",
+          ""
+        ]
+      ],
+      "recorded_output": "{\"context\":\"b2bd689b092ecce382518a89f2534c866f33b6e7b48fe36cb9476e965849212b\",\"events\":[{\"label\":\"\",\"latex\":\"\\\\frac{17}{5} + \\\\sqrt{10}\",\"math\":true,\"numeric\":{\"latex\":\"6.56227766016838\",\"shown\":false,\"text\":\"6.56227766016838\"},\"source\":\"symbolic copied_result = symexact(\\\"((17/5)+sqrt(10))\\\")\\n\",\"text\":\"17 / 5 + √10\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(symexact(((1+2))+((4)/(10))+(sqrt((10)))));"
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 142,
+        "gamma": 1.0,
+        "sourceHash": "970228ea94fc7e446e0dc3fdf6649c8207add93b545b02d4e03b6eeb1a2c572b",
+        "status": "completed"
+      },
+      "id": "8d1e34ad-b4fd-4db5-842f-a8abfa0b1cb3",
+      "kind": "code",
+      "math": [
+        "sequence",
+        [
+          "value",
+          "evalf("
+        ],
+        [
+          "tan",
+          [
+            "value",
+            "5"
+          ]
+        ],
+        [
+          "value",
+          ")"
+        ]
+      ],
+      "recorded_output": "{\"context\":\"c81afbfb3d8edee43823135da74381748b3865c4652fc29a8c59dd8058f8fea5\",\"events\":[{\"label\":\"\",\"latex\":\"-3.38051500624659\",\"math\":true,\"source\":\"\",\"text\":\"-3.38051500624659\",\"views\":[]}],\"version\":1}",
+      "source": "mathdisplay(evalf((tan((5)))));"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "pentarnion-commutator",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "setup",
+    "cursor_offset": 112,
+    "expanded_symbols": [
+      "trigonometry",
+      "logarithms",
+      "scalar",
+      "greekLower",
+      "greekUpper",
+      "calculus",
+      "matrices",
+      "algebras"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

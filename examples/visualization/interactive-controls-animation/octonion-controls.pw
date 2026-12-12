@@ -1,0 +1,178 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Interactive octonion products\n\nThis panel uses the Paper theme with a custom teal accent and a display title. Edit theme in uipanel to try Studio or Graphite. Amplitude updates during a drag. Phase updates on release. Samples stays pending until Run. Save and reopen to inspect the theme and the applied and pending values."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 31,
+        "gamma": 1.0,
+        "sourceHash": "dfadc9aea3ed88940e9b1f1576f95705e05b974070633bab3016f32fd056976e",
+        "status": "run individually"
+      },
+      "id": "experiment",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"e86d638243aa976aabd89d80e8da0ef2e6842f61d070aa179acc8e8a63cf7170\",\"events\":[],\"plot_png\":\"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\",\"version\":1}",
+      "source": "% First run creates a figure panel in a script and inline controls in a worksheet.\n% The two products have opposite e6 coefficients at t=0 when phase=0 and gain=1.\nfunction void draw_octonion(real gain, real phase, integer samples, boolean overlay, string word) {\n    algebra O = builtin_algebra(\"octonion\");\n    matrix t = linspace(0,6.283185307179586,samples);\n    matrix chosen = zeros(1,samples);\n    matrix other = zeros(1,samples);\n    for (n=1:samples) {\n        element<O> p = cos(t(n)+phase)*O.e3 + sin(t(n)+phase)*O.e6;\n        element<O> left = (O.e1*p)*O.e4;\n        element<O> right = O.e1*(p*O.e4);\n        if (word==\"left\") {\n            chosen(n)=gain*coeff(left,6); other(n)=gain*coeff(right,6);\n        } else {\n            chosen(n)=gain*coeff(right,6); other(n)=gain*coeff(left,6);\n        }\n    }\n    if (gain==1 && phase==0) { assert(chosen(1)==-other(1) && abs(chosen(1))==1); }\n    figure(41);\n    plotstyle(options(font_family=\"serif\",font_size=12,line_width=2.1,\n        colors=[0.08,0.44,0.42;0.67,0.31,0.19],legend_visible=0));\n    hold(\"off\"); plot(t,chosen);\n    if (overlay) { hold(\"on\"); plot(t,other); hold(\"off\"); }\n    title(\"Octonion products\"); xlabel(\"t\"); ylabel(\"e6 coefficient\");\n}\n\nreal gain=1.0;\nreal phase=0.0;\ninteger samples=101;\nboolean overlay=false;\nstring word=\"left\";\nfigure(41,\"Name\",\"Ordered octonion products\");\nrecord panel=uipanel(\"octonions\",41,options(placement=\"auto\",persist=true,theme=\"paper\",accent=\"#147D75\",title=\"Octonion products\"));\nuislider(panel,\"gain\",gain,options(label=\"Amplitude\",min=0.0,max=2.0,step=0.05,update=\"drag\"));\nuislider(panel,\"phase\",phase,options(label=\"Phase\",min=0.0,max=6.0,step=0.1,update=\"release\"));\nuislider(panel,\"samples\",samples,options(label=\"Samples\",min=21,max=201,step=2,update=\"run\"));\nuicheckbox(panel,\"overlay\",overlay,options(label=\"Show other grouping\"));\nuidropdown(panel,\"word\",word,options(left=\"left\",right=\"right\"),\n    options(label=\"Product\",labels=options(left=\"(e1*p)*e4\",right=\"e1*(p*e4)\")));\nuibutton(panel,\"apply\",options(label=\"Run\",role=\"run\"));\nuion(panel,@draw_octonion);\nuishow(panel);\n% Bindings now contain restored applied values, and staged slider edits stay pending.\ndraw_octonion(gain,phase,samples,overlay,word);\n"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "octonion-controls",
+  "interactive_controls": {
+    "panels": [
+      {
+        "accent": "#147D75",
+        "cell": "experiment",
+        "controls": [
+          {
+            "binding": "gain",
+            "key": "gain",
+            "kind": 0,
+            "label": "Amplitude",
+            "max": [
+              "real",
+              2.0
+            ],
+            "min": [
+              "real",
+              0.0
+            ],
+            "run": false,
+            "step": [
+              "real",
+              0.05
+            ],
+            "update": 0,
+            "value": [
+              "real",
+              0.9
+            ]
+          },
+          {
+            "binding": "phase",
+            "key": "phase",
+            "kind": 0,
+            "label": "Phase",
+            "max": [
+              "real",
+              6.0
+            ],
+            "min": [
+              "real",
+              0.0
+            ],
+            "run": false,
+            "step": [
+              "real",
+              0.1
+            ],
+            "update": 1,
+            "value": [
+              "real",
+              1.8
+            ]
+          },
+          {
+            "binding": "samples",
+            "key": "samples",
+            "kind": 0,
+            "label": "Samples",
+            "max": [
+              "integer",
+              "201"
+            ],
+            "min": [
+              "integer",
+              "21"
+            ],
+            "run": false,
+            "step": [
+              "integer",
+              "2"
+            ],
+            "update": 2,
+            "value": [
+              "integer",
+              "67"
+            ]
+          },
+          {
+            "binding": "overlay",
+            "key": "overlay",
+            "kind": 1,
+            "label": "Show other grouping",
+            "run": false,
+            "update": 3,
+            "value": [
+              "boolean",
+              false
+            ]
+          },
+          {
+            "binding": "word",
+            "choices": [
+              {
+                "key": "left",
+                "label": "(e1*p)*e4",
+                "value": [
+                  "string",
+                  "left"
+                ]
+              },
+              {
+                "key": "right",
+                "label": "e1*(p*e4)",
+                "value": [
+                  "string",
+                  "right"
+                ]
+              }
+            ],
+            "key": "word",
+            "kind": 2,
+            "label": "Product",
+            "run": false,
+            "update": 3,
+            "value": [
+              "string",
+              "right"
+            ]
+          },
+          {
+            "binding": "",
+            "key": "apply",
+            "kind": 3,
+            "label": "Run",
+            "run": true,
+            "update": 1
+          }
+        ],
+        "figure": 41,
+        "inline": true,
+        "key": "octonions",
+        "theme": "paper",
+        "title": "Octonion products"
+      }
+    ],
+    "version": 1
+  },
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "experiment",
+    "cursor_offset": 98,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

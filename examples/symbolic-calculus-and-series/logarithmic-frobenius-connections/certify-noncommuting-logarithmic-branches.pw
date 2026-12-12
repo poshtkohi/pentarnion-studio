@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-noncommuting-logarithmic-branches",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Noncommuting logarithmic Frobenius frames\nCertify the off-diagonal connection coefficient and its change between the upper and lower logarithm traces."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix path=symexactmatrix(\"[1/16,0;15/16,0]\");\nsymbolic_matrix poles=symexactmatrix(\"[0,0;1,0]\");\nsymbolic_matrix residues=symexactmatrix(\"[1,0;0,0;1,1;0,0]\");\nsymbolic_matrix left_basis=symexactmatrix(\"[1,0;0,1]\");\nsymbolic_matrix right_basis=symexactmatrix(\"[1,-1;0,1]\");\nsymbolic_matrix powers=symexactmatrix(\"[1;0]\");\nrecord upper=symadvanced(\"fuchsian_singular_connection\",path,poles,residues,\n    options(left_basis=left_basis,right_basis=right_basis,left_exponents=powers,right_exponents=powers));\nassert(upper.outcome==\"enclosed\" && upper.evidence==\"interval_certified\");\nassert(upper.left_logarithmic_normal_form==1 && upper.right_logarithmic_normal_form==1);\n% The independent triangular primitive gives C(1,2)=-2+i*pi.\nassert(symtruth(sympredicate(\"gt\",upper.value(2,1)+symexact(\"2001/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",upper.value(2,2)+symexact(\"1999/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"gt\",upper.value(2,3)-symexact(\"314/100\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",upper.value(2,4)-symexact(\"315/100\")))==\"true\");\nrecord lower=symadvanced(\"fuchsian_singular_connection\",path,poles,residues,\n    options(left_basis=left_basis,right_basis=right_basis,left_exponents=powers,right_exponents=powers,right_cut_side=-1));\nassert(lower.outcome==\"enclosed\");\nassert(symtruth(sympredicate(\"gt\",lower.value(2,3)+symexact(\"315/100\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",lower.value(2,4)+symexact(\"314/100\")))==\"true\");\ndisplay(upper.text);\ndisplay(lower.text);\n"
+    }
+  ]
+}

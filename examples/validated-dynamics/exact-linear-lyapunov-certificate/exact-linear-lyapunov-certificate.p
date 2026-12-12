@@ -1,0 +1,11 @@
+symbolic_matrix stable=symexactmatrix("[-1,2;0,-3]");
+record certificate=symadvanced("linear_lyapunov",stable);
+assert(certificate.outcome=="hurwitz_certified");
+assert(certificate.operator_rank==3);
+assert(symzero(certificate.value(1,1)-1/2)=="proved");
+assert(symzero(certificate.value(1,2)-1/4)=="proved");
+assert(symzero(certificate.value(2,2)-1/3)=="proved");
+mathdisplay(certificate.value);
+record growing=symadvanced("linear_lyapunov",symexactmatrix("[1,0;0,-2]"));
+assert(growing.outcome=="not_hurwitz");
+display(growing.text);

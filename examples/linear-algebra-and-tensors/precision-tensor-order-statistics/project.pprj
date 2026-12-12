@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact quartiles and ranges of precision tensors",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "measure-exact-quartiles-and-ranges.p",
+    "measure-exact-quartiles-and-ranges.pw"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Search for exact SDP and SOS certificates",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "find-and-verify-conic-certificates.p",
+    "find-and-verify-conic-certificates.pw"
+  ]
+}

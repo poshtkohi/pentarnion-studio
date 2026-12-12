@@ -9,15 +9,47 @@
 #include <optional>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace penta::native_extensions { struct Manifest; struct ExportBinding; }
 
 namespace penta::language {
 
 enum class Type { Invalid, Integer, Real, Pentarnion, IntegerRange, RealRange, String, Void,
                   OdeModel, Solution, RealSeries, PentarnionSeries, RealMatrix, PentarnionMatrix, Function,
-                  Complex, Record, Tuple, LogicalMatrix, Algebra, Element, ElementSeries, ElementMatrix, ArraySeries, Tensor };
+                  Complex, Record, Tuple, LogicalMatrix, Algebra, Element, ElementSeries, ElementMatrix, ArraySeries, Tensor,
+                  Symbolic, SymbolicElement, SymbolicMatrix, SymbolicEquation, SymbolicModel, SymbolicChart,
+                  BigInteger, Rational, MpReal, MpComplex, GaussianRational, Future, TaskBatch, TaskResource, BackgroundJob, MlTensor, MlModel,
+                  Boolean, Path, Error };
+[[nodiscard]] inline bool precisionScalarType(Type type) noexcept {
+    return type>=Type::BigInteger&&type<=Type::GaussianRational;
+}
+[[nodiscard]] inline bool pointScalarType(Type type) noexcept {
+    return type==Type::MpReal||type==Type::MpComplex;
+}
+[[nodiscard]] inline bool complexPrecisionType(Type type) noexcept {
+    return type==Type::MpComplex||type==Type::GaussianRational;
+}
+[[nodiscard]] inline Type precisionScalarKind(std::string_view spelling) noexcept {
+    if(spelling=="bigint")return Type::BigInteger;
+    if(spelling=="rational")return Type::Rational;
+    if(spelling=="mpreal")return Type::MpReal;
+    if(spelling=="mpcomplex")return Type::MpComplex;
+    if(spelling=="gaussian_rational")return Type::GaussianRational;
+    return Type::Invalid;
+}
+[[nodiscard]] inline bool precisionScalarAssignable(Type from,Type to) noexcept {
+    return precisionScalarType(to)&&(from==to||
+        (to==Type::BigInteger&&from==Type::Integer)||
+        (to==Type::Rational&&(from==Type::Integer||from==Type::BigInteger))||
+        (to==Type::GaussianRational&&(from==Type::Integer||from==Type::BigInteger||from==Type::Rational)));
+}
+[[nodiscard]] inline bool symbolicType(Type type) noexcept {
+    return (type>=Type::Symbolic&&type<=Type::SymbolicChart)||precisionScalarType(type);
+}
 enum class Severity { Error, Warning };
 
 struct SourceOrigin {
@@ -41,13 +73,16 @@ struct Diagnostic {
 enum class ExprKind {
     IntegerLiteral, RealLiteral, StringLiteral, Reference, Unary, Binary,
     Call, PentConstructor, Range, Group, OdeSolve, Member, MatrixLiteral, Index, Transpose, AllIndices, EndIndex,
-    FunctionHandle, Lambda, Invoke, TupleLiteral
+    FunctionHandle, Lambda, Invoke, TupleLiteral,
+    ObjectFactoryCall, ObjectConstruct, ObjectMethodCall, FilesystemCall, ErrorConstruct, StringOperationCall,
+    SerializationCall
 };
 
 struct Expr;
 struct OdeDefinition;
 struct FunctionDefinition;
 struct ValueSchema;
+struct ObjectClass;
 struct Program;
 using ExprPtr = std::shared_ptr<Expr>;
 
@@ -65,6 +100,12 @@ struct Expr {
     std::vector<std::size_t> rowWidths; // Per-row syntactic cells before block/range expansion.
     std::shared_ptr<const FunctionDefinition> function;
     std::shared_ptr<const ValueSchema> schema;
+    bool taskBuiltin = false; // Resolved parallel operation; contextual names can also bind user callables.
+    unsigned taskCollectionAxes = 3; // Allowed checked axes: bit 0 for vector, bit 1 for rows.
+    std::weak_ptr<const ObjectClass> objectClass;
+    bool objectDirect = false; // A qualified super call bypasses virtual dispatch.
+    bool objectStatic = false;
+    SourceSpan operatorSpan{}; // Token location within a unary or binary expression.
 };
 
 struct OdeVariable { std::string name; Type type = Type::Real; SourceSpan span; std::shared_ptr<const ValueSchema> schema{}; };
@@ -83,7 +124,8 @@ enum class StatementKind {
     Figure, Plot, ClearFigure, CloseFigure, CloseAllFigures, DockFigure, UndockFigure,
     TileFigures, SetTitle, SetXLabel, SetYLabel, SetZLabel, SetCaption, OdeDefinition, Subplot, Tic, Toc,
     IndexedAssignment, If, While, For, Break, Continue, Return, FunctionDefinition,
-    Destructure, Import
+    Destructure, Import, SymbolicDeclaration, ParallelFor, TaskGroup,
+    ObjectDefinition, ObjectFieldAssignment, TryCatch, Throw
 };
 
 struct Statement {
@@ -93,14 +135,15 @@ struct Statement {
     std::string name; // Declared/assigned name, or algebra alias for directive.
     Type declaredType = Type::Invalid;
     ExprPtr expression; // Initializer, assignment RHS, expression, or gamma literal.
-    std::vector<ExprPtr> arguments; // Display arguments, in original source order.
-    std::vector<std::string> names; // Clear targets; empty means all user bindings.
+    std::vector<ExprPtr> arguments; // Display arguments or optional ParallelFor options record.
+    std::vector<std::string> names; // Clear targets or checked disjoint ParallelFor outputs.
     int dimensions = 0; // Plot: 2 or 3. arguments contains only vector expressions.
     std::array<int, 3> axes{{1, 2, 3}}; // Canonical (1,i,j,k,ell) component indices.
     std::optional<std::string> figureName;
     std::optional<bool> numberTitle;
     std::string text;
     bool latex = true;
+    bool symbolicEcho = false;
     std::shared_ptr<OdeDefinition> ode;
     std::vector<Statement> body, alternative;
     std::shared_ptr<FunctionDefinition> function;
@@ -108,6 +151,10 @@ struct Statement {
     std::shared_ptr<const Program> module;
     std::string moduleId;
     std::shared_ptr<const ValueSchema> declaredSchema;
+    std::shared_ptr<const ObjectClass> objectClass;
+    std::weak_ptr<const ObjectClass> objectOwner;
+    std::shared_ptr<const native_extensions::Manifest> extensionManifest;
+    std::shared_ptr<const SourceOrigin> exceptionOrigin; // Source containing a try/catch.
 };
 
 struct FunctionDefinition {
@@ -123,10 +170,98 @@ struct FunctionDefinition {
     std::vector<ExprPtr> parameterDefaults;
     std::shared_ptr<const ValueSchema> resultSchema;
     std::shared_ptr<const SourceOrigin> origin{};
+    std::shared_ptr<const native_extensions::ExportBinding> extension;
 };
 
 struct SchemaField {std::string name;Type type=Type::Invalid;std::shared_ptr<const ValueSchema> schema;};
+enum class ObjectAccess { Public, Protected, Private };
+struct ObjectField {
+    SchemaField member;
+    ObjectAccess access = ObjectAccess::Public;
+};
+struct ObjectMethod {
+    std::shared_ptr<const FunctionDefinition> function;
+    ObjectAccess access = ObjectAccess::Public;
+    bool isStatic = false;
+    bool isVirtual = false;
+    bool isAbstract = false;
+    bool isFinal = false;
+    std::string operatorToken;
+};
+struct ObjectClass {
+    std::string name;
+    bool isInterface = false;
+    bool isAbstract = false;
+    bool isFinal = false;
+    std::shared_ptr<const ObjectClass> base;
+    std::vector<std::shared_ptr<const ObjectClass>> interfaces;
+    std::map<std::string,ObjectField> fields;
+    std::map<std::string,ObjectMethod> methods;
+    std::shared_ptr<const FunctionDefinition> constructor;
+    std::shared_ptr<const SourceOrigin> origin;
+};
+
+[[nodiscard]] inline bool objectIsA(const std::shared_ptr<const ObjectClass>& from,
+                                   const std::shared_ptr<const ObjectClass>& to) {
+    if(!to)return false;
+    for(auto type=from;type;type=type->base){
+        if(type==to)return true;
+        for(const auto& contract:type->interfaces)if(contract==to)return true;
+    }
+    return false;
+}
+
+[[nodiscard]] inline std::pair<std::shared_ptr<const ObjectClass>,const ObjectMethod*> objectMethod(
+    const std::shared_ptr<const ObjectClass>& type,std::string_view name) {
+    for(auto owner=type;owner;owner=owner->base){
+        const auto method=owner->methods.find(std::string(name));
+        if(method!=owner->methods.end())return {owner,&method->second};
+    }
+    return {};
+}
+
+[[nodiscard]] inline std::pair<std::shared_ptr<const ObjectClass>,const ObjectField*> objectField(
+    const std::shared_ptr<const ObjectClass>& type,std::string_view name) {
+    for(auto owner=type;owner;owner=owner->base){
+        const auto field=owner->fields.find(std::string(name));
+        if(field!=owner->fields.end())return {owner,&field->second};
+    }
+    return {};
+}
+struct MlTensorSchema {
+    using Dimensions = std::vector<std::optional<std::size_t>>;
+    // Missing dimensions means unknown rank. An empty vector means a scalar.
+    // A missing extent in a known rank admits a variable dimension.
+    std::optional<Dimensions> dimensions;
+    Type entry = Type::Invalid;
+    Type arrayHost = Type::Tensor;
+    std::string dtype;
+    algebra::universal::DefinitionPtr algebra;
+    std::optional<double> gamma;
+};
+
+[[nodiscard]] inline bool compatibleMlTensor(const MlTensorSchema& target,const MlTensorSchema& actual) {
+    if(target.entry!=Type::Invalid&&actual.entry!=Type::Invalid&&target.entry!=actual.entry)return false;
+    if(!target.dtype.empty()&&!actual.dtype.empty()&&target.dtype!=actual.dtype)return false;
+    if(target.algebra&&(!actual.algebra||target.algebra->hash()!=actual.algebra->hash()))return false;
+    if(target.gamma&&actual.gamma&&target.gamma!=actual.gamma)return false;
+    if(target.entry!=Type::Invalid&&actual.entry!=Type::Invalid&&target.dimensions&&actual.dimensions&&
+        target.dimensions->size()==2&&actual.dimensions->size()==2&&target.arrayHost!=actual.arrayHost)return false;
+    if(!target.dimensions||!actual.dimensions)return true;
+    if(target.dimensions->size()!=actual.dimensions->size())return false;
+    for(std::size_t axis=0;axis<target.dimensions->size();++axis){
+        const auto& a=(*target.dimensions)[axis];
+        const auto& b=(*actual.dimensions)[axis];
+        if(a&&b&&a!=b)return false;
+    }
+    return true;
+}
+
+enum class MlBindingKind { None, Input, Parameter, Constant };
+
 struct ValueSchema {
+    std::shared_ptr<const MlTensorSchema> ml;
+    MlBindingKind mlBinding = MlBindingKind::None;
     std::vector<SchemaField> fields;
     std::vector<SchemaField> elements;
     std::shared_ptr<const FunctionDefinition> function;
@@ -134,6 +269,12 @@ struct ValueSchema {
     Type seriesElementType=Type::Invalid; // Distinguishes element<C> from legacy Complex series.
     std::vector<std::size_t> shape; // Explicit fixed shapes; empty retains ordinary dynamic array semantics.
     Type tensorEntryType=Type::Real;
+    bool symbolicComplex=false;
+    std::string taskResource; // Kind of an opaque, session-bound parallel resource.
+    std::weak_ptr<const ObjectClass> objectClass;
+    bool objectTypeName = false;
+    bool objectValue = false;
+    bool extensionNamespace = false;
 };
 
 // Real-coordinate packing for checked scalar model/callback types. A zero
@@ -163,6 +304,7 @@ struct Program {
     std::vector<Statement> statements;
     std::string algebraId = "A_gamma_v1";
     double gamma = 1.0;
+    std::string gammaSource; // Original exact literal when supplied by source.
     std::string languageVersion = "0.2";
 };
 
@@ -182,6 +324,7 @@ struct ModuleDependency {std::string identity;std::shared_ptr<const std::string>
 struct AnalysisOptions {
     std::string algebraId = "A_gamma_v1";
     double gamma = 1.0;
+    std::string gammaSource; // Original exact literal when supplied by source.
     std::string languageVersion = "0.2";
     std::size_t maximumSourceBytes = 4 * 1024 * 1024;
     std::size_t maximumTokens = 200000;

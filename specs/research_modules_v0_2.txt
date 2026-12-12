@@ -141,14 +141,34 @@ explicit spectrum bins/plots. Examples: multidimensional-fields/project.pprj.
 
 PLOTTING, PLAYBACK AND CHECKED EXPORT
 hold/legend/plotstyle, xlim/ylim/zlim, axis, linkaxes and exportgraphics configure
-publication plots without altering samples. UI figures/subplots support drawn
+publication plots without altering samples. Major grid lines follow the numeric
+ticks on the XY plane in 2D and on the rear XY, XZ and YZ faces in 3D. Use
+grid("on"), grid("off") or plotstyle(options(grid_visible=false)) for the active
+subplot. The grid is initially on and is saved in plot templates.
+Use plotstyle(options(context_visible=0)) to hide the automatic coordinates
+and algebra footer in the active subplot and its exports. Use 1 to show it
+again. The footer is visible by default. Plot templates preserve this setting
+independently of the caption you add with caption(...).
+Legend text can use inline mathematical notation in dollar delimiters.
+plotstyle(options(legend_font_size=14)) and legend(...,options(font_size=14))
+set the legend font separately from the axes. The optional template property
+legend_font_size accepts 6 to 72 points and inherits the plot font if omitted.
+mesh(Z) uses one-based sample coordinates. mesh(x,y,Z) accepts axis vectors or
+matching coordinate matrices. The wireframe joins neighbouring rows and
+columns and colours them by height. All matrices contain finite real values.
+UI figures/subplots support drawn
 grids, rectangular spans, resized weights and versioned transactional layouts.
 Native vector PDF has documented 3D painter-order limitations. exportgraphics
 supports physical dimensions/resolution; headless native output is PNG.
 animatefield, animationframe and playanimation display retained PDE samples only.
 exportframes selects bounded PNG frames with explicit path/range/overwrite policy.
-exportvideo streams bounded uncompressed AVI at explicit display FPS, separately
-from physical sample times; it uses no external codec or simulation callback.
+exportvideo streams bounded uncompressed AVI or H.264 MP4 at explicit display FPS,
+separately from physical sample times. MP4 needs a supported platform encoder
+and even image dimensions. This export does not run a simulation callback.
+Explicit font_family ("sans", "serif", or "mono"), font_size (6..72 points),
+title, xlabel, ylabel or zlabel options select the optional native figure
+typography renderer. The title includes the original sample time. Dollar-delimited
+inline mathematics is supported in titles and axis labels.
 Examples: field-animation and publication-plots.
 penta-export and File -> Export to MATLAB or Python use the checked typed AST,
 safe target identifiers, source maps, a compatibility report and small runtime.
@@ -172,7 +192,7 @@ pdeensemble(reaction,x,initial_rows,options) and
 pdeensemble2(reaction,x,y,initial_rows,options) reuse native reaction callbacks.
 Options, explicit paired/Cartesian catalogues, initial layouts, run statuses,
 checkpoint limits and replay rules are defined in
-examples/parallel-pde-experiments/README.txt. Outer runs use the shared CPU pool;
+examples/pdes-and-finite-elements/parallel-pde-experiments/README.txt. Outer runs use the shared CPU pool;
 inner spatial solves use one reserved slot. Runtime values reuse unchanged code.
 Each run has immutable gamma. Results use plain real node-major coefficient
 columns with components=1 or5, value_layout="node_coefficients" and stored gamma.
@@ -251,6 +271,6 @@ quantity/unit* are an explicit real SI record API, not automatic unit checking
 of every existing equation or native AD expression. See F106 and
 specs/physical_quantities_v0_2.txt. All callbacks/cache interfaces remain additive.
 Paper-specific real forms and multiplication-induced energy are demonstrated in
-paper2-spin-geometry using the explicit original algebra-research definitions included in those educational scripts.
+paper2-spin-geometry using the supplied AlgebraGeomSpinModel.tex definitions.
 The tilted induced-Euclidean sphere retains curvature1; the energy anisotropy
 does not supply an invented intrinsic curvature or canonical spin bracket.

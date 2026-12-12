@@ -6,6 +6,7 @@
 #endif
 #include "native_array_support.hpp"
 #include "native_tensor_support.hpp"
+#include "kernel_control_support.hpp"
 #include <numeric>
 #include "callback_support.hpp"
 #include "third_support.hpp"
@@ -32,13 +33,16 @@ class UniversalGenerator {
     std::map<std::string,AlgebraDefinitionPtr> definitions_;
     std::map<std::string,unsigned> tags_;
     std::size_t serial_=0,nodes_=0,work_=0,localCoordinates_=0,tensorExpressionCoordinates_=0;
-    bool third_=false,ode_=false,tensor_=false;
+    unsigned nestedHelpers_=0;
+    std::set<const language::FunctionDefinition*> collectedHelpers_;
+    bool third_=false,ode_=false,tensor_=false,extended_=false,loops_=false,sequences_=false;
     std::vector<Type> outputs_;std::vector<Schema> outputSchemas_;
     [[noreturn]]void invalid(const std::string& message,language::SourceSpan span={})const{throw ode::OdeError("N2401",message,span.length?span:function_.span);}
-    static bool scalar(Type type){return type==Type::Real||type==Type::Integer;}
+    static bool scalar(Type type){return type==Type::Real||type==Type::Integer||type==Type::Boolean;}
     static bool generic(Type type){return type==Type::Element||type==Type::Complex;}
     static bool array(Type type){return type==Type::RealMatrix||type==Type::PentarnionMatrix||type==Type::ElementMatrix;}
     static Type cellType(Type type){return type==Type::ElementMatrix?Type::Element:type==Type::PentarnionMatrix?Type::Pentarnion:Type::Real;}
+#include "kernel_control_codegen.inc"
 #include "tensor_codegen.inc"
     Schema arraySchema(const Expr& expression)const{
         if(expression.schema&&!expression.schema->shape.empty())return expression.schema;
@@ -58,7 +62,8 @@ class UniversalGenerator {
         auto schema=expression.schema?std::make_shared<language::ValueSchema>(*expression.schema):std::make_shared<language::ValueSchema>();schema->shape={expression.rows,expression.columns};return schema;
     }
     std::pair<std::size_t,std::size_t> shape(const Schema& schema)const{
-        if(!schema||schema->shape.size()!=2||!schema->shape[0]||!schema->shape[1]||schema->shape[0]>128/schema->shape[1])invalid("Native matrices require a positive fixed shape with at most128 cells.");
+        const auto limit=ode_?128u:expandedNativeInputCoordinates;
+        if(!schema||schema->shape.size()!=2||!schema->shape[0]||!schema->shape[1]||schema->shape[0]>limit/schema->shape[1])invalid("Native matrices require a positive checked shape within the kernel coordinate limit.");
         return {schema->shape[0],schema->shape[1]};
     }
     int arrayTag(Type type,const Schema& schema)const{return type==Type::ElementMatrix?static_cast<int>(tag(Type::Element,schema)):type==Type::PentarnionMatrix?-2:-1;}
@@ -74,12 +79,13 @@ class UniversalGenerator {
     }
     static std::string number(double value){if(!std::isfinite(value))throw ode::OdeError("N2401","Nonfinite algebra table coefficient.");std::ostringstream out;out.imbue(std::locale::classic());out<<std::hexfloat<<value;return out.str()+"L";}
     void charge(std::size_t amount){if(amount>5000000||work_>5000000-amount)invalid("Generated algebra callback exceeds its bounded scalar-operation estimate.");work_+=amount;}
-    void collect(Type type,const Schema& schema){if(type==Type::Tensor){tensor_=true;(void)tensorShape(schema);collect(tensorEntry(schema),schema);return;}if(generic(type)||type==Type::ElementMatrix){const auto definition=elementDefinition(type,schema);if(definition->dimension()<1||definition->dimension()>64)invalid("Native algebra dimension must be1..64.");definitions_.emplace(definition->hash(),definition);}}
-    void collect(const ExprPtr& e){if(!e)return;collect(e->type,e->schema);for(const auto& child:e->children)collect(child);}
+    void collect(Type type,const Schema& schema){if(type==Type::Record&&schema){for(const auto& field:schema->fields)collect(field.type,field.schema);return;}if(type==Type::Tensor){tensor_=true;(void)tensorShape(schema);collect(tensorEntry(schema),schema);return;}if(generic(type)||type==Type::ElementMatrix){const auto definition=elementDefinition(type,schema);if(definition->dimension()<1||definition->dimension()>64)invalid("Native algebra dimension must be1..64.");definitions_.emplace(definition->hash(),definition);}}
+    void collect(const ExprPtr& e){if(!e)return;collect(e->type,e->schema);if(e->kind==language::ExprKind::Call&&e->function&&e->function->native&&collectedHelpers_.insert(e->function.get()).second)collect(e->function->body);for(const auto& child:e->children)collect(child);}
     void collect(const std::vector<Statement>& statements){for(const auto& statement:statements){if(statement.kind==language::StatementKind::Declaration)collect(statement.declaredType,statement.declaredSchema?statement.declaredSchema:statement.expression?statement.expression->schema:nullptr);collect(statement.expression);collect(statement.body);collect(statement.alternative);}}
     unsigned tag(Type type,const Schema& schema)const{const auto definition=elementDefinition(type,schema);const auto found=tags_.find(definition->hash());if(found==tags_.end())invalid("Missing native algebra descriptor.");return found->second;}
-    std::string typeName(Type type,const Schema& schema)const{if(type==Type::Tensor)return "TypedTensor<"+tensorTemplate(schema)+">";if(scalar(type))return "S";if(type==Type::Pentarnion)return "Pent<S>";if(generic(type))return "Universal<S,"+std::to_string(tag(type,schema))+">";if(array(type)){const auto [rows,columns]=shape(schema);return "FixedArray<S,"+std::to_string(rows)+","+std::to_string(columns)+","+std::to_string(arrayTag(type,schema))+">";}invalid("Native locals/results must have checked numeric scalar or fixed array types.");}
+    std::string typeName(Type type,const Schema& schema)const{if(type==Type::Record)return kernelRecordType(schema);if(type==Type::Tensor)return "TypedTensor<"+tensorTemplate(schema)+">";if(scalar(type))return "S";if(type==Type::Pentarnion)return "Pent<S>";if(generic(type))return "Universal<S,"+std::to_string(tag(type,schema))+">";if(array(type)){const auto [rows,columns]=shape(schema);return "FixedArray<S,"+std::to_string(rows)+","+std::to_string(columns)+","+std::to_string(arrayTag(type,schema))+">";}invalid("Native locals/results must have checked numeric scalar or fixed array types.");}
     std::string promoted(Type target,const Schema& schema,const Expr& source,const std::string& code)const{
+        if(target==Type::Record){if(source.type!=Type::Record||kernelRecordType(schema)!=kernelRecordType(source.schema))invalid("Native record assignment requires the same checked field layout.",source.span);return code;}
         if(target==Type::Tensor){if(source.type!=Type::Tensor||!sameNativeTensor(schema,source.schema))invalid("Native tensor conversion preserves rank, shape and complete entry identity.",source.span);return code;}
         if(array(target)){
             if(!array(source.type))invalid("Native array conversion requires an array value with the declared shape.",source.span);
@@ -97,6 +103,7 @@ class UniversalGenerator {
             invalid("Implicit conversion between algebra definitions is forbidden.",source.span);
         }
         if(!scalar(source.type))invalid("A real native result cannot discard algebra coefficients.",source.span);
+        if(source.type==Type::Boolean||target==Type::Boolean||target==Type::Integer)return "S("+code+")";
         return code;
     }
     long long literal(const ExprPtr& e,long long maximum){
@@ -172,11 +179,117 @@ class UniversalGenerator {
         }
         charge(nativeCoordinateWidth(input.type,schema));const auto mappedCode="array_map_as<"+std::to_string(outputTag)+">("+a+",[&](const auto& v){return "+mapped+";})";const auto expectedTag=arrayTag(e.type,e.schema);if(expectedTag!=outputTag){if(outputTag!=-1)invalid("Native array intrinsic cannot discard or change its checked entry algebra.",e.span);return "array_cast<"+std::to_string(expectedTag)+">("+mappedCode+")";}return mappedCode;
     }
+    ode::detail::NativeSupportHelpers odeOperators_;
+
+    void requireOdeOperator(Type type, std::string_view operation) {
+        if (type==Type::Pentarnion && operation=="positive") return;
+        const auto family = type==Type::Pentarnion ? "pent_" : generic(type) ? "universal_" :
+            array(type) ? "array_" : type==Type::Tensor ? "tensor_" : "jet_";
+        odeOperators_.insert(std::string(family)+std::string(operation));
+        // The classic Pentarnion helpers are templated over the active scalar.
+        // In this backend their arithmetic is over Jet2 rather than Dual.
+        if (type==Type::Pentarnion)
+            odeOperators_.insert("jet_"+std::string(operation=="scale" || operation=="left_scale" ? "multiply" : operation));
+    }
+
+    void recordOdeOperators(const Expr& e) {
+        using Kind=language::ExprKind;
+        const auto& op=e.text;
+        if (e.kind==Kind::Unary) {
+            requireOdeOperator(e.type,op=="+" ? "positive" : op=="-" ? "negate" : "logical");
+        } else if (e.kind==Kind::Binary) {
+            const auto left=e.children[0]->type, right=e.children[1]->type;
+            const bool leftArray=array(left),rightArray=array(right);
+            const bool leftTensor=left==Type::Tensor,rightTensor=right==Type::Tensor;
+            if (op=="+" || op=="-") {
+                if (leftArray!=rightArray || leftTensor!=rightTensor) {
+                    // Mixed shape/scalar subtraction uses unary minus only
+                    // when the container was on the right of the operator.
+                    if (op=="-" && (rightArray || rightTensor)) requireOdeOperator(e.type,"negate");
+                } else requireOdeOperator(e.type,op=="+" ? "add" : "subtract");
+            } else if (op=="*" || op==".*") {
+                if (leftArray || rightArray) {
+                    if (scalar(left) || scalar(right)) requireOdeOperator(e.type,"scale");
+                } else if (!leftTensor && !rightTensor && (scalar(left) || scalar(right))) {
+                    if (generic(e.type)) requireOdeOperator(e.type,"scale");
+                    else if (e.type==Type::Pentarnion) requireOdeOperator(e.type,scalar(left) ? "left_scale" : "scale");
+                    else requireOdeOperator(e.type,"multiply");
+                }
+            } else if (op=="/" && !leftArray && !leftTensor) {
+                requireOdeOperator(e.type,"divide");
+            } else if ((op=="==" || op=="!=" || op=="~=" || op=="<" || op=="<=" || op==">" || op==">=") &&
+                       scalar(left) && scalar(right)) {
+                odeOperators_.insert("jet_comparison");
+            }
+        } else if (e.kind==Kind::Call && !e.children.empty()) {
+            const auto& input=*e.children.front();
+            if (op=="commutator" || op=="associator") {
+                requireOdeOperator(e.type,"subtract");
+                if (scalar(e.type)) requireOdeOperator(e.type,"multiply");
+            } else if (op=="norm2" && (scalar(input.type) || input.type==Type::RealMatrix)) {
+                odeOperators_.insert("jet_multiply");
+            } else if (op=="inv" && scalar(input.type) && scalar(e.type)) {
+                odeOperators_.insert("jet_divide");
+            } else if (input.type==Type::Tensor && (op=="sum" || op=="mean")) {
+                const auto entry=tensorEntry(input.schema);
+                requireOdeOperator(entry,"add");
+                if (op=="mean") requireOdeOperator(entry,scalar(entry) ? "multiply" : "scale");
+            }
+        }
+    }
+
+    std::string odeSupport(std::string_view body) const {
+        auto helpers=odeOperators_;
+        helpers.insert("Jet2");
+        helpers.insert("binary64");
+        if (!definitions_.empty()) {
+            helpers.insert("UniversalTraits");
+            helpers.insert("UniversalTerm");
+        }
+
+        // The emitter controls all C++ identifiers here. Named calls appear
+        // in the emitted setup/body, including calls inside array lambdas.
+        const auto letter=[](char c) { return (c>='a' && c<='z') || (c>='A' && c<='Z') || c=='_'; };
+        for (std::size_t first=0;first<body.size();) {
+            if (!letter(body[first])) { ++first; continue; }
+            auto last=first+1;
+            while (last<body.size() && (letter(body[last]) || (body[last]>='0' && body[last]<='9'))) ++last;
+            const auto token=body.substr(first,last-first);
+            if (token=="cb_log2") helpers.insert("cb_log10");
+            else if (token.starts_with("cb_") || token.starts_with("universal_") ||
+                     token.starts_with("array_") || token.starts_with("tensor_") ||
+                     token=="Universal" || token=="FixedArray" || token=="TypedTensor" ||
+                     token=="pure" || token=="pent_equal") helpers.emplace(token);
+            else if (token=="Pent") helpers.insert("pent_type");
+            else if (token=="pent") helpers.insert("pent_make");
+            else if (token=="basis") helpers.insert("pent_basis");
+            else if (token=="lift") helpers.insert("pent_lift");
+            else if (token=="conjugate") {
+                helpers.insert("conjugate");
+                helpers.insert("jet_negate");
+            } else if (token=="norm2" || token=="product") {
+                helpers.emplace(token=="product" ? "pent_product" : "norm2");
+                helpers.insert("jet_add");
+                helpers.insert("jet_multiply");
+                if (token=="product") helpers.insert("jet_subtract");
+            }
+            first=last;
+        }
+
+        const std::string marked=std::string(ode::detail::embeddedSelectableNativeSupport)+
+            std::string(callbackSupport)+std::string(universalSupport)+
+            std::string(nativeArraySupport)+(tensor_ ? std::string(nativeTensorSupport) : std::string());
+        const ode::detail::NativeSupportHelpers provided{
+            "dual", "dual_add", "dual_subtract", "dual_negate", "dual_multiply", "dual_divide", "scalar_divide"
+        };
+        return ode::detail::selectNativeSupport(marked,helpers,provided);
+    }
+
     std::string expr(const ExprPtr& pointer,std::size_t depth=0){
         if(!pointer)invalid("Missing native algebra expression.");
         const auto& e=*pointer;
         if(++nodes_>(third_?4096u:20000u)||depth>128||(generic(e.type)&&depth*nativeCoordinateWidth(e.type,e.schema)>1024))invalid("Native algebra expression node/depth limit exceeded.",e.span);
-        if(!scalar(e.type)&&e.type!=Type::Pentarnion&&!generic(e.type)&&!array(e.type)&&e.type!=Type::Tensor)invalid("Native expressions require numeric scalar, fixed array or typed tensor elements.",e.span);
+        if(!scalar(e.type)&&e.type!=Type::Pentarnion&&!generic(e.type)&&!array(e.type)&&e.type!=Type::Tensor&&e.type!=Type::Record)invalid("Native expressions require numeric values, typed local records, arrays or tensor entries.",e.span);
         result.normalized+=std::to_string(static_cast<int>(e.kind))+":"+std::to_string(static_cast<int>(e.type))+":"+std::to_string(e.text.size())+":"+e.text+"[";
         if(e.type==Type::Tensor){const auto width=nativeCoordinateWidth(Type::Tensor,e.schema);if(width>4096-tensorExpressionCoordinates_)invalid("Native tensor expression coordinates exceed their4096-coordinate allowance.",e.span);tensorExpressionCoordinates_+=width;result.normalized+="tensor:"+tensorDescriptor(e.schema)+";";}
         if(generic(e.type))result.normalized+="algebra="+elementDefinition(e.type,e.schema)->hash()+";";
@@ -189,13 +302,19 @@ class UniversalGenerator {
         case language::ExprKind::IntegerLiteral:{long long value=0;const auto parsed=std::from_chars(e.text.data(),e.text.data()+e.text.size(),value);if(parsed.ec!=std::errc{}||parsed.ptr!=e.text.data()+e.text.size())invalid("Native integer literal is outside int64.",e.span);code="S(std::int64_t("+std::to_string(value)+"))";break;}
         case language::ExprKind::RealLiteral:{double value=0;const auto parsed=std::from_chars(e.text.data(),e.text.data()+e.text.size(),value,std::chars_format::general);if(parsed.ec!=std::errc{}||parsed.ptr!=e.text.data()+e.text.size()||!std::isfinite(value))invalid("Native real literal must be finite binary64.",e.span);code="S("+number(value)+")";break;}
         case language::ExprKind::Reference:{const auto found=bindings_.find(e.text);if(found!=bindings_.end())code=found->second.code;else{const std::map<std::string,unsigned> basis{{"i",1},{"j",2},{"k",3},{"ell",4}};const auto b=basis.find(e.text);if(e.type!=Type::Pentarnion||b==basis.end())invalid("Native callbacks cannot capture mutable or unsupported references.",e.span);code="basis<S>("+std::to_string(b->second)+")";}break;}
-        case language::ExprKind::Member:{arity(1);if(e.children[0]->type!=Type::Algebra||!generic(e.type))invalid("Only immutable algebra basis members are supported in native scalar code.",e.span);const auto definition=elementDefinition(e.type,e.schema);const auto found=std::find(definition->basis().begin(),definition->basis().end(),e.text);if(found==definition->basis().end())invalid("Unknown native algebra basis member.",e.span);code="universal_basis<S,"+std::to_string(tag(e.type,e.schema))+">("+std::to_string(found-definition->basis().begin())+")";break;}
+        case language::ExprKind::Member:{arity(1);if(e.children[0]->type==Type::Record){code=kernelMember(e,child(0));break;}if(e.children[0]->type!=Type::Algebra||!generic(e.type))invalid("Only checked local record or immutable algebra members are supported in native code.",e.span);const auto definition=elementDefinition(e.type,e.schema);const auto found=std::find(definition->basis().begin(),definition->basis().end(),e.text);if(found==definition->basis().end())invalid("Unknown native algebra basis member.",e.span);code="universal_basis<S,"+std::to_string(tag(e.type,e.schema))+">("+std::to_string(found-definition->basis().begin())+")";break;}
         case language::ExprKind::Group:arity(1);code="("+child(0)+")";break;
         case language::ExprKind::MatrixLiteral:{const auto schema=arraySchema(e);const auto [rows,columns]=shape(schema);code="array_make<S,"+std::to_string(rows)+","+std::to_string(columns)+","+std::to_string(arrayTag(e.type,schema))+">(";for(std::size_t n=0;n<e.children.size();++n){if(n)code+=",";code+=promoted(cellType(e.type),schema,*e.children[n],child(n));}code+=")";break;}
-        case language::ExprKind::Index:{if(!e.children.empty()&&e.children[0]->type==Type::Tensor){code="tensor_element("+child(0)+","+std::to_string(tensorIndex(e.children[0]->schema,std::vector<ExprPtr>(e.children.begin()+1,e.children.end())))+")";break;}if(e.children.size()!=2&&e.children.size()!=3)invalid("Native fixed-array indexing requires one linear index or row,column.",e.span);const auto& base=*e.children[0];if(!array(base.type))invalid("Native indexing requires a fixed array value.",e.span);const auto [rows,columns]=shape(arraySchema(base));auto index=[&](std::size_t n,std::size_t extent){if(e.children[n]->kind==language::ExprKind::EndIndex)return static_cast<long long>(extent);const auto value=literal(e.children[n],extent);if(value<1)invalid("Native array indices are positive one-based integer literals.",e.span);return value;};code=e.children.size()==2?"array_linear_at("+child(0)+","+std::to_string(index(1,rows*columns))+")":"array_at("+child(0)+","+std::to_string(index(1,rows)-1)+","+std::to_string(index(2,columns)-1)+")";break;}
+        case language::ExprKind::Index:{if(!e.children.empty()&&e.children[0]->type==Type::Tensor){code="tensor_element("+child(0)+","+std::to_string(tensorIndex(e.children[0]->schema,std::vector<ExprPtr>(e.children.begin()+1,e.children.end())))+")";break;}if(e.children.size()!=2&&e.children.size()!=3)invalid("Native matrix indexing requires one linear index or row,column.",e.span);const auto& base=*e.children[0];if(!array(base.type))invalid("Native indexing requires a checked matrix value.",e.span);const auto [rows,columns]=shape(arraySchema(base));const auto matrix=child(0);code=e.children.size()==2?"array_linear_at("+matrix+",1+"+kernelSubscript(e.children[1],rows*columns)+")":"array_at("+matrix+","+kernelSubscript(e.children[1],rows)+","+kernelSubscript(e.children[2],columns)+")";break;}
         case language::ExprKind::Transpose:{arity(1);if(!array(e.children[0]->type))invalid("Native transpose requires a fixed array.",e.span);if(e.children[0]->type==Type::ElementMatrix&&e.text=="'"&&elementDefinition(Type::Element,e.children[0]->schema)->conjugation().empty())invalid("Native conjugate transpose requires an explicit conjugation map.",e.span);code="array_transpose("+child(0)+","+(e.text=="'"?"true":"false")+")";break;}
-        case language::ExprKind::Unary:{arity(1);if(e.text!="+"&&e.text!="-"&&e.text!="!"&&e.text!="~")invalid("Unsupported native unary operation.",e.span);if((e.text=="!"||e.text=="~")&&!scalar(e.children[0]->type))invalid("Native logical negation requires a real scalar.",e.span);code="("+(e.text=="~"?std::string("!"):e.text)+child(0)+")";break;}
-        case language::ExprKind::Binary:{arity(2);const auto a=child(0),b=child(1);const auto& left=*e.children[0];const auto& right=*e.children[1];const auto& op=e.text; if(e.type==Type::Integer&&(op=="+"||op=="-"||op=="*"||op=="^"))invalid("Native integer arithmetic requires real literals or real parameters to preserve checked integer semantics.",e.span);
+        case language::ExprKind::Unary:{arity(1);if(e.text!="+"&&e.text!="-"&&e.text!="!"&&e.text!="~")invalid("Unsupported native unary operation.",e.span);if((e.text=="!"||e.text=="~")&&!scalar(e.children[0]->type))invalid("Native logical negation requires a real scalar.",e.span);code="("+(e.text=="~"?std::string("!"):(ode_&&e.text=="+"&&e.type==Type::Pentarnion?std::string():e.text))+child(0)+")";break;}
+        case language::ExprKind::Binary:{arity(2);const auto a=child(0),b=child(1);const auto& left=*e.children[0];const auto& right=*e.children[1];const auto& op=e.text;
+            if(e.type==Type::Integer&&(op=="+"||op=="-"||op=="*")){
+                if(ode_)invalid("Use real arithmetic in native ODE expressions.",e.span);
+                extended_=true;
+                code=op=="*"?"kernel_multiply(S("+a+"),S("+b+"))":"kernel_add(S("+a+"),S("+b+"),"+(op=="-"?"true":"false")+")";
+                break;
+            }
             if(left.type==Type::Tensor||right.type==Type::Tensor){code=tensorBinary(e,a,b);break;}
             if(array(left.type)||array(right.type)){code=arrayBinary(e,a,b);break;}
             if(op=="+"||op=="-"){charge(nativeCoordinateWidth(e.type,e.schema));code="("+promoted(e.type,e.schema,left,a)+op+promoted(e.type,e.schema,right,b)+")";}
@@ -207,6 +326,8 @@ class UniversalGenerator {
             else invalid("Unsupported native algebra binary operator.",e.span);
             break;}
         case language::ExprKind::PentConstructor:case language::ExprKind::Call:{const std::string name=e.kind==language::ExprKind::PentConstructor?"pent":e.text;
+            if(e.function&&e.function->native){code=kernelHelper(e,depth);break;}
+            if(name=="options"||name=="sequence"||name.starts_with("seq_")){code=kernelRecordCall(e,depth);break;}
             if(name=="tensor"){code=tensorConstruct(e,depth);break;}
             if(!e.children.empty()&&e.children[0]->type==Type::Tensor){code=tensorCall(e,depth);break;}
             if(!e.children.empty()&&array(e.children[0]->type)){code=arrayCall(e,depth);break;}
@@ -255,24 +376,29 @@ class UniversalGenerator {
             }break;}
         default:invalid("Native algebra callbacks use numeric expressions, not general array/record operations.",e.span);
         }
+        if (ode_) recordOdeOperators(e);
         result.normalized+="]";return code;
     }
     std::string returned(const Statement& statement){
         if(!statement.expression)invalid("A native callback must return numeric values.",statement.span);
         std::vector<ExprPtr> values;
-        if(function_.result==Type::Tuple){auto tuple=statement.expression;while(tuple->kind==language::ExprKind::Group&&tuple->children.size()==1)tuple=tuple->children[0];if(tuple->kind!=language::ExprKind::TupleLiteral)invalid("Native multiple results require an explicit tuple.",statement.span);values=tuple->children;}else values.push_back(statement.expression);
+        if(!nestedHelpers_&&function_.result==Type::Tuple){auto tuple=statement.expression;while(tuple->kind==language::ExprKind::Group&&tuple->children.size()==1)tuple=tuple->children[0];if(tuple->kind!=language::ExprKind::TupleLiteral)invalid("Native multiple results require an explicit tuple.",statement.span);values=tuple->children;}else values.push_back(statement.expression);
         if(values.size()!=outputs_.size())invalid("Native callback result arity mismatch.",statement.span);
-        std::string code="{std::array<S,"+std::to_string(result.coordinates)+"> out{};\n";std::size_t offset=0;
+        const auto width=nestedHelpers_?nativeCoordinateWidth(outputs_.front(),outputSchemas_.front()):result.coordinates;
+        std::string code="{std::array<S,"+std::to_string(width)+"> out{};\n";std::size_t offset=0;
         for(std::size_t n=0;n<values.size();++n){const auto expression=expr(values[n]);const auto name="r"+std::to_string(serial_++);code+="const auto "+name+"="+promoted(outputs_[n],outputSchemas_[n],*values[n],expression)+";\n";const auto width=nativeCoordinateWidth(outputs_[n],outputSchemas_[n]);if(scalar(outputs_[n]))code+="out["+std::to_string(offset++)+"]=S("+name+");\n";else for(std::size_t c=0;c<width;++c)code+="out["+std::to_string(offset++)+"]="+name+".c["+std::to_string(c)+"];\n";}
         return code+"return out;}\n";
     }
     std::string statements(const std::vector<Statement>& body){const auto saved=bindings_;std::string code;
         for(const auto& statement:body){if(++nodes_>(third_?4096u:20000u))invalid("Native statement limit exceeded.",statement.span);result.normalized+="stmt:"+std::to_string(static_cast<int>(statement.kind))+";";code+="host_charge(host,1);\n";
             switch(statement.kind){
-            case language::StatementKind::Declaration:{Schema schema=statement.declaredSchema?statement.declaredSchema:statement.expression?statement.expression->schema:nullptr;if(array(statement.declaredType)&&(!schema||schema->shape.empty()))schema=arraySchema(*statement.expression);const auto width=nativeCoordinateWidth(statement.declaredType,schema);localCoordinates_+=width;if(localCoordinates_>1024)invalid("Native algebra local-coordinate budget exceeded.",statement.span);const auto name="v"+std::to_string(serial_++),expression=expr(statement.expression);code+=typeName(statement.declaredType,schema)+" "+name+"="+promoted(statement.declaredType,schema,*statement.expression,expression)+";\n";bindings_.insert_or_assign(statement.name,Binding{statement.declaredType,schema,name});break;}
+            case language::StatementKind::Declaration:{Schema schema=statement.declaredSchema?statement.declaredSchema:statement.expression?statement.expression->schema:nullptr;if(array(statement.declaredType)&&(!schema||schema->shape.empty()))schema=arraySchema(*statement.expression);const auto width=statement.declaredType==Type::Record||statement.declaredType==Type::Boolean?1:nativeCoordinateWidth(statement.declaredType,schema);localCoordinates_+=width;if(localCoordinates_>2048)invalid("Native algebra local-coordinate budget exceeded.",statement.span);const auto name="v"+std::to_string(serial_++),expression=expr(statement.expression);code+=typeName(statement.declaredType,schema)+" "+name+"="+promoted(statement.declaredType,schema,*statement.expression,expression)+";\n";bindings_.insert_or_assign(statement.name,Binding{statement.declaredType,schema,name});break;}
             case language::StatementKind::Assignment:{const auto found=bindings_.find(statement.name);if(found==bindings_.end())invalid("Native assignment requires a declared local.",statement.span);const auto expression=expr(statement.expression);code+=found->second.code+"="+promoted(found->second.type,found->second.schema,*statement.expression,expression)+";\n";break;}
-            case language::StatementKind::IndexedAssignment:{const auto found=bindings_.find(statement.name);if(found!=bindings_.end()&&found->second.type==Type::Tensor){const auto cell=tensorIndex(found->second.schema,statement.arguments);const auto expression=expr(statement.expression);code+="tensor_put("+found->second.code+","+std::to_string(cell)+","+promoted(tensorEntry(found->second.schema),found->second.schema,*statement.expression,expression)+");\n";break;}if(found==bindings_.end()||!array(found->second.type)||statement.arguments.empty()||statement.arguments.size()>2)invalid("Native indexed assignment requires a declared fixed array and one linear or two row,column indices.",statement.span);const auto [rows,columns]=shape(found->second.schema);auto index=[&](std::size_t n,std::size_t extent){if(statement.arguments[n]->kind==language::ExprKind::EndIndex)return extent;const auto value=literal(statement.arguments[n],static_cast<long long>(extent));if(value<1)invalid("Native indexed assignment indices must be positive literals or end.",statement.span);return static_cast<std::size_t>(value);};const auto cell=statement.arguments.size()==1?[&]{const auto n=index(0,rows*columns)-1;return (n%rows)*columns+n/rows;}():(index(0,rows)-1)*columns+index(1,columns)-1;const auto expression=expr(statement.expression);code+="array_put("+found->second.code+","+std::to_string(cell)+","+promoted(cellType(found->second.type),found->second.schema,*statement.expression,expression)+");\n";break;}
+            case language::StatementKind::IndexedAssignment:{const auto found=bindings_.find(statement.name);if(found!=bindings_.end()&&found->second.type==Type::Tensor){const auto cell=tensorIndex(found->second.schema,statement.arguments);const auto expression=expr(statement.expression);code+="tensor_put("+found->second.code+","+std::to_string(cell)+","+promoted(tensorEntry(found->second.schema),found->second.schema,*statement.expression,expression)+");\n";break;}if(found==bindings_.end()||!array(found->second.type)||statement.arguments.empty()||statement.arguments.size()>2)invalid("Native indexed assignment requires a declared matrix and one linear or two row,column indices.",statement.span);extended_=true;const auto [rows,columns]=shape(found->second.schema);const bool linear=statement.arguments.size()==1;const auto cell=linear?kernelSubscript(statement.arguments[0],rows*columns):"("+kernelSubscript(statement.arguments[0],rows)+"*"+std::to_string(columns)+"+"+kernelSubscript(statement.arguments[1],columns)+")";const auto expression=expr(statement.expression);code+=std::string(linear?"kernel_write_linear(":"array_put(")+found->second.code+","+cell+","+promoted(cellType(found->second.type),found->second.schema,*statement.expression,expression)+");\n";break;}
             case language::StatementKind::If:{const auto condition=expr(statement.expression);code+="if("+condition+"){\n"+statements(statement.body)+"}\n";if(!statement.alternative.empty())code+="else{\n"+statements(statement.alternative)+"}\n";break;}
+            case language::StatementKind::For:case language::StatementKind::While:code+=kernelLoop(statement);break;
+            case language::StatementKind::Break:code+="break;\n";break;
+            case language::StatementKind::Continue:code+="continue;\n";break;
             case language::StatementKind::Return:code+=returned(statement);break;
             default:invalid("Native algebra callbacks support numeric declarations,assignment,if/else and return.",statement.span);
             }
@@ -311,35 +437,41 @@ public:
             setup+=";\n";result.parameters+=width;result.normalized+="param:"+std::to_string(static_cast<int>(parameter.type))+":"+std::to_string(width)+";";if(array(parameter.type)){const auto [rows,columns]=shape(schema);result.normalized+="shape:"+std::to_string(rows)+","+std::to_string(columns)+";";}
             if(parameter.type==Type::Tensor){result.normalized+="tensor:"+tensorDescriptor(schema)+";";}
         }
-        if(!result.parameters||result.parameters>(ode_?193u:128u))invalid("Native callback input-coordinate budget exceeded.");
+        if(result.parameters>(ode_?193u:expandedNativeInputCoordinates))invalid("Native callback input-coordinate budget exceeded.");
         const auto body=statements(function_.body);for(const auto type:outputs_)result.normalized+="out:"+std::to_string(static_cast<int>(type))+";";
         for(std::size_t n=0;n<outputs_.size();++n)if(outputs_[n]==Type::Tensor)result.normalized+="tensor_out:"+tensorDescriptor(outputSchemas_[n])+";";
 #ifdef PENTA_DISTRIBUTION_BUILD
-        result.source=std::string(ode::detail::embeddedNativeSupport)+std::string(distributionModelSupport)+traits();
+        auto support=std::string(ode::detail::embeddedNativeSupport)+std::string(distributionModelSupport);
+        if(extended_)support+="#include <pentarnion/native_controls.hpp>\n";
 #else
-        result.source=std::string(ode::detail::embeddedNativeSupport)+std::string(callbackSupport)+(third?std::string(thirdSupport):std::string())+std::string(universalSupport)+std::string(nativeArraySupport)+(tensor_?std::string(nativeTensorSupport):std::string())+traits();
+        auto support=ode_ ? odeSupport(setup+body) :
+            std::string(ode::detail::embeddedNativeSupport)+ode::detail::fullNativeSupport(callbackSupport)+
+            (third?std::string(thirdSupport):std::string())+ode::detail::fullNativeSupport(universalSupport)+
+            ode::detail::fullNativeSupport(nativeArraySupport)+
+            (tensor_?ode::detail::fullNativeSupport(nativeTensorSupport):std::string());
+        if(extended_)support+=kernelControlSupport;
 #endif
-        result.source+=R"CB(
+        result.source=std::move(support)+traits()+R"CB(
 #include <cstdint>
 using namespace penta_generated;
 struct CallbackHost{std::uint32_t abi;void* context;int(*charge)(void*,std::size_t,char*,std::size_t);};
-inline void host_charge(const CallbackHost*h,std::size_t n){char e[1024]{};if(!h||h->abi!=1||!h->charge||h->charge(h->context,n,e,sizeof(e)))throw std::domain_error(e[0]?e:"Invalid native callback host ABI.");}
+inline void host_charge(const CallbackHost*h,std::size_t n){char e[1024]{};if(!h||h->abi!=1||!h->charge||h->charge(h->context,n,e,sizeof(e)))throw std::runtime_error(e[0]?e:"Invalid native callback host ABI.");}
 #ifdef _WIN32
 #define CB_EXPORT extern "C" __declspec(dllexport)
 #else
 #define CB_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 )CB";
-        result.source+="template<class S>std::array<S,"+std::to_string(result.coordinates)+"> callback_body(double gamma,const S*parameters,const CallbackHost*host){\n(void)gamma;\nhost_charge(host,"+std::to_string(work_+nodes_)+");\n"+setup+body+"throw std::domain_error(\"Compiled callback reached its end without returning.\");}\n";
+        result.source+="template<class S>std::array<S,"+std::to_string(result.coordinates)+"> callback_body(double gamma,const S*parameters,const CallbackHost*host){\n(void)gamma;\nhost_charge(host,"+std::to_string(work_+nodes_)+");\n"+(loops_?"std::size_t native_loop_budget=1000000;\n":"")+(sequences_?"KernelSequenceMemory sequence_memory;\n":"")+setup+body+"throw std::logic_error(\"Compiled callback reached its end without returning.\");}\n";
         if(ode_){
             const auto inputs=result.parameters,outputs=result.coordinates;
             result.source+="inline int ode_charge(void*,std::size_t,char*,std::size_t){return 0;}\nCB_EXPORT unsigned penta_model_abi(){return 1;}\nCB_EXPORT unsigned penta_model_coordinates(){return "+std::to_string(states)+";}\nCB_EXPORT unsigned penta_model_parameters(){return "+std::to_string(parameters)+";}\n";
-            result.source+="CB_EXPORT int penta_model_evaluate(double time,double gamma,const double*y,const double*p,double*out,double*jac,char*error,std::size_t capacity){try{CallbackHost host{1,nullptr,ode_charge};std::array<Jet2,"+std::to_string(inputs)+"> input{};for(unsigned k=0;k<"+std::to_string(states)+";++k)input[k]=Jet2(y[k]);for(unsigned k=0;k<"+std::to_string(parameters)+";++k)input["+std::to_string(states)+"+k]=Jet2(p[k]);input["+std::to_string(inputs-1)+"]=Jet2(time);std::array<double,"+std::to_string(outputs)+"> values{};std::array<double,"+std::to_string(outputs*states)+"> derivatives{};const auto plain=callback_body(gamma,input.data(),&host);for(unsigned row=0;row<"+std::to_string(outputs)+";++row)values[row]=binary64(plain[row].v);if(jac){for(unsigned k=0;k<"+std::to_string(states)+";++k)input[k].dependent=true;for(unsigned column=0;column<"+std::to_string(states)+";++column){input[column].x=1;const auto result=callback_body(gamma,input.data(),&host);for(unsigned row=0;row<"+std::to_string(outputs)+";++row)derivatives[row*"+std::to_string(states)+"+column]=binary64(result[row].x);input[column].x=0;}}std::copy(values.begin(),values.end(),out);if(jac)std::copy(derivatives.begin(),derivatives.end(),jac);return 0;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}}\n";
+            result.source+="CB_EXPORT int penta_model_evaluate(double time,double gamma,const double*y,const double*p,double*out,double*jac,char*error,std::size_t capacity){try{CallbackHost host{1,nullptr,ode_charge};std::array<Jet2,"+std::to_string(inputs)+"> input{};for(unsigned k=0;k<"+std::to_string(states)+";++k)input[k]=Jet2(y[k]);for(unsigned k=0;k<"+std::to_string(parameters)+";++k)input["+std::to_string(states)+"+k]=Jet2(p[k]);input["+std::to_string(inputs-1)+"]=Jet2(time);std::array<double,"+std::to_string(outputs)+"> values{};std::array<double,"+std::to_string(outputs*states)+"> derivatives{};const auto plain=callback_body(gamma,input.data(),&host);for(unsigned row=0;row<"+std::to_string(outputs)+";++row)values[row]=binary64(plain[row].v);if(jac){for(unsigned k=0;k<"+std::to_string(states)+";++k)input[k].dependent=true;for(unsigned column=0;column<"+std::to_string(states)+";++column){input[column].x=1;const auto result=callback_body(gamma,input.data(),&host);for(unsigned row=0;row<"+std::to_string(outputs)+";++row)derivatives[row*"+std::to_string(states)+"+column]=binary64(result[row].x);input[column].x=0;}}std::copy(values.begin(),values.end(),out);if(jac)std::copy(derivatives.begin(),derivatives.end(),jac);return 0;}catch(const std::domain_error&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -2;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}catch(...){return -1;}}\n";
             result.parameters=parameters;
         }else{
             result.source+="CB_EXPORT unsigned penta_model_abi(){return 1;}\nCB_EXPORT unsigned penta_model_coordinates(){return "+std::to_string(result.coordinates)+";}\nCB_EXPORT unsigned penta_model_parameters(){return "+std::to_string(result.parameters)+";}\n";
             if(third)result.source+=thirdEntry(result.parameters,result.coordinates,work_+nodes_);
-            else result.source+="CB_EXPORT int penta_callback_evaluate(double gamma,const double*input,const double*sx,const double*sy,const unsigned char*dependent,double*out,double*first,double*mixed,const CallbackHost*host,char*error,std::size_t capacity){try{std::array<Jet2,"+std::to_string(result.parameters)+"> inputJets{};for(unsigned k=0;k<"+std::to_string(result.parameters)+";++k){inputJets[k]=Jet2(input[k]);inputJets[k].x=sx?sx[k]:0;inputJets[k].y=sy?sy[k]:0;inputJets[k].dependent=dependent&&dependent[k];}const auto result=callback_body(gamma,inputJets.data(),host);std::array<double,"+std::to_string(result.coordinates)+"> values{},derivatives{},seconds{};for(unsigned k=0;k<"+std::to_string(result.coordinates)+";++k){values[k]=binary64(result[k].v);if(first)derivatives[k]=binary64(result[k].x);if(mixed)seconds[k]=binary64(result[k].xy);}std::copy(values.begin(),values.end(),out);if(first)std::copy(derivatives.begin(),derivatives.end(),first);if(mixed)std::copy(seconds.begin(),seconds.end(),mixed);return 0;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}}\nCB_EXPORT int penta_model_evaluate(double,double,const double*,const double*,double*,double*,char*,std::size_t){return -1;}\n";
+            else result.source+="CB_EXPORT int penta_callback_evaluate(double gamma,const double*input,const double*sx,const double*sy,const unsigned char*dependent,double*out,double*first,double*mixed,const CallbackHost*host,char*error,std::size_t capacity){try{std::array<Jet2,"+std::to_string(result.parameters)+"> inputJets{};for(unsigned k=0;k<"+std::to_string(result.parameters)+";++k){inputJets[k]=Jet2(input[k]);inputJets[k].x=sx?sx[k]:0;inputJets[k].y=sy?sy[k]:0;inputJets[k].dependent=dependent&&dependent[k];}const auto result=callback_body(gamma,inputJets.data(),host);std::array<double,"+std::to_string(result.coordinates)+"> values{},derivatives{},seconds{};for(unsigned k=0;k<"+std::to_string(result.coordinates)+";++k){values[k]=binary64(result[k].v);if(first)derivatives[k]=binary64(result[k].x);if(mixed)seconds[k]=binary64(result[k].xy);}std::copy(values.begin(),values.end(),out);if(first)std::copy(derivatives.begin(),derivatives.end(),first);if(mixed)std::copy(seconds.begin(),seconds.end(),mixed);return 0;}catch(const std::domain_error&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -2;}catch(const std::exception&e){if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}catch(...){return -1;}}\nCB_EXPORT int penta_model_evaluate(double,double,const double*,const double*,double*,double*,char*,std::size_t){return -1;}\n";
         }
         return std::move(result);
     }

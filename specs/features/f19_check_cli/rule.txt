@@ -1,6 +1,6 @@
 FEATURE F19: Validation-only command-line tool
 Version: 0.1
-Status: implemented in interpreter0.2; actual verification in docs/VALIDATION.md
+Status: implemented in interpreter0.2; actual verification in HANDOFF.txt
 Implementation stage: S3/S7
 Dependencies: F05/F06/F07/F10
 Authority: language.txt; specs/algebras/A_gamma_v1.txt where applicable.

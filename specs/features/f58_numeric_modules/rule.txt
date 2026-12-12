@@ -16,4 +16,4 @@ Acceptance: foundation_parallel_tests and intentionally incompatible fake module
 test missing/relative/bad-ABI paths, repeated use, pre/active cancellation, actual
 worker bounds, nested dispatch and reuse after failure. No new dependency needed.
 Out of scope: all future modules, module-management GUI, universal RAM/startup
-claims and unperformed Linux execution. Actual platform/test status: docs/VALIDATION.md.
+claims and unperformed Linux execution. Actual platform/test status: HANDOFF.txt.

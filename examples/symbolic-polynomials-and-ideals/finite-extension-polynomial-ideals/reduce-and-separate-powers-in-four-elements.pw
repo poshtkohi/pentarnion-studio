@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "finite-extension-polynomial-ideals",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute exact membership over GF(4) and use inverse Frobenius to find a repeated factor."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms a x y real;\nsymbolic_matrix f=symexactmatrix(\"[1;1;1]\");\n% In characteristic two, a^2+a+1=0 defines the four-element field.\nrecord reductions=sympoly(\"field_ideal\",[x-a*y;y^2+y+1],a,\n    options(prime=2,modulus=f,parameters=[x;y],mode=\"normal_form\",query=[x^2+x*y+y^2;x]));\nassert(reductions.execution==\"completed\" && reductions.field_degree==2 && reductions.prime==2);\nassert(reductions.membership_count==1 && symzero(reductions.value(1))==\"proved\");\n\n% The polynomial x^2+a has zero derivative but is not square-free.\nrecord layers=sympoly(\"field_ideal\",x^2+a,a,\n    options(prime=2,modulus=f,parameters=x,mode=\"squarefree\"));\nassert(layers.execution==\"completed\" && symzero(layers.multiplicities(1)-2)==\"proved\");\nassert(symzero(layers.value(1)-(x+1+a))==\"proved\");\n\nrecord common=sympoly(\"field_ideal\",[layers.value(1);x+1+a],a,\n    options(prime=2,modulus=f,parameters=x,mode=\"gcd\"));\nassert(symzero(common.value(1)-(x+1+a))==\"proved\");\nrecord split=sympoly(\"field_ideal\",x^2+x+1,a,\n    options(prime=2,modulus=f,parameters=x,mode=\"factor\"));\nassert(split.execution==\"completed\");\nassert(symzero(split.multiplicities(1)-1)==\"proved\" && symzero(split.multiplicities(2)-1)==\"proved\");\nrecord eliminant=sympoly(\"field_ideal\",[x-a;x+1],a,\n    options(prime=2,modulus=f,parameters=x,mode=\"resultant\"));\nassert(symzero(eliminant.value(1)-(1+a))==\"proved\");\nmathdisplay(reductions.basis);\nmathdisplay(layers.value);\n"
+    }
+  ]
+}

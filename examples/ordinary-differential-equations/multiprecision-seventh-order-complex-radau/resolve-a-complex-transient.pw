@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-seventh-order-complex-radau",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Resolve both coordinates of a damped complex oscillation with a seventh-order stiff step and a real multiprecision clock."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms z frequency complex;\nsyms t real;\nsymbolic_model model=symode(frequency*z,z,t);\nsymbolic_matrix times=symexactmatrix(\"[0;1/1000]\");\nrecord flow=mpcomplexodesolve(model,mpcomplex(\"1+I\",80),times,\n    options(method=\"radau7\",digits=80,atol=\"1e-16\",rtol=\"0\",max_steps=500,tensor_outputs=1,\n            parameters=options(frequency=mpcomplex(\"-1000+250*I\",80))));\nassert(flow.execution==\"completed\" && flow.method==\"radau_iia_7\");\nassert(flow.tangent_dimension==2);\nmpcomplex reference=mpcomplex(\"(1+I)*exp(-1+I/4)\",80);\nmpcomplex actual=flow.values_tensor(2,1);\nmpreal threshold=mpreal(\"1e-14\",80);\nassert(abs(realpart(actual)-realpart(reference))<threshold);\nassert(abs(imagpart(actual)-imagpart(reference))<threshold);\nmathdisplay(actual);"
+    }
+  ]
+}

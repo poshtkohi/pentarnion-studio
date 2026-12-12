@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "snapshot-pod-reduction",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Three real instrument channels record four observations. A rank-one orthonormal basis preserves 90 percent of the centered snapshot energy. Check the measured reconstruction error against the discarded singular values."
+    },
+    {
+      "id": "reduction",
+      "kind": "code",
+      "source": "% Each column is an observed state and each row is one real coordinate.\nmatrix observations=[13,7,10,10;-4,-4,-3,-5;2,2,2,2];\nrecord reduced=pod(observations,1,options(center=1));\nmatrix centered=observations-reduced.mean*ones(1,4);\nmatrix projected=transpose(reduced.basis)*centered;\nmatrix reconstructed=reduced.mean*ones(1,4)+reduced.basis*projected;\nreal observed_error=norm(observations-reconstructed,\"fro\");\n\nassert(norm(projected-reduced.coordinates,\"fro\")<1e-13);\nassert(norm(reconstructed-reduced.reconstruction,\"fro\")<1e-13);\nassert(abs(reduced.retained_energy_fraction-0.9)<1e-14);\nassert(abs(observed_error-sqrt(2))<1e-13);\nassert(abs(observed_error-reduced.discarded_frobenius)<1e-13);\nassert(reduced.verification==\"numerical_residual_checked\");\n\ndisplay(\"Rank-one snapshot coordinates\",reduced.coordinates);\ndisplay(\"Reconstructed states\",reduced.reconstruction);\ndisplay(\"Retained energy fraction\",reduced.retained_energy_fraction);\ndisplay(\"Observed and predicted Frobenius error\",observed_error,reduced.discarded_frobenius);\n"
+    }
+  ]
+}

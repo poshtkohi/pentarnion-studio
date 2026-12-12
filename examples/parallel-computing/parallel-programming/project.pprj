@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "name": "Parallel programming and background jobs",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "disjoint-tiles.p",
+    "disjoint-tiles.pw",
+    "background-owner.p",
+    "background-owner.pw",
+    "checkpoint.p",
+    "checkpoint.pw",
+    "typed-job-result.p",
+    "typed-job-result.pw"
+  ]
+}

@@ -1,6 +1,8 @@
 #include "uncertainty_frontend.inc"
+#include "discrete_bayes_frontend.inc"
 #include "solver_inference_frontend.inc"
     std::optional<Type> checkInferenceCall(const ExprPtr& value){
+        if(auto type=checkDiscreteBayesCall(value))return type;
         if(auto type=checkUncertaintyCall(value))return type;
         if(auto type=checkSolverInferenceCall(value))return type;
         const auto& name=value->text;const bool profile=name=="profilefit";if(!profile&&name!="fitbootstrap"&&name!="multistartfit")return {};

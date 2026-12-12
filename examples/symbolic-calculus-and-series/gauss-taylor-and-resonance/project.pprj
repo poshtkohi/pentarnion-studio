@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Verify Gauss hypergeometric Taylor series and resonance",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "gauss-taylor-and-resonance.p",
+    "gauss-taylor-and-resonance.pw"
+  ]
+}

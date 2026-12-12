@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Rank specialization at a point in a containing field",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "specialize-at-a-fourth-root-in-the-containing-field.p",
+    "specialize-at-a-fourth-root-in-the-containing-field.pw"
+  ]
+}

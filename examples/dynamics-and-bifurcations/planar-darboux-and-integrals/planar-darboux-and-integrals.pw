@@ -1,0 +1,52 @@
+{
+  "id": "planar-darboux-and-integrals",
+  "format": "PentarnionStudioWorksheet",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "version": 1,
+  "cells": [
+    {
+      "id": "intro-1",
+      "kind": "narrative",
+      "source": "Radial quadratic flow\nFor F=(x²,xy), every nonzero linear form ax+by is a Darboux polynomial with cofactor x. The report presents the x,y basis of the whole family. The ratio y/x is a first integral where x is nonzero."
+    },
+    {
+      "id": "algebra-1",
+      "kind": "code",
+      "source": "syms x y real;\nF = [x^2;x*y];\nrecord radial = sympoly(\"planar_darboux_lines\",F,[x;y]);\nassert(radial.verification==\"exact_residual_verified\");\nassert(symzero(radial.value(1,1)-x)==\"proved\");\nassert(symzero(radial.value(2,1)-y)==\"proved\");\nassert(symzero(radial.value(1,2)-x)==\"proved\");\nassert(symzero(radial.value(2,2)-x)==\"proved\");\nmathdisplay(radial);\nrecord ratio = sympoly(\"verify_rational_integral\",F,[x;y],options(rhs=[y;x]));\nassert(ratio.verification==\"exact_residual_verified\");\nmathdisplay(ratio);"
+    },
+    {
+      "id": "intro-2",
+      "kind": "narrative",
+      "source": "Exact slopes that are not coordinate axes\nThe slope cubic in the chart y=s*x has the three rational roots −2, 1/3, and 1. This recovers y+2*x, y−x/3, and y−x, with one exact cofactor per row."
+    },
+    {
+      "id": "algebra-2",
+      "kind": "code",
+      "source": "G = [y^2;(-2*y^2+7*x*y-2*x^2)/3];\nrecord directions = sympoly(\"planar_darboux_lines\",G,[x;y]);\nassert(symzero(directions.value(1,1)-(y+2*x))==\"proved\");\nassert(symzero(directions.value(2,1)-(y-x/3))==\"proved\");\nassert(symzero(directions.value(3,1)-(y-x))==\"proved\");\nmathdisplay(directions);"
+    },
+    {
+      "id": "intro-3",
+      "kind": "narrative",
+      "source": "Opposing cofactors and the vertical direction\nIn F=(x²,−xy), x=0 supplies the projective direction missing from the finite slope chart. The cofactors x and −x cancel in the product xy, so it is a first integral of degree two."
+    },
+    {
+      "id": "algebra-3",
+      "kind": "code",
+      "source": "H = [x^2;-x*y];\nrecord balanced = sympoly(\"planar_darboux_lines\",H,[x;y],options(integral_degree=2));\nassert(symzero(balanced.value(1,1)-x)==\"proved\");\nassert(symzero(balanced.value(2,1)-y)==\"proved\");\nmathdisplay(balanced);\nrecord product_identity = sympoly(\"verify_rational_integral\",H,[x;y],options(rhs=[x*y;symexact(1)]));\nassert(product_identity.verification==\"exact_residual_verified\");"
+    },
+    {
+      "id": "intro-4",
+      "kind": "narrative",
+      "source": "A cubic integral with no rational linear directions\nFor F=(y²,2x²), the irreducible slope polynomial s³−2 yields the homogeneous Darboux factor y³−2*x³. Its cofactor vanishes. The exact search recovers this integral through its rational factor rather than its individual real or complex slopes."
+    },
+    {
+      "id": "irreducible-factor",
+      "kind": "code",
+      "source": "G_cubic = [y^2;2*x^2];\nrecord irreducible = sympoly(\"planar_darboux_lines\",G_cubic,[x;y],options(integral_degree=3));\nassert(irreducible.verification==\"exact_residual_verified\");\nmathdisplay(irreducible);\nrecord cubic_identity = sympoly(\"verify_rational_integral\",G_cubic,[x;y],options(rhs=[y^3-2*x^3;symexact(1)]));\nassert(cubic_identity.verification==\"exact_residual_verified\");"
+    }
+  ]
+}

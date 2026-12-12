@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "analytic-singular-dae-lifts",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Analytic trajectories through singular DAE jets\nFind an exact removable-pivot branch, verify an implicit higher-jet chart, and reject a singular chart determinant."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% A singular source Jacobian can have an analytic crossing trajectory.\nsyms x v q w real;\nrecord crossing=sympoly(\"dae_analytic_lift\",v^2-x,[x,v],options(initial_jet=symexact([0,0])));\nassert(crossing.outcome==\"verified\" && crossing.source_jet_singular==1);\nassert(crossing.chart_method==\"automatic_state_graph_with_removable_pivot\");\nassert(symzero(crossing.chart_rates(1)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(crossing.value(1,1)-v^2)==\"proved\");\nmathdisplay(crossing.value);\n\n% Source residuals have squared multiplicities and involve a second derivative.\n% The independent chart coordinate q evolves at rate w, where w^2=q+1.\nsyms a u y b real;\nsymbolic_matrix source_jets=[x,u,a;y,v,b];\nsymbolic_matrix residuals=[(u-y)^2;(y^2-x-1)^2;(a-v)^2];\nrecord lifted=sympoly(\"dae_analytic_lift\",residuals,source_jets,\n  options(chart=[q;w],initial=symexact([0;1]),rates=w,embedding=[q;w],constraints=w^2-q-1));\nassert(lifted.outcome==\"verified\" && lifted.jet_order==2 && lifted.source_jet_rank==0);\nassert(lifted.algebraic_coordinates==1 && lifted.unique_in_chart==1);\nassert(symzero(lifted.determinant_at_anchor-2)==\"proved\");\nassert(symzero(lifted.initial_jet(1,3)-symexact(\"1/2\"))==\"proved\");\nassert(symzero(lifted.initial_jet(2,3))==\"proved\");\nmathdisplay(lifted.value);\n\n% The exact nonzero chart determinant admits local membership by localization.\nrecord local=sympoly(\"dae_analytic_lift\",x,[x,v],options(chart=[q;w],initial=symexact([0;0]),\n  rates=1,embedding=w-q,constraints=(w-q)*(q+1)));\nassert(local.outcome==\"verified\");\n\n% An invalid implicit-function premise must never produce a certificate.\nrecord bad=sympoly(\"dae_analytic_lift\",v^2-x,[x,v],options(chart=[q;w],initial=symexact([0;0]),\n  rates=1,embedding=q,constraints=w*w-q));\nassert(bad.outcome==\"chart_jacobian_singular\" && bad.has_value==0);\n"
+    }
+  ]
+}

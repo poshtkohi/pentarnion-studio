@@ -107,14 +107,14 @@ bool Document::load(const QString& path, QString* error) {
     if (error) error->clear();
     QFile file(path);
     if (!QFileInfo(path).isFile())
-        return fail(error, tr("The source file does not exist or is not a regular file: %1").arg(path));
+        return fail(error, tr("The source file does not exist or is not a regular file: %1").arg(QDir::toNativeSeparators(path)));
     if (!file.open(QIODevice::ReadOnly))
-        return fail(error, tr("Cannot open %1: %2").arg(path, file.errorString()));
+        return fail(error, tr("Cannot open %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
     if (file.size() > maximumSourceBytes)
         return fail(error, tr("Source files larger than 64 MiB cannot be opened in this version."));
     const QByteArray bytes = file.readAll();
     if (file.error() != QFileDevice::NoError)
-        return fail(error, tr("Cannot read %1: %2").arg(path, file.errorString()));
+        return fail(error, tr("Cannot read %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
     const bool bom = bytes.startsWith("\xEF\xBB\xBF");
     const QByteArray payload = bom ? bytes.mid(3) : bytes;
     for (const char byte : payload) {
@@ -253,13 +253,13 @@ bool Document::writeTo(const QString& path, bool overwriteExternal, QString* err
     QSaveFile output(canonical);
     output.setDirectWriteFallback(false);
     if (!output.open(QIODevice::WriteOnly))
-        return fail(error, tr("Cannot save %1: %2").arg(destination, output.errorString()));
+        return fail(error, tr("Cannot save %1: %2").arg(QDir::toNativeSeparators(destination), output.errorString()));
     if (output.write(bytes) != bytes.size()) {
         output.cancelWriting();
-        return fail(error, tr("Cannot write %1: %2").arg(destination, output.errorString()));
+        return fail(error, tr("Cannot write %1: %2").arg(QDir::toNativeSeparators(destination), output.errorString()));
     }
     if (!output.commit())
-        return fail(error, tr("Cannot safely replace %1: %2").arg(destination, output.errorString()));
+        return fail(error, tr("Cannot safely replace %1: %2").arg(QDir::toNativeSeparators(destination), output.errorString()));
 
     m_diskHash = hash(bytes);
     m_originalBytes = bytes;

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "signed-basis-isomorphism-search",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "An exact algebra may look different after a basis change. Search for a signed coordinate permutation and inspect a verified success, an exhausted search, and a search stopped by its node budget. The shifted basis illustrates why exhaustion applies only within the chosen scope."
+    },
+    {
+      "id": "search",
+      "kind": "code",
+      "source": "% Three bases for the same rational algebra. Two differ by a sign.\nalgebra A=import_algebra(\"signed-basis-table.json\");\nalgebra B=import_algebra(\"reversed-signed-basis-table.json\");\nalgebra Shifted=import_algebra(\"shifted-basis-table.json\");\nrecord fitted=symstructure(\"search_isomorphism\",A,B,options(scope=\"signed_permutation\"));\nassert(fitted.outcome==\"certified_isomorphism\" && fitted.products_verified==4);\nassert(fitted.unit_check==\"both_declared_units_checked\");\nassert(symzero(fitted.value(2,2)+1)==\"proved\");\nmathdisplay(fitted.value);\n\nrecord incomplete=symstructure(\"search_isomorphism\",A,B,options(scope=\"signed_permutation\",max_nodes=1));\nassert(incomplete.execution==\"partial\" && incomplete.outcome==\"search_limit\");\n\nrecord exhausted=symstructure(\"search_isomorphism\",A,Shifted,options(scope=\"signed_permutation\"));\nassert(exhausted.outcome==\"no_signed_permutation_isomorphism\");\nassert(exhausted.verification==\"exact_finite_search_exhausted\");\n\n% The alternative basis uses a shift. Verify its separate linear map.\nrecord shifted=symstructure(\"verify_isomorphism\",A,Shifted,symexactmatrix(\"[1,-1;0,1]\"));\nassert(shifted.outcome==\"certified_isomorphism\");\nmathdisplay(shifted.value);\n"
+    }
+  ]
+}

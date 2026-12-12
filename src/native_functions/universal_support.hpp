@@ -6,38 +6,58 @@ namespace penta::native_functions::detail {
 inline constexpr std::string_view universalSupport=R"PENTA_UNIVERSAL(
 #include <vector>
 namespace penta_generated {
+// penta-helper UniversalTerm
 struct UniversalTerm {unsigned left,right,output;long double coefficient;};
+// penta-helper UniversalTraits
 template<unsigned Tag>struct UniversalTraits;
+// penta-helper Universal UniversalTraits
 template<class S,unsigned Tag>struct Universal {
     std::array<S,UniversalTraits<Tag>::dimension> c{};
 };
+// penta-helper universal_load Universal
 template<class S,unsigned T>Universal<S,T> universal_load(const S* values){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=values[k];return r;}
+// penta-helper universal_basis Universal
 template<class S,unsigned T>Universal<S,T> universal_basis(unsigned index){Universal<S,T> r;r.c.at(index)=S(1);return r;}
+// penta-helper universal_lift Universal jet_multiply
 template<class S,unsigned T>Universal<S,T> universal_lift(const S& scalar){
     if(!UniversalTraits<T>::has_unit)throw std::domain_error("Real scalar promotion requires an algebra unit.");
     Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=S(UniversalTraits<T>::unit[k])*scalar;return r;
 }
+// penta-helper universal_add Universal jet_add
 template<class S,unsigned T>Universal<S,T> operator+(const Universal<S,T>& a,const Universal<S,T>& b){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=a.c[k]+b.c[k];return r;}
+// penta-helper universal_subtract Universal jet_subtract
 template<class S,unsigned T>Universal<S,T> operator-(const Universal<S,T>& a,const Universal<S,T>& b){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=a.c[k]-b.c[k];return r;}
+// penta-helper universal_negate Universal jet_negate
 template<class S,unsigned T>Universal<S,T> operator-(const Universal<S,T>& a){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=-a.c[k];return r;}
+// penta-helper universal_positive Universal
 template<class S,unsigned T>Universal<S,T> operator+(const Universal<S,T>& a){return a;}
+// penta-helper universal_scale Universal jet_multiply
 template<class S,unsigned T>Universal<S,T> operator*(const Universal<S,T>& a,const S& b){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=a.c[k]*b;return r;}
+// penta-helper universal_scale
 template<class S,unsigned T>Universal<S,T> operator*(const S& a,const Universal<S,T>& b){return b*a;}
+// penta-helper universal_divide Universal jet_divide
 template<class S,unsigned T>Universal<S,T> divide(const Universal<S,T>& a,const S& b){Universal<S,T> r;for(unsigned k=0;k<r.c.size();++k)r.c[k]=divide(a.c[k],b);return r;}
+// penta-helper universal_product Universal jet_add jet_multiply
 template<class S,unsigned T>Universal<S,T> universal_product(const Universal<S,T>& a,const Universal<S,T>& b){
     Universal<S,T> r;for(const auto& term:UniversalTraits<T>::terms)r.c[term.output]=r.c[term.output]+(a.c[term.left]*b.c[term.right])*S(term.coefficient);return r;
 }
+// penta-helper universal_conjugate Universal jet_add jet_multiply
 template<class S,unsigned T>Universal<S,T> universal_conjugate(const Universal<S,T>& a){
     if(!UniversalTraits<T>::has_conjugation)throw std::domain_error("This algebra has no declared conjugation.");
     Universal<S,T> r;for(unsigned row=0;row<r.c.size();++row)for(unsigned column=0;column<r.c.size();++column){const auto coefficient=UniversalTraits<T>::conjugation[row*r.c.size()+column];if(coefficient!=0)r.c[row]=r.c[row]+a.c[column]*S(coefficient);}return r;
 }
+// penta-helper universal_coordinate_norm2 Universal jet_add jet_multiply
 template<class S,unsigned T>S universal_coordinate_norm2(const Universal<S,T>& a){S r(0);for(const auto& coefficient:a.c)r=r+coefficient*coefficient;return r;}
+// penta-helper universal_norm2 Universal jet_add jet_multiply
 template<class S,unsigned T>S universal_norm2(const Universal<S,T>& a){
     if(!UniversalTraits<T>::has_metric)throw std::domain_error("This algebra has no declared metric.");
     S r(0);for(unsigned row=0;row<a.c.size();++row)for(unsigned column=0;column<a.c.size();++column){const auto coefficient=UniversalTraits<T>::metric[row*a.c.size()+column];if(coefficient!=0)r=r+(a.c[row]*a.c[column])*S(coefficient);}return r;
 }
+// penta-helper universal_pure Universal
 template<class S,unsigned T>Universal<S,T> universal_pure(Universal<S,T> a){if(!UniversalTraits<T>::scalar_first)throw std::domain_error("No scalar coordinate functional is declared for this basis.");a.c[0]=S(0);return a;}
+// penta-helper universal_equal Universal jet_comparison
 template<class S,unsigned T>bool universal_equal(const Universal<S,T>& a,const Universal<S,T>& b){bool equal=true;for(unsigned k=0;k<a.c.size();++k)equal=(a.c[k]==b.c[k])&&equal;return equal;}
+// penta-helper universal_inverse universal_divide universal_conjugate universal_coordinate_norm2 universal_product jet_value jet_add jet_subtract jet_multiply
 template<class S,unsigned T>Universal<S,T> universal_inverse(const Universal<S,T>& a){
     if(!UniversalTraits<T>::has_unit)throw std::domain_error("An inverse requires an algebra unit.");
     // Every nonzero standard Cayley-Dickson element has this reciprocal. For
@@ -66,6 +86,7 @@ template<class S,unsigned T>Universal<S,T> universal_inverse(const Universal<S,T
         if(residual>1e-10L*normal)throw std::domain_error("Native inverse failed its two-sided residual check.");return result;
     }
 }
+// penta-helper universal_power universal_inverse universal_product universal_lift
 template<class S,unsigned T>Universal<S,T> universal_power(Universal<S,T> a,long long exponent){
     if(exponent<-64||exponent>64)throw std::domain_error("Native algebra powers are bounded to[-64,64].");
     if(exponent==0)return universal_lift<S,T>(S(1));if(exponent<0){a=universal_inverse(a);exponent=-exponent;}
@@ -73,11 +94,13 @@ template<class S,unsigned T>Universal<S,T> universal_power(Universal<S,T> a,long
     // associativity or reassociating a user expression tree.
     auto result=a;for(long long k=1;k<exponent;++k)result=universal_product(result,a);return result;
 }
+// penta-helper universal_even jet_value cb_sqrt cb_sinh cb_sin cb_cosh cb_cos jet_divide jet_negate jet_multiply jet_add
 template<class S>S universal_even(const S& w,bool hyper,bool sinc){
     if(std::abs(value(w))<1){S result(0),power(1);long double coefficient=1;for(unsigned k=0;k<32;++k){if(k){const unsigned a=sinc?2*k:2*k-1,b=sinc?2*k+1:2*k;coefficient*=(hyper?1.L:-1.L)/(static_cast<long double>(a)*b);power=power*w;}result=result+power*S(coefficient);}return result;}
     const bool negative=value(w)<0;const auto root=cb_sqrt(negative?-w:w);const bool actualHyper=negative?!hyper:hyper;
     return sinc?divide(actualHyper?cb_sinh(root):cb_sin(root),root):(actualHyper?cb_cosh(root):cb_cos(root));
 }
+// penta-helper universal_whole universal_even universal_divide universal_lift universal_product universal_add universal_subtract universal_scale cb_exp jet_subtract
 template<class S,unsigned T>Universal<S,T> universal_whole(const Universal<S,T>& a,unsigned operation){
     if constexpr(UniversalTraits<T>::quadratic){
         S w(0);for(unsigned k=1;k<a.c.size();++k)w=w+a.c[k]*a.c[k]*S(UniversalTraits<T>::pure_square[k]);
@@ -108,7 +131,9 @@ template<class S,unsigned T>Universal<S,T> universal_whole(const Universal<S,T>&
         return operation==1||operation==4?odd:even;
     }
 }
+// penta-helper universal_complex_log Universal cb_hypot cb_log cb_atan2
 template<class S,unsigned T>Universal<S,T> universal_complex_log(const Universal<S,T>& a){static_assert(UniversalTraits<T>::dimension==2);Universal<S,T> result;result.c[0]=cb_log(cb_hypot(a.c[0],a.c[1]));result.c[1]=cb_atan2(a.c[1],a.c[0]);return result;}
+// penta-helper always
 }
 )PENTA_UNIVERSAL";
 }

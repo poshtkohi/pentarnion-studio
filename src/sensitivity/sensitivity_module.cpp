@@ -46,6 +46,16 @@ const penta_sensitivity_api_v1& Module::api()const{std::lock_guard lock(mutex);i
 Result Module::analyze(const penta_sensitivity_request_v1& request,const std::shared_ptr<std::atomic_bool>& flag,std::size_t threads)const{
     if(!request.dimensions||request.dimensions>32||threads>64)throw Error(1,"Sensitivity supports 1..32 dimensions and threads=0..64.");
     const auto n=request.dimensions;Result result;for(auto* values:{&result.mu,&result.muStar,&result.sigma,&result.first,&result.total,&result.firstLower,&result.firstUpper,&result.totalLower,&result.totalUpper})values->resize(n);auto& r=result.report;r.struct_size=sizeof(r);r.capacity=n;r.mu=result.mu.data();r.mu_star=result.muStar.data();r.sigma=result.sigma.data();r.first=result.first.data();r.total=result.total.data();r.first_lower=result.firstLower.data();r.first_upper=result.firstUpper.data();r.total_lower=result.totalLower.data();r.total_upper=result.totalUpper.data();
-    const auto granted=runtime::ThreadBudget::backendThreadLimit(threads);Host context{flag,{},{}};context.settings.threads=granted==1?1:threads;context.settings.serialThreshold=threads==0?16384:1;context.statistics.requestedThreads=threads;context.statistics.effectiveThreads=granted;penta_numeric_host_v1 host{sizeof(host),PENTA_NUMERIC_ABI_V1,&context,cancelled,parallel};char error[2048]{};int status=0;runtime::ThreadBudget::instance().withReservation([&]{status=api().analyze(&host,&request,&r,error,sizeof(error));});if(status)throw Error(cancelled(&context)?3:status,error[0]?error:"Sensitivity analysis failed.");result.statistics=context.statistics;result.threadsGranted=granted;return result;
+    Host context{flag,{},{}};
+    context.settings.serialThreshold=threads==0?16384:1;
+    context.statistics.requestedThreads=threads;
+    penta_numeric_host_v1 host{sizeof(host),PENTA_NUMERIC_ABI_V1,&context,cancelled,parallel};char error[2048]{};int status=0;const auto admission=runtime::ThreadBudget::instance().withReservation(threads,flag,[&](std::size_t grantedSlots){
+        result.threadsGranted=grantedSlots;
+        context.settings.threads=grantedSlots==1?1:threads;
+        context.statistics.effectiveThreads=grantedSlots;
+        status=api().analyze(&host,&request,&r,error,sizeof(error));
+    });
+    if(admission!=runtime::tasks::WaitStatus::Ready)throw Error(3,"Sensitivity analysis cancelled before acquiring a worker slot.");
+    if(status)throw Error(cancelled(&context)?3:status,error[0]?error:"Sensitivity analysis failed.");result.statistics=context.statistics;return result;
 }
 }

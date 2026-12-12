@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multivariate-affine-assumptions",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Find an exact rational witness for affine assumptions, prove a strict cycle contradictory, and preserve an excluded diagonal under cancellation."
+    },
+    {
+      "id": "workflow",
+      "kind": "code",
+      "source": "% Find the exact real intersection of two affine planes in x and y.\nsyms x y z real;\nrecord sum_rule=sympredicate(\"eq\",x+y,1);\nrecord offset_rule=sympredicate(\"eq\",x-y,\"-1/3\");\nrecord positive=sympredicate(\"gt\",x);\nrecord admissible=sympredicate(\"and\",sum_rule,offset_rule,positive);\nrecord affine=symfeasible(admissible);\nassert(affine.status==\"feasible\");\nassert(affine.evidence==\"exact_affine_sign_partition\");\nassert(affine.witness_kind==\"rational_tuple\");\nassert(affine.satisfying_cells==1);\nassert(symtruth(admissible,options(x=\"1/3\",y=\"2/3\"))==\"true\");\ndisplay(affine.text);\n\n% A strict cycle is impossible even when the other bounds permit equality.\nrecord increasing=sympredicate(\"and\",sympredicate(\"gt\",x,y),sympredicate(\"ge\",y,z),sympredicate(\"ge\",z,x));\nrecord impossible=symfeasible(increasing);\nassert(impossible.status==\"contradictory\");\ndisplay(impossible.text);\n\n% The comparison cancels algebraically, but the diagonal x=y stays excluded.\nrecord ratio=sympredicate(\"eq\",(x-y)/(x-y),1);\nrecord boundary=sympredicate(\"eq\",x,y);\nrecord excluded=symfeasible(sympredicate(\"and\",ratio,boundary));\nassert(excluded.status==\"contradictory\");\nassert(excluded.undefined_cells==1);\nrecord defined_at_boundary=symfeasible(sympredicate(\"and\",sympredicate(\"defined\",1/(x-y)),boundary));\nassert(defined_at_boundary.status==\"contradictory\");\nassert(defined_at_boundary.undefined_cells==0);\n\n% A coupled nonlinear inequality can now be certified in three variables.\nrecord coupled=symfeasible(sympredicate(\"gt\",x*y-z));\nassert(coupled.status==\"feasible\" && coupled.coverage==\"complete_trivariate_real\");"
+    }
+  ]
+}

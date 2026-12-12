@@ -97,7 +97,7 @@ hash includes model data, summary/solver settings and estimator/bounds/seed, wit
 native backend/module identities. Saved records are data-only; they execute no
 callbacks on loading. No result certifies identifiability or uniqueness.
 
-Examples: examples/solver-summary-sensitivity. Tests:
+Examples: examples/statistics-and-signal-processing/solver-summary-sensitivity. Tests:
 tests/runtime/model_sensitivity_tests.cpp. Windows isolated native29 checks passed:
 known additive ODE Sobol0.2/0.8, exact Morris ODE/map/FD/FE/PDE2 effects, ordered
 Pentarnion reference/all five PDE coefficients, parallel determinism, actual pool

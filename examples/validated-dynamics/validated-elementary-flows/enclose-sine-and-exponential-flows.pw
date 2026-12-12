@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "enclose-sine-and-exponential-flows",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "## Validated elementary flows\nEnclose a driven sine trajectory, a backward exponential trajectory and its sensitivity, and the prefix of a trajectory approaching a logarithm boundary."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% For x'=sin(t), x(0)=0, the analytic solution is 1-cos(t).\nsyms x t real;\nrecord forced=sympoly(\"certify_nonlinear_flow\",sin(t),[x;t],\n    options(initial=symexact(0),time=1,non_autonomous=1,variational=1));\nassert(forced.outcome==\"enclosed\" && forced.variational_verified==1);\nmathdisplay(forced.value);\n\n% For x'=exp(-x), x(0)=0, the backward endpoint is log(3/4).\nrecord reverse=sympoly(\"certify_nonlinear_flow\",exp(-x),x,\n    options(initial=symexact(0),time=rational(\"-1/4\"),variational=1));\nassert(reverse.outcome==\"enclosed\" && reverse.variational_verified==1);\nmathdisplay(reverse.variation);\n\n% A nonanalytic logarithm boundary leaves only the certified prefix.\nrecord boundary=sympoly(\"certify_nonlinear_flow\",log(1-t),[x;t],\n    options(initial=symexact(0),time=2,non_autonomous=1,pieces=4));\nassert(boundary.outcome==\"inconclusive\" && boundary.certified_steps>0);\ndisplay(boundary.certified_time);\n"
+    }
+  ]
+}

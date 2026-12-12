@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "specialize-at-a-fourth-root-in-the-containing-field",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify that a rank-loss point in a containing real number field gives exact unscaled solutions, and that a canceled source pole stays excluded."
+    },
+    {
+      "id": "program",
+      "kind": "code",
+      "source": "% The coefficient field is Q(a) with a = sqrt(2). The point is outside Q(a).\nsyms a b x real;\nsymbolic_matrix f=symexact([-2;0;1]);\nsymbolic_matrix g=symexact([-2;0;0;0;1]);\nsymbolic_matrix A=[x-a,0;0,x^2-a];\nsymbolic_matrix rhs=symexact([1;0]);\nrecord containing=options(generator=b,modulus=g,lower=\"1\",upper=\"5/4\",image=b^2);\nrecord at_b=sympoly(\"algebraic_system_cases\",A,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,rhs=rhs,\n        point=2/b^3,specialization_field=containing));\nassert(at_b.execution==\"completed\" && at_b.domain_status==\"in_domain\");\nassert(at_b.source_field_degree==2 && at_b.specialization_field_degree==4);\nassert(at_b.specialization_embedding_status==\"selected_roots_verified\");\nassert(symzero(at_b.specialization_generator_image(1,3)-1)==\"proved\");\nassert(at_b.specialized_rank==1 && at_b.specialized_system==\"consistent\");\nrecord residual=sympoly(\"algebraic_field\",\n    at_b.value(1,2)*(b-b^2)-1,b,options(modulus=g));\nassert(symzero(residual.value(1,1))==\"proved\" && symzero(residual.value(1,2))==\"proved\");\nassert(symzero(residual.value(1,3))==\"proved\" && symzero(residual.value(1,4))==\"proved\");\nmathdisplay(at_b.value);\n\n% A canceled denominator at the fourth root remains excluded.\nsymbolic pole=(x^2-a)/(x^2-a);\nrecord excluded=sympoly(\"algebraic_system_cases\",pole,a,\n    options(modulus=f,lower=\"1\",upper=\"3/2\",parameters=x,point=b,specialization_field=containing));\nassert(excluded.domain_status==\"excluded\" && excluded.case_count==0);\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-regional-lyapunov-certificate",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Verify that a sublevel of V = x² traps solutions of a nonlinear cubic ODE and attracts them to the equilibrium at zero. The check uses exact rational polynomial identities on the stated box."
+    },
+    {
+      "id": "witness",
+      "kind": "code",
+      "source": "% An exact attracting sublevel for x' = -x + x^3 near x=0.\nsyms x real;\nsymbolic candidate=x^2;\nsymbolic lower=symexact(\"-1/2\");\nsymbolic upper=symexact(\"1/2\");\n\n% On the box, -dV/dt - (3/2)*x^2 = 2*x^2*(1/4-x^2).\nrecord proof=sympoly(\"verify_regional_lyapunov\",-x+x^3,x,options(candidate=candidate,equilibrium=0,lower=lower,upper=upper,level=\"1/8\",positive_margin=1,decrease_margin=\"3/2\",decrease_squares=[2,1,x]));\nassert(proof.outcome==\"certified_invariant_attracting_sublevel\");\nassert(proof.positive_identity_verified==1 && proof.decrease_identity_verified==1);\nassert(symtruth(sympredicate(\"eq\",4*proof.boundary_lower_bound-1))==\"true\");\nmathdisplay(proof.value(1));\nmathdisplay(proof.value(2));\ndisplay(proof.outcome);\n\n% The same identities do not certify a level touching the boundary.\nrecord marginal=sympoly(\"verify_regional_lyapunov\",-x+x^3,x,options(candidate=candidate,equilibrium=0,lower=lower,upper=upper,level=\"1/4\",positive_margin=1,decrease_margin=\"3/2\",decrease_squares=[2,1,x]));\nassert(marginal.outcome==\"certificate_not_verified\" && marginal.level_inside_box==0);"
+    }
+  ]
+}

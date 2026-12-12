@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact physical scale selection",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "exact-physical-scale-selection.p",
+    "exact-physical-scale-selection.pw"
+  ]
+}

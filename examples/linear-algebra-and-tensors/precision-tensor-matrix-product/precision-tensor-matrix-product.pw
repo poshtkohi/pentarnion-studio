@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "precision-tensor-matrix-product",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Contract precision tensors with exact rational arithmetic and MPFR accumulation."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Exact mixed-domain contraction and a point sum sensitive to accumulation order.\ntensor<bigint,1,2> big=tensor((bigint(\"2^100\"),bigint(3)),[1,2],\"bigint\");\ntensor<rational,2,1> ratios=tensor((rational(\"1/3\"),rational(\"1/7\")),[2,1],\"rational\");\ntensor<rational,1,1> exact=matmul(big,ratios);\nassert(exact(1,1)==rational(\"2^100/3+3/7\"));\n\ntensor<bigint,1,3> ordered=tensor((bigint(\"1e60\"),bigint(1),bigint(\"-1e60\")),[1,3],\"bigint\");\ntensor<mpreal,3,1> high=tensor(mpreal(\"1\",100),[3,1]);\ntensor<mpreal,3,1> low=tensor(mpreal(\"1\",20),[3,1]);\ntensor<mpreal,1,1> kept=matmul(ordered,high);\ntensor<mpreal,1,1> rounded=matmul(ordered,low);\nassert(kept(1,1)==1 && rounded(1,1)==0);\nmathdisplay(exact(1,1));\nmathdisplay(kept(1,1));"
+    }
+  ]
+}

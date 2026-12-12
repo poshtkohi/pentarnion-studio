@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "coupled-differential-charts",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Coupled differential charts\nUse a weighted ranking, split a coupled velocity condition and find an analytic crossing at a singular jet."
+    },
+    {
+      "id": "analysis",
+      "kind": "code",
+      "source": "% State weights offset the derivative order in an exact normal form.\nsyms x v a y w b t real;\nrecord ranked=sympoly(\"differential_normal_form\",v-w,[x,v;y,w],\n    options(query=w,ranking=\"weighted_orderly\",ranking_weights=[0;3]));\nassert(symzero(ranked.value(1)-v)==\"proved\");\n\n% A coupled velocity determinant vanishes persistently on one branch.\n% The first equation then forces x=0 while the second forces w=0.\nrecord branches=sympoly(\"differential_characteristic_decompose\",[v^2-x;w-v],[x,v;y,w]);\nassert(branches.complete==1 && branches.component_count==2 && branches.singular_split_count==1);\nmathdisplay(branches.value);\n\n% This lower-rank system leaves one arbitrary top-jet rate.\nrecord free_component=sympoly(\"differential_characteristic_decompose\",w-v,[x,v;y,w]);\nassert(free_component.complete==1 && free_component.free_rate_component_count==1);\n\n% A rational contact chart, discovered from the coupled residuals, gives\n% x=v^2, y=2*v^2 and v'=1/2 through the singular jet v=0.\nsymbolic_matrix coupled=[x-v^2;y-2*x;w-2*v];\nrecord crossing=sympoly(\"dae_analytic_lift\",coupled,[x,v,a;y,w,b],\n    options(initial_jet=symexactmatrix(\"[0,0,1/2;0,0,1]\")));\nassert(crossing.outcome==\"verified\" && crossing.source_jet_singular==1);\nassert(crossing.chart_method==\"automatic_coupled_contact_chart\");\nassert(symzero(crossing.chart_rates(1)-symexact(\"1/2\"))==\"proved\");\nmathdisplay(crossing.value);\n\n% A clocked second-order model recovers a regular phase chart.\nrecord timed=sympoly(\"dae_analytic_lift\",a+x-t,[x,v,a],\n    options(initial_jet=symexact([0,0,1]),time=t,time_initial=1));\nassert(timed.outcome==\"verified\" && timed.independent_coordinates==2);\n"
+    }
+  ]
+}

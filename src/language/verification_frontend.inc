@@ -13,10 +13,11 @@
             fields({"format","cache_key","physical_cache_key","request_hash","source_request_hash","source_hash","labels","diagnostic_statuses","messages","status","notice"},Type::String);
             fields({"version","rows","completed","selected","tiers","physical_coordinates","coordinates","cache_hit","requested_threads","threads_used"},Type::Integer);fields({"elapsed_seconds"},Type::Real);
             fields({"failure_reason_codes","near_zero_exponents","quasiperiodic_candidate","run_ids","tier_ids","status_codes","screen_codes","gammas","t0","t1","rtols","atols","sample_steps","stop_times","maximum_norm","return_error","periods","rhs_norm","steps","evaluations","largest_lyapunov","window_drift","settings_drift","tier_drift","orthogonality_error","lyapunov_available","window_converged","settings_converged","tier_converged","positive","periodic_converged","closure_residuals","neutral_errors","stable","unstable","qr_intervals","states","exponents","reference_exponents","floquet_moduli"},Type::RealMatrix);
+            fields({"persistent_lyapunov","shooting_periods","shooting_seed_distances","shooting_matches_trajectory"},Type::RealMatrix);
             if(count>=2)schema->fields.push_back({"source_experiment",Type::Record,value->children[1]->schema});
             auto settings=std::make_shared<ValueSchema>();for(const auto* key:{"method","jacobian"})settings->fields.push_back({key,Type::String,{}});
             for(const auto* key:{"tightening","transient","return_tolerance","equilibrium_tolerance","min_return_time","escape_radius","qr_step","reference_qr_step","minimum_observation","lyapunov_tolerance","minimum_positive","periodic_tolerance","stability_tolerance","max_seconds"})settings->fields.push_back({key,Type::Real,{}});
-            for(const auto* key:{"compare_method","lyapunov","refine_periodic","max_intervals","periodic_iterations","max_steps","max_samples"})settings->fields.push_back({key,Type::Integer,{}});
+            for(const auto* key:{"compare_method","lyapunov","refine_periodic","chaos_search","max_intervals","periodic_iterations","max_steps","max_samples"})settings->fields.push_back({key,Type::Integer,{}});
             schema->fields.push_back({"settings",Type::Record,settings});
         }
         value->schema=std::move(schema);return valid?Type::Record:Type::Invalid;

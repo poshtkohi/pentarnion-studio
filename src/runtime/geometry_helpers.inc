@@ -1,5 +1,58 @@
+    PlotMesh wireframeGeometry(const std::vector<Value>& arguments, SourceSpan span) {
+        if(arguments.size()!=1 && arguments.size()!=3)fail("R2110","Use mesh(Z) or mesh(x,y,Z).",span);
+        auto heights=numericArray(arguments.back(),span);
+        const auto rows=heights.rows, columns=heights.columns;
+        if(heights.components!=1 || rows<2 || columns<2)
+            fail("R2110","A wireframe needs a real height matrix with at least two rows and columns.",span);
+
+        const bool explicitCoordinates=arguments.size()==3;
+        NumericArray x, y;
+        bool fullCoordinates=false;
+        if(explicitCoordinates){
+            x=numericArray(arguments[0],span);
+            y=numericArray(arguments[1],span);
+            fullCoordinates=(x.rows>1 && x.columns>1) || (y.rows>1 && y.columns>1);
+            const bool compatible=fullCoordinates
+                ? x.rows==rows && x.columns==columns && y.rows==rows && y.columns==columns
+                : x.values.size()==columns && y.values.size()==rows;
+            if(x.components!=1 || y.components!=1 || !compatible)
+                fail("R2110","Mesh coordinates must be vectors of length columns(Z) and rows(Z), or matrices with the same shape as Z.",span);
+        }
+
+        const auto segmentCount=2*heights.values.size()-rows-columns;
+        if(segmentCount>500000)
+            fail("R1005","Wireframe exceeds the mesh segment budget. Reduce the number of rows or columns.",span);
+        reservePlotPoints(heights.values.size(),span);
+        PlotMesh mesh;
+        mesh.label="mesh";
+        mesh.points.reserve(heights.values.size());
+        mesh.segments.reserve(segmentCount);
+        mesh.scalars=std::move(heights.values);
+        for(std::size_t row=0;row<rows;++row){
+            chargeNumericWork(3*columns,span);
+            for(std::size_t column=0;column<columns;++column){
+                const auto point=row*columns+column;
+                const auto index=static_cast<std::uint32_t>(point);
+                const double xCoordinate=explicitCoordinates ? x.values[fullCoordinates?point:column] : static_cast<double>(column+1);
+                const double yCoordinate=explicitCoordinates ? y.values[fullCoordinates?point:row] : static_cast<double>(row+1);
+                mesh.points.push_back({xCoordinate,yCoordinate,mesh.scalars[point]});
+                if(column)mesh.segments.push_back({index-1,index});
+                if(row)mesh.segments.push_back({index-static_cast<std::uint32_t>(columns),index});
+            }
+        }
+        return mesh;
+    }
+
     std::optional<Value> geometryCall(const Expr& expression,const std::vector<Value>& arguments){
         const auto& name=expression.text;const auto span=expression.span;
+        if(name=="mesh"){
+            auto action=figureAction(FigureActionKind::Plot,span);
+            action.dimensions=3;
+            action.axes={-1,-1,-1};
+            action.mesh=wireframeGeometry(arguments,span);
+            result_.figureActions.push_back(std::move(action));
+            return I(0);
+        }
         if(name!="surf"&&name!="imagesc"&&name!="contour"&&name!="isosurface"&&name!="curvegeometry")return {};
         if(name=="curvegeometry"){
             if(arguments.size()!=1)fail("R2110","Use curvegeometry(points), one 2D/3D point per row.",span);

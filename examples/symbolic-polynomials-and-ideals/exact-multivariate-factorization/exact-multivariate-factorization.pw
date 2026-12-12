@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-multivariate-factorization",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Recover exact monic factors, their multiplicities and the separated rational unit. Reconstruct the sparse polynomial and compare irreducible factorization with grouping by multiplicity."
+    },
+    {
+      "id": "factorization",
+      "kind": "code",
+      "source": "% Factor a sparse polynomial with exact rational content and repeated factors.\nsyms x y z real;\np = (-5/6)*(x+y)^3*(x*y+z)^2*(y+z);\nrecord factored=sympoly(\"factor\",p,[x;y;z]);\nassert(factored.factor_count==3);\nassert(factored.evidence==\"exact_factor_product_checked\");\nassert(symzero(factored.unit+symexact(\"5/6\"))==\"proved\");\nassert(symzero(factored.multiplicities(3,1)-3)==\"proved\");\nreconstructed = factored.unit*factored.value(1,1)*factored.value(2,1)^2*factored.value(3,1)^3;\nassert(symzero(symexpand(reconstructed-p))==\"proved\");\nmathdisplay(factored);\n\n% The square-free decomposition groups distinct bases of the same multiplicity.\nrecord square_free=sympoly(\"squarefree\",(x+y)^2*(x-y)^2,[x;y]);\nassert(square_free.factor_count==1);\nassert(symzero(square_free.value(1,1)-(x^2-y^2))==\"proved\");\nassert(symzero(square_free.multiplicities(1,1)-2)==\"proved\");\nmathdisplay(square_free);\n\n% Common rational factors can be reused directly in other exact calculations.\nrecord common=sympoly(\"gcd\",(x+y)*(x+z),[x;y;z],options(rhs=(x+y)*(y+z)));\nassert(symzero(common.value-(x+y))==\"proved\");\nmathdisplay(common);\n"
+    }
+  ]
+}

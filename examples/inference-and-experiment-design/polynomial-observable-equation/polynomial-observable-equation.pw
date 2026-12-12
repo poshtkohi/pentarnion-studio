@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "polynomial-observable-equation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Eliminate x from the observable y of a two-state polynomial ODE. The nonclosing example reports the searched derivative order."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x y real;\nrecord closed=sympoly(\"observable_ode\",[x;x^2-y;y],[x;y],options(max_order=4));\nassert(closed.has_value==1);\nassert(closed.derivative_order==2);\nassert(symzero(closed.value(1,1))==\"proved\");\nassert(symzero(closed.value(2,1)-2)==\"proved\");\nassert(symzero(closed.value(3,1)-1)==\"proved\");\nmathdisplay(closed);\nrecord unclosed=sympoly(\"observable_ode\",[x^2;x],x,options(max_order=4));\nassert(unclosed.has_value==0);\nassert(unclosed.execution==\"partial\");\ndisplay(unclosed.text);"
+    }
+  ]
+}

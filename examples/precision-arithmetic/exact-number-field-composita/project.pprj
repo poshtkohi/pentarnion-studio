@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Arithmetic across exact number fields",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "join-and-compare-embedded-number-fields.p",
+    "join-and-compare-embedded-number-fields.pw"
+  ]
+}

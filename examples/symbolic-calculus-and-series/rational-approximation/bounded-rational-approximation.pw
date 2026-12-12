@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "bounded-rational-approximation",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare the entered decimal with the exact value of a binary64 observation. Reconstruct a bounded ratio and inspect its exact error against that input."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Compare an exact decimal, the binary64 observation, and the closest fraction.\nsymbolic intended=symexact(\"0.1\");\nreal observed=0.1;\nrecord recovered=ratapprox(observed,10);\nassert(recovered.input_kind==\"stored_binary64\");\nassert(recovered.exact_for_input==0);\nassert(symzero(recovered.value-intended)==\"proved\");\nassert(symzero(recovered.input_value-exactbinary(observed))==\"proved\");\nassert(symzero(recovered.absolute_error-symexact(\"1/180143985094819840\"))==\"proved\");\nrecord gear_ratio=ratapprox(\"3.141592653589793238462643383279\",1000);\nassert(gear_ratio.denominator==113);\nassert(symzero(gear_ratio.value-symexact(\"355/113\"))==\"proved\");\nmathdisplay(recovered.input_value);\nmathdisplay(recovered.absolute_error);\nmathdisplay(gear_ratio.value);"
+    }
+  ]
+}

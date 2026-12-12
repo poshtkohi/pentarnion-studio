@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact associative deformation and obstruction",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "associative-deformation.p",
+    "associative-deformation.pw"
+  ]
+}

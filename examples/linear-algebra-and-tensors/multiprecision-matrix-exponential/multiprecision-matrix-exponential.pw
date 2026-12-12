@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-matrix-exponential",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Evaluate a rotation generator and a nilpotent generator. Compare with trigonometric values and the finite Taylor polynomial of the nilpotent matrix."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "symbolic_matrix generator=symexactmatrix(\"[0,-1;1,0]\");\nrecord rotation=mpexpm(generator,90);\nassert(rotation.outcome==\"evaluated\");\nassert(abs(evalf(vpa(rotation.value(1,1)-cos(symexact(\"1\")),130)))<1e-86);\nassert(abs(evalf(vpa(rotation.value(2,1)-sin(symexact(\"1\")),130)))<1e-86);\nsymbolic_matrix nilpotent=symexactmatrix(\"[0,1,0;0,0,2;0,0,0]\");\nrecord triangular=mpexpm(nilpotent,90);\nassert(evalf(vpa(triangular.value(1,3)-1,120))==0);\nmathdisplay(rotation.value);\nmathdisplay(triangular.value);"
+    }
+  ]
+}

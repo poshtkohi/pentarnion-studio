@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Guarded DAE velocity blocks with free controls",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "prove-free-velocity-controls.p",
+    "prove-free-velocity-controls.pw"
+  ]
+}

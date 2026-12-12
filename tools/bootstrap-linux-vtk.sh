@@ -1,9 +1,6 @@
 #!/bin/sh
 # Explicit dependency bootstrap; ordinary configure/build never downloads.
 set -eu
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build-support.sh"
-PENTA_BUILD_JOBS=$(penta_build_jobs "${PENTA_BUILD_JOBS:-1}")
-export PENTA_BUILD_JOBS
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=9.6.2
 sha256=aed12cec12a9609179bf66329070266627ca64244a10856a452b2a17ffb04a1d
@@ -43,6 +40,6 @@ cmake -S "$source_dir" -B "$build_dir" -G Ninja \
   -DVTK_MODULE_ENABLE_VTK_RenderingAnnotation=YES \
   -DVTK_MODULE_ENABLE_VTK_GUISupportQt=YES \
   -DVTK_MODULE_ENABLE_VTK_IOImage=YES
-cmake --build "$build_dir" --parallel "${PENTA_BUILD_JOBS:-1}"
+cmake --build "$build_dir" --parallel "${PENTA_BUILD_JOBS:-4}"
 cmake --install "$build_dir"
 printf 'Installed Qt6 VTK %s in %s\n' "$version" "$prefix"

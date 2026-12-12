@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certified-complex-matrix-spectrum",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify eigenvalues for a small nonsymmetric complex matrix and compare a repeated eigenvalue. Output columns give real bounds, imaginary bounds and the eigenvalue count."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Certify the spectrum of a nonsymmetric matrix with imaginary entries.\nuse_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix real_part=symexactmatrix(\"[1,4;0,2]\");\nsymbolic_matrix imag_part=symexactmatrix(\"[3,-1;0,-2]\");\nrecord spectrum=symadvanced(\"complex_spectrum\",real_part,options(imaginary=imag_part,bits=160));\nassert(spectrum.outcome==\"enclosed_distinct\");\nassert(spectrum.evidence==\"interval_certified\" && spectrum.cluster_count==2);\nassert(evalf(spectrum.value(1,5)+spectrum.value(2,5))==2);\nmathdisplay(spectrum.value);\n\n% The repeated eigenvalue is represented by one rectangle with count two.\nrecord repeated=symadvanced(\"complex_spectrum\",symexactmatrix(\"[2,0;0,2]\"),options(bits=64,max_bits=64));\nassert(repeated.outcome==\"enclosed_clusters\");\nassert(repeated.cluster_count==1 && evalf(repeated.value(1,5))==2);\nmathdisplay(repeated.value);"
+    }
+  ]
+}

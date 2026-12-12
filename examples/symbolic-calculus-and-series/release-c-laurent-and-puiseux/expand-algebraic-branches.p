@@ -1,0 +1,18 @@
+syms x y real;
+record pole=sympoly("ramified_series",x*y-1-x^2,[x;y],options(leading=1,terms=4));
+assert(pole.outcome=="verified" && pole.valuation==-1 && pole.ramification==1);
+assert(symzero(pole.value(3)-1)=="proved");
+record puiseux=sympoly("ramified_series",y^2-x-x^2,[x;y],options(leading=1,terms=5));
+assert(puiseux.outcome=="verified" && puiseux.valuation==1 && puiseux.ramification==2);
+assert(symzero(puiseux.value(3)-symexact("1/2"))=="proved");
+assert(symzero(puiseux.value(5)+symexact("1/8"))=="proved");
+record tail=sympoly("ramified_series",(x+1)*y-x,[x;y],options(at="infinity",leading=1,terms=4));
+assert(tail.outcome=="verified" && tail.valuation==0);
+assert(symzero(tail.value(4)+1)=="proved");
+record repeated=sympoly("ramified_series",(y^2-x)^2,[x;y],options(leading=1,terms=4));
+assert(repeated.outcome=="no_supported_simple_branch");
+record refined=sympoly("ramified_series",(y-x)^2-x^3-x^4,[x;y],options(leading=1,refinements=1,terms=3));
+assert(refined.outcome=="verified" && refined.valuation==2 && refined.ramification==2);
+assert(symzero(refined.value(1)-1)=="proved" && symzero(refined.value(2)-1)=="proved");
+assert(symzero(refined.value(4)-symexact("1/2"))=="proved");
+mathdisplay(puiseux.value);

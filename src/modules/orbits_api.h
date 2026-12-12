@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 #define PENTA_ORBITS_ABI_V1 0x00010000u
+#define PENTA_ORBITS_CAP_CONTINUATION_RESTART (1u << 3)
 typedef struct penta_orbits_host_v1 {
     uint32_t struct_size,abi_version;void* context;
     int (*cancelled)(void*);int (*charge)(void*,uint64_t,char*,uint64_t);
@@ -29,6 +30,13 @@ typedef struct penta_orbits_continue_v1 {
     double *states,*parameters,*tangents,*residuals,*step_sizes;
     uint64_t row_capacity,rows,evaluations,iterations;
     int completed;char status[96],message[512];
+    /* Optional ABI tail guarded by struct_size and capability bit. A restart
+       supplies an existing (dimension+1)-coordinate tangent and the next
+       positive predictor step, using initial and parameter for the saved row.
+       The next-step buffer has row_capacity entries when provided. */
+    const double* restart_tangent;
+    double restart_step;
+    double* next_step_sizes;
 } penta_orbits_continue_v1;
 typedef struct penta_orbits_spectrum_v1 {
     uint32_t struct_size,reserved;uint64_t dimension;

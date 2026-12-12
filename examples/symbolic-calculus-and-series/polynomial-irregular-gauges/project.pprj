@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Automatic polynomial gauges and irregular connections",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "find-polynomial-irregular-gauge.p",
+    "find-polynomial-irregular-gauge.pw"
+  ]
+}

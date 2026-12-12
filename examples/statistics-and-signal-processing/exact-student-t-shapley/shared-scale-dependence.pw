@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-student-t-shapley",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "The response depends only on x directly. Observing the uncorrelated input y still helps predict x squared because the two Student t inputs share a random scale."
+    },
+    {
+      "id": "shared-scale",
+      "kind": "code",
+      "source": "% Diagonal scatter leaves dependence through the shared Student t scale.\nsyms x y real;\nsymbolic_matrix scatter=symexactmatrix(\"[1,0;0,1]\");\nrecord s=sympoly(\"shapley_student_t\",x^2,[x;y],options(scatter=scatter,dof=6));\nassert(s.has_effects==1 && s.subsets_evaluated==4);\nassert(symzero(s.degrees_of_freedom-6)==\"proved\");\nassert(symzero(2*s.response_mean-3)==\"proved\");\nassert(symzero(4*s.response_variance-45)==\"proved\");\nassert(symzero(20*s.explained_variances(3)-9)==\"proved\");\nassert(symzero(50*s.effects(1)-49)==\"proved\");\nassert(symzero(50*s.effects(2)-1)==\"proved\");\nmathdisplay(s.effects);"
+    }
+  ]
+}

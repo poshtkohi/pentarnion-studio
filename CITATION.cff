@@ -2,9 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, cite the exact source revision and report the numerical settings and dependencies used."
 type: software
 title: "Pentarnion Studio"
-version: "0.2.0-preview.2"
-doi: "10.5281/zenodo.23857837"
-date-released: 2026-11-01
+version: "1.0.0"
+date-released: 2026-12-12
+repository-code: "https://github.com/poshtkohi/pentarnion-studio"
 license: Apache-2.0
 authors:
   - family-names: "Poshtkohi"
@@ -55,3 +55,11 @@ references:
       - type: other
         value: "arXiv:2610.34201"
     notes: "arXiv preprint; submitted 25 October 2026."
+  - type: unpublished
+    title: "Pentarnion Studio: symbolic and numerical computation with quaternions, octonions, Clifford algebras and user-defined algebras"
+    authors:
+      - family-names: "Poshtkohi"
+        given-names: "Alireza"
+      - family-names: "Pumplün"
+        given-names: "Susanne"
+    notes: "In preparation."

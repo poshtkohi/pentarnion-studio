@@ -1,7 +1,7 @@
 FEATURE F39: Quaternion- and Pentarnion-inspired Studio identity
 Version: GUI 0.2 extension
 Authority: user requests, 26 October 2026
-Status: implemented; validation recorded in docs/VALIDATION.md
+Status: implemented; validation recorded in HANDOFF.txt
 
 F39-R1: Use original scalable artwork with a four-part quaternion motif and
 five-part Pentarnion framework, plus a recognizable P at application-icon sizes.

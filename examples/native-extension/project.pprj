@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "name": "Pentarnion dynamics via a native extension",
+  "language_version": "0.2",
+  "algebra": {"id": "A_gamma_v1", "gamma": 0.6},
+  "sources": ["ordered-fields.p", "ordered_fields.cpp", "ordered_fields.hpp"]
+}

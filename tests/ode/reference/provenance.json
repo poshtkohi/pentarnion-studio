@@ -1,5 +1,5 @@
 {
-  "source": "tests/ode/reference/generate_reference.py; original algebra research and checked numerical fixture",
+  "source": "Five_Dimensional_Nonassociativity_preprint.tex",
   "equations": [
     "bracketing-compact",
     "bracketing-A",
@@ -8,7 +8,7 @@
     "bracketing-left-matrix",
     "bracketing-jacobian"
   ],
-  "method": "independent SciPy DOP853, explicitly implemented coordinate matrices",
+  "method": "independent SciPy DOP853, paper coordinate matrices",
   "scipy": "1.18.1",
   "rtol": 2.3e-14,
   "atol": 2e-15,
@@ -20,6 +20,7 @@
     -1.875
   ],
   "periodic_orbit_closure": 2.056311676643661e-14,
+  "paper_sha256": "02dbb14d3d6f7f06eb10c98c8bf928e6b9f0065262002ea023bd3ba8bab5f1dd",
   "files": {
     "paper_bracketing_eta0.csv": "ac3ad35f875368a71c13f415373272eb87b918db29efd41531a0dd445b292552",
     "paper_bracketing_eta037.csv": "38de7b9f50ec8854187546b0a1ea3f112cc520a2a3f2901a384285a1afaf3d70",

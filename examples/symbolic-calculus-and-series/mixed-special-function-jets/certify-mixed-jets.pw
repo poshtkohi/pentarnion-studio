@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "certify-mixed-jets",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certified mixed special-function derivatives\nCheck mixed partial derivatives of Kummer and Hurwitz functions and enclose scaled erfc with a signed asymptotic remainder."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "use_algebra(\"A_gamma\",gamma=1);\nsymbolic_matrix zero=symexactmatrix(\"[0,0;0,0]\");\nsymbolic_matrix kummer=symexactmatrix(\"[1,1,0,0;2,2,0,0]\");\nrecord mixed=symadvanced(\"special_function_enclosure\",zero,\n    options(function=\"hypergeometric_1f1\",parameters=kummer,derivatives=symexact([1;1;1]),bits=192));\nassert(mixed.outcome==\"enclosed\" && mixed.evidence==\"interval_certified\");\nassert(mixed.derivative_order==3 && mixed.derivative_parameter==-1);\n% The mixed partial d_z d_a d_b 1F1(a;b;z) is -1/4 at (z,a,b)=(0,1,2).\nassert(symtruth(sympredicate(\"gt\",mixed.value(1,1)+symexact(\"251/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",mixed.value(1,2)+symexact(\"249/1000\")))==\"true\");\nmathdisplay(mixed.value);\n\nsymbolic_matrix shift=symexactmatrix(\"[1,1,0,0]\");\nrecord hurwitz=symadvanced(\"special_function_enclosure\",zero,\n    options(function=\"hurwitz_zeta\",parameters=shift,derivatives=symexact([1;1]),bits=192));\nassert(hurwitz.outcome==\"enclosed\");\n% The mixed derivative at s=0 and a=1 is minus Euler's constant.\nassert(symtruth(sympredicate(\"gt\",hurwitz.value(1,1)+symexact(\"578/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",hurwitz.value(1,2)+symexact(\"577/1000\")))==\"true\");\n\nsymbolic_matrix x=symexactmatrix(\"[16,16;0,0]\");\nrecord expansion=symadvanced(\"special_function_enclosure\",x,\n    options(function=\"erfcx_asymptotic\",terms=12,bits=192));\nassert(expansion.outcome==\"enclosed\" && expansion.asymptotic_terms==12);\nassert(symtruth(sympredicate(\"gt\",expansion.value(1,1)-symexact(\"35/1000\")))==\"true\");\nassert(symtruth(sympredicate(\"lt\",expansion.value(1,2)-symexact(\"36/1000\")))==\"true\");\nmathdisplay(expansion.value);\n"
+    }
+  ]
+}

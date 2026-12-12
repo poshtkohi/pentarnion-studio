@@ -45,7 +45,7 @@ int main(){
     run("ode P(t,pentarnion p){p'=p*p;}matrix H=hvp(P,i,[1,0,0,0,0]);",false);
     run(model+"matrix J=jacobian(F,2.0,options(parameters=options(a=3.0),typo=1));",false);
 #ifdef PENTA_SOURCE_DIR
-    const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/native-derivatives/ode_partials.p";std::ifstream stream(path,std::ios::binary);const std::string example((std::istreambuf_iterator<char>(stream)),{});expect(!example.empty(),"ODE partials example exists");const auto result=run(example);std::size_t plots=0;for(const auto& action:result.figureActions)if(action.kind==penta::runtime::FigureActionKind::Plot)++plots;expect(plots==2,"ODE partials example retains two plots");
+    const auto path=std::filesystem::path(PENTA_SOURCE_DIR)/"examples/symbolic-calculus-and-series/native-derivatives/ode_partials.p";std::ifstream stream(path,std::ios::binary);const std::string example((std::istreambuf_iterator<char>(stream)),{});expect(!example.empty(),"ODE partials example exists");const auto result=run(example);std::size_t plots=0;for(const auto& action:result.figureActions)if(action.kind==penta::runtime::FigureActionKind::Plot)++plots;expect(plots==2,"ODE partials example retains two plots");
 #endif
     std::error_code ignored;std::filesystem::remove_all(options.dataDirectory,ignored);std::cout<<checks<<" ODE model derivative checks, "<<failures<<" failures\n";return failures?1:0;
 }

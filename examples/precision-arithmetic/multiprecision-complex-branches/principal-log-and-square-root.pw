@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "principal-log-and-square-root",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "## Principal complex branch dynamics\nCompare implicit logarithmic flow and explicit square-root flow with known complex trajectories and exact real-coordinate tangents."
+    },
+    {
+      "id": "verify",
+      "kind": "code",
+      "source": "% Principal logarithmic flow with a known analytic complex tangent.\nsyms z w complex;\nsyms t real;\nsymbolic_model log_model=symode(z*log(z),z,t);\nrecord logarithmic=mpcomplexodesolve(log_model,mpcomplex(\"I\",80),symexactmatrix(\"[0;1/10]\"),\n    options(method=\"radau\",digits=80,tangent=1,tensor_outputs=1,atol=\"1e-13\",rtol=\"1e-13\"));\nassert(logarithmic.execution==\"completed\" && logarithmic.has_tensor_tangent==1);\nmpcomplex expected=mpcomplex(\"exp(I*pi*exp(1/10)/2)\",80);\nmpcomplex derivative=mpcomplex(\"exp(1/10)*exp(I*pi*exp(1/10)/2)/I\",80);\nmpreal tolerance=mpreal(\"3e-12\",80);\nassert(abs(logarithmic.values_tensor(2,1)-expected)<tolerance);\nassert(abs(logarithmic.tangent_tensor(2,1,1)-realpart(derivative))<tolerance);\nassert(abs(logarithmic.tangent_tensor(2,2,1)-imagpart(derivative))<tolerance);\n\n% z(t)=(2+i+t/2)^2 stays inside this square-root chart.\nsymbolic_model root_model=symode(sqrt(w),w,t);\nrecord radical=mpcomplexodesolve(root_model,mpcomplex(\"3+4*I\",85),symexactmatrix(\"[0;1/5]\"),\n    options(digits=85,tangent=1,tensor_outputs=1,atol=\"1e-26\",rtol=\"1e-26\"));\nassert(radical.execution==\"completed\" && radical.has_tensor_tangent==1);\nmpreal small_error=mpreal(\"2e-24\",85);\nassert(abs(radical.values_tensor(2,1)-mpcomplex(\"(2+I+1/10)^2\",85))<small_error);\nmpcomplex root_derivative=mpcomplex(\"(2+I+1/10)/(2+I)\",85);\nassert(abs(radical.tangent_tensor(2,1,1)-realpart(root_derivative))<small_error);\nassert(abs(radical.tangent_tensor(2,2,1)-imagpart(root_derivative))<small_error);\nmathdisplay(logarithmic.values_tensor(2,1));\nmathdisplay(radical.values_tensor(2,1));"
+    }
+  ]
+}

@@ -1,9 +1,17 @@
 #include "figure_manager.hpp"
 #include "math_text_renderer.hpp"
+#include "plotting/axis_ticks.hpp"
+#include "plotting/compact_subplot_layout.hpp"
 #include "plotting/field_animation.hpp"
 #include "plotting/graph_view.hpp"
 #include "plotting/native_export.hpp"
 #include "plotting/plot_template.hpp"
+#include "plotting/movie_recording.hpp"
+#include <QThreadPool>
+#include <QCheckBox>
+#include <QDoubleSpinBox>
+#include <new>
+#include <numbers>
 
 #include <QAction>
 #include <QActionGroup>
@@ -23,6 +31,9 @@
 #include <QComboBox>
 #include <QHelpEvent>
 #include <QImage>
+#include <QImageWriter>
+#include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <QLabel>
 #include <QCloseEvent>
 #include <QContextMenuEvent>
@@ -40,6 +51,7 @@
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QToolButton>
 #include <QTransform>
 #include <QPointer>
@@ -97,8 +109,7 @@
 #include <vtkInteractorStyleImage.h>
 #include <vtkInteractorStyleTrackballCamera.h>
 #include <vtkJPEGWriter.h>
-#include <vtkLegendBoxActor.h>
-#include <vtkLineSource.h>
+
 #include <vtkMatrix4x4.h>
 #include <vtkNew.h>
 #include <vtkPNGWriter.h>
@@ -111,7 +122,6 @@
 #include <vtkPointData.h>
 #include <vtkFloatArray.h>
 #include <vtkDoubleArray.h>
-#include <vtkScalarBarActor.h>
 #include <vtkLookupTable.h>
 #include <vtkCleanPolyData.h>
 #include <vtkClipPolyData.h>
@@ -140,6 +150,7 @@
 #include <functional>
 
 namespace penta {
+#include "movie_preview.inc"
 namespace {
 constexpr int maximumFigures = 64;
 constexpr std::size_t maximumVectors = 256;
@@ -148,6 +159,24 @@ constexpr std::size_t maximumRetainedPoints = 2000000;
 constexpr int maximumPanels = 64;
 constexpr std::size_t maximumRetainedPanels = 128;
 constexpr const char* basisNames[] = {"1", "i", "j", "k", "ell"};
+constexpr int scalarColorTableSize = 256;
+
+void configureScalarColorTable(vtkLookupTable& table, const runtime::PlotStyle& style,
+                               double low, double high, bool constant) {
+    table.SetNumberOfTableValues(scalarColorTableSize);
+    table.SetRange(low, high);
+    if (style.colorMap.empty()) {
+        table.SetHueRange(.667, constant ? .667 : 0);
+        table.Build();
+        return;
+    }
+    table.Build();
+    for (int index=0;index<scalarColorTableSize;++index) {
+        const double fraction=constant ? .5 : static_cast<double>(index)/(scalarColorTableSize-1);
+        const auto color=runtime::plotScalarColor(style, fraction);
+        table.SetTableValue(index, color[0], color[1], color[2], 1);
+    }
+}
 
 // GTG uses a two-pixel figure perimeter and a one-pixel active subplot
 // perimeter, both MATLAB blue. Keep this chrome outside the scientific scene:
@@ -193,10 +222,15 @@ QString basisName(const SubplotState& state,int coordinate) {
     if(!state.basisLabels.empty())return static_cast<std::size_t>(coordinate)<state.basisLabels.size()?QString::fromStdString(state.basisLabels[static_cast<std::size_t>(coordinate)]):QString();
     return coordinate<5?QString::fromLatin1(basisNames[coordinate]):QString();
 }
+QString plotLabelText(const QString& text, bool latex=false) {
+    return latex ? text : QString::fromStdString(runtime::plotDisplayText(text.toStdString()));
+}
+
 QString algebraDisplayName(const SubplotState& state) {
-    if(state.basisLabels.empty())return state.algebraId;
+    if (state.algebraId == QStringLiteral("real_coordinates")) return {};
     if(state.algebraId.startsWith(QStringLiteral("builtin/")))return state.algebraId.section('/',1,1);
-    return QStringLiteral("table %1").arg(state.algebraId.section('/',-1).left(12));
+    if(state.algebraId.startsWith(QStringLiteral("table/")))return QStringLiteral("table %1").arg(state.algebraId.section('/',-1).left(12));
+    return QString::fromStdString(runtime::plotDisplayAlgebraId(state.algebraId.toStdString()));
 }
 
 
@@ -234,12 +268,16 @@ QString coordinateNames(const SubplotState& state) {
         names.append(state.axes[static_cast<std::size_t>(index)] < 0
             ? QString::fromLatin1(index == 0 ? "x" : index == 1 ? "y" : "z")
             : basisName(state,state.axes[static_cast<std::size_t>(index)]));
-    return names.join(QStringLiteral(", "));
+    return plotLabelText(names.join(QStringLiteral(", ")));
 }
 
-QString contextText(const SubplotState& state) {
-    auto text=QStringLiteral("Coordinates (%1) | %2").arg(coordinateNames(state),algebraDisplayName(state));
-    if(state.basisLabels.empty())text+=QStringLiteral(" | gamma=%1").arg(state.gamma,0,'g',15);
+QString contextText(const SubplotState& state, bool compact=false) {
+    auto text=(compact ? QStringLiteral("(%1)") : QStringLiteral("Coordinates (%1)"))
+        .arg(coordinateNames(state));
+    const auto algebra = algebraDisplayName(state);
+    if (!algebra.isEmpty()) text += QStringLiteral(" | ") + algebra;
+    if (state.algebraId == QStringLiteral("A_gamma_v1"))
+        text += QStringLiteral(" | \u03b3=%1").arg(state.gamma,0,'g',compact?6:15);
     if(state.animation&&state.animationFrame<state.animation->selectedFrames.size()){
         const auto source=state.animation->selectedFrames[state.animationFrame];
         text+=QStringLiteral(" | t=%1 | coefficient %2").arg(state.animation->t[source],0,'g',10).arg(state.animationCoefficient);
@@ -260,6 +298,7 @@ class VectorCanvas final : public RasterPlotCanvas {
 public:
     explicit VectorCanvas(QWidget* parent) : RasterPlotCanvas(parent) {
         setObjectName(QStringLiteral("figureCanvas"));
+        setCursor(Qt::ArrowCursor);
         setMouseTracking(true);
         setFocusPolicy(Qt::StrongFocus);
         setMinimumSize(320, 240);
@@ -272,7 +311,15 @@ public:
     std::map<vtkProp*, QString> descriptions;
     std::function<void()> activated;
     std::function<bool(QEvent*)> interaction;
+    std::function<void(QPainter&)> paintWhileDragging;
 protected:
+    void paintEvent(QPaintEvent* event) override {
+        RasterPlotCanvas::paintEvent(event);
+        if(paintWhileDragging) {
+            QPainter painter(this);
+            paintWhileDragging(painter);
+        }
+    }
     bool event(QEvent* event) override {
         if ((event->type()==QEvent::MouseButtonPress||event->type()==QEvent::FocusIn) && activated) activated();
         if(interaction&&interaction(event))return true;
@@ -442,11 +489,11 @@ struct FigurePanel {
     QAction* pointsAction = nullptr;
     QAction* clearTipsAction = nullptr;
     QAction* saveAction = nullptr;
+    QAction* gridAction = nullptr;
     std::function<void()> saveRequested;
     PlotTool tool = PlotTool::Navigate;
     bool pointsVisible = false, dragging = false, picking = false;
     bool detachedPaintScene = false;
-    QFont capturedDefaultFont;
     std::shared_ptr<std::atomic_bool> paintCancelled;
     std::function<void()> activate;
     std::function<void()> viewChanged;
@@ -505,6 +552,7 @@ struct FigurePanel {
     };
     std::vector<DataTip> dataTips;
     std::optional<std::size_t> selectedTip;
+    std::optional<bool> queuedCameraReset;
     vtkSmartPointer<vtkGenericOpenGLRenderWindow> window;
     vtkSmartPointer<vtkRenderer> renderer;
     vtkSmartPointer<vtkRenderer> annotationRenderer;
@@ -514,20 +562,28 @@ struct FigurePanel {
     std::vector<Overlay> overlays;
     struct TickLabel {std::array<double,3> point;int axis;vtkSmartPointer<vtkTextActor> actor;};
     std::vector<TickLabel> tickLabels;
+    #include "plot_axis_guides.inc.hpp"
     vtkSmartPointer<vtkTextActor> contextCaption;
-    vtkSmartPointer<vtkLegendBoxActor> legend;
+    #include "plot_legend.inc.hpp"
     unsigned long renderObserver = 0;
+    #include "plot_annotations.inc.hpp"
+    #include "plot_captions.inc.hpp"
 
     ~FigurePanel() {
         if(window&&renderObserver)window->RemoveObserver(renderObserver);
-        if(canvas){canvas->activated={};canvas->interaction={};}
+        if(canvas){canvas->activated={};canvas->interaction={};canvas->paintWhileDragging={};}
         delete page;
     }
 
     void setTool(PlotTool value) {
-        tool=value;dragging=false;draggedGraphNode.reset();
+        cancelCaptionPlacement();
+        tool=value;dragging=false;draggedGraphNode.reset();legendDragBox.reset();
         for(const auto& [mode,action]:toolActions){const QSignalBlocker blocked(action);action->setChecked(mode==tool);}
-        if(canvas)canvas->setCursor(tool==PlotTool::Pan?Qt::SizeAllCursor:
+        updatePlotCursor();
+    }
+
+    void updatePlotCursor(bool overLegend=false) {
+        if(canvas)canvas->setCursor(overLegend?Qt::OpenHandCursor:tool==PlotTool::Pan?Qt::SizeAllCursor:
             tool==PlotTool::DataCursor||tool==PlotTool::ZoomIn||tool==PlotTool::ZoomOut?Qt::CrossCursor:
             tool==PlotTool::Rotate||tool==PlotTool::GraphDrag?Qt::OpenHandCursor:
             tool==PlotTool::GraphSelect?Qt::PointingHandCursor:Qt::ArrowCursor);
@@ -641,6 +697,7 @@ struct FigurePanel {
         refreshDataTip();render();return true;
     }
     void clearAllTips() {
+        if (dataTips.empty() && !selectedTip && !selectedPoint) return;
         if(annotationRenderer)for(const auto& tip:dataTips){annotationRenderer->RemoveViewProp(tip.text);annotationRenderer->RemoveViewProp(tip.marker);}
         dataTips.clear();selectedTip.reset();selectedPoint.reset();refreshDataTip();render();
     }
@@ -700,6 +757,8 @@ struct FigurePanel {
 
     bool handleInteraction(QEvent* event) {
         if(!renderer||state.dimensions==0)return false;
+        if(handleCaptionInteraction(event))return true;
+        if(!captionToPlace&&handleLegendInteraction(event))return true;
         if(event->type()==QEvent::KeyPress) {
             const auto key=static_cast<QKeyEvent*>(event)->key();
             if(key==Qt::Key_Escape&&state.graph&&(!state.graph->selectedNodes.empty()||!state.graph->selectedEdges.empty())){graphSelect({},false);return true;}
@@ -765,7 +824,17 @@ struct FigurePanel {
         return false;
     }
 
-    void positionOverlays() {
+    QRectF projectedAxesBox(double height) const {
+        double left=INFINITY,right=-INFINITY,top=INFINITY,bottom=-INFINITY;
+        for(double x:guideBounds[0])for(double y:guideBounds[1])for(double z:guideBounds[2]){
+            const auto point=projectGuidePoint({x,y,z});
+            left=std::min(left,point.x());right=std::max(right,point.x());
+            top=std::min(top,height-point.y());bottom=std::max(bottom,height-point.y());
+        }
+        return QRectF(QPointF(left,top),QPointF(right,bottom));
+    }
+
+    void positionOverlays(double requestedRatio=0, bool compact3d=false) {
         if(!window||!renderer)return;
         const int* dimensions=window->GetSize();
         const double width=dimensions[0],height=dimensions[1];
@@ -773,87 +842,193 @@ struct FigurePanel {
         // layout settles. FreeType cannot build a caption texture there. Draw
         // annotations only once the target can hold a text line; the next
         // normal render restores them at the final size.
-        if(width<32||height<32){annotationRenderer->DrawOff();return;}
+        if(width<32||height<32){colorScale.reset();legendLayout={};annotationRenderer->DrawOff();positionAxisGuides();return;}
         annotationRenderer->DrawOn();
-        const double ratio=canvas?canvas->devicePixelRatioF():1.0;
+        const double ratio=requestedRatio>0?requestedRatio:(canvas?canvas->devicePixelRatioF():1.0);
         const bool genericXY=state.dimensions==2&&state.axes[0]<0;
         const double tickFontSize=std::clamp(height/28.0,6.0*ratio,state.style.fontSize*ratio);
         // Keep a stable data-view aspect while leaving full-frame margins for
         // mathematical titles/captions. Reparenting into a narrow tile then
         // changes only this viewport, never the user's camera or vector data.
-        const double availableWidth=width*0.84,availableHeight=height*0.76;
+        colorScale=colorScaleAtSize(width,height,ratio);
+        const double availablePlotWidth=colorScale ? colorScale->bounds.left()-8*ratio : width;
+        const double legendTop=legendHeaderReservation(width,height,availablePlotWidth,ratio);
+        const double legendRight=legendRightReservation(ratio);
+        const double plotWidth=availablePlotWidth-legendRight;
+        const double availableWidth=plotWidth*0.84,availableHeight=height*0.76-legendTop;
         const double dataAspect=genericXY&&availableHeight>0?availableWidth/availableHeight:1.0;
         const double dataWidth=std::min(availableWidth,availableHeight*dataAspect);
         const double dataHeight=dataWidth/dataAspect;
-        if(genericXY&&width>0&&height>0){
+        bool fitted3d=false;
+        if(state.dimensions==2){
             qsizetype widest=1;
             for(const auto& label:tickLabels)if(label.axis==1)
                 widest=std::max(widest,QString::fromUtf8(label.actor->GetInput()).size());
             // Reserve outward label space rather than drawing axes/ticks
             // through a time series. Generic x/y units remain independent.
-            const double left=std::min(width*0.42,std::max(50*ratio,widest*tickFontSize*0.62+44*ratio));
+            const double left=std::min(plotWidth*0.42,std::max(50*ratio,widest*tickFontSize*0.62+44*ratio));
             const double bottom=std::min(height*0.30,65*ratio);
-            const double right=std::min(width*0.08,18*ratio),top=std::min(height*0.22,34*ratio);
-            renderer->SetViewport(left/width,bottom/height,(width-right)/width,(height-top)/height);
+            const double right=std::min(plotWidth*0.08,18*ratio);
+            const double top=std::max(std::min(height*0.22,34*ratio),legendTop);
+            renderer->SetViewport(left/width,bottom/height,(plotWidth-right)/width,(height-top)/height);
         }else if(width>0&&height>0){
-            const double x=(width-dataWidth)/2.0,y=height*0.51-dataHeight/2.0;
+            const double x=(plotWidth-dataWidth)/2.0,y=(height-legendTop)*0.51-dataHeight/2.0;
             renderer->SetViewport(x/width,y/height,(x+dataWidth)/width,(y+dataHeight)/height);
+            auto* camera=renderer->GetActiveCamera();
+            if(compact3d&&axisGuide&&camera->GetParallelProjection()){
+                double titleHeight=0,captionHeight=0;
+                for(const auto& overlay:overlays){
+                    const double textHeight=std::min(static_cast<double>(overlay.size.height()),height*.13);
+                    if(overlay.kind==0)titleHeight=textHeight;
+                    if(overlay.kind==4)captionHeight=textHeight;
+                }
+                const double header=titleHeight+legendTop+10*ratio;
+                const double footer=captionHeight+(contextCaption?25:10)*ratio;
+                const double plotHeight=height-header-footer;
+                if(plotWidth>48*ratio&&plotHeight>48*ratio){
+                    renderer->SetViewport(0,footer/height,plotWidth/width,(height-header)/height);
+                    std::array<double,3> center{},position{};
+                    const auto* oldCenter=camera->GetFocalPoint();
+                    const auto* oldPosition=camera->GetPosition();
+                    for(int axis=0;axis<3;++axis){
+                        center[axis]=std::midpoint(guideBounds[axis][0],guideBounds[axis][1]);
+                        position[axis]=oldPosition[axis]+(center[axis]-oldCenter[axis]);
+                    }
+                    camera->SetFocalPoint(center.data());camera->SetPosition(position.data());
+                    const auto bounds=projectedAxesBox(height);
+                    if(bounds.isValid()){
+                        // Leave outward ticks and axis labels room beyond the projected box.
+                        const double side=std::min(plotWidth*.19,38*ratio);
+                        const double end=std::min(plotHeight*.16,24*ratio);
+                        const double fit=std::min({1.7,(plotWidth-2*side)/bounds.width(),
+                            (plotHeight-2*end)/bounds.height()});
+                        if(std::isfinite(fit)&&fit>0){
+                            camera->SetParallelScale(camera->GetParallelScale()/fit);
+                            renderer->ResetCameraClippingRange();
+                            fitted3d=true;
+                        }
+                    }
+                }
+            }
         }
+        placeLegend(width,height,ratio);
+        positionAxisGuides();
+        std::array<QPointF,3> outward{{{0,-1},{-1,0},{}}};
+        if(state.dimensions==3)
+            for(int axis=0;axis<3;++axis) outward[axis]=guideOutward(axis);
         for(auto& label:graphText){const auto world=worldPoint(label.point);renderer->SetWorldPoint(world[0],world[1],world[2],1);renderer->WorldToDisplay();const auto* at=renderer->GetDisplayPoint();label.actor->SetDisplayPosition(static_cast<int>(at[0]+6*ratio),static_cast<int>(at[1]+6*ratio));label.actor->SetVisibility(at[2]>=0&&at[2]<=1);label.actor->GetTextProperty()->SetFontSize(static_cast<int>(tickFontSize));}
+        std::array<double,3> tickClearance{};
         for(auto& label:tickLabels){
-            renderer->SetWorldPoint(label.point[0],label.point[1],label.point[2],1);
-            renderer->WorldToDisplay();
-            const double* projected=renderer->GetDisplayPoint();
-            const double x=projected[0]+(genericXY?(label.axis==0?0:-7):(label.axis==0?-10:6))*ratio;
-            const double y=projected[1]+(genericXY?(label.axis==0?-7:0):(label.axis==0?-18:-6))*ratio;
-            label.actor->SetDisplayPosition(static_cast<int>(x),static_cast<int>(y));
-            label.actor->GetTextProperty()->SetFontSize(static_cast<int>(tickFontSize));
-            label.actor->SetVisibility(x>=0&&y>=0&&x<width-18&&y<height-14);
+            const auto normal=outward[label.axis];
+            const auto anchor=projectGuidePoint(label.point);
+            const auto position=anchor+normal*(8*ratio);
+            auto* text=label.actor->GetTextProperty();
+            text->SetFontSize(static_cast<int>(tickFontSize));
+            if(normal.x()<-0.3) text->SetJustificationToRight();
+            else if(normal.x()>0.3) text->SetJustificationToLeft();
+            else text->SetJustificationToCentered();
+            if(normal.y()<-0.4) text->SetVerticalJustificationToTop();
+            else if(normal.y()>0.4) text->SetVerticalJustificationToBottom();
+            else text->SetVerticalJustificationToCentered();
+            label.actor->SetDisplayPosition(qRound(position.x()),qRound(position.y()));
+            label.actor->SetVisibility(!normal.isNull()&&position.x()>=3&&position.y()>=3&&
+                position.x()<width-3&&position.y()<height-3);
+            if(label.actor->GetVisibility()){
+                const auto bounds=plottedText(label.actor,height).bounds;
+                const QPointF center(bounds.center().x(),height-bounds.center().y());
+                const double extent=(std::abs(normal.x())*bounds.width()+std::abs(normal.y())*bounds.height())/2;
+                auto& clearance=tickClearance[label.axis];
+                clearance=std::max(clearance,QPointF::dotProduct(normal,center-anchor)+extent);
+            }
         }
         for(auto& overlay:overlays){
-            const double heightFraction=overlay.kind==2&&state.dimensions==2?0.48:0.13;
-            const double scale=std::min({1.0,std::max(1.0,width-12*ratio)/overlay.size.width(),
+            const bool isAxis=overlay.kind>=1&&overlay.kind<=3;
+            const bool vertical=(overlay.kind==2&&state.dimensions==2)||(overlay.kind==3&&state.dimensions==3);
+            const double heightFraction=vertical?0.48:0.13;
+            const double labelWidth=(isAxis||(overlay.kind==0&&legendRight>0))?plotWidth:width;
+            const double scale=std::min({1.0,std::max(1.0,labelWidth-12*ratio)/overlay.size.width(),
                 std::max(1.0,height*heightFraction)/overlay.size.height()});
             overlay.displayed=overlay.size*scale;
             overlay.plane->SetPoint1(overlay.displayed.width(),0,0);
             overlay.plane->SetPoint2(0,overlay.displayed.height(),0);
         }
         int captionHeight=0;
-        for(const auto& overlay:overlays)if(overlay.kind==4)captionHeight=overlay.displayed.height();
+        if(!captionPositions[static_cast<std::size_t>(CaptionKind::Text)])
+            for(const auto& overlay:overlays)if(overlay.kind==4)captionHeight=overlay.displayed.height();
         if(contextCaption){
             contextCaption->SetDisplayPosition(static_cast<int>(8*ratio),static_cast<int>(6*ratio+captionHeight));
             contextCaption->GetTextProperty()->SetFontSize(static_cast<int>(std::clamp(height/28.0,8.0*ratio,13.0*ratio)));
-            const QString text=width<500*ratio&&state.basisLabels.empty()?QStringLiteral("(%1) | gamma=%2").arg(coordinateNames(state)).arg(state.gamma,0,'g',6)
-                :contextText(state);
+            const QString text=contextText(state,width<500*ratio);
             contextCaption->SetInput(text.toUtf8().constData());
         }
         for(auto& overlay:overlays){
             double x=(width-overlay.displayed.width())/2.0,y=0;
-            if(overlay.kind==0)y=height-overlay.displayed.height()-6*ratio;
-            else if(overlay.kind==4)y=4*ratio;
-            else if(state.dimensions==2){
-                if(genericXY){
-                    renderer->SetWorldPoint(-1.15,-1.15,0,1);renderer->WorldToDisplay();
-                    const double* corner=renderer->GetDisplayPoint();
-                    if(overlay.kind==1){
-                        const double* viewport=renderer->GetViewport();
-                        x=(viewport[0]+viewport[2])*width*0.5-overlay.displayed.width()*0.5;
-                        y=corner[1]-tickFontSize-13*ratio-overlay.displayed.height();
-                    }else{x=5*ratio;y=(height-overlay.displayed.height())/2.0;}
-                }else if(overlay.kind==1)y=30*ratio+captionHeight;
-                else{x=6*ratio;y=(height-overlay.displayed.height())/2.0;}
-            }else{
-                double anchor[]{0,0,0};anchor[overlay.kind-1]=1.32;
-                renderer->SetWorldPoint(anchor[0],anchor[1],anchor[2],1);
-                renderer->WorldToDisplay();
-                const double* projected=renderer->GetDisplayPoint();
-                x=projected[0]-overlay.displayed.width()/2.0;
-                y=projected[1]-overlay.displayed.height()/2.0;
+            double labelWidth=width;
+            if(overlay.kind==0){
+                y=height-overlay.displayed.height()-6*ratio;
+                if(state.style.titleNearAxes&&state.dimensions==2&&axisGuide){
+                    const auto* viewport=renderer->GetViewport();
+                    const auto upper=projectGuidePoint({
+                        (guideBounds[0][0]+guideBounds[0][1])*.5,guideBounds[1][1],0});
+                    if(std::isfinite(upper.y())){
+                        const double axesTop=std::clamp(upper.y(),viewport[1]*height,viewport[3]*height);
+                        double anchor=axesTop;
+                        if(legendTop>0&&!legendLayout.box.isEmpty())
+                            anchor=std::max(anchor,height-legendLayout.box.top());
+                        y=std::min(y,anchor+8*ratio);
+                        if(legendRight>0&&std::isfinite(upper.x())){
+                            labelWidth=plotWidth;
+                            x=upper.x()-overlay.displayed.width()*.5;
+                        }
+                    }
+                }
             }
-            x=std::clamp(x,0.0,std::max(0.0,width-overlay.displayed.width()));
+            else if(overlay.kind==4)y=4*ratio;
+            else{
+                const int axis=overlay.kind-1;
+                const auto normal=outward[axis];
+                const double extent=(std::abs(normal.x())*overlay.displayed.width()+
+                    std::abs(normal.y())*overlay.displayed.height())/2;
+                overlay.actor->SetVisibility(!normal.isNull());
+                const auto projected=projectGuidePoint(guideMidpoint(axis))+
+                    normal*(tickClearance[axis]+5*ratio+extent);
+                x=projected.x()-overlay.displayed.width()/2.0;
+                y=projected.y()-overlay.displayed.height()/2.0;
+                labelWidth=plotWidth;
+            }
+            x=std::clamp(x,0.0,std::max(0.0,labelWidth-overlay.displayed.width()));
             y=std::clamp(y,0.0,std::max(0.0,height-overlay.displayed.height()));
             overlay.actor->SetPosition(x,y);
         }
+        if(fitted3d){
+            QRectF footprint=projectedAxesBox(height);
+            for(const auto& tick:tickLabels)
+                if(tick.actor->GetVisibility())footprint=footprint.united(plottedText(tick.actor,height).bounds);
+            for(const auto& overlay:overlays){
+                if(overlay.kind<1||overlay.kind>3||!overlay.actor->GetVisibility())continue;
+                const auto* position=overlay.actor->GetPosition();
+                footprint=footprint.united(QRectF(position[0],height-position[1]-overlay.displayed.height(),
+                    overlay.displayed.width(),overlay.displayed.height()));
+            }
+            if(!legendLayout.box.isEmpty())footprint=footprint.united(legendLayout.box);
+            const double gap=8*ratio;
+            if(colorScale){
+                const double shift=std::min(0.0,footprint.right()+gap-colorScale->bar.left());
+                colorScale->bar.translate(shift,0);colorScale->bounds.translate(shift,0);colorScale->labelX+=shift;
+            }
+            for(auto& overlay:overlays){
+                if(overlay.kind!=0&&overlay.kind!=4)continue;
+                const double x=std::clamp(footprint.center().x()-overlay.displayed.width()/2.0,
+                    0.0,std::max(0.0,width-overlay.displayed.width()));
+                const double y=overlay.kind==0?height-footprint.top()+gap:
+                    height-footprint.bottom()-gap-overlay.displayed.height();
+                const double space=std::max(0.0,height-overlay.displayed.height());
+                const double inset=std::min(4*ratio,space/2);
+                overlay.actor->SetPosition(x,std::clamp(y,inset,space-inset));
+            }
+        }
+        placeMovedCaptions(height,ratio);
+        dropOverlappingTicks(width,height,ratio);
         std::vector<QRectF> occupiedTips;
         for(auto& tip:dataTips) {
             if(!tip.text||!tip.marker)continue;
@@ -893,10 +1068,11 @@ struct FigurePanel {
                 QFont font=publicationFont(state.style,1);
                 const int axis=state.axes[index-1];
                 image=renderMathText(axis<0?QString::fromLatin1(index==1?"x":index==2?"y":"z")
-                    :basisName(state,axis),font,Qt::black,false);
+                    :plotLabelText(basisName(state,axis)),font,Qt::black,false);
             }
             if(image.isNull())continue;
-            if(index==2&&state.dimensions==2)image=image.transformed(QTransform().rotate(-90));
+            if((index==2&&state.dimensions==2)||(index==3&&state.dimensions==3))
+                image=image.transformed(QTransform().rotate(-90));
             const double ratio=canvas?canvas->devicePixelRatioF():1.0;
             if(ratio!=1.0)image=image.scaled(image.size()*ratio,Qt::KeepAspectRatio,Qt::SmoothTransformation);
             rasterLabelImages[index]=image;
@@ -1058,26 +1234,22 @@ struct FigurePanel {
         painter.restore();
         auto textActor=[&](vtkTextActor* actor){
             if(!actor||!actor->GetVisibility())return;
-            auto* property=actor->GetTextProperty();QFont font(QString::fromUtf8(property->GetFontFamilyAsString()));
-            font.setPixelSize(std::max(1,property->GetFontSize()));font.setBold(property->GetBold());font.setItalic(property->GetItalic());
-            painter.setFont(font);const QFontMetricsF metrics(font);const QString text=QString::fromUtf8(actor->GetInput());
-            const auto lines=text.split(QLatin1Char('\n'));double width=0;
-            for(const auto& value:lines)width=std::max(width,metrics.horizontalAdvance(value));
-            const double textHeight=metrics.lineSpacing()*lines.size();const double* position=actor->GetPosition();
-            double x=position[0],y=height-position[1];
-            if(property->GetJustification()==1)x-=width*0.5;else if(property->GetJustification()==2)x-=width;
-            if(property->GetVerticalJustification()==0)y-=textHeight;else if(property->GetVerticalJustification()==1)y-=textHeight*0.5;
+            const auto layout=plottedText(actor,height);
+            auto* property=actor->GetTextProperty();
+            painter.setFont(layout.font);
+            const QFontMetricsF metrics(layout.font);
             if(property->GetBackgroundOpacity()>0){const double* background=property->GetBackgroundColor();
-                painter.fillRect(QRectF(x-2,y-2,width+4,textHeight+4),QColor::fromRgbF(background[0],background[1],background[2],property->GetBackgroundOpacity()));}
+                painter.fillRect(layout.bounds.adjusted(-2,-2,2,2),QColor::fromRgbF(background[0],background[1],background[2],property->GetBackgroundOpacity()));}
             const double* color=property->GetColor();painter.setPen(QColor::fromRgbF(color[0],color[1],color[2],property->GetOpacity()));
-            for(qsizetype index=0;index<lines.size();++index)painter.drawText(QPointF(x,y+metrics.ascent()+index*metrics.lineSpacing()),lines[index]);
+            for(qsizetype index=0;index<layout.lines.size();++index)
+                painter.drawText(layout.bounds.topLeft()+QPointF(0,metrics.ascent()+index*metrics.lineSpacing()),layout.lines[index]);
         };
         for(const auto& tick:tickLabels)textActor(tick.actor);
         for(const auto& label:graphText)textActor(label.actor);
         textActor(contextCaption);
         const std::array<QString,5> texts{{state.title,state.xLabel,state.yLabel,state.zLabel,state.caption}};
         const std::array<bool,5> modes{{state.titleLatex,state.xLabelLatex,state.yLabelLatex,state.zLabelLatex,state.captionLatex}};
-        for(const auto& overlay:overlays){const auto kind=static_cast<std::size_t>(overlay.kind);QString text=texts[kind];bool latex=modes[kind];
+        for(const auto& overlay:overlays){if(!overlay.actor->GetVisibility())continue;const auto kind=static_cast<std::size_t>(overlay.kind);QString text=texts[kind];bool latex=modes[kind];
             if(text.isEmpty()&&kind>=1&&kind<=3){const int axis=state.axes[kind-1];text=axis<0?QString::fromLatin1(kind==1?"x":kind==2?"y":"z"):basisName(state,axis);latex=false;}
             QFont font=publicationFont(state.style,static_cast<int>(kind));
             const double* position=overlay.actor->GetPosition();const QRectF target(position[0],height-position[1]-overlay.displayed.height(),overlay.displayed.width(),overlay.displayed.height());
@@ -1085,32 +1257,30 @@ struct FigurePanel {
                 if(!labelImages[kind].isNull())painter.drawImage(target,labelImages[kind]);
                 continue;
             }
-            if(kind==2&&state.dimensions==2){painter.save();painter.translate(target.center());painter.rotate(-90);
+            text=plotLabelText(text,latex);
+            if((kind==2&&state.dimensions==2)||(kind==3&&state.dimensions==3)){
+                painter.save();painter.translate(target.center());painter.rotate(-90);
                 if(!paintMathText(painter,QRectF(-target.height()*0.5,-target.width()*0.5,target.height(),target.width()),text,font,Qt::black,latex,error)){painter.restore();painter.restore();return false;}painter.restore();
             }else if(!paintMathText(painter,target,text,font,Qt::black,latex,error)){painter.restore();return false;}
         }
-        if(legend&&legend->GetVisibility()&&(!state.curves.empty()||!state.vectors.empty())){
-            auto* host=state.dimensions==2&&state.axes[0]<0?annotationRenderer.GetPointer():renderer.GetPointer();
-            const double* lower=legend->GetPositionCoordinate()->GetComputedDoubleDisplayValue(host);
-            const std::array<double,2> first{{lower[0],lower[1]}};
-            const double* upper=legend->GetPosition2Coordinate()->GetComputedDoubleDisplayValue(host);
-            const QRectF box(first[0],height-upper[1],std::max(1.0,upper[0]-first[0]),std::max(1.0,upper[1]-first[1]));
-            const std::size_t count=state.curves.size()+state.vectors.size();const double row=box.height()/std::max<std::size_t>(1,count);
-            QFont font=publicationFont(state.style);font.setPixelSize(std::clamp(static_cast<int>(row*0.7),5,static_cast<int>(state.style.fontSize)));painter.setFont(font);
-            if(state.style.legendBox){painter.fillRect(box,Qt::white);painter.setPen(QPen(QColor(80,80,80),.5));painter.drawRect(box);}
-            for(std::size_t index=0;index<count;++index){const auto rgb=runtime::plotColor(state.style,index);const QColor color=QColor::fromRgbF(rgb[0],rgb[1],rgb[2]);
-                const double y=box.top()+(index+0.5)*row;painter.setPen(QPen(color,1));painter.drawLine(QPointF(box.left(),y),QPointF(box.left()+12,y));
-                const auto fallback=index<state.vectors.size()?vectorLabel(state.vectors[index],index).toStdString():(state.curves[index-state.vectors.size()].label.empty()?"Curve "+std::to_string(index-state.vectors.size()+1):state.curves[index-state.vectors.size()].label);
-                const auto label=QString::fromStdString(runtime::plotLegendLabel(state.style,index,fallback));
-                painter.drawText(QPointF(box.left()+16,y+QFontMetricsF(font).ascent()*0.35),label);}
-        }
-        if(state.mesh&&!state.mesh->scalars.empty()){
-            const auto [a,b]=std::minmax_element(state.mesh->scalars.begin(),state.mesh->scalars.end());const bool constant=!state.style.colorLimits&&*a==*b;const double padding=std::max(1.0,std::abs(*a)*.05);const double low=state.style.colorLimits?state.style.colorLimits->lower:constant?(std::isfinite(*a-padding)?*a-padding:*a):*a,high=state.style.colorLimits?state.style.colorLimits->upper:constant?(std::isfinite(*a+padding)?*a+padding:*a):*b;
-            vtkNew<vtkLookupTable> lut;lut->SetNumberOfTableValues(256);lut->SetRange(low,high);lut->SetHueRange(.667,constant?.667:0);lut->Build();
-            const QRectF bar(size[0]*.88,height*(1-.25-.45),size[0]*.08,height*.45);
-            painter.setPen(Qt::NoPen);for(int i=0;i<256;++i){double rgb[3];lut->GetColor(low+(high-low)*(i+.5)/256,rgb);painter.setBrush(QColor::fromRgbF(rgb[0],rgb[1],rgb[2]));painter.drawRect(QRectF(bar.left(),bar.bottom()-(i+1)*bar.height()/256,bar.width(),bar.height()/256+0.1));}
-            painter.setPen(QPen(QColor(40,40,40),.6));painter.setBrush(Qt::NoBrush);painter.drawRect(bar);QFont font=detachedPaintScene?capturedDefaultFont:QApplication::font();font.setPixelSize(11);painter.setFont(font);
-            for(int i=0;i<(constant?1:5);++i){const double fraction=constant?.5:i/4.0,y=bar.bottom()-fraction*bar.height();painter.drawText(QPointF(bar.right()+3,y+4),QString::number(constant?*a:low+(high-low)*fraction,'g',4));}
+        drawLegend(painter,legendLayout.box);
+        if(colorScale){
+            const auto& [low,high,constant,font,bar,bounds,labelX,ticks]=*colorScale;
+            vtkNew<vtkLookupTable> lut;
+            configureScalarColorTable(*lut,state.style,low,high,constant);
+            painter.setPen(Qt::NoPen);
+            for(int index=0;index<scalarColorTableSize;++index){
+                double rgb[3];lut->GetColor(std::lerp(low,high,(index+.5)/scalarColorTableSize),rgb);
+                painter.setBrush(QColor::fromRgbF(rgb[0],rgb[1],rgb[2]));
+                painter.drawRect(QRectF(bar.left(),bar.bottom()-(index+1)*bar.height()/scalarColorTableSize,
+                    bar.width(),bar.height()/scalarColorTableSize+0.1));
+            }
+            painter.setPen(QPen(QColor(40,40,40),.6));painter.setBrush(Qt::NoBrush);painter.drawRect(bar);
+            painter.setFont(font);
+            const QFontMetricsF metrics(font);
+            const double baseline=(metrics.ascent()-metrics.descent())*.5;
+            for(const auto& [fraction,label]:ticks)
+                painter.drawText(QPointF(labelX,bar.bottom()-fraction*bar.height()+baseline),label);
         }
         for(const auto& tip:dataTips){textActor(tip.marker);textActor(tip.text);}
         painter.restore();return true;
@@ -1144,11 +1314,15 @@ struct FigurePanel {
         if(!state.animation||index>=state.animation->selectedFrames.size())return false;
         auto frame=plotting::fieldAnimationFrame(*state.animation,index,state.animationCoefficient);state.animationFrame=index;
         state.dimensions=frame.dimensions;state.axes=frame.axes;state.graph.reset();state.vectors.clear();state.curves=std::move(frame.curves);state.mesh=std::move(frame.mesh);state.style.colorLimits=frame.style.colorLimits;
-        if(state.title.isEmpty()||state.title==animationDefaultTitle){state.title=QString::fromStdString(frame.title);animationDefaultTitle=state.title;labelImages[0]=renderMathText(state.title,publicationFont(state.style,0),Qt::black,false);state.titleLatex=false;}
+        if(state.title.isEmpty()||state.title==animationDefaultTitle){state.title=QString::fromStdString(frame.title);animationDefaultTitle=state.title;labelImages[0]=renderMathText(plotLabelText(state.title),publicationFont(state.style,0),Qt::black,false);state.titleLatex=false;}
         if(state.xLabel.isEmpty())state.xLabel=QString::fromStdString(frame.xLabel);
         if(state.yLabel.isEmpty())state.yLabel=QString::fromStdString(frame.yLabel);
         if(state.zLabel.isEmpty())state.zLabel=QString::fromStdString(frame.zLabel);
-        for(std::size_t k=1;k<4;++k){const auto text=k==1?state.xLabel:k==2?state.yLabel:state.zLabel;labelImages[k]=renderMathText(text,publicationFont(state.style,static_cast<int>(k)),Qt::black,k==1?state.xLabelLatex:k==2?state.yLabelLatex:state.zLabelLatex);}
+        for(std::size_t k=1;k<4;++k){
+            const auto text=k==1?state.xLabel:k==2?state.yLabel:state.zLabel;
+            const bool latex=k==1?state.xLabelLatex:k==2?state.yLabelLatex:state.zLabelLatex;
+            labelImages[k]=renderMathText(plotLabelText(text,latex),publicationFont(state.style,static_cast<int>(k)),Qt::black,latex);
+        }
         clearAllTips();if(animationSlider){QSignalBlocker block(animationSlider);animationSlider->setValue(static_cast<int>(index));}
         if(animationTime)animationTime->setText(QStringLiteral("%1/%2  t=%3").arg(index+1).arg(state.animation->selectedFrames.size()).arg(state.animation->t[state.animation->selectedFrames[index]],0,'g',7));
         rebuild(resetCamera);if(stateChanged)stateChanged();return true;
@@ -1189,7 +1363,22 @@ struct FigurePanel {
         return result;
     }
 
+    void requestRebuild(bool resetCamera, bool defer) {
+        if (defer) {
+            queuedCameraReset = resetCamera || queuedCameraReset.value_or(false);
+            return;
+        }
+        resetCamera |= queuedCameraReset.value_or(false);
+        queuedCameraReset.reset();
+        rebuild(resetCamera);
+    }
+
+    void flushRebuild() {
+        if (queuedCameraReset.has_value()) requestRebuild(false, false);
+    }
+
     void rebuild(bool resetCamera=true,bool preserveGraphBounds=false) {
+        if (gridAction) gridAction->setChecked(state.style.gridVisible);
         if(state.dimensions!=3&&tool==PlotTool::Rotate)setTool(PlotTool::Navigate);
         for(const auto& [mode,action]:toolActions){action->setEnabled(state.dimensions!=0&&(mode!=PlotTool::Rotate||state.dimensions==3));
             if(mode==PlotTool::Rotate)action->setVisible(state.dimensions==3);
@@ -1198,8 +1387,11 @@ struct FigurePanel {
         if(pointsAction)pointsAction->setEnabled(state.dimensions!=0);
         if(saveAction)saveAction->setEnabled(state.dimensions!=0);
         if (!renderer) return;
+        cancelCaptionPlacement();
         canvas->descriptions.clear();
         overlays.clear();tickLabels.clear();graphText.clear();graphLines.clear();contextCaption=nullptr;
+        guideSides.reset();gridGuide=nullptr;axisGuide=nullptr;
+        meshScalarRange.reset();colorScale.reset();
         pointActors.clear();
         for(auto& tip:dataTips){tip.text=nullptr;tip.marker=nullptr;tip.hitRectangle={};}
         renderer->RemoveAllViewProps();
@@ -1261,84 +1453,36 @@ struct FigurePanel {
         };
         // Common render-space scaling preserves relative lengths and equal axis
         // units while avoiding GPU overflow for finite binary64 coordinates.
-        const bool scaledLabels = scale > 1e100 || scale < 1e-100;
-        const bool genericXY=state.dimensions==2&&state.axes[0]<0;
-        for (int dimension = 0; dimension < state.dimensions; ++dimension) {
-            double beginning[]{0,0,0}, end[]{0,0,0};
-            beginning[dimension]=-1.15; end[dimension]=1.15;
-            if(genericXY)beginning[1-dimension]=end[1-dimension]=-1.15;
-            vtkNew<vtkLineSource> line;
-            line->SetPoint1(beginning); line->SetPoint2(end);
-            const double shade=genericXY?0.42:0.75;
-            const double gray[]{shade,shade,shade};
-            auto actor = sourceActor(line->GetOutputPort(), gray);
-            actor->GetProperty()->SetLineWidth(1);
-            renderer->AddActor(actor);
-            // Sparse, horizontal numeric labels remain readable in small tiles
-            // and under 3D rotation. Ticks use the same common unit on all axes.
-            std::vector<std::pair<double,double>> ticks;
-            const auto at=static_cast<std::size_t>(dimension);
-            if(genericXY){
-                const double rawStep=std::max(units[at]*0.5,std::numeric_limits<double>::denorm_min());
-                double magnitude=std::pow(10.0,std::floor(std::log10(rawStep)));
-                if(magnitude==0)magnitude=rawStep;
-                const double fraction=rawStep/magnitude;
-                const double step=magnitude*(fraction<=1?1:fraction<=2?2:fraction<=2.5?2.5:fraction<=5?5:10);
-                const long double first=std::ceil((static_cast<long double>(center[at])-1.15L*units[at])/step);
-                const long double last=std::floor((static_cast<long double>(center[at])+1.15L*units[at])/step);
-                for(int tick=0;tick<10&&first+tick<=last;++tick){
-                    const long double value=(first+tick)*step;
-                    if(std::abs(value)>std::numeric_limits<double>::max())continue;
-                    ticks.emplace_back(static_cast<double>((value-center[at])/units[at]),static_cast<double>(value));
-                }
-            }else for(int tick=-2;tick<=2;++tick){
-                if(state.dimensions==3&&std::abs(tick)!=2)continue;
-                const double coordinate=tick*0.5;
-                if(tick==0&&dimension!=0)continue;
-                ticks.emplace_back(coordinate,(!state.curves.empty()||state.mesh)?center[at]+coordinate*units[at]
-                    :coordinate*(scaledLabels?1.0:scale));
+        for(int axis=0;axis<state.dimensions;++axis){
+            auto& bounds=guideBounds[axis];
+            bounds={-1.15,1.15};
+            long double low=center[axis]+static_cast<long double>(units[axis])*bounds[0];
+            long double high=center[axis]+static_cast<long double>(units[axis])*bounds[1];
+            if(const auto& limits=state.style.limits[axis]){
+                low=limits->lower;high=limits->upper;
+                bounds={static_cast<double>((low-center[axis])/units[axis]),
+                    static_cast<double>((high-center[axis])/units[axis])};
             }
-            for(const auto& [coordinate,coordinateValue]:ticks){
-                double start[]{0,0,0},finish[]{0,0,0};
-                start[dimension]=finish[dimension]=coordinate;
-                const int cross=dimension==0?1:0;
-                start[cross]=genericXY?-1.15:-0.022;finish[cross]=genericXY?-1.19:0.022;
-                vtkNew<vtkLineSource> mark;mark->SetPoint1(start);mark->SetPoint2(finish);
-                auto tickActor=sourceActor(mark->GetOutputPort(),gray);
-                renderer->AddActor(tickActor);
+            const auto ticks=plotting::majorAxisTicks(low,high);
+            const bool needsExtraDigits=std::ranges::adjacent_find(ticks,[](double a,double b){
+                return QString::number(a,'g',6)==QString::number(b,'g',6);
+            })!=ticks.end();
+            for(const double tick:ticks){
                 vtkNew<vtkTextActor> value;
-                const QByteArray text=QString::number(coordinateValue,'g',4).toUtf8();
+                const QByteArray text=QString::number(tick,'g',needsExtraDigits?17:6).toUtf8();
                 value->SetInput(text.constData());
-                value->GetTextProperty()->SetColor(0.28,0.28,0.28);value->GetTextProperty()->SetFontFamily(state.style.fontFamily=="serif"?VTK_TIMES:state.style.fontFamily=="mono"?VTK_COURIER:VTK_ARIAL);
-                if(genericXY){
-                    if(dimension==0){value->GetTextProperty()->SetJustificationToCentered();value->GetTextProperty()->SetVerticalJustificationToTop();}
-                    else{value->GetTextProperty()->SetJustificationToRight();value->GetTextProperty()->SetVerticalJustificationToCentered();}
-                }
-                std::array<double,3> point{};point[static_cast<std::size_t>(dimension)]=coordinate;
-                if(genericXY)point[static_cast<std::size_t>(cross)]=-1.15;
-                tickLabels.push_back({point,dimension,value});
+                value->GetTextProperty()->SetColor(0.26,0.28,0.31);
+                value->GetTextProperty()->SetFontFamily(state.style.fontFamily=="serif"?VTK_TIMES:
+                    state.style.fontFamily=="mono"?VTK_COURIER:VTK_ARIAL);
+                GuidePoint coordinate{};
+                coordinate[axis]=static_cast<double>((static_cast<long double>(tick)-center[axis])/units[axis]);
+                tickLabels.push_back({coordinate,axis,value});
                 annotationRenderer->AddViewProp(value);
             }
         }
-
-        legend=vtkSmartPointer<vtkLegendBoxActor>::New();
-        const std::size_t seriesCount=state.vectors.size()+state.curves.size();
-        legend->SetNumberOfEntries(static_cast<int>(seriesCount));
-        const double legendHeight=std::min(0.50,0.026*seriesCount+0.020);
-        legend->SetPosition(0.73,0.94-legendHeight);
-        legend->SetPosition2(0.25,legendHeight);
-        if(genericXY){
-            // Keep the automatic series key outside the curve area, including
-            // peaks near the top edge of a tightly fitted time-series panel.
-            legend->SetPosition(0.72,0.02);legend->SetPosition2(0.26,std::min(0.18,legendHeight));
-        }
-        legend->BorderOn(); legend->BoxOn();
-        legend->GetBoxProperty()->SetColor(1,1,1);
-        legend->GetEntryTextProperty()->SetColor(0.1,0.1,0.1);
-        legend->GetEntryTextProperty()->SetFontSize(static_cast<int>(state.style.fontSize));
-        legend->GetEntryTextProperty()->SetFontFamily(state.style.fontFamily=="serif"?VTK_TIMES:state.style.fontFamily=="mono"?VTK_COURIER:VTK_ARIAL);
-        legend->SetVisibility(state.style.legendVisible);legend->SetBox(state.style.legendBox);legend->SetBorder(state.style.legendBox);
-        if(state.style.legendLocation!="auto"){const bool west=state.style.legendLocation=="northwest"||state.style.legendLocation=="southwest",south=state.style.legendLocation=="southwest"||state.style.legendLocation=="southeast"||state.style.legendLocation=="outside";legend->SetPosition(west?.04:.70,south?.03:.94-legendHeight);legend->SetPosition2(.26,legendHeight);}
+        gridGuide=createAxisGuide({215./255,220./255,224./255});
+        axisGuide=createAxisGuide({.32,.36,.40});
+        positionAxisGuides();
 
         for (std::size_t index=0; index<state.vectors.size(); ++index) {
             const auto& vector=state.vectors[index];
@@ -1387,9 +1531,6 @@ struct FigurePanel {
             renderer->AddActor(actor);
             vtkNew<vtkPoints> vertex;vertex->SetDataTypeToDouble();vertex->InsertNextPoint(endpoint);addPoints(vertex,color);
             canvas->descriptions.emplace(actor.GetPointer(),vectorDescription(state,vector,index));
-            const auto label=QString::fromStdString(runtime::plotLegendLabel(state.style,index,vectorLabel(vector,index).toStdString())).toUtf8();
-            double legendColor[]{color[0],color[1],color[2]};
-            legend->SetEntry(static_cast<int>(index),arrow->GetOutput(),label.constData(),legendColor);
         }
         for(std::size_t index=0;index<state.curves.size();++index){
             const auto& curve=state.curves[index];
@@ -1401,6 +1542,8 @@ struct FigurePanel {
                     const auto at=static_cast<std::size_t>(axis);
                     normalized[axis]=static_cast<double>(std::clamp((static_cast<long double>(point[at])-center[at])/units[at],-1e10L,1e10L));
                 }
+                // Keep 2D curves visible over a coplanar field mesh.
+                if(state.dimensions==2&&state.mesh)normalized[2]=0.001;
                 lines->InsertCellPoint(points->InsertNextPoint(normalized));
             }
             vtkNew<vtkPolyData> data;data->SetPoints(points);data->SetLines(lines);
@@ -1413,12 +1556,7 @@ struct FigurePanel {
             const QString text=curve.label.empty()?QStringLiteral("Curve %1").arg(index+1):QString::fromStdString(curve.label);
             canvas->descriptions.emplace(actor.GetPointer(),QStringLiteral("%1\n%2 sampled points\n%3")
                 .arg(text).arg(curve.points.size()).arg(contextText(state)));
-            vtkNew<vtkLineSource> symbol;symbol->SetPoint1(0,0,0);symbol->SetPoint2(1,0,0);symbol->Update();
-            double legendColor[]{color[0],color[1],color[2]};
-            const auto legendText=runtime::plotLegendLabel(state.style,index+state.vectors.size(),text.toStdString());
-            legend->SetEntry(static_cast<int>(index+state.vectors.size()),symbol->GetOutput(),legendText.c_str(),legendColor);
         }
-        if(seriesCount){if(genericXY)annotationRenderer->AddViewProp(legend);else renderer->AddViewProp(legend);}
         if(state.mesh&&!state.mesh->points.empty()){
             const auto& mesh=*state.mesh;
             vtkNew<vtkPoints> points;points->SetDataTypeToDouble();
@@ -1430,12 +1568,13 @@ struct FigurePanel {
             vtkNew<vtkActor> actor;actor->SetMapper(mapper);
             if(mesh.scalars.empty()){
                 mapper->ScalarVisibilityOff();
-                const auto color=runtime::plotColor(state.style,seriesCount);actor->GetProperty()->SetColor(color[0],color[1],color[2]);
+                const auto color=runtime::plotColor(state.style,state.vectors.size()+state.curves.size());actor->GetProperty()->SetColor(color[0],color[1],color[2]);
             }else{
                 vtkNew<vtkDoubleArray> values;values->SetName("Field value");for(const double v:mesh.scalars)values->InsertNextValue(v);data->GetPointData()->SetScalars(values);
-                const auto [lo,hi]=std::minmax_element(mesh.scalars.begin(),mesh.scalars.end());const bool constant=!state.style.colorLimits&&*hi==*lo;const double padding=std::max(1.0,std::abs(*lo)*.05);const double low=state.style.colorLimits?state.style.colorLimits->lower:constant?(std::isfinite(*lo-padding)?*lo-padding:*lo):*lo,high=state.style.colorLimits?state.style.colorLimits->upper:constant?(std::isfinite(*lo+padding)?*lo+padding:*lo):*hi;
-                vtkNew<vtkLookupTable> colors;colors->SetNumberOfTableValues(256);colors->SetRange(low,high);colors->SetHueRange(.667,constant?.667:0);colors->Build();mapper->SetLookupTable(colors);mapper->SetScalarRange(low,high);
-                vtkNew<vtkScalarBarActor> key;key->SetLookupTable(colors);key->SetNumberOfLabels(constant?1:5);if(constant){vtkNew<vtkDoubleArray> labels;labels->InsertNextValue(*lo);key->SetCustomLabels(labels);key->SetUseCustomLabels(true);}key->SetPosition(.88,.25);key->SetWidth(.08);key->SetHeight(.45);key->GetLabelTextProperty()->SetColor(.15,.15,.15);key->GetLabelTextProperty()->SetFontSize(11);annotationRenderer->AddViewProp(key);
+                const auto [lo,hi]=std::minmax_element(mesh.scalars.begin(),mesh.scalars.end());meshScalarRange.emplace(*lo,*hi);const bool constant=!state.style.colorLimits&&*hi==*lo;const double padding=std::max(1.0,std::abs(*lo)*.05);const double low=state.style.colorLimits?state.style.colorLimits->lower:constant?(std::isfinite(*lo-padding)?*lo-padding:*lo):*lo,high=state.style.colorLimits?state.style.colorLimits->upper:constant?(std::isfinite(*lo+padding)?*lo+padding:*lo):*hi;
+                vtkNew<vtkLookupTable> colors;
+                configureScalarColorTable(*colors,state.style,low,high,constant);
+                mapper->SetLookupTable(colors);mapper->SetScalarRange(low,high);
             }
             if(state.dimensions==3&&!mesh.triangles.empty()){vtkNew<vtkCleanPolyData> clean;clean->SetInputData(data);clean->SetTolerance(1e-10);vtkNew<vtkPolyDataNormals> normals;normals->SetInputConnection(clean->GetOutputPort());normals->SplittingOff();normals->ConsistencyOn();normals->AutoOrientNormalsOn();mapper->SetInputConnection(normals->GetOutputPort());actor->GetProperty()->LightingOn();actor->GetProperty()->SetInterpolationToPhong();actor->GetProperty()->SetAmbient(.25);actor->GetProperty()->SetDiffuse(.75);actor->GetProperty()->SetSpecular(.1);}else actor->GetProperty()->LightingOff();
             actor->GetProperty()->SetLineWidth(static_cast<float>(state.style.lineWidth));clipMapper(mapper);renderer->AddActor(actor);canvas->descriptions.emplace(actor.GetPointer(),QString::fromStdString(mesh.label));
@@ -1450,17 +1589,18 @@ struct FigurePanel {
             if(graph.nodeLabels)for(std::size_t n=0;n<graph.positions.size();++n)label(graph.positions[n],plotting::graphNodeLabel(graph,static_cast<std::uint32_t>(n+1)));
             if(graph.edgeLabels){const auto anchors=plotting::graphEdgeAnchors(graph,graphLines);for(std::size_t e=0;e<graph.edges.size();++e)label(anchors[e],std::to_string(e+1)+": "+QString::number(graph.weights[e],'g',6).toStdString());}
         }
-        vtkNew<vtkTextActor> caption;
-        QString text=contextText(state);
-        if(state.graph)text+=QStringLiteral(" | %1 nodes, %2 edges%3").arg(state.graph->positions.size()).arg(state.graph->edges.size()).arg(state.graph->interactive?QString():QStringLiteral(" | static view"));
-        if(scaledLabels) text+=QStringLiteral(" | all axes x %1").arg(scale,0,'g',15);
-        const QByteArray captionUtf8=text.toUtf8();
-        caption->SetInput(captionUtf8.constData());
-        caption->SetDisplayPosition(12,10);
-        caption->GetTextProperty()->SetFontSize(13);
-        caption->GetTextProperty()->SetColor(0.12,0.12,0.12);
-        annotationRenderer->AddViewProp(caption);
-        contextCaption=caption;
+        if(state.style.contextVisible) {
+            vtkNew<vtkTextActor> caption;
+            QString text=contextText(state);
+            if(state.graph)text+=QStringLiteral(" | %1 nodes, %2 edges%3").arg(state.graph->positions.size()).arg(state.graph->edges.size()).arg(state.graph->interactive?QString():QStringLiteral(" | static view"));
+            const QByteArray captionUtf8=text.toUtf8();
+            caption->SetInput(captionUtf8.constData());
+            caption->SetDisplayPosition(12,10);
+            caption->GetTextProperty()->SetFontSize(13);
+            caption->GetTextProperty()->SetColor(0.12,0.12,0.12);
+            annotationRenderer->AddViewProp(caption);
+            contextCaption=caption;
+        }
         addLabels();
         refreshDataTip();
         if(state.dimensions==2) {
@@ -1522,6 +1662,17 @@ std::unique_ptr<FigurePanel> createPanel(QWidget* parent, bool renderingEnabled,
     QObject::connect(panel->pointsAction,&QAction::toggled,panel->page,[raw](bool visible){
         if(raw->activate)raw->activate();
         raw->pointsVisible=visible;for(const auto& actor:raw->pointActors)actor->SetVisibility(visible);raw->render();});
+    panel->gridAction=add("plotGrid",QStringLiteral("Show plot grid"),
+        QStringLiteral("<path d='M2.5 2.5h13v13h-13zM7 2.5v13m4-13v13M2.5 7h13m-13 4h13'/>"),
+        QStyle::SP_FileDialogDetailedView);
+    panel->gridAction->setCheckable(true);
+    panel->gridAction->setChecked(panel->state.style.gridVisible);
+    QObject::connect(panel->gridAction,&QAction::triggered,panel->page,[raw](bool checked) {
+        if (raw->activate) raw->activate();
+        raw->state.style.gridVisible=checked;
+        raw->rebuild(false,true);
+        if (raw->stateChanged) raw->stateChanged();
+    });
     panel->saveAction=add("plotSave",QStringLiteral("Save subplot…"),QStringLiteral("<path d='M3 2h10l3 3v11H2V2zM5 2v5h7V2M5 16v-6h8v6M10 3v3'/>"),QStyle::SP_DialogSaveButton);
     QObject::connect(panel->saveAction,&QAction::triggered,panel->page,[raw]{
         const QPointer<QWidget> page=raw->page;
@@ -1553,6 +1704,10 @@ std::unique_ptr<FigurePanel> createPanel(QWidget* parent, bool renderingEnabled,
         panel->canvas->renderer=panel->renderer;panel->canvas->setRenderWindow(panel->window);
         panel->canvas->setSceneProvider([raw](QSize pixels,double dpr){return raw->rasterSnapshot(pixels,dpr);});
         panel->canvas->interaction=[raw](QEvent* event){return raw->handleInteraction(event);};
+        panel->canvas->paintWhileDragging=[raw](QPainter& painter){
+            raw->paintCaptionPreview(painter);
+            raw->paintLegendDrag(painter);
+        };
         layout->addWidget(panel->canvas,1);
         panel->selectionBorder=new FigureSelectionBorder(panel->canvas,1,QStringLiteral("subplotSelectionBorder"));
     }else{
@@ -1613,6 +1768,14 @@ struct FigureManager::Entry {
         tileHost->setTileWeights(layoutSpec.rows,layoutSpec.columns,layoutSpec.rowWeights,layoutSpec.columnWeights);
         updateHeading();
     }
+    bool usesRegularLayout() const {
+        std::vector<int> ids;
+        for (const auto& [index, panel] : panels) {
+            (void)panel;
+            ids.push_back(index);
+        }
+        return layoutSpec == regularTileLayout(state.rows, state.columns, ids, true);
+    }
     FigurePanel* selectPanel(int index) {
         if(!panels.contains(index)){
             auto panel=createPanel(page,owner->m_renderingEnabled,index);
@@ -1643,7 +1806,15 @@ struct FigureManager::Entry {
             panel->canvas->setMinimumSize(state.columns==1?width:1,state.rows==1?height:1);
     }
     void resetView() {if(auto* panel=active())panel->resetView();}
-    void rebuild(bool resetCamera=true) {if(auto* panel=active())panel->rebuild(resetCamera);syncState();}
+    void rebuild(bool resetCamera=true) {
+        if (auto* panel = active()) {
+            // Linked plots can inspect the preceding scene or propagate its camera.
+            const bool defer = owner->m_coalescingPlotChanges &&
+                state.linkedCameras.empty() && state.linkedAxesMask == 0;
+            panel->requestRebuild(resetCamera, defer);
+        }
+        syncState();
+    }
 };
 
 FigureManager::FigureManager(QWidget* parent, bool renderingEnabled) : QWidget(parent) {
@@ -1736,6 +1907,7 @@ FigureManager::Entry* FigureManager::entry(int number) const {
 
 FigureManager::Entry* FigureManager::selectFigure(int number) {
     if(auto* existing=entry(number)){
+        if (m_coalescingPlotChanges && m_selectedNumber == number) return existing;
         m_selectedNumber=number;
         if(m_grouped)m_groups->setCurrentFigure(number);
         else if(existing->floating){existing->floating->show();existing->floating->raise();existing->floating->activateWindow();}
@@ -1774,6 +1946,52 @@ FigureManager::Entry* FigureManager::selectFigure(int number) {
 int FigureManager::nextAvailableFigure() const {
     for(int number=1;number<=maximumFigures;++number) if(!entry(number)) return number;
     return 0;
+}
+
+QWidget* FigureManager::interactiveFigureHost(int number) const {
+    if (auto* figure=entry(number)) return figure->page;
+    return nullptr;
+}
+
+std::shared_ptr<const plotting::MovieView> FigureManager::movieViewSnapshot(bool authoritative) const {
+    auto view=std::make_shared<plotting::MovieView>();
+    view->authoritative=authoritative;
+    view->selected=currentFigureNumber();
+    constexpr double degrees=180.0/std::numbers::pi;
+    for(const auto& entry:m_figures){
+        auto& figure=view->figures[entry->state.number];
+        figure.rows=entry->state.rows;figure.columns=entry->state.columns;
+        figure.rowWeights=entry->layoutSpec.rowWeights;figure.columnWeights=entry->layoutSpec.columnWeights;
+        figure.linkedCameras=entry->state.linkedCameras;
+        for(const auto& [index,drawable]:entry->panels){
+            const auto& panel=*drawable;
+            auto& item=figure.panels[index];
+            const auto place=std::ranges::find_if(entry->layoutSpec.placements,[&](const auto& tile){return tile.id==index;});
+            if(place!=entry->layoutSpec.placements.end())
+                item.placement=plotting::MovieTilePlacement{place->row,place->column,place->rowSpan,place->columnSpan};
+            if(panel.state.animation)item.fieldFrameAndCoefficient={{panel.state.animationFrame,panel.state.animationCoefficient}};
+            if(!panel.renderer||!panel.window||panel.state.dimensions==0)continue;
+            if(panel.state.dimensions==2){
+                const auto bounds=panel.visibleLimits();
+                for(std::size_t axis=0;axis<2;++axis)
+                    if(std::isfinite(bounds[axis].lower)&&std::isfinite(bounds[axis].upper)&&bounds[axis].lower<bounds[axis].upper)
+                        item.axisLimits[axis]=bounds[axis];
+                continue;
+            }
+            auto* camera=panel.renderer->GetActiveCamera();
+            const double *eye=camera->GetPosition(), *focus=camera->GetFocalPoint(), *up=camera->GetViewUp();
+            const double x=eye[0]-focus[0],y=eye[1]-focus[1],z=eye[2]-focus[2];
+            const double azimuth=std::atan2(-x,y),elevation=std::atan2(z,std::hypot(x,y));
+            const double upRight=up[0]*std::cos(azimuth)+up[1]*std::sin(azimuth);
+            const double upVertical=std::sin(elevation)*(up[0]*std::sin(azimuth)-up[1]*std::cos(azimuth))+up[2]*std::cos(elevation);
+            const double roll=std::atan2(upRight,upVertical), scale=camera->GetParallelScale();
+            if(std::isfinite(scale)&&scale>0) {
+                item.cameraFocus={focus[0],focus[1],focus[2]};
+                item.angleAndZoom=std::array<double,4>{azimuth*degrees,elevation*degrees,roll*degrees,2.0/scale};
+            }
+        }
+    }
+    return view;
 }
 
 int FigureManager::figureCount() const {return static_cast<int>(m_figures.size());}
@@ -2210,10 +2428,15 @@ void FigureManager::rebuildInternalLayout() {
         figure->updateHeading();
         if(m_tiled){
             const auto p=std::find_if(m_studioLayout.placements.begin(),m_studioLayout.placements.end(),[figure](const auto& placement){return placement.id==figure->state.number;});
-            if(p!=m_studioLayout.placements.end())m_grid->addWidget(figure->page,p->row,p->column,p->rowSpan,p->columnSpan);
+            if (p!=m_studioLayout.placements.end()) {
+                m_grid->addWidget(figure->page,p->row,p->column,p->rowSpan,p->columnSpan);
+                figure->page->show();
+            }
+        } else {
+            // The tab stack owns page visibility. Showing an inactive page
+            // here lets its subplots paint into the active tab during resize.
+            m_tabs->addTab(figure->page,displayName(*figure));
         }
-        else m_tabs->addTab(figure->page,displayName(*figure));
-        figure->page->show();
     }
     static_cast<TileLayoutHost*>(m_tileHost)->setTileWeights(m_tiled?rows:0,m_tiled?columns:0,m_tiled?m_studioLayout.rowWeights:std::vector<int>{},m_tiled?m_studioLayout.columnWeights:std::vector<int>{});
     m_rows=rows;m_columns=columns;
@@ -2404,6 +2627,58 @@ void FigureManager::synchronizeLinkedAxes(int number,int sourceIndex,bool intera
 
 bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error) {
     using runtime::FigureActionKind;
+    if(action.kind==FigureActionKind::ShowMovie||action.kind==FigureActionKind::HideMovie){
+        if(!action.movie)return fail(error,tr("The recording handle is unavailable."));
+        std::erase_if(m_moviePlayers,[](const auto& player){return player.isNull();});
+        for(auto& item:m_moviePlayers){
+            auto* player=static_cast<MoviePreview*>(item.data());
+            if(player->clip()!=action.movie.get())continue;
+            if(action.kind==FigureActionKind::HideMovie)player->close();
+            else {player->show();player->raise();player->refresh();}
+            return true;
+        }
+        if(action.kind==FigureActionKind::ShowMovie&&!action.movie->status().closed){
+            if(action.movie->status().generated) {
+                for(auto& item:m_moviePlayers) {
+                    auto* player=static_cast<MoviePreview*>(item.data());
+                    const auto* previous=player->clip();
+                    const auto state=previous->status();
+                    if(state.closed || !state.generated || !previous->sameSource(*action.movie)) continue;
+                    player->replaceTrajectory(action.movie);
+                    player->show();
+                    player->raise();
+                    return true;
+                }
+            }
+            if(m_moviePlayers.size()>=8)return fail(error,tr("Close a movie preview before opening another."));
+            auto* player=new MoviePreview(this,action.movie);
+            m_moviePlayers.emplace_back(player);
+            player->show();
+        }
+        return true;
+    }
+    if(action.kind==FigureActionKind::SetCamera){
+        auto* fig=entry(action.figure);
+        if(!fig||!fig->panels.contains(action.subplotIndex)||fig->panels.at(action.subplotIndex)->state.dimensions!=3)
+            return fail(error,tr("Choose an existing 3D subplot before setting its camera."));
+        auto* panel=fig->panels.at(action.subplotIndex).get();
+        if(!panel->renderer)return true;
+        auto* camera=panel->renderer->GetActiveCamera();
+        const double azimuth=action.cameraAzimuth*std::numbers::pi/180.0;
+        const double elevation=action.cameraElevation*std::numbers::pi/180.0;
+        const double radius=std::max(camera->GetDistance(),0.01);
+        double focus[3];
+        camera->GetFocalPoint(focus);
+        camera->SetPosition(focus[0]-radius*std::cos(elevation)*std::sin(azimuth),
+                            focus[1]+radius*std::cos(elevation)*std::cos(azimuth),
+                            focus[2]+radius*std::sin(elevation));
+        camera->SetViewUp(std::sin(elevation)*std::sin(azimuth),
+                          -std::sin(elevation)*std::cos(azimuth),std::cos(elevation));
+        panel->renderer->ResetCameraClippingRange();
+        panel->render();
+        synchronizeLinkedAxes(fig->state.number,action.subplotIndex,true);
+        return true;
+    }
     std::size_t retainedPanels=0;
     for(const auto& figure:m_figures)retainedPanels+=figure->panels.size();
     auto ensureFigureCapacity=[&](int number){
@@ -2463,6 +2738,11 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
                     return fail(error,tr("The smaller subplot grid would discard an existing panel. Clear the figure first."));
         }
         auto* selected=selectFigure(number);
+        if (selected->state.rows == action.rows && selected->state.columns == action.columns &&
+            selected->panels.contains(action.subplotIndex) && selected->usesRegularLayout()) {
+            selected->selectPanel(action.subplotIndex);
+            return true;
+        }
         for(auto it=selected->panels.begin();it!=selected->panels.end();)
             if(it->first>action.rows*action.columns)it=selected->panels.erase(it);else ++it;
         selected->state.rows=action.rows;selected->state.columns=action.columns;selected->layoutSpec={};
@@ -2490,8 +2770,8 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
     if(action.kind==FigureActionKind::ApplyPlotTemplate){
         if(!action.plotTemplate)return fail(error,tr("Missing plot template."));
         int number=action.figure?action.figure:currentFigureNumber();if(!number)number=1;if(!ensureFigureCapacity(number))return false;try{plotting::validatePlotTemplate(*action.plotTemplate);}catch(const std::exception& problem){return fail(error,QString::fromUtf8(problem.what()));}
-        std::array<QImage,5> images;for(std::size_t i=0;i<5;++i)if(!action.plotTemplate->labels[i].empty()){images[i]=renderMathText(QString::fromStdString(action.plotTemplate->labels[i]),publicationFont(action.plotTemplate->style,static_cast<int>(i)),Qt::black,action.plotTemplate->latex[i],error);if(images[i].isNull())return false;}
-        auto* selected=selectFigure(number);auto* panel=selected->active();auto& p=panel->state;p.style=action.plotTemplate->style;p.title=QString::fromStdString(action.plotTemplate->labels[0]);p.xLabel=QString::fromStdString(action.plotTemplate->labels[1]);p.yLabel=QString::fromStdString(action.plotTemplate->labels[2]);p.zLabel=QString::fromStdString(action.plotTemplate->labels[3]);p.caption=QString::fromStdString(action.plotTemplate->labels[4]);p.titleLatex=action.plotTemplate->latex[0];p.xLabelLatex=action.plotTemplate->latex[1];p.yLabelLatex=action.plotTemplate->latex[2];p.zLabelLatex=action.plotTemplate->latex[3];p.captionLatex=action.plotTemplate->latex[4];panel->labelImages=std::move(images);selected->rebuild();return true;
+        std::array<QImage,5> images;for(std::size_t i=0;i<5;++i)if(!action.plotTemplate->labels[i].empty()){images[i]=renderMathText(plotLabelText(QString::fromStdString(action.plotTemplate->labels[i]),action.plotTemplate->latex[i]),publicationFont(action.plotTemplate->style,static_cast<int>(i)),Qt::black,action.plotTemplate->latex[i],error);if(images[i].isNull())return false;}
+        auto* selected=selectFigure(number);auto* panel=selected->active();auto& p=panel->state;panel->legendPosition.reset();p.style=action.plotTemplate->style;p.title=QString::fromStdString(action.plotTemplate->labels[0]);p.xLabel=QString::fromStdString(action.plotTemplate->labels[1]);p.yLabel=QString::fromStdString(action.plotTemplate->labels[2]);p.zLabel=QString::fromStdString(action.plotTemplate->labels[3]);p.caption=QString::fromStdString(action.plotTemplate->labels[4]);p.titleLatex=action.plotTemplate->latex[0];p.xLabelLatex=action.plotTemplate->latex[1];p.yLabelLatex=action.plotTemplate->latex[2];p.zLabelLatex=action.plotTemplate->latex[3];p.captionLatex=action.plotTemplate->latex[4];panel->labelImages=std::move(images);selected->rebuild();return true;
     }
     if(action.kind==FigureActionKind::LinkCameras){
         auto* selected=entry(action.figure?action.figure:currentFigureNumber());if(!selected)return fail(error,tr("Select an open figure before linking3D views."));std::set<int> unique;if(!action.linkedPanels.empty()&&action.linkedPanels.size()<2)return fail(error,tr("Link at least two3D subplots."));for(const auto index:action.linkedPanels)if(!unique.insert(index).second||!selected->panels.contains(index)||selected->panels.at(index)->state.dimensions!=3)return fail(error,tr("Camera links require unique allocated3D subplots."));selected->state.linkedCameras=action.linkedPanels;if(!action.linkedPanels.empty())synchronizeLinkedAxes(selected->state.number,action.linkedPanels.front(),true);return true;
@@ -2511,10 +2791,24 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
         if(!ensureFigureCapacity(number))return false;
         auto* selected=selectFigure(number);auto* panel=selected->active();runtime::PlotStyle proposed;
         try{proposed=runtime::patchedPlotStyle(panel->state.style,*action.plotStyle);}catch(const std::exception& e){return fail(error,QString::fromUtf8(e.what()));}
-        std::array<QImage,5> images;const std::array<QString,5> texts{panel->state.title,panel->state.xLabel,panel->state.yLabel,panel->state.zLabel,panel->state.caption};
-        const std::array<bool,5> latex{panel->state.titleLatex,panel->state.xLabelLatex,panel->state.yLabelLatex,panel->state.zLabelLatex,panel->state.captionLatex};
-        for(std::size_t k=0;k<texts.size();++k)if(!texts[k].isEmpty()){images[k]=renderMathText(texts[k],publicationFont(proposed,static_cast<int>(k)),Qt::black,latex[k],error);if(images[k].isNull())return false;}
-        panel->state.style=std::move(proposed);panel->labelImages=std::move(images);
+        if (proposed.fontFamily != panel->state.style.fontFamily ||
+            proposed.fontSize != panel->state.style.fontSize) {
+            std::array<QImage,5> images;
+            const std::array<QString,5> texts{panel->state.title,panel->state.xLabel,panel->state.yLabel,panel->state.zLabel,panel->state.caption};
+            const std::array<bool,5> latex{panel->state.titleLatex,panel->state.xLabelLatex,panel->state.yLabelLatex,panel->state.zLabelLatex,panel->state.captionLatex};
+            for (std::size_t k = 0; k < texts.size(); ++k) {
+                if (texts[k].isEmpty()) continue;
+                images[k] = renderMathText(plotLabelText(texts[k],latex[k]),
+                    publicationFont(proposed,static_cast<int>(k)),Qt::black,latex[k],error);
+                if (images[k].isNull()) return false;
+            }
+            panel->labelImages = std::move(images);
+        }
+        if(action.plotStyle->legendLocation||action.plotStyle->legendPositionSet){
+            panel->legendPosition.reset();
+            panel->legendDragBox.reset();
+        }
+        panel->state.style=std::move(proposed);
         const bool bounds=std::any_of(action.plotStyle->limitsSet.begin(),action.plotStyle->limitsSet.end(),[](bool value){return value;})||action.plotStyle->equalUnits.has_value();
         selected->rebuild(bounds);if(bounds)synchronizeLinkedAxes(number,panel->state.index,false);return true;
     }
@@ -2532,7 +2826,7 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
         if(!text.isEmpty()){
             const auto* current=entry(action.figure? action.figure:currentFigureNumber());
             QFont font=publicationFont(current&&current->active()?current->active()->state.style:runtime::PlotStyle{},kind);
-            QString message;rendered=renderMathText(text,font,Qt::black,action.latex,&message);
+            QString message;rendered=renderMathText(plotLabelText(text,action.latex),font,Qt::black,action.latex,&message);
             if(rendered.isNull())return fail(error,tr("Figure label could not be rendered: %1").arg(message));
         }
         int number=action.figure==0?currentFigureNumber():action.figure;
@@ -2570,7 +2864,11 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
     }
     if((static_cast<int>(!action.vectors.empty())+static_cast<int>(!action.curves.empty())+static_cast<int>(action.mesh.has_value())+static_cast<int>(action.graph.has_value())!=1)||action.vectors.size()>maximumVectors||action.curves.size()>maximumVectors)
         return fail(error,tr("Each plot requires either 1..256 vectors or 1..256 curves."));
-    if((action.basisLabels.empty()&&(action.algebraId!="A_gamma_v1"||!std::isfinite(action.gamma)||action.gamma<0||action.gamma>1))||(!action.basisLabels.empty()&&((!action.algebraId.starts_with("builtin/")&&!action.algebraId.starts_with("table/"))||action.algebraId.size()>512)))
+    const bool validAlgebra = action.basisLabels.empty()
+        ? (action.algebraId.empty() && generic) ||
+            (action.algebraId == "A_gamma_v1" && std::isfinite(action.gamma) && action.gamma >= 0 && action.gamma <= 1)
+        : (action.algebraId.starts_with("builtin/") || action.algebraId.starts_with("table/")) && action.algebraId.size() <= 512;
+    if (!validAlgebra)
         return fail(error,tr("The figure's algebra context is invalid or unsupported."));
     for(const auto& vector:action.vectors){
         if(vector.allCoefficients().size()!=basisWidth)return fail(error,tr("Every vector must retain exactly its algebra's complete coefficient set."));
@@ -2603,34 +2901,71 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
     }
     Entry* selected=selectFigure(number);
     auto* panel=selected->active();
-    if(panel->state.style.hold&&panel->state.dimensions!=0){
+    const bool hasHeldPlot = panel->state.style.hold && panel->state.dimensions != 0;
+    if (hasHeldPlot) {
         if(panel->state.graph||action.graph)return fail(error,tr("Graph views require their own subplot; held graph overlays are unsupported."));
-        if(panel->state.dimensions!=action.dimensions||panel->state.axes!=action.axes||panel->state.algebraId!=QString::fromStdString(action.algebraId)||panel->state.basisLabels!=action.basisLabels||(action.basisLabels.empty()&&panel->state.gamma!=action.gamma))return fail(error,tr("Held plots require matching dimensions, coordinate axes and algebra context."));
+        const bool hasBothAlgebras = !panel->state.algebraId.isEmpty() && !action.algebraId.empty();
+        const bool incompatibleAlgebras = hasBothAlgebras &&
+            (panel->state.algebraId != QString::fromStdString(action.algebraId) ||
+                (action.algebraId == "A_gamma_v1" && panel->state.gamma != action.gamma));
+        if (panel->state.dimensions != action.dimensions || panel->state.axes != action.axes ||
+            panel->state.basisLabels != action.basisLabels || incompatibleAlgebras)
+            return fail(error,tr("Held plots require matching dimensions, coordinate axes and algebra context."));
         if(panel->state.vectors.size()+panel->state.curves.size()+action.vectors.size()+action.curves.size()>maximumVectors)return fail(error,tr("Held plots may contain at most 256 vector/curve series."));
         if(panel->state.mesh&&action.mesh)return fail(error,tr("Use separate subplots for multiple field meshes."));
     }
     panel->clearAnimation();panel->clearAllTips();panel->state.graph.reset();
     panel->state.dimensions=action.dimensions;
     panel->state.axes=action.axes;
-    if(!panel->state.style.hold){panel->state.vectors.clear();panel->state.curves.clear();panel->state.mesh.reset();}
+    if(!panel->state.style.hold){panel->legendPosition.reset();panel->state.vectors.clear();panel->state.curves.clear();panel->state.mesh.reset();}
     panel->state.vectors.insert(panel->state.vectors.end(),action.vectors.begin(),action.vectors.end());
     panel->state.curves.insert(panel->state.curves.end(),action.curves.begin(),action.curves.end());
     if(action.mesh)panel->state.mesh=action.mesh;
     if(action.graph){panel->state.graph=action.graph;panel->state.style.equalUnits=true;panel->state.style.legendVisible=false;panel->setTool(action.graph->interactive?PlotTool::GraphSelect:PlotTool::Navigate);}
     else if(panel->tool==PlotTool::GraphSelect||panel->tool==PlotTool::GraphDrag)panel->setTool(PlotTool::Navigate);
-    panel->state.algebraId=QString::fromStdString(action.algebraId);
-    panel->state.gamma=action.gamma;
+    if (!hasHeldPlot || !action.algebraId.empty()) {
+        panel->state.algebraId = QString::fromStdString(action.algebraId);
+        panel->state.gamma = action.gamma;
+    }
     panel->state.basisLabels=action.basisLabels;
     selected->rebuild();
     synchronizeLinkedAxes(number,panel->state.index,false);
     return true;
 }
 
+void FigureManager::flushPlotRebuilds() {
+    for (const auto& figure : m_figures)
+        for (const auto& [index, panel] : figure->panels) {
+            (void)index;
+            panel->flushRebuild();
+        }
+}
+
 void FigureManager::apply(const std::vector<runtime::FigureAction>& actions) {
-    for(const auto& action:actions){
+    using runtime::FigureActionKind;
+    QScopedValueRollback batch(m_coalescingPlotChanges, false);
+    for (const auto& action : actions) {
+        const auto kind = action.kind;
+        const bool defer = kind == FigureActionKind::Plot || kind == FigureActionKind::Subplot ||
+            kind == FigureActionKind::ConfigurePlot || kind == FigureActionKind::SetTitle ||
+            kind == FigureActionKind::SetXLabel || kind == FigureActionKind::SetYLabel ||
+            kind == FigureActionKind::SetZLabel || kind == FigureActionKind::SetCaption;
+        // Exports, camera operations and figure lifetime changes observe the
+        // scene up to this action. In particular, export pumps Qt events.
+        if (!defer) flushPlotRebuilds();
         QString message;
-        if(!applyOne(action,&message)){emit error(message);break;}
+        bool applied;
+        {
+            QScopedValueRollback change(m_coalescingPlotChanges, defer);
+            applied = applyOne(action, &message);
+        }
+        if (!applied) {
+            flushPlotRebuilds();
+            emit error(message);
+            break;
+        }
     }
+    flushPlotRebuilds();
     updateToolbar();emit figuresChanged();
 }
 
@@ -2731,14 +3066,15 @@ bool FigureManager::exportSelection(int number,std::optional<int> requestedPanel
     const QString extension=QFileInfo(path).suffix().toLower();
     if(extension!=QStringLiteral("png")&&extension!=QStringLiteral("jpg")&&extension!=QStringLiteral("jpeg")&&extension!=QStringLiteral("svg")&&extension!=QStringLiteral("pdf"))
         return fail(error,tr("Figure export supports PNG, JPEG, SVG and vector PDF."));
+    if(options.compactLayout&&extension!=QStringLiteral("png"))
+        return fail(error,tr("Compact subplot layout requires PNG output."));
     if(!options.overwrite&&QFileInfo::exists(path))return fail(error,tr("Export destination already exists; enable overwrite explicitly."));
     if(options.dpi<36||options.dpi>1200||!std::isfinite(options.widthCm)||!std::isfinite(options.heightCm)||options.widthCm<0||options.heightCm<0||options.widthCm>100||options.heightCm>100||(options.widthCm==0)!=(options.heightCm==0))return fail(error,tr("Invalid physical export dimensions or DPI."));
     if(!m_renderingEnabled)return fail(error,tr("Image export requires an enabled plot renderer."));
     const QPointer<QWidget> requestedPage=selected->page;
     const QPointer<QWidget> requestedPanelPage=requestedPanel?selected->panels.at(*requestedPanel)->page:nullptr;
     if(m_grouped)m_groups->setCurrentFigure(number);
-    else if(selected->floating){selected->floating->show();selected->floating->raise();}
-    else if(!m_tiled)m_tabs->setCurrentWidget(selected->page);
+    else if(!selected->floating&&!m_tiled)m_tabs->setCurrentWidget(selected->page);
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     // A queued interpreter result may close/replace figure tabs while Qt
     // initializes the selected context. Never retain an Entry across that pump.
@@ -2748,23 +3084,83 @@ bool FigureManager::exportSelection(int number,std::optional<int> requestedPanel
     if(requestedPanel&&(!requestedPanelPage||!selected->panels.contains(*requestedPanel)
         ||selected->panels.at(*requestedPanel)->page!=requestedPanelPage.data()||selected->panels.at(*requestedPanel)->state.dimensions==0))
         return fail(error,tr("The selected subplot changed or closed before export; no image file was replaced."));
-    // Export may immediately follow a plot/resize, before the coalesced screen
-    // render has captured its final size. Projection/labels need that size now.
-    for(const auto& [id,panel]:selected->panels){
-        (void)id;if(!panel->canvas||!panel->window)continue;
-        const auto ratio=panel->canvas->devicePixelRatioF();
-        panel->window->SetSize(qCeil(panel->canvas->width()*ratio),qCeil(panel->canvas->height()*ratio));
-        panel->positionOverlays();
-    }
+    struct ExportPanel { int index; FigurePanel* panel; QRect rectangle; };
+    std::vector<ExportPanel> panels;
     const bool single=requestedPanel.has_value()||(selected->state.rows==1&&selected->state.columns==1);
-    FigurePanel* one=single?selected->panels.at(requestedPanel.value_or(selected->state.activeSubplot)).get():nullptr;
-    if(extension==QStringLiteral("svg")||extension==QStringLiteral("pdf")){
-        auto* host=selected->grid->parentWidget();const qreal ratio=host->devicePixelRatioF();
-        QSize size=host->size()*ratio;
-        if(one){if(!one->canvas||!one->canvas->isVisible()||!one->canvas->isValid())return fail(error,tr("The subplot renderer is unavailable."));
-            const int* pixels=one->window->GetSize();size=QSize(pixels[0],pixels[1]);}
-        if(size.isEmpty()||static_cast<qint64>(size.width())*size.height()>64000000)return fail(error,tr("The SVG export size is unavailable or exceeds 64 million pixels."));
-        const QSize sourceSize=size;
+    for(const auto& [index,panel]:selected->panels) {
+        if(panel->state.dimensions==0||(single&&index!=requestedPanel.value_or(selected->state.activeSubplot)))continue;
+        if(!panel->canvas||!panel->canvas->isValid()||!panel->window)
+            return fail(error,tr("A subplot scene is unavailable for export."));
+        panels.push_back({index,panel.get(),{}});
+    }
+    if(panels.empty())return fail(error,tr("The requested figure has no plotted subplot to export."));
+    auto* host=selected->grid->parentWidget();
+    const qreal ratio=host->devicePixelRatioF();
+    const bool png=extension==QStringLiteral("png");
+    const bool vector=extension==QStringLiteral("svg")||extension==QStringLiteral("pdf");
+    const bool compactSingle=single&&!requestedPanel&&panels.front().panel->state.dimensions==2;
+    const bool compactRaster=options.compactLayout&&(panels.size()>1||compactSingle);
+    const bool compact3d=png&&options.compactLayout&&std::all_of(panels.begin(),panels.end(),[](const auto& item){
+        return item.panel->state.dimensions==3;
+    });
+    const bool publicationRaster=!vector&&(options.widthCm>0||compactRaster||compact3d);
+    const QSize requested=options.widthCm>0?QSize(qRound(options.widthCm*options.dpi/2.54),
+        qRound(options.heightCm*options.dpi/2.54)):QSize(960,640);
+    if(publicationRaster&&(requested.isEmpty()||requested.width()>16000||requested.height()>16000||
+       static_cast<qint64>(requested.width())*requested.height()>64000000))
+        return fail(error,tr("Raster export exceeds its pixel budget."));
+    const bool useScreenLayout=!publicationRaster&&host->isVisible()&&std::all_of(panels.begin(),panels.end(),[](const auto& item) {
+        const auto* canvas=item.panel->canvas;
+        return canvas->isVisible()&&canvas->width()>=2&&canvas->height()>=2;
+    });
+
+    // A script can export its first figure while the Figures dock is still
+    // hidden. Use the saved tile spans and weights to lay out its CPU scene.
+    QSize sourceSize;
+    if(useScreenLayout) {
+        sourceSize=host->size()*ratio;
+        for(auto& item:panels) {
+            const auto* canvas=item.panel->canvas;
+            const QSize pixels(qCeil(canvas->width()*ratio),qCeil(canvas->height()*ratio));
+            const auto position=single?QPoint():QPointF(canvas->mapTo(host,QPoint())*ratio).toPoint();
+            item.rectangle=QRect(position,pixels);
+            if(single)sourceSize=pixels;
+        }
+    } else {
+        sourceSize=publicationRaster?requested:QSize(960,640)*ratio;
+        if(single)panels.front().rectangle=QRect(QPoint(),sourceSize);
+        else {
+            const auto& layout=selected->layoutSpec;
+            const auto tileEdges=[](int extent,int count,const std::vector<int>& weights) {
+                std::vector<int> edges(static_cast<std::size_t>(count)+1);
+                qint64 total=0;
+                for(int i=0;i<count;++i)total+=weights.empty()?1:weights.at(static_cast<std::size_t>(i));
+                qint64 offset=0;
+                for(int i=0;i<count;++i) {
+                    offset+=weights.empty()?1:weights.at(static_cast<std::size_t>(i));
+                    edges[static_cast<std::size_t>(i+1)]=i+1+static_cast<int>((extent-count)*offset/total);
+                }
+                return edges;
+            };
+            const auto x=tileEdges(sourceSize.width(),layout.columns,layout.columnWeights);
+            const auto y=tileEdges(sourceSize.height(),layout.rows,layout.rowWeights);
+            for(auto& item:panels) {
+                const auto place=std::find_if(layout.placements.begin(),layout.placements.end(),
+                    [&](const auto& placement){return placement.id==item.index;});
+                if(place==layout.placements.end())return fail(error,tr("The subplot has no export tile."));
+                const int left=x.at(place->column),top=y.at(place->row);
+                const int width=x.at(place->column+place->columnSpan)-left;
+                const int height=y.at(place->row+place->rowSpan)-top;
+                item.rectangle=QRect(left,top,width,height);
+            }
+        }
+    }
+    if(sourceSize.isEmpty()||static_cast<qint64>(sourceSize.width())*sourceSize.height()>64000000||
+       std::any_of(panels.begin(),panels.end(),[](const auto& item){return item.rectangle.isEmpty();}))
+        return fail(error,tr("The plot export size is unavailable or exceeds 64 million pixels."));
+
+    if(vector){
+        QSize size=sourceSize;
         if(options.widthCm>0)size=QSize(qRound(options.widthCm*options.dpi/2.54),qRound(options.heightCm*options.dpi/2.54));
         if(size.width()<1||size.height()<1||size.width()>16000||size.height()>16000||static_cast<qint64>(size.width())*size.height()>64000000)return fail(error,tr("Export dimensions exceed their pixel budget."));
         SvgBuffer buffer;buffer.open(QIODevice::WriteOnly);QSvgGenerator generator;std::unique_ptr<QPdfWriter> pdf;
@@ -2781,15 +3177,23 @@ bool FigureManager::exportSelection(int number,std::optional<int> requestedPanel
         QPainter painter;if(!painter.begin(device))return fail(error,tr("The vector painter could not be started."));
         painter.scale(static_cast<double>(device->width())/sourceSize.width(),static_cast<double>(device->height())/sourceSize.height());
         painter.fillRect(QRect(QPoint(),sourceSize),Qt::white);std::size_t primitives=0;
-        auto paint=[&](FigurePanel* panel){
-            if(!panel->canvas||!panel->canvas->isVisible()||!panel->canvas->isValid())return fail(error,tr("A subplot renderer is unavailable."));
-            panel->render();painter.save();
-            if(!single){const QPoint position=panel->canvas->mapTo(host,QPoint());painter.translate(QPointF(position)*ratio);
-                const int* pixels=panel->window->GetSize();painter.scale(panel->canvas->width()*ratio/std::max(1,pixels[0]),panel->canvas->height()*ratio/std::max(1,pixels[1]));}
-            const bool okay=panel->paintVector(painter,primitives,error);painter.restore();return okay;
-        };
         bool okay=true;
-        if(one)okay=paint(one);else for(const auto& [index,panel]:selected->panels)if(!paint(panel.get())){okay=false;break;}
+        for(const auto& item:panels) {
+            auto* panel=item.panel;
+            const int* sizeBefore=panel->window->GetSize();
+            const QSize previous(sizeBefore[0],sizeBefore[1]);
+            panel->window->SetSize(item.rectangle.width(),item.rectangle.height());
+            panel->positionOverlays();
+            painter.save();
+            painter.translate(item.rectangle.topLeft());
+            okay=panel->paintVector(painter,primitives,error);
+            painter.restore();
+            if(!useScreenLayout) {
+                panel->window->SetSize(previous.width(),previous.height());
+                panel->positionOverlays();
+            }
+            if(!okay)break;
+        }
         const bool ended=painter.end();
         if(!okay)return false;
         if(!ended||buffer.limitReached)return fail(error,tr("SVG export exceeds its 128 MiB size limit or could not be completed."));
@@ -2800,36 +3204,66 @@ bool FigureManager::exportSelection(int number,std::optional<int> requestedPanel
         if(!file.commit())return fail(error,tr("Cannot safely save the exported SVG: %1").arg(file.errorString()));
         return true;
     }
-    QImage frame;
-    if(single){
-        auto* panel=one;
-        if(!panel||!panel->canvas||!panel->canvas->isVisible()||!panel->canvas->isValid())
-            return fail(error,tr("The figure renderer is unavailable. Show the figure tab and try again."));
-        panel->render();frame=panel->canvas->grabFramebuffer().convertToFormat(QImage::Format_RGB888);
-    }else{
-        auto* host=selected->grid->parentWidget();
-        const qreal ratio=host->devicePixelRatioF();
-        const QSize size=host->size()*ratio;
-        if(size.isEmpty()||static_cast<qint64>(size.width())*size.height()>64000000)
-            return fail(error,tr("The subplot export size is unavailable or exceeds 64 million pixels."));
-        frame=QImage(size,QImage::Format_RGB888);frame.fill(Qt::white);
-        QPainter painter(&frame);
-        for(const auto& [index,panel]:selected->panels){
-            if(!panel->canvas||!panel->canvas->isVisible()||!panel->canvas->isValid())
-                return fail(error,tr("A subplot renderer is unavailable. Show the figure and try again."));
-            panel->render();
-            const QImage image=panel->canvas->grabFramebuffer();
-            if(image.isNull())return fail(error,tr("A rendered subplot could not be captured."));
-            const QPoint position=panel->canvas->mapTo(host,QPoint());
-            painter.drawImage(QRectF(QPointF(position)*ratio,QSizeF(panel->canvas->size())*ratio),image);
+    QImage frame(sourceSize,QImage::Format_RGB888);
+    if(frame.isNull())return fail(error,tr("The figure export image could not be allocated."));
+    frame.fill(Qt::white);
+    QPainter painter(&frame);
+    for(const auto& item:panels) {
+        auto* panel=item.panel;
+        const int* sizeBefore=panel->window->GetSize();
+        const QSize previous(sizeBefore[0],sizeBefore[1]);
+        QImage image;
+        if(publicationRaster) {
+            // Rasterize at the requested pixels using publication-scaled glyphs.
+            // The result is independent of the size of the Figures dock.
+            const auto tile=item.rectangle.size();
+            const double maxScale=std::max(.5,std::min(tile.width(),tile.height())/130.0);
+            const double scale=std::clamp(options.dpi/96.0,.5,maxScale);
+            try { image=panel->capturePublicationRaster(tile,scale,compact3d); }
+            catch(const std::exception& exception) {
+                return fail(error,tr("Cannot render the publication figure: %1").arg(QString::fromUtf8(exception.what())));
+            }
+        } else image=panel->canvas->grabFramebuffer(item.rectangle.size());
+        if(!publicationRaster&&!useScreenLayout) {
+            panel->window->SetSize(previous.width(),previous.height());
+            panel->positionOverlays();
         }
-        painter.end();
+        if(image.isNull())return fail(error,tr("A rendered subplot could not be captured."));
+        painter.drawImage(item.rectangle,image);
     }
+    painter.end();
     if(frame.isNull()||frame.width()<=0||frame.height()<=0)return fail(error,tr("The rendered figure could not be captured."));
-    if(options.widthCm>0){const QSize requested(qRound(options.widthCm*options.dpi/2.54),qRound(options.heightCm*options.dpi/2.54));if(requested.width()<1||requested.height()<1||requested.width()>16000||requested.height()>16000||static_cast<qint64>(requested.width())*requested.height()>64000000)return fail(error,tr("Raster export exceeds its pixel budget."));frame=frame.scaled(requested,Qt::IgnoreAspectRatio,Qt::SmoothTransformation);}
+    if(compactRaster) {
+        std::vector<plotting::SubplotPixelRect> rectangles;
+        rectangles.reserve(panels.size());
+        for(const auto& item:panels) {
+            const auto& rect=item.rectangle;
+            rectangles.push_back({rect.x(),rect.y(),rect.width(),rect.height()});
+        }
+        try {
+            const auto packed=plotting::compactSubplotRaster(frame.constBits(),
+                static_cast<std::size_t>(frame.bytesPerLine()),frame.width(),frame.height(),options.dpi,rectangles);
+            if(packed) {
+                QImage compact(packed->width,packed->height,QImage::Format_RGB888);
+                if(compact.isNull())return fail(error,tr("The compact export image could not be allocated."));
+                const auto rowBytes=static_cast<std::size_t>(compact.width())*3;
+                for(int row=0;row<compact.height();++row)
+                    std::copy_n(packed->pixels.data()+static_cast<std::size_t>(row)*rowBytes,rowBytes,compact.scanLine(row));
+                frame=std::move(compact);
+            }
+        } catch(const std::bad_alloc&) {
+            return fail(error,tr("The compact export image could not be allocated."));
+        }
+    }
     frame.setDotsPerMeterX(qRound(options.dpi/0.0254));frame.setDotsPerMeterY(qRound(options.dpi/0.0254));
-    QByteArray encodedBytes;QBuffer encodedBuffer(&encodedBytes);encodedBuffer.open(QIODevice::WriteOnly);if(!frame.save(&encodedBuffer,extension==QStringLiteral("png")?"PNG":"JPEG",95))return fail(error,tr("The native image encoder failed."));
-    QSaveFile output(path);output.setDirectWriteFallback(false);if(!output.open(QIODevice::WriteOnly)||output.write(encodedBytes)!=encodedBytes.size()||!output.commit())return fail(error,tr("Cannot safely save the exported image."));return true;
+    QSaveFile output(path);
+    output.setDirectWriteFallback(false);
+    if(!output.open(QIODevice::WriteOnly))return fail(error,tr("Cannot open the exported image."));
+    QImageWriter encoder(&output,png?"PNG":"JPEG");
+    if(!png)encoder.setQuality(95);
+    if(!encoder.write(frame))return fail(error,tr("The native image encoder failed: %1").arg(encoder.errorString()));
+    if(!output.commit())return fail(error,tr("Cannot safely save the exported image."));
+    return true;
 
 }
 

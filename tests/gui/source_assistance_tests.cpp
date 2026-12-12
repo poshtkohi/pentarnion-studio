@@ -40,9 +40,30 @@ private slots:
         auto left=std::async(std::launch::async,[]{return runtime::moduleInventory();});auto right=std::async(std::launch::async,[]{return runtime::loadModule("numerics");});QVERIFY(find(left.get(),"numerics").loaded);QVERIFY(right.get().loaded);QVERIFY_EXCEPTION_THROWN(runtime::loadModule("../numerics"),std::runtime_error);
         const auto languageResult=runtime::execute("record n=module_info(\"numerics\");assert(n.available);assert(n.loaded);assert(n.abi==65536);record all=module_info();assert(all.numerics.loaded);");QVERIFY(languageResult.ok());
     }
+    void optionalMlInventoryAppearsWithoutLoading(){
+#ifdef PENTA_SOURCE_DIR
+        auto mlInfo=[](){
+            for(const auto& entry:runtime::moduleInventory())
+                if(entry.name=="ml")return entry;
+            throw std::runtime_error("The optional ML toolbox is missing from the native catalogue.");
+        };
+        const auto initial=mlInfo();
+        NativeModulesPage browser;
+        auto* modules=browser.findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));
+        QVERIFY(modules && modules->topLevelItemCount() >= 20);
+        const auto matches=modules->findItems(QStringLiteral("ml"),Qt::MatchExactly,0);
+        QCOMPARE(matches.size(),1);
+        QCOMPARE(matches.front()->text(1),QString::fromStdString(initial.status));
+        const auto afterOpening=mlInfo();
+        QCOMPARE(afterOpening.loaded,initial.loaded);
+        QCOMPARE(afterOpening.abi,initial.abi);
+        QCOMPARE(afterOpening.available,initial.available);
+#endif
+    }
+
     void rulesAreReadableAndVersioned(){
 #ifdef PENTA_SOURCE_DIR
-        FeatureBrowser browser(QString::fromUtf8(PENTA_SOURCE_DIR),[]{return false;});QVERIFY(browser.ruleCount()>30);auto* info=browser.findChild<QLabel*>(QStringLiteral("loadedSpecificationInfo"));QVERIFY(info);QVERIFY(info->text().contains(QStringLiteral("SHA256")));QVERIFY(info->text().contains(QStringLiteral("0.2")));auto* text=browser.findChild<QPlainTextEdit*>(QStringLiteral("featureRuleText"));QVERIFY(text&&text->isReadOnly());auto* modules=browser.findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));QVERIFY(modules&&modules->topLevelItemCount()>=20);
+        FeatureRulesPage browser(QString::fromUtf8(PENTA_SOURCE_DIR));QVERIFY(browser.ruleCount()>30);auto* info=browser.findChild<QLabel*>(QStringLiteral("loadedSpecificationInfo"));QVERIFY(info);QVERIFY(info->text().contains(QStringLiteral("SHA256")));QVERIFY(info->text().contains(QStringLiteral("0.2")));auto* text=browser.findChild<QPlainTextEdit*>(QStringLiteral("featureRuleText"));QVERIFY(text&&text->isReadOnly());
 #endif
     }
 };

@@ -37,8 +37,38 @@ Transversality differentiates the eigenvalue ALONG the equilibrium branch:
 dx/dmu=-J^-1*f_mu and dJ/dmu=J_mu+J_x*(dx/dmu), with native second partials.
 This avoids confusing fixed-state J_mu with a moving-equilibrium derivative.
 An isolated conjugate pair and nonzero real crossing derivative are required.
-First Lyapunov coefficient/criticality is NOT computed: no third-derivative,
-supercritical/subcritical or emerging-cycle claim is made.
+For a simple isolated transverse pair, Studio computes the numerical first
+Lyapunov coefficient using native AD2 and directional AD3. Let A = Df and let
+B and C be the unscaled second and third derivatives, extended complex
+multilinearly. Use A*q = i*omega*q, A^T*p = -i*omega*p, q^H*q = 1 and p^H*q = 1.
+In these coordinates, the convention is
+
+    G21 = p^H * [C(q,q,conj(q)) - 2*B(q,A^(-1)*B(q,conj(q)))
+                 + B(conj(q),(2*i*omega*I-A)^(-1)*B(q,q))]
+    l1 = real(G21)/(2*omega).
+
+The norm of q is Euclidean in the complete real coefficient coordinates.
+Changing coordinate scale can change the coefficient magnitude. Multiplying
+the entire autonomous RHS by a positive constant rescales omega and G21
+equally. Rotating q and p by a common phase leaves l1 invariant. The separate
+phase evaluation, eigenpair residual, condition indicators and a numerical
+sign-screening threshold are recorded. They are numerical diagnostics.
+A resolved negative sign indicates supercritical and a positive sign indicates
+subcritical. Near-zero or ill-conditioned outcomes retain an unresolved status.
+The parameter side where a local periodic branch is expected depends on the
+sign of -crossing_derivative/l1. The crossing derivative uses the original
+model parameter and clock.
+
+Optional hopf_seed_step > 0 requests a leading-order periodic seed on that
+parameter side and calls the existing periodic shooting/Floquet solver with the
+remaining wall budget. The seed uses r^2 = -crossing_derivative*delta/(omega*l1),
+x_seed = x_Hopf + 2*r*real(q), and 2*pi/omega as the starting period guess.
+Keep the step local. A recorded seed and refined orbit have separate fields.
+Only an accepted resolved normal form can produce a seed. The corrected orbit
+has numerical closure and neutral-mode diagnostics.
+
+Reference for the unscaled normal form contractions and branch predictor
+https://bifurcationkit.github.io/BifurcationKitDocs.jl/stable/simplehopf/
 
 PERIOD DOUBLING: augmented unknowns(x,v,T,mu), equations
     Phi_T(x,mu)-x=0, phase(x)=0, (M+I)*v=0, v^T*v-1=0,
@@ -65,7 +95,9 @@ labels are not interval-certified mathematical bifurcation proofs.
 Common options: min_parameter/max_parameter, tolerance=1e-7,
 spectral_tolerance=1e-5,transversality_tolerance=1e-6,max_iterations=25(<=100),
 max_seconds=120,max_native_operations,max_bytes=64MiB.
-Hopf:frequency,min_frequency(default1e-4),max_frequency(default1e6).
+Hopf:frequency,min_frequency(default1e-4),max_frequency(default1e6),
+optional positive hopf_seed_step. With a seed step, method=bdf/adams, rtol,
+atol, t0 and max_steps control the shooting solve.
 Period doubling:period(default2*pi),min_period/max_period,
 fd_step=1e-4,parameter_step=1e-4,fd_agreement=1e-3,
 method=bdf/adams,rtol=1e-9,atol=1e-11,t0,max_steps=1000000.
@@ -80,13 +112,57 @@ period(period doubling only), normalized vectors,matrix(J or M), complex spectru
 split into real/imaginary arrays,augmented residual,critical eigenvalue,
 crossing_derivative/kind,quadratic_coefficient,fd_step_difference,neutral_error,
 amplitude,converged/simple/transverse/criticality_computed/nondegenerate/
-step_refined/other_critical_modes flags. Uncomputed Hopf/flip criticality is
-explicitly0, not an assertion of degeneracy. History columns are iteration,
+step_refined/other_critical_modes flags. For Hopf, hopf_normal_form contains
+first_lyapunov_coefficient, computed, criticality, sign_tolerance, phase_difference,
+eigenpair_residual, eigenpair_condition, minimum_solve_rcond,
+orbit_parameter_direction (-1/+1, or 0 if unresolved), third_derivative_cache_key
+and a nested orbit record. The orbit record contains seed and refined data,
+status, closure residual, neutral error and split multipliers.
+Check computed before interpreting numeric coefficient fields. History columns are iteration,
 residual,step_size,line_search_alpha,parameter,frequency_or_period. Stored native
 keys/backend/module fingerprints/settings support reproducibility. Source state
 names/widths and raw parameter layout preserve all five-coefficient groups.
 
-Examples: examples/bifurcation-point-refinement. Tests:
+TWO-PARAMETER FOLD AND HOPF CURVES
+
+To trace a locus, use the same command with
+    curve=options(parameter="nu",points=21,step=.05,min_step=.0001,
+                  max_step=.05,min_parameter=-1e6,max_parameter=1e6)
+where nu selects a second distinct real parameter coordinate. For a Pentarnion
+parameter include component=0..4 inside curve. The outer parameter and bounds
+refer to the primary parameter. The inner bounds refer to the secondary
+parameter. The sign of step selects the initial direction of the secondary
+coordinate. Thereafter the pseudo-arclength tangent follows the curve,
+including turns. Outer tolerance, max_iterations, max_bytes and the remaining
+wall/native-work budgets apply.
+
+Studio corrects the seed at fixed secondary parameter and passes the existing
+native pseudo-arclength driver the Fold or Hopf augmented residual. Its AD2
+Jacobian differentiates along both parameters, with all unselected coordinates
+held fixed. A failed seed retains its diagnostics. Secondary bounds, primary
+bounds and positive Hopf frequency bounds can stop a curve with a valid prefix.
+A separate numerical spectrum check at each row flags unresolved or additional
+critical modes. Only the seed receives the nonlinear criticality check.
+
+The curve record includes primary_parameter, secondary_parameter, x, frequency,
+real/imaginary mode vectors, residuals, step_sizes, augmented tangents,
+spectral_check_passed and extra_critical_modes. Tangents are ordered as state
+coordinates, real eigenvector, imaginary eigenvector and frequency for Hopf,
+then primary and secondary parameter. Reported rows are numerical candidates.
+Use branchplot(point.curve) with xlabel and ylabel for the two parameter axes.
+The curve checkpoint is captured at the last retained completed row. Its
+versioned typed record contains the augmented state, oriented tangent, next
+adaptive predictor step, model/settings signature and numeric payload checksum.
+Persist it with the ordinary workspace or research archive facilities. To
+resume, call refinebifurcation with the original model, initial seed, fixed
+parameters, and curve settings, and add resume=old_curve.checkpoint inside the
+curve options. The requested points may change. The first row repeats the
+checkpoint, and subsequent predictors reuse the saved tangent and step. A
+different model, phase reference, tolerance, bounds, controller or orbit module
+rejects the checkpoint. The next step only represents an accepted-row boundary.
+An interrupted corrector leaves the previously saved batch available.
+
+Examples: examples/dynamics-and-bifurcations/bifurcation-point-refinement. Tests:
 tests/runtime/bifurcation_tests.cpp. Windows isolated native27 checks passed:
 analytic saddle-node/Hopf, moving-equilibrium crossing1.5, degenerate/extra-center
 rejection, full Pentarnion fold, and an independent4D flip with mu=0,T=2*pi and

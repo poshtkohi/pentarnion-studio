@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "octonion-associator-tensor",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "The associator tensor records how the two parenthesizations of three octonion factors differ. This example verifies the unequal products on one basis triple, then contracts the tensor with a symbolic coordinate."
+    },
+    {
+      "id": "contract",
+      "kind": "code",
+      "source": "% Build an octonion associator tensor and evaluate it without changing grouping.\nalgebra O=builtin_algebra(\"octonion\");\nrecord T=symstructure(\"associator_tensor\",O);\nassert(T.execution==\"completed\" && T.evidence==\"exact_identity_checked\");\nassert(T.tensor_rank==4 && T.dimension==8);\nassert(T.first_pair==\"antisymmetric\" && T.last_pair==\"antisymmetric\");\n\n% In one-based matrix indices the input triple (e1,e3,e4) occupies column 93.\nassert(symzero(T.value(7,93)-2)==\"proved\");\n\nsyms u real;\na=symfromcomponents([0;u;0;0;0;0;0;0],O);\nb=symfromcomponents(symexactmatrix(\"[0;0;0;1;0;0;0;0]\"),O);\nc=symfromcomponents(symexactmatrix(\"[0;0;0;0;1;0;0;0]\"),O);\nrecord contraction=symstructure(\"associator_tensor\",O,options(left=a,middle=b,right=c));\nassert(contraction.execution==\"completed\" && contraction.contracted==1);\nassert(symzero(contraction.value(7,1)-2*u)==\"proved\");\n\ndisplay(\"Coordinates of (a*b)*c - a*(b*c)\");\nmathdisplay(contraction.value);\n"
+    }
+  ]
+}

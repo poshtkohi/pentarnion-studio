@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "time-dependent-lie-symmetry",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check a time-dependent point generator using both the prolongation and evolutionary determining equations. Compare a false candidate, a trajectory-tangent generator, and a rational symmetry with a clock pole."
+    },
+    {
+      "id": "symmetry",
+      "kind": "code",
+      "source": "% Explicit time, with a state-dependent time component.\nsyms x t a real;\nrecord translation=sympoly(\"verify_lie_symmetry\",t,x,\n    options(time=t,generator=t*x+1,time_component=x));\nassert(translation.outcome==\"verified_point_symmetry\" && translation.symmetry_verified==1);\nassert(translation.nonzero_characteristic==1 && symzero(translation.characteristic(1)-1)==\"proved\");\nassert(symzero(translation.value(1))==\"proved\");\nmathdisplay(translation.characteristic);\n\n% One wrong derivative changes the exact signed residual.\nrecord wrong=sympoly(\"verify_lie_symmetry\",t,x,options(time=t,generator=t*x+t,time_component=x));\nassert(wrong.outcome==\"nonzero_determining_residual\" && wrong.symmetry_verified==0);\nassert(symzero(wrong.value(1)-1)==\"proved\");\nmathdisplay(wrong.value);\n\n% A generator tangent to the original trajectories has zero characteristic.\nrecord tangent=sympoly(\"verify_lie_symmetry\",t,x,options(time=t,generator=t*x,time_component=x));\nassert(tangent.outcome==\"verified_tangent_generator\" && tangent.nonzero_characteristic==0);\n\n% Rational clock scaling retains t != 0 in the verified domain.\nrecord scaling=sympoly(\"verify_lie_symmetry\",x/t,x,options(time=t,generator=0,time_component=t));\nassert(scaling.outcome==\"verified_point_symmetry\" && scaling.domain_conditions!=\"[]\");\ndisplay(scaling.domain_conditions);"
+    }
+  ]
+}

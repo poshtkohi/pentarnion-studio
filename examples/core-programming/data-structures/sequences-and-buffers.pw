@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Manage simulation jobs and sample buffers. The assertions compare fixed-length storage, ordered insertion and removal, stable heap ties, ring overwrite and packed masks."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "3663a9eb14cdf75a57ee2b5ca027d36c9f11581230daf4652d51295b6c4189b3",
+        "status": "run individually"
+      },
+      "id": "checks",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"255877e77422c49202688caa091fc3f4311f77318225b2d471c4341eb43baa49\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Next mesh job: fine-grid\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Oldest retained sample: 0.75\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Sequence and buffer checks passed.\",\"views\":[]}],\"version\":1}",
+      "source": "% Work queues, fixed arrays and compact samples\n% Ordered structures keep the type of their initial prototype.\n\nrecord knots = sequence(\"array\", 0.0, 3);\nknots = seq_set(knots, 2, 0.5);\nknots = seq_set(knots, 3, 1.0);\nassert(seq_size(knots) == 3);\nassert(seq_get(knots, 2) == 0.5);\n\nrecord milestones = sequence(\"list\", \"\");\nmilestones = seq_push(milestones, \"discretize\");\nmilestones = seq_push_front(milestones, \"initialize\");\nassert(seq_get(milestones, 1) == \"initialize\");\n\nrecord pending = sequence(\"queue\", \"\");\npending = seq_push(pending, \"coarse-grid\");\npending = seq_push(pending, \"fine-grid\");\nrecord after_first = seq_pop(pending);\nassert(seq_peek(pending) == \"coarse-grid\");\nassert(seq_peek(after_first) == \"fine-grid\");\ndisplay(\"Next mesh job:\", seq_peek(after_first));\n\n% A stack is last-in first-out. A deque can receive work on either end.\nrecord undo_history = sequence(\"stack\", \"\");\nundo_history = seq_push(undo_history, \"initial-domain\");\nundo_history = seq_push(undo_history, \"extended-domain\");\nassert(seq_peek(undo_history) == \"extended-domain\");\nundo_history = seq_pop(undo_history);\nassert(seq_peek(undo_history) == \"initial-domain\");\n\nrecord sweep = sequence(\"deque\", \"\");\nsweep = seq_push(sweep, \"tail\");\nsweep = seq_push_front(sweep, \"head\");\nsweep = seq_pop_back(sweep);\nassert(seq_size(sweep) == 1 && seq_peek(sweep) == \"head\");\n\n% Lower numeric priority comes first. Equal priorities keep insertion order.\nrecord priority_jobs = sequence(\"priority_queue\", \"\");\npriority_jobs = seq_push(priority_jobs, \"archive\", 5);\npriority_jobs = seq_push(priority_jobs, \"validate\", 1);\npriority_jobs = seq_push(priority_jobs, \"compare\", 1);\nassert(seq_peek(priority_jobs) == \"validate\");\npriority_jobs = seq_pop(priority_jobs);\nassert(seq_peek(priority_jobs) == \"compare\");\n\n% A full ring keeps the most recent three sensor samples.\nrecord recent = sequence(\"ring\", 0.0, 3);\nrecent = seq_push(recent, 0.5);\nrecent = seq_push(recent, 0.75);\nrecent = seq_push(recent, 1.0);\nrecent = seq_push(recent, 1.25);\nassert(seq_size(recent) == 3 && seq_get(recent, 1) == 0.75);\nassert(seq_get(recent, 3) == 1.25);\ndisplay(\"Oldest retained sample:\", seq_peek(recent));\n\nrecord header = bytes_from_hex(\"0a14FF\");\nheader = seq_set(header, 2, 32);\nassert(seq_get(header, 3) == 255 && bytes_hex(header) == \"0a20ff\");\n\nboolean marked = true;\nrecord observed = bitset_new(65);\nobserved = bitset_set(observed, 1, marked);\nobserved = bitset_set(observed, 33, marked);\nrecord masks = bitset_new(65);\nmasks = bitset_set(masks, 33, marked);\nmasks = bitset_set(masks, 65, marked);\nrecord common = bitset_combine(observed, masks, \"intersection\");\nassert(bitset_count(common) == 1 && bitset_get(common, 33));\nassert(bitset_count(bitset_combine(observed, masks, \"xor\")) == 2);\ndisplay(\"Sequence and buffer checks passed.\");\n"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "sequences-and-buffers",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "checks",
+    "cursor_offset": 153,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}

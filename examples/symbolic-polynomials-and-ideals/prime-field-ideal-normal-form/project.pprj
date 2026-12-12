@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Reduced bases and normal forms over a prime field",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "prime-field-ideal-normal-form.p",
+    "prime-field-ideal-normal-form.pw"
+  ]
+}

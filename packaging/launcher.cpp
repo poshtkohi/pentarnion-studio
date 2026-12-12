@@ -49,7 +49,7 @@ int run(){
     if(file!=INVALID_HANDLE_VALUE){DWORD size=GetFileSize(file,nullptr);if(size>0&&size<65536){std::string bytes(size,'\0');DWORD read=0;if(ReadFile(file,bytes.data(),size,&read,nullptr)){const int count=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,bytes.data(),int(read),nullptr,0);if(count>0){workspace.resize(count);MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,bytes.data(),int(read),workspace.data(),count);while(!workspace.empty()&&(workspace.back()==L'\r'||workspace.back()==L'\n'))workspace.pop_back();}}}CloseHandle(file);}
     if(workspace.empty()){PWSTR documents=nullptr;if(SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents,KF_FLAG_DEFAULT,nullptr,&documents))){workspace=(fs::path(documents)/L"Pentarnion Studio").wstring();CoTaskMemFree(documents);}}
     if(!workspace.empty()){
-        variable(L"PENTA_DEFAULT_PROJECT",fs::path(workspace)/L"Examples/calculations/project.pprj");
+        variable(L"PENTA_DEFAULT_PROJECT",fs::path(workspace)/L"Examples/core-programming/calculations/project.pprj");
         variable(L"PENTA_RECOVERY_ROOT",fs::path(workspace)/L"Recovery");
     }
     int count=0;wchar_t** args=CommandLineToArgvW(GetCommandLineW(),&count);if(!args)throw std::runtime_error("Command line unavailable.");

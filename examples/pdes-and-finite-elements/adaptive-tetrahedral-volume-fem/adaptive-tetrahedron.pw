@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "adaptive-tetrahedron",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Refine a tetrahedral Poisson model from a sampled residual indicator and independently check the exact-solution error."
+    },
+    {
+      "id": "code",
+      "kind": "code",
+      "source": "% Advance the P1 approximation on a tetrahedron using residual indicators.\nmatrix vertices=[0,0,0; 1,0,0; 0,1,0; 0,0,1];\nmatrix cells=[1,2,3,4];\nmatrix tags=[1,2,3,71; 1,2,4,71; 1,3,4,71; 2,3,4,71];\n\nnative function real forcing(real x, real y, real z) {\n    return -6.0;\n}\nnative function real reference_solution(real x, real y, real z) {\n    return x*x+y*y+z*z;\n}\nrecord result=femsolve3(vertices,cells,@forcing,\n    options(order=1,boundary=tags,dirichlet=@reference_solution,exact=@reference_solution,\n            adaptive_tolerance=1e-9,max_refinements=4,mark_fraction=.6,max_elements=96));\nassert(result.adaptive_status==\"refinement_limit\" && result.converged==1);\nassert(result.refinement_cycles==4 && result.elements>1 && result.has_adaptive_indicator==1);\nassert(size(result.cell_indicators,1)==result.elements);\nassert(result.adaptive_indicator<result.adaptive_history(1,5));\nassert(result.l2_error<.8*result.adaptive_history(1,7));\n\n% Verify the cap returns the last completed level and original tags.\nrecord cap=femsolve3(vertices,cells,@forcing,options(boundary=tags,dirichlet=@reference_solution,\n    adaptive_tolerance=1e-9,max_elements=1));\nassert(cap.adaptive_status==\"element_limit\" && cap.elements==1 && cap.boundary_faces(1,4)==71);\ndisplay(\"Initial and final L2 errors: \",result.adaptive_history(1,7),\" \",result.l2_error);\ndisplay(\"Initial and final residual indicators: \",result.adaptive_history(1,5),\" \",result.adaptive_indicator);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "compare-bases-and-flattening",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Solve the same half-order nonlinear Caputo equation in the Cartesian basis, a nonorthogonal basis defined by an exact rational multiplication table, and independently expanded real coordinates. Transform the supplied metric and compare every reconstructed state and right-hand side."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Compare one half-order nonlinear field in three coordinate descriptions.\nalgebra Cross=builtin_algebra(\"lie_so3\");\nalgebra Sheared=import_algebra(\"sheared-cross-table.json\");\n\nnative function element<Cross> cartesian_field(real t,element<Cross> p) {\n    element<Cross> forcing=0.125*Cross.x-0.0625*Cross.y+0.09375*Cross.z;\n    return forcing+0.25*(Cross.x*p)+0.125*((Cross.x*p)*p)-0.0625*(p*(Cross.y*p));\n}\nnative function element<Sheared> sheared_field(real t,element<Sheared> p) {\n    element<Sheared> forcing=0.15625*Sheared.a-0.0625*Sheared.b+0.046875*Sheared.c;\n    element<Sheared> direction=Sheared.b-0.5*Sheared.a;\n    return forcing+0.25*(Sheared.a*p)+0.125*((Sheared.a*p)*p)-0.0625*(p*(direction*p));\n}\nnative function [real du,real dv,real dw] flattened_field(real t,real u,real v,real w) {\n    return 0.125-0.125*(v*v+w*w)+0.0625*u*v,\n        -0.0625-0.25*w+0.125*u*v-0.0625*(w*w+u*u),\n        0.09375+0.25*v+0.125*u*w+0.0625*v*w;\n}\n\n% S maps sheared coordinate columns to Cartesian coordinates.\nmatrix S=[1,0.5,0;0,1,0;0,0,2];\nmatrix cartesian_metric=[1,0,0;0,1,0;0,0,1];\nmatrix sheared_metric=transpose(S)*cartesian_metric*S;\nmatrix initial_coordinates=[0.25;-0.125;0.1875];\nmatrix sheared_coordinates=[0.3125;-0.125;0.09375];\nassert(norm(S*sheared_coordinates-initial_coordinates,\"fro\")==0);\nelement<Cross> p0=0.25*Cross.x-0.125*Cross.y+0.1875*Cross.z;\nelement<Sheared> q0=0.3125*Sheared.a-0.125*Sheared.b+0.09375*Sheared.c;\n\nrecord cartesian=fdesolve(@cartesian_field,p0,options(alpha=\"1/2\",t0=0,t1=1,\n    steps=64,method=\"pece\",atol=1e-9,rtol=1e-6,metric=cartesian_metric,refine=1));\nrecord sheared=fdesolve(@sheared_field,q0,options(alpha=\"1/2\",t0=0,t1=1,\n    steps=64,method=\"pece\",atol=1e-9,rtol=1e-6,metric=sheared_metric,refine=1));\nrecord flattened=fdesolve(@flattened_field,initial_coordinates,options(alpha=\"1/2\",t0=0,t1=1,\n    steps=64,method=\"pece\",atol=1e-9,rtol=1e-6,metric=cartesian_metric));\nassert(cartesian.completed && sheared.completed && flattened.completed);\nassert(cartesian.refinement_completed && sheared.refinement_completed);\r\nassert(norm(cartesian.refinement_scaled-sheared.refinement_scaled,\"fro\")<2e-7);\nassert(norm(cartesian.t-sheared.t,\"fro\")==0 && norm(cartesian.t-flattened.t,\"fro\")==0);\n\n% Samples are rows, so convert them back with the transpose of S.\nmatrix reconstructed=sheared.values*transpose(S);\nreal basis_difference=norm(cartesian.values-reconstructed,\"fro\");\nreal flattening_difference=norm(cartesian.values-flattened.values,\"fro\");\nassert(basis_difference<2e-11 && flattening_difference<2e-11);\nassert(norm(cartesian.rhs_values-sheared.rhs_values*transpose(S),\"fro\")<2e-11);\nassert(norm(cartesian.rhs_values-flattened.rhs_values,\"fro\")<2e-11);\ndisplay(\"Trajectory differences after basis conversion and flattening\",basis_difference,flattening_difference);\n\nfigure(1);\nsubplot(1,2,1);\nplot(cartesian.t,cartesian.values(:,1));hold(\"on\");\nplot(sheared.t,reconstructed(:,1));hold(\"off\");\ntitle(\"Cartesian x coordinate in both bases\");xlabel(\"Time\");\nsubplot(1,2,2);\nplot(reconstructed(:,1),reconstructed(:,2));\ntitle(\"Reconstructed xy trajectory\");xlabel(\"x\");ylabel(\"y\");"
+    }
+  ]
+}

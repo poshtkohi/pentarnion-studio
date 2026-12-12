@@ -17,7 +17,7 @@ Authority: language.txt L43 and specs/foundations_v0_2.txt section 7.
 Acceptance: foundation_numerics_tests, calculus_kernel_tests and numerical-calculus example;
 analytic polynomial checks, Hermite refinement, malformed buffers, callback
 failure and cancellation. Out of scope: PDE solves, objective gradients, internal
-solver dense output and rigorous quadrature error bounds. Status: docs/VALIDATION.md.
+solver dense output and rigorous quadrature error bounds. Status: HANDOFF.txt.
 
 
 RESEARCH EXTENSION SUPERSESSION — 26 OCTOBER2026

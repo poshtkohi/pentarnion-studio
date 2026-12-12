@@ -6,4 +6,5 @@
 #define PENTA_ODE_SUPPORT_HEADER "@PENTA_ODE_SUPPORT_HEADER@"
 namespace penta::ode::detail {
 inline constexpr char embeddedNativeSupport[] = R"penta_ode(@PENTA_ODE_SUPPORT_SOURCE@)penta_ode";
+inline constexpr char embeddedSelectableNativeSupport[] = R"penta_ode(@PENTA_ODE_SELECTABLE_SUPPORT_SOURCE@)penta_ode";
 }

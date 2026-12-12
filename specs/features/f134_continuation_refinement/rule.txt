@@ -6,5 +6,5 @@ segments and accepted marker crosses. Failed refinements preserve the branch.
 Existing augmented-corrector limit1..8 coordinates remains explicit. A fold of
 cycles is reported cycle_fold_not_refined, never replaced by equilibrium equations.
 Contract: specs/continuation_refinement_v0_2.txt.
-Examples: examples/native-continuation-refinement/.
+Examples: examples/dynamics-and-bifurcations/native-continuation-refinement/.
 Regression: tests/runtime/continuation_refinement_tests.cpp.

@@ -1,11 +1,26 @@
 F87: Native ODE experiments and discovery
 Authorized second-roadmap extension, 26 October 2026.
-Status: candidate implementation; executed acceptance is recorded in docs/VALIDATION.md.
+Status: candidate implementation; executed acceptance is recorded in HANDOFF.txt.
 
 Cached prepared RHS/Jacobian kernels, bounded explicit parameter domains, full-coordinate ensembles, stable task IDs and atomic completed-task checkpoints. Finite-time classifications remain candidates.
 
 Authority: language.txt L75; specs/research_frontier_v0_2.txt.
-Acceptance: examples/native-discovery/project.pprj and independent native/runtime/GUI tests.
+Acceptance: examples/dynamics-and-bifurcations/native-discovery/project.pprj and independent native/runtime/GUI tests.
 Do not infer unfinished broad roadmap stages or native Linux execution from this rule.
 
 Tiered verification and replay: verifyexperiment/verifyrun; specs/verification_v0_2.txt. Evidence flags are finite-time diagnostics.
+
+Direct tangent screening is opt-in through chaos_screen=1 on forward method="erk"
+discovery with at most 64 real state coordinates. It evolves one deterministic
+tangent direction using the compiled Jacobian, including during the transient
+for alignment. Renormalize every stretch_step time units or sooner (default 1,
+up to 4096 intervals per case). Stretch_windows (default 4, range 2..8) partitions
+the post-transient interval into equal windows. For completed runs the
+stretch_scores column is the minimum window growth rate, stretch_exponents
+is the mean rate, and stretch_positive_windows counts rates above stretch_minimum
+(default 0.04). Consult stretch_available before ranking; escape, failed and
+unfinished runs lack a complete diagnostic. The columns are empty with screening
+disabled. Ordinary state, return and status fields remain available in both
+modes. Native worker, cancellation, time, step and memory budgets still apply.
+Completed-row checkpoints restore the tangent diagnostics. The diagnostic is a
+finite-time screen, independent of verification and of the return classification.

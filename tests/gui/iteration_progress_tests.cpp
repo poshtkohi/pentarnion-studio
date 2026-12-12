@@ -21,14 +21,17 @@ using namespace penta;
 namespace {
 struct ProgressProbe {
     int messages=0,modelUpdatesWhileWorking=0;bool finished=false,wrongThread=false;
-    std::vector<int> figureCounts;
+    std::vector<int> figureCounts,closedFigureCounts;
 };
 bool nativeRendering(){return false; /* Desktop screenshot/stress opt-ins are disabled. */}
 bool saveStudioScreenshot(MainWindow& window,const QString& path){QPixmap screenshot=window.grab();{QPainter painter(&screenshot);for(auto* canvas:window.findChildren<penta::RasterPlotCanvas*>())if(canvas->isVisibleTo(&window)){const auto frame=canvas->grabFramebuffer();if(frame.isNull())return false;painter.drawImage(QRect(canvas->mapTo(&window,QPoint(0,0)),canvas->size()),frame);}}return screenshot.save(path,"PNG");}
 void observeProgress(MainWindow& window,ProgressProbe& probe){
     auto* coordinator=window.findChild<ExecutionCoordinator*>();
     QObject::connect(coordinator,&ExecutionCoordinator::figureProgress,&window,[&window,&probe](const FigureProgress& value){
-        ++probe.messages;probe.wrongThread|=QThread::currentThread()!=window.thread();probe.figureCounts.push_back(window.figureManager()->figureCount());
+        ++probe.messages;
+        probe.wrongThread|=QThread::currentThread()!=window.thread();
+        auto& counts=value.closeAll?probe.closedFigureCounts:probe.figureCounts;
+        counts.push_back(window.figureManager()->figureCount());
         if(!probe.finished&&window.isWorking()&&!value.actions.empty()&&window.figureManager()->figureCount()>0){const auto figure=window.figureManager()->figureState(window.figureManager()->currentFigureNumber());if(figure&&!figure->curves.empty())++probe.modelUpdatesWhileWorking;}
     });
     QObject::connect(&window,&MainWindow::workFinished,&window,[&probe](bool execution,bool){if(execution)probe.finished=true;});
@@ -42,10 +45,65 @@ bool sameCurve(const FigureState& a,const FigureState& b){
 class IterationProgressTests final:public QObject {
     Q_OBJECT
 private slots:
+    void liveConsoleProgressPrecedesBufferedOutput();
     void anonymousFigureStreamsBeforeFinishAndIsNotReplayed();
     void ceresFittedModelSurvivesCleanStopAndLaterOrdinaryPlot();
     void obsoleteProgressCannotPublishFigures();
 };
+
+void IterationProgressTests::liveConsoleProgressPrecedesBufferedOutput() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    MainWindow window(false, nullptr, false);
+    window.configureAutosave(false);
+    QString error;
+    QVERIFY2(window.createProjectAt(temporary.path(), QStringLiteral("ConsoleLive"), &error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(), 15000);
+
+    QVERIFY2(window.submitCommand(QStringLiteral("display(\"obsolete-console-text\");"), &error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(), 10000);
+    QVERIFY(window.resultsText().contains(QStringLiteral("obsolete-console-text")));
+
+    const auto liveMarker = QStringLiteral("native-search-live-marker");
+    const auto bufferedMarker = QStringLiteral("native-search-buffered-marker");
+    auto* coordinator = window.findChild<ExecutionCoordinator*>();
+    QVERIFY(coordinator);
+    bool liveWhileWorking = false;
+    bool bufferedWhileWorking = false;
+    bool clearObserved = false;
+    bool clearedBeforeLive = false;
+    connect(coordinator, &ExecutionCoordinator::consoleProgress, &window, [&](const ConsoleProgress& update) {
+        if (update.clear) clearObserved = !window.resultsText().contains(QStringLiteral("obsolete-console-text"));
+        if (!update.text.contains(liveMarker)) return;
+        liveWhileWorking = window.isWorking() && window.resultsText().contains(liveMarker);
+        bufferedWhileWorking = window.resultsText().contains(bufferedMarker);
+        clearedBeforeLive = clearObserved && !window.resultsText().contains(QStringLiteral("obsolete-console-text"));
+    });
+    int finishedRuns = 0;
+    connect(&window, &MainWindow::workFinished, &window, [&](bool execution, bool stale) {
+        if (execution && !stale) ++finishedRuns;
+    });
+    window.currentEditor()->setPlainText(QString::fromLatin1(R"PENTA(
+clc;
+displayprogress("native-search-live-marker", 1, "of", 2);
+display("native-search-buffered-marker");
+integer checksum=0;
+for (i_row=1:5000) { checksum=checksum+i_row; }
+assert(checksum==12502500);
+)PENTA"));
+    QVERIFY2(window.saveCurrentDocument(&error), qPrintable(error));
+    QVERIFY2(window.runCurrentDocument(&error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(), 30000);
+    const auto text = window.resultsText();
+    QVERIFY2(window.problemCount()==0, qPrintable(text));
+    QCOMPARE(finishedRuns, 1);
+    QVERIFY2(liveWhileWorking, qPrintable(text));
+    QVERIFY(!bufferedWhileWorking);
+    QVERIFY(clearedBeforeLive);
+    QCOMPARE(text.count(liveMarker), 1);
+    QCOMPARE(text.count(bufferedMarker), 1);
+    QVERIFY(text.indexOf(liveMarker) < text.indexOf(bufferedMarker));
+}
 
 void IterationProgressTests::anonymousFigureStreamsBeforeFinishAndIsNotReplayed(){
     const bool native=nativeRendering();QTemporaryDir temporary;QVERIFY(temporary.isValid());MainWindow window(false,nullptr,native);window.configureAutosave(false);QString error;
@@ -78,7 +136,9 @@ display("live-iteration-clean-stop");
     QVERIFY2(window.problemCount()==0,qPrintable(window.resultsText()));
     QVERIFY2(window.resultsText().contains(QStringLiteral("live-iteration-clean-stop")),qPrintable(window.resultsText()));
     QVERIFY(probe.messages>0);QVERIFY(probe.modelUpdatesWhileWorking>0);QVERIFY(!probe.wrongThread);QVERIFY(probe.finished);QCOMPARE(finished.size(),1);
-    QVERIFY(changes.size()>=2);QVERIFY(std::all_of(probe.figureCounts.begin(),probe.figureCounts.end(),[](int count){return count==1;}));
+    QVERIFY(changes.size()>=2);
+    QCOMPARE(probe.closedFigureCounts,std::vector<int>{0});
+    QVERIFY(std::all_of(probe.figureCounts.begin(),probe.figureCounts.end(),[](int count){return count==1;}));
     // An anonymous SelectNew action replayed with the final execution result
     // would create an additional figure and direct the final plot to the wrong tab.
     QCOMPARE(window.figureManager()->figureCount(),2);QVERIFY(window.figureManager()->containsFigure(1));QVERIFY(window.figureManager()->containsFigure(2));

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-polynomial-syzygies",
+  "language": "0.2",
+  "settings": {
+    "gamma": 1,
+    "algebra": "A_gamma_v1"
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Generate exact relations and use one to change the coefficients of an ideal element."
+    },
+    {
+      "id": "syzygies",
+      "kind": "code",
+      "source": "syms x y real;\nsymbolic_matrix generators=[x^2;x*y;y^2];\nrecord relations=sympoly(\"ideal_syzygies\",generators,[x;y]);\nassert(relations.critical_pairs_verified==3 && relations.generator_count==3);\nsymbolic_matrix residual=relations.value*generators;\nassert(symzero(residual(1))==\"proved\" && symzero(residual(2))==\"proved\" && symzero(residual(3))==\"proved\");\nmathdisplay(relations.value);\n\n% Coefficient vectors differing by a relation represent the same polynomial.\nsymbolic_matrix representative=symexactmatrix(\"[1;1;0]\");\nsymbolic_matrix alternative=representative+[relations.value(1,1);relations.value(1,2);relations.value(1,3)];\nsymbolic_matrix difference=[generators(1),generators(2),generators(3)]*(alternative-representative);\nassert(symzero(difference(1))==\"proved\");"
+    }
+  ]
+}

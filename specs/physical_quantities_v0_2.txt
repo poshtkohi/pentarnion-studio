@@ -120,4 +120,4 @@ Validation: tests/runtime/quantity_tests.cpp has independent rational-dimension,
 affine-temperature and logarithmic references, negative real root branches,
 whole Pentarnion/quaternion arithmetic, invalid domains, legacy compatibility,
 native parallelism/concurrency/cancellation. Actual integrated results must be
-recorded in docs/VALIDATION.md; implementation alone is not platform acceptance.
+recorded in HANDOFF.txt; implementation alone is not platform acceptance.

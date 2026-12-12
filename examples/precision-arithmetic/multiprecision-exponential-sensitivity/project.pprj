@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Multiprecision matrix exponential sensitivity",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "differentiate-a-noncommuting-generator.p",
+    "differentiate-a-noncommuting-generator.pw"
+  ]
+}

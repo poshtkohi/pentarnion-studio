@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Polynomial jets and invariant branches",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "polynomial-jets-and-invariant-branches.p",
+    "polynomial-jets-and-invariant-branches.pw"
+  ]
+}

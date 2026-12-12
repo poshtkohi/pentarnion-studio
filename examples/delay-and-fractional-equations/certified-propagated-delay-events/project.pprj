@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Certified retarded delay propagation",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "delay-past-history-junction.p",
+    "delay-past-history-junction.pw"
+  ]
+}

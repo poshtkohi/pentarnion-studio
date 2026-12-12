@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-measured-jet-fiber",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Check global compatibility of exact finite observation jets while retaining source poles."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Finite measured jets can leave global sign ambiguity even at full local rank.\nsyms x a real;\nrecord ambiguous=sympoly(\"differential_jet_fiber\",[a*x;x^2],x,options(parameters=a,measured=symexactmatrix(\"[1,1]\")));\nassert(ambiguous.outcome==\"multiple_real_finite_jet\" && ambiguous.has_point_counts==1);\nassert(ambiguous.distinct_real_points==2 && ambiguous.distinct_complex_points==2);\nassert(symzero(ambiguous.jet_formulas(1,2)-2*a*x^2)==\"proved\");\nrecord fixed_a=sympoly(\"reduce\",a-1/2,[x;a],options(rhs=ambiguous.value));\nassert(symzero(fixed_a.value)==\"proved\");\nmathdisplay(ambiguous.value);\n\n% A source pole is incompatible, but an exact nearby rational point is valid.\nrecord excluded=sympoly(\"differential_jet_fiber\",[1/x;x],x,options(measured=0));\nassert(excluded.outcome==\"no_real_compatible_point\" && excluded.distinct_complex_points==0);\nassert(symzero(excluded.localization_guard-x)==\"proved\");\nsymbolic_matrix measurements=symexactmatrix(\"[1e-30,1e30]\");\nrecord near_pole=sympoly(\"differential_jet_fiber\",[1/x;x],x,options(measured=measurements));\nassert(near_pole.outcome==\"unique_real_finite_jet\" && near_pole.distinct_real_points==1);\nassert(symzero(near_pole.value(1)-(x-symexact(\"1e-30\")))==\"proved\");\nmathdisplay(near_pole.value);"
+    }
+  ]
+}

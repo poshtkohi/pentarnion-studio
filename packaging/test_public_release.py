@@ -38,6 +38,14 @@ class PublicReleaseTests(unittest.TestCase):
             data=helper.read_bytes()+(b'\n# changed\n' if mode=='changed' else b'')
             (payload/'tools/export-with-notices.py').write_bytes(data)
             if mode=='extra':(payload/'tools/unapproved.py').write_text('print("unapproved")\n')
+            if mode.startswith('extension-'):
+                name='penta_native_extension.h'
+                source_header=self.source/'sdk/native-extensions/include'/name
+                target_header=payload/'bin/sdk/native-extensions/include'/name
+                target_header.parent.mkdir(parents=True)
+                data=source_header.read_bytes()
+                if mode=='extension-changed':data+=b'\n// changed\n'
+                target_header.write_bytes(data)
             process=subprocess.run([sys.executable,'-B',self.source/'packaging/audit_payload.py','--payload',payload,
                 '--source',self.source,'--out',root/'audit.json'],capture_output=True,timeout=30)
             result=json.loads((root/'audit.json').read_text())
@@ -50,6 +58,13 @@ class PublicReleaseTests(unittest.TestCase):
     def test_unapproved_python_file_remains_rejected(self):
         code,result=self.audit_fixture('extra');self.assertNotEqual(code,0)
         self.assertTrue(any(x['file']=='tools/unapproved.py' for x in result['failures']))
+    def test_installed_extension_header_matches_reviewed_source(self):
+        code,result=self.audit_fixture('extension-exact')
+        self.assertEqual(code,0)
+        self.assertFalse(result['failures'])
+        code,result=self.audit_fixture('extension-changed')
+        self.assertNotEqual(code,0)
+        self.assertTrue(any('native extension source identity mismatch' in x['reason'] for x in result['failures']))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--source',type=Path,required=True);parser.add_argument('--work',type=Path,required=True);a=parser.parse_args()

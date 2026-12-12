@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Transport and distinguish exact number-field elements",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "transport-quadratic-into-biquadratic.p",
+    "transport-quadratic-into-biquadratic.pw"
+  ]
+}

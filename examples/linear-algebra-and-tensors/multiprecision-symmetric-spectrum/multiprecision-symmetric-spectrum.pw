@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-symmetric-spectrum",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Resolve an eigenvalue gap of order 10^-60 by comparing two MPFR working precisions. The eigenanalysis also checks the original eigenpair residual and eigenvector orthogonality at guard precision."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "symbolic_matrix a=symexactmatrix(\"[1,1e-60;1e-60,1]\");\nrecord coarse=mpeigsym(a,30);\nrecord refined=mpeigsym(a,100);\nassert(coarse.outcome==\"diagonalized\");\nassert(refined.outcome==\"diagonalized\");\nassert(evalf(vpa(coarse.values(2,1)-coarse.values(1,1),110))==0);\nsymbolic gap=vpa(refined.values(2,1)-refined.values(1,1),110);\nassert(abs(evalf(gap)/2e-60-1)<1e-14);\nassert(abs(evalf(refined.relative_residual_inf))<1e-95);\nassert(abs(evalf(refined.orthogonality_defect_inf))<1e-95);\ndisplay(refined.text);\nmathdisplay(gap);\nmathdisplay(refined.vectors);"
+    }
+  ]
+}

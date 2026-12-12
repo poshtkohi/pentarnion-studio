@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "sparse-finite-primary-decomposition",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose a large finite quotient with nilpotents in both coordinates. Its two residue fields are both quadratic. The method works on the small reduced quotient, then lifts exact projectors to the original one."
+    },
+    {
+      "id": "sparse-lift",
+      "kind": "code",
+      "source": "% Split a 64-dimensional quotient with two copies of the same quadratic residue field.\nsyms x y real;\nrecord result=sympoly(\"ideal_decompose\",[(x^2-2)^4;(y^2-2)^4],[x;y]);\nassert(result.complete==1 && result.component_count==2);\nassert(result.decomposition_method==\"sparse_radical_projector_lift\");\nassert(result.quotient_dimension==64 && result.radical_dimension==4);\nassert(symzero(result.component_dimensions(1)-32)==\"proved\");\nassert(symzero(result.component_lengths(1)-16)==\"proved\");\nmathdisplay(result.radical_components);\nmathdisplay(result.component_lengths);"
+    }
+  ]
+}

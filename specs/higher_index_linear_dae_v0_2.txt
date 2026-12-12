@@ -124,7 +124,7 @@ cancellation/wall/work/sample limits; this adapter currently executes serially a
 reports threads_used1. Events, nonlinear index reduction, arbitrary state-dependent
 singular operators and arbitrary-order analytic mixed jets remain separate APIs.
 
-Examples: examples/higher-index-descriptor-systems/*.p. Independent manufactured
+Examples: examples/differential-algebraic-equations/higher-index-descriptor-systems/*.p. Independent manufactured
 kernel acceptance covers index1/2/3 with finite dynamics, pure algebraic blocks,
 mixed integer coordinate/equation bases and full y/yp sample values.
 

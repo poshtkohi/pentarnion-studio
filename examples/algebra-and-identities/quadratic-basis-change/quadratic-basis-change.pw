@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "quadratic-basis-change",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Change the quaternion basis using a radical shear and verify the new ordered products and transformed metric exactly."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Change the quaternion basis to (1, sqrt(2)+i, j, k).\nuse_algebra(\"A_gamma\",gamma=1);\nalgebra H=builtin_algebra(\"quaternion\");\nsyms a real;\nsymbolic_matrix T=[1,a,0,0;0,1,0,0;0,0,1,0;0,0,0,1];\nrecord changed=symstructure(\"quadratic_basis_change\",H,T,options(radicand=2,embedding=\"positive_real\",generator=a));\nassert(changed.has_value==1);\nassert(changed.invertible==1);\nassert(changed.products_verified==16);\nassert(changed.verification==\"exact_residual_verified\");\n\n% The square of the second new basis vector is -3 + 2 sqrt(2) times that vector.\nassert(symzero(changed.value(6,1)+3)==\"proved\");\nassert(symzero(changed.value(6,2)-symexact(\"2*sqrt(2)\"))==\"proved\");\nassert(symzero(changed.inverse_basis(1,2)+symexact(\"sqrt(2)\"))==\"proved\");\nassert(symzero(changed.metric(2,2)-3)==\"proved\");\nassert(symzero(changed.unit(1,1)-1)==\"proved\");\ndisplay(\"Verified products\",changed.products_verified);\nmathdisplay(changed.metric);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "gauss-taylor-and-resonance",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compare an ordinary normalized Gauss Taylor series, a terminating polynomial, a compatible resonance with a free coefficient, and an incompatible normalized initial value."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "% Exact normalized coefficients of the Gauss hypergeometric equation.\nuse_algebra(\"A_gamma\",gamma=1);\nrecord regular=symadvanced(\"gauss_series\",symexact(\"1/2\"),symexact(\"1/2\"),1,options(order=8));\nassert(regular.outcome==\"regular_truncation\");\nassert(regular.verification==\"exact_residual_verified\");\nassert(symzero(regular.value(3,1)-symexact(\"9/64\"))==\"proved\");\n\n% When a=-2 and b=c=1 the complete polynomial is (1-z)^2.\nrecord finite=symadvanced(\"gauss_series\",-2,1,1,options(order=4));\nassert(finite.outcome==\"terminating_polynomial\");\nassert(finite.polynomial_degree==2);\nmathdisplay(finite.value);\n\n% c=0 creates a singular equation. Here its RHS vanishes and u[1] is free.\nrecord family=symadvanced(\"gauss_series\",0,1,0,options(order=5));\nassert(family.outcome==\"resonant_family\");\nassert(family.free_starts_at==1);\nassert(symzero(family.value(3,2)-1)==\"proved\");\nmathdisplay(family.value);\n\n% Replacing a by 1 obstructs normalization y(0)=1.\nrecord obstructed=symadvanced(\"gauss_series\",1,1,0);\nassert(obstructed.outcome==\"resonant_obstruction\");\nassert(obstructed.compatibility_residual==\"-1\");\nassert(obstructed.has_value==0);\ndisplay(obstructed.text);"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "hopf-proof-archive",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "Save and reload the typed exact Hopf certificate and a parameter condition. Then replay the original checked calculation in isolation."
+    },
+    {
+      "id": "calculate",
+      "kind": "code",
+      "source": "syms x y mu real;\nrecord proof=sympoly(\"certify_planar_hopf\",\n    [mu*x-y-(x^2+y^2)*x;x+mu*y-(x^2+y^2)*y],[x;y],\n    options(parameter=mu,point=symexactmatrix(\"[0;0]\"),parameter_value=0));\nassert(proof.hopf_certified==1);\nrecord retained=options(certificate=proof,assumption=sympredicate(\"gt\",mu));\nsavearchive(\"hopf-certificate.archive.json\",retained,options(name=\"Exact planar Hopf\",overwrite=1));\n\nrecord restored=loadarchive(\"hopf-certificate.archive.json\",retained);\nassert(restored.certificate.verification==proof.verification);\nassert(restored.certificate.coverage==proof.coverage);\nassert(restored.certificate.data==proof.data);\nassert(restored.certificate.input_graph==proof.input_graph);\nassert(symzero(restored.certificate.value(1,3)+1)==\"proved\");\nassert(symtruth(restored.assumption,options(mu=1))==\"true\");\nrecord rerun=replayexperiment(\"hopf-certificate.archive.json\",options(output_directory=\"hopf-proof-replay\"));\nassert(rerun.ok==1);"
+    }
+  ]
+}

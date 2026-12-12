@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "verify-cubic-reaction-and-flux",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify reaction–diffusion on two cubic tetrahedra. The Raviart–Thomas flux preserves the common face moment and contributes a measured residual to the certificate."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Two neighbouring tetrahedra share a cubic face across x=0.\nmatrix vertices=[0,0,0;1,0,0;0,1,0;0,0,1;-1,0,0];\nmatrix tetrahedra=[1,2,3,4;1,5,3,4];\nmatrix polynomial_load=[0,0,0,1;1,0,0,1];\nmatrix witness=[2,0,0,1,0,0;0,0,0,0.25,0,0];\nrecord report_fem=femsolve3_certified(vertices,tetrahedra,options(order=3,tolerance=10,\n    max_refinements=0,reaction_affine=[2,0.5,0,0],forcing_polynomial=polynomial_load,\n    physical_flux=witness,rt0_flux=1));\nassert(report_fem.has_certified_bound==1 && report_fem.dofs==30 && report_fem.essential_dofs==29);\nassert(report_fem.reaction_model==\"positive_affine\" && report_fem.flux_space==\"rt0_hdiv\");\nassert(report_fem.rt0_coefficients(1,1)==0.25 && report_fem.rt0_coefficients(2,1)==0.25);\nassert(abs(report_fem.rt0_coefficients(1,4)-1/6)<1e-14);\nassert(abs(report_fem.rt0_coefficients(2,4)+1/6)<1e-14);\ndisplay(report_fem.certified_energy_bound);\ndisplay(report_fem.rt0_coefficients);"
+    }
+  ]
+}

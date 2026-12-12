@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Implicit input law certificates",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "reduce-and-identify-implicit-input.p",
+    "reduce-and-identify-implicit-input.pw"
+  ]
+}

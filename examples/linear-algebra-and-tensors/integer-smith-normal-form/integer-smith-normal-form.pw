@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "integer-smith-normal-form",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "overview",
+      "kind": "narrative",
+      "source": "A rectangular integer relation matrix presents an abelian group. Its two nonzero Smith entries give cyclic factors of orders 2 and 10. The third codomain direction gives one free generator."
+    },
+    {
+      "id": "smith",
+      "kind": "code",
+      "source": "% The columns of A present relations in a finitely generated abelian group.\nsymbolic_matrix A=symexact([-4,-6;2,8;6,14]);\nrecord form=symadvanced(\"smith_form\",A);\n\nassert(form.execution==\"completed\" && form.evidence==\"exact_identity_checked\");\nassert(form.rank==2 && form.coefficient_domain==\"Z\");\nassert(form.left_transform_determinant==1 || form.left_transform_determinant==-1);\nassert(form.right_transform_determinant==1 || form.right_transform_determinant==-1);\nassert(symzero(form.invariant_factors(1,1)-2)==\"proved\");\nassert(symzero(form.invariant_factors(2,1)-10)==\"proved\");\n\nsymbolic_matrix residual=form.left_transform*A*form.right_transform-form.value;\nassert(symzero(residual(1,1)^2+residual(1,2)^2+residual(2,1)^2+residual(2,2)^2+\n               residual(3,1)^2+residual(3,2)^2)==\"proved\");\n\ndisplay(\"Smith normal form\");\nmathdisplay(form.value);\ndisplay(\"Invariant factors 2 and 10, with one free generator\");\nmathdisplay(form.invariant_factors);\ndisplay(\"Unimodular left transform\");\nmathdisplay(form.left_transform);\ndisplay(\"Unimodular right transform\");\nmathdisplay(form.right_transform);\n"
+    }
+  ]
+}

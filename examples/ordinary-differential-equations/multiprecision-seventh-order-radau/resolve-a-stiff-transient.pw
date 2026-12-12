@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-seventh-order-radau",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "A fourth-stage stiff collocation method resolves a rapidly damped transient and its tangent at multiprecision."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms x t real;\nsymbolic_model model=symode(-1000*(x-2),x,t);\nsymbolic_matrix times=symexactmatrix(\"[0;1/1000;1/50]\");\nrecord flow=mpodesolve(model,3,times,\n    options(method=\"radau7\",digits=80,atol=\"1e-16\",rtol=\"0\",max_steps=650,tangent=1,tensor_outputs=1));\nassert(flow.execution==\"completed\" && flow.method==\"radau_iia_7\");\nmpreal threshold=mpreal(\"1e-14\",80);\nmpreal transient=exp(mpreal(\"-1\",80));\nassert(abs(flow.values_tensor(2,1)-(2+transient))<threshold);\nassert(abs(flow.tangent_tensor(2,1,1)-transient)<threshold);\nassert(abs(flow.values_tensor(3,1)-(2+exp(mpreal(\"-20\",80))))<threshold);\nmathdisplay(flow.values);"
+    }
+  ]
+}

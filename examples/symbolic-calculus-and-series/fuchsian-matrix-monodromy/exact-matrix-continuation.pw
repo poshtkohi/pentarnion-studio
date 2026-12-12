@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "fuchsian-matrix-monodromy",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Certify the closed-path continuation of a three-state complex linear equation. Compare a reversed path and a pair of residues for which the commuting formula cannot certify an exponential."
+    },
+    {
+      "id": "calculation",
+      "kind": "code",
+      "source": "% Two rational commuting residues at poles enclosed by the counterclockwise square.\nsymbolic_matrix path=symexactmatrix(\"[-2,-2;2,-2;2,2;-2,2;-2,-2]\");\nsymbolic_matrix reverse_path=symexactmatrix(\"[-2,-2;-2,2;2,2;2,-2;-2,-2]\");\nsymbolic_matrix poles=symexactmatrix(\"[0,0;1,0]\");\nsymbolic_matrix residues=symexactmatrix(\"[0,1,0;0,0,1;0,0,0;0,0,1;0,0,0;0,0,0]\");\nsymbolic exact_pi=symexact(\"pi\");\nrecord loop=symadvanced(\"fuchsian_matrix_monodromy\",path,poles,residues);\nassert(loop.outcome==\"certified\" && loop.matrix_order==3 && loop.nilpotence_index==3);\nassert(symzero(loop.value(1,3)+2*exact_pi^2)==\"proved\");\nassert(symzero(loop.imaginary_value(1,2)-2*exact_pi)==\"proved\");\nassert(symzero(loop.imaginary_value(1,3)-2*exact_pi)==\"proved\");\nmathdisplay(loop.value);\nmathdisplay(loop.imaginary_value);\n\n% The reverse loop inverts the certified exponential.\nrecord back=symadvanced(\"fuchsian_matrix_monodromy\",reverse_path,poles,residues);\nassert(symzero(back.value(1,3)-loop.value(1,3))==\"proved\");\nassert(symzero(back.imaginary_value(1,3)+loop.imaginary_value(1,3))==\"proved\");\n\n% A pair of noncommuting residues gives a partial result with the path windings.\nsymbolic_matrix incompatible=symexactmatrix(\"[0,1,0;0,0,0;0,0,0;0,0,0;1,0,0;0,0,0]\");\nrecord unresolved=symadvanced(\"fuchsian_matrix_monodromy\",path,poles,incompatible);\nassert(unresolved.execution==\"partial\" && unresolved.outcome==\"noncommuting_residues\");"
+    }
+  ]
+}

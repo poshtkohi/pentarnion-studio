@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "number-field-polynomial-ideals",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Compute exact membership, elimination, saturation, and intersection over Q(a)."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "syms a x y real;\nsymbolic_matrix f=symexactmatrix(\"[-2;0;1]\");\nsymbolic_matrix polynomials=[x-a*y;y^2-1];\nrecord reductions=sympoly(\"field_ideal\",polynomials,a,\n    options(modulus=f,parameters=[x;y],mode=\"normal_form\",query=[x^2-2;x-1]));\nassert(reductions.execution==\"completed\" && reductions.basis_count==2);\nassert(reductions.membership_count==1 && symzero(reductions.value(1))==\"proved\");\n\nrecord projection=sympoly(\"field_ideal\",polynomials,a,\n    options(modulus=f,parameters=[x;y],mode=\"eliminate\",eliminate_count=1));\nassert(projection.basis_count==1 && symzero(projection.value(1)-(y^2-1))==\"proved\");\n\nrecord localized=sympoly(\"field_ideal\",(x-a)*y,a,\n    options(modulus=f,parameters=[x;y],mode=\"saturate\",saturator=x-a));\nassert(localized.basis_count==1 && symzero(localized.value(1)-y)==\"proved\");\n\nrecord coincident=sympoly(\"field_ideal\",x-a,a,\n    options(modulus=f,parameters=x,mode=\"intersection\",other=x+a));\nassert(coincident.basis_count==1 && symzero(coincident.value(1)-(x^2-2))==\"proved\");\nmathdisplay(reductions.basis);\nmathdisplay(projection.value);\n"
+    }
+  ]
+}

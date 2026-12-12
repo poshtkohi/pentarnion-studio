@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "monic-laurent-primary",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Decompose a degree-36 monic tower into its rational cyclotomic primes and verify a torsion-free example with repeated degrees."
+    },
+    {
+      "id": "laurent",
+      "kind": "code",
+      "source": "syms x y t u real;\n% The generic degree over Q(t) is 36. The ratio y/x has order dividing six.\nrecord repeated=sympoly(\"ideal_decompose\",[x^6-t^7;y^6-t^7],[x;y;t]);\nassert(repeated.complete==1 && repeated.component_count==4);\nassert(repeated.decomposition_method==\"monic_laurent_cyclic_torsion\");\nmathdisplay(repeated.value);\nmathdisplay(repeated.radical_components);\n\n% Equal degrees can give a torsion-free lattice when the base is independent.\nrecord independent=sympoly(\"ideal_decompose\",[x^2-t^3;y^2-u^3],[x;y;t;u]);\nassert(independent.complete==1 && independent.component_count==1);\nassert(independent.decomposition_method==\"monic_laurent_tower_prime\");\nmathdisplay(independent.value);"
+    }
+  ]
+}

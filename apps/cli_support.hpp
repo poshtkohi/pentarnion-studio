@@ -1,4 +1,5 @@
 #pragma once
+#include "penta_studio_product_version.hpp"
 #include "language/frontend.hpp"
 #include <algorithm>
 #include <array>
@@ -12,7 +13,7 @@
 #include <vector>
 
 namespace penta::cli {
-inline constexpr std::string_view toolVersion = "0.2";
+inline constexpr std::string_view toolVersion = PENTA_STUDIO_PRODUCT_VERSION;
 inline constexpr std::size_t maximumFileBytes = 4 * 1024 * 1024;
 struct Options {
     language::AnalysisOptions analysis;

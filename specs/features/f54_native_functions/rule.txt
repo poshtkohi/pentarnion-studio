@@ -14,7 +14,7 @@ Authority: language.txt L41 and specs/foundations_v0_2.txt section 5.
 Acceptance: native_function_tests and foundation_language_tests; language-foundations native
 cube example. Verify cache reuse, parameter changes, invalid subsets and errors.
 Out of scope: general .p JIT, native arrays and compiler-generated parameter AD.
-Actual platform/test status: docs/VALIDATION.md.
+Actual platform/test status: HANDOFF.txt.
 
 
 RESEARCH EXTENSION SUPERSESSION — 26 OCTOBER2026

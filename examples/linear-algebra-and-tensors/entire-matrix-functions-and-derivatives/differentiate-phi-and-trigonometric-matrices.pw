@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "entire-matrix-functions-and-derivatives",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Evaluate phi2 and phi3 at a nilpotent matrix and test their Fréchet and trigonometric derivatives using terminating exact series."
+    },
+    {
+      "id": "run",
+      "kind": "code",
+      "source": "symbolic_matrix A=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix E=symexactmatrix(\"[0,0;1,0]\");\nrecord P=mpmatrixfun(A,\"phi2\",90);\nrecord R=mpmatrixfun(A,\"phi3\",90);\nrecord D=mpmatrixfun(A,\"frechet_phi2\",90,E);\nrecord S=mpmatrixfun(A,\"frechet_sin\",90,E);\nassert(P.outcome==\"evaluated\" && R.outcome==\"evaluated\" && D.outcome==\"evaluated\" && S.outcome==\"evaluated\");\nassert(abs(evalf(vpa(P.value(1,2)-symexact(\"1/6\"),120)))<1e-86);\nassert(abs(evalf(vpa(R.value(1,2)-symexact(\"1/24\"),120)))<1e-86);\nassert(abs(evalf(vpa(D.value(1,1)-symexact(\"1/24\"),120)))<1e-86);\nassert(abs(evalf(vpa(D.value(1,2)-symexact(\"1/120\"),120)))<1e-86);\nassert(abs(evalf(vpa(S.value(1,2)+symexact(\"1/6\"),120)))<1e-86);\nassert(abs(evalf(vpa(S.value(2,1)-1,120)))<1e-86);\nmathdisplay(D.value);\n"
+    }
+  ]
+}

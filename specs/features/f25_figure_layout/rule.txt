@@ -1,6 +1,6 @@
 FEATURE F25: Figure naming, docked/floating windows and tiling
 Authority: language.txt L20-L22 and the user's current explicit request.
-Status: implementation with actual final results recorded in docs/VALIDATION.md.
+Status: implementation with actual final results recorded in HANDOFF.txt.
 
 Names/NumberTitle follow the specified property-pair syntax. Docking, undocking
 and Studio/desktop tiling are available from both language and figure UI. Keep

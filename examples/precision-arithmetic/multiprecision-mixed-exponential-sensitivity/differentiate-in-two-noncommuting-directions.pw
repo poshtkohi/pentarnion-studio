@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "multiprecision-mixed-exponential-sensitivity",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "source": "Check the second matrix-exponential derivative from exact coefficients and interchange of the two directions.",
+      "kind": "narrative",
+      "id": "intro"
+    },
+    {
+      "source": "% Mixed derivative of exp(A+tE+sF) at t=s=0 for noncommuting E and F.\nsymbolic_matrix A=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix E=symexactmatrix(\"[0,1;0,0]\");\nsymbolic_matrix F=symexactmatrix(\"[0,0;1,0]\");\nrecord mixed=mpmatrixfun(A,\"second_frechet_exp\",90,E,F);\nrecord reversed=mpmatrixfun(A,\"second_frechet_exp\",90,F,E);\nassert(mixed.outcome==\"evaluated\" && reversed.outcome==\"evaluated\");\nassert(abs(evalf(vpa(mixed.value(1,1)-symexact(\"1/2\"),120)))<1e-86);\nassert(abs(evalf(vpa(mixed.value(1,2)-symexact(\"1/3\"),120)))<1e-86);\nassert(abs(evalf(vpa(mixed.value(2,1),120)))<1e-86);\nassert(abs(evalf(vpa(mixed.value(2,2)-symexact(\"1/2\"),120)))<1e-86);\nassert(abs(evalf(vpa(reversed.value(1,2)-mixed.value(1,2),120)))<1e-86);\n% At large scale the ordered block calculation needs extra squaring work.\nsymbolic scale=symexact(\"1267650600228229401496703205376\");\nsymbolic_matrix large=symexactmatrix(\"[0,1267650600228229401496703205376;0,0]\");\nrecord scaled=mpmatrixfun(large,\"second_frechet_exp\",220,E,F);\nassert(scaled.outcome==\"evaluated\");\nassert(abs(evalf(vpa(scaled.value(1,2)/scale-symexact(\"1/3\"),230)))<1e-210);\nmathdisplay(mixed.value);\n",
+      "kind": "code",
+      "id": "run"
+    }
+  ]
+}

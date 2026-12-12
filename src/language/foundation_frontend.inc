@@ -1,7 +1,13 @@
     bool compatibleSchema(const std::shared_ptr<const ValueSchema>& expected,const std::shared_ptr<const ValueSchema>& actual,std::size_t depth=0)const {
         if(!expected)return true;
-        if(!actual)return !expected->algebra&&!expected->function&&expected->fields.empty()&&expected->elements.empty();
+        if(expected->objectValue||expected->objectTypeName)
+            return actual&&expected->objectValue==actual->objectValue&&expected->objectTypeName==actual->objectTypeName&&
+                objectIsA(actual->objectClass.lock(),expected->objectClass.lock());
+        if(!actual)return !expected->ml&&!expected->algebra&&!expected->function&&expected->fields.empty()&&expected->elements.empty()&&expected->taskResource.empty();
         if(depth>32)return false;
+        if(expected->taskResource!=actual->taskResource)return false;
+        if(expected->mlBinding!=actual->mlBinding)return false;
+        if(expected->ml&&(!actual->ml||!compatibleMlTensor(*expected->ml,*actual->ml)))return false;
         if(expected->tensorEntryType!=actual->tensorEntryType)return false;
         if(!expected->shape.empty()&&!actual->shape.empty()&&expected->shape!=actual->shape)return false;
         if(expected->algebra&&(!actual->algebra||expected->algebra->hash()!=actual->algebra->hash()))return false;
@@ -24,7 +30,15 @@
     bool constantDefault(const ExprPtr& value)const {
         switch(value->kind){case ExprKind::IntegerLiteral:case ExprKind::RealLiteral:case ExprKind::StringLiteral:return true;
         case ExprKind::Group:case ExprKind::Unary:case ExprKind::Binary:case ExprKind::TupleLiteral:case ExprKind::PentConstructor:case ExprKind::MatrixLiteral:break;
-        case ExprKind::Call:if(value->text!="options"&&value->text!="complex"&&value->text!="iterationinfo")return false;break;
+        case ExprKind::Call: {
+            const auto& name=value->text;
+            const bool constructor=name=="sequence"||name=="keyed"||name=="bitset_new"||
+                name=="struct_schema"||name=="struct_new"||name=="variant_schema"||name=="variant_new"||
+                name=="enum_schema"||name=="enum_value"||name=="option_some"||name=="option_none"||
+                name=="result_ok"||name=="result_error";
+            if(!constructor&&name!="options"&&name!="complex"&&name!="iterationinfo")return false;
+            break;
+        }
         default:return false;}
         return std::all_of(value->children.begin(),value->children.end(),[&](const auto& item){return constantDefault(item);});
     }
@@ -35,28 +49,91 @@
         if(!outputsOkay||!function.captureNames.empty())error("Native functions require checked numeric scalar/fixed-array outputs and cannot capture values.",function.span);
         if(function.results.empty()){if(!coordinateWidth(function.result,function.resultSchema))error("A native array result requires an explicit fixed shape.",function.span);}
         else for(std::size_t n=0;n<function.results.size();++n){const auto schema=function.resultSchema&&n<function.resultSchema->elements.size()?function.resultSchema->elements[n].schema:nullptr;if(!coordinateWidth(function.results[n],schema))error("Every native array tuple result requires an explicit fixed shape.",function.span);}
-        std::size_t coordinates=0;for(const auto& parameter:function.parameters){const auto width=coordinateWidth(parameter.type,parameter.schema);if(!supported(parameter.type)||!width)error("Native parameters require a complete real, complex, Pentarnion or qualified element type.",parameter.span);coordinates+=width;}
-        if(function.parameters.size()>64||coordinates>128)error("Native parameters exceed the 64-parameter/128-coordinate budget.",function.span);
+        std::size_t coordinates=0;for(const auto& parameter:function.parameters){const auto width=coordinateWidth(parameter.type,parameter.schema);const bool runtimeShape=(parameter.type==Type::RealMatrix||parameter.type==Type::PentarnionMatrix)&&(!parameter.schema||parameter.schema->shape.empty());if(!supported(parameter.type)||(!width&&!runtimeShape))error("Native parameters require a checked numeric scalar, matrix or tensor.",parameter.span);coordinates+=width;}
+        if(function.parameters.size()>64||coordinates>1024)error("Native parameters exceed the 64-parameter/1024-coordinate budget.",function.span);
         std::function<std::optional<long long>(const ExprPtr&)> literal=[&](const ExprPtr& value)->std::optional<long long>{if(value->kind==ExprKind::Group)return literal(value->children[0]);if(value->kind==ExprKind::Unary&&(value->text=="+"||value->text=="-")){auto result=literal(value->children[0]);if(result&&value->text=="-")*result=-*result;return result;}if(value->kind!=ExprKind::IntegerLiteral)return {};long long result=0;const auto parsed=std::from_chars(value->text.data(),value->text.data()+value->text.size(),result);if(parsed.ec!=std::errc())return {};return result;};
         std::size_t nativeNodes=0;bool nativeLimit=false;
-        const std::unordered_set<std::string> calls{"pent","complex","element","algebra_basis","algebra_coefficients","coeff","scalar","pure","conj","norm2","inv","commutator","associator","sin","cos","exp","sinh","cosh","tan","asin","acos","atan","tanh","asinh","acosh","atanh","log","log10","log2","sqrt","abs","floor","ceil","round","expm1","log1p","erf","erfc","hypot","atan2","realpart","imagpart","transpose","size","numel","length","sum","mean","norm","tensor","ndims","tensorcoords","tensorvalues"};
-        std::function<void(const ExprPtr&)> expression=[&](const ExprPtr& value){if(!value||nativeLimit)return;if(++nativeNodes>20000){nativeLimit=true;error("Native function expression/statement node limit exceeded.",value->span);return;}if(!supported(value->type)&&value->type!=Type::Integer&&value->type!=Type::Algebra&&value->kind!=ExprKind::MatrixLiteral&&value->kind!=ExprKind::StringLiteral)error("Native expressions require supported numeric scalar or fixed-array types.",value->span);
+        const std::unordered_set<std::string> calls{"pent","complex","element","algebra_basis","algebra_coefficients","coeff","scalar","pure","conj","norm2","inv","commutator","associator","sin","cos","exp","sinh","cosh","tan","asin","acos","atan","tanh","asinh","acosh","atanh","log","log10","log2","sqrt","abs","floor","ceil","round","expm1","log1p","erf","erfc","hypot","atan2","realpart","imagpart","transpose","size","numel","length","sum","mean","norm","tensor","ndims","tensorcoords","tensorvalues","options","sequence","seq_size","seq_get","seq_set","seq_push","seq_push_front","seq_pop","seq_pop_back","seq_peek"};
+        const auto localType=[&](Type type){return supported(type)||type==Type::Integer||type==Type::Boolean||type==Type::Record;};
+        const auto subscript=[&](const ExprPtr& selector,bool tensor){if(selector->kind==ExprKind::EndIndex)return;const auto literalIndex=literal(selector);if(selector->type!=Type::Integer||(tensor&&(!literalIndex||*literalIndex<1)))error(tensor?"Native tensor indices require a positive integer literal or end.":"Native matrix indices require a checked integer scalar or end.",selector->span);};
+        std::function<void(const ExprPtr&)> expression=[&](const ExprPtr& value){if(!value||nativeLimit)return;if(++nativeNodes>20000){nativeLimit=true;error("Native function expression/statement node limit exceeded.",value->span);return;}if(!localType(value->type)&&value->type!=Type::Algebra&&value->kind!=ExprKind::MatrixLiteral&&value->kind!=ExprKind::StringLiteral)error("Native expressions require supported numeric scalar or fixed-array types.",value->span);
             switch(value->kind){case ExprKind::IntegerLiteral:case ExprKind::RealLiteral:case ExprKind::Reference:case ExprKind::Group:case ExprKind::EndIndex:break;
-            case ExprKind::StringLiteral:if(value->text!="fro"&&value->text!="real"&&value->text!="complex"&&value->text!="pentarnion"&&value->text!="all")error("Native numeric metadata only accepts the literal Frobenius norm selector.",value->span);break;
-            case ExprKind::Index:if(value->children.empty()||!(universalArrayType(value->children.front()->type)||value->children.front()->type==Type::Tensor))error("Native indexing requires a checked fixed array.",value->span);for(std::size_t n=1;n<value->children.size();++n)if(value->children[n]->kind!=ExprKind::EndIndex){const auto index=literal(value->children[n]);if(!index||*index<1)error("Native array indices must be literal positive integers or end.",value->span);}break;
+            case ExprKind::StringLiteral:if(value->text!="fro"&&value->text!="real"&&value->text!="complex"&&value->text!="pentarnion"&&value->text!="all"&&value->text!="list"&&value->text!="queue"&&value->text!="stack"&&value->text!="deque"&&value->text!="ring"&&value->text!="array")error("Native string literals are limited to numeric or collection metadata.",value->span);break;
+            case ExprKind::Index:if(value->children.empty()||!(universalArrayType(value->children.front()->type)||value->children.front()->type==Type::Tensor))error("Native indexing requires a checked matrix or tensor.",value->span);else for(std::size_t n=1;n<value->children.size();++n)subscript(value->children[n],value->children.front()->type==Type::Tensor);break;
             case ExprKind::Transpose:if(value->children.size()!=1||!universalArrayType(value->children.front()->type))error("Native transpose requires a fixed array.",value->span);break;
             case ExprKind::Unary:if(value->text!="+"&&value->text!="-"&&value->text!="!"&&value->text!="~")error("Unsupported native unary operator.",value->span);break;
-            case ExprKind::Binary:{const bool arrays=std::any_of(value->children.begin(),value->children.end(),[](const auto& child){return universalArrayType(child->type)||child->type==Type::Tensor;});const std::unordered_set<std::string> ops{"+","-","*","/","^","==","!=","~=","<","<=",">",">=","&&","||"};if(!ops.contains(value->text)&&!(arrays&&(value->text==".*"||value->text=="./"||value->text==".^")))error("Unsupported native operator.",value->span);if(value->type==Type::Integer&&(value->text=="+"||value->text=="-"||value->text=="*"||value->text=="^"))error("Use real literals or parameters for computed native arithmetic.",value->span);if((value->text=="/"||value->text=="./")&&!scalarType(value->children[1]->type)&&!(arrays&&value->text=="./"&&value->children[1]->type==Type::RealMatrix))error("Native division requires a real scalar or entrywise real array denominator.",value->span);if(value->text=="^"||value->text==".^"){const auto n=literal(value->children[1]);if(!n||*n < -100000||*n>100000)error("Native powers require an integer literal in [-100000,100000].",value->span);}break;}
+            case ExprKind::Binary:{const bool arrays=std::any_of(value->children.begin(),value->children.end(),[](const auto& child){return universalArrayType(child->type)||child->type==Type::Tensor;});const std::unordered_set<std::string> ops{"+","-","*","/","^","==","!=","~=","<","<=",">",">=","&&","||"};if(!ops.contains(value->text)&&!(arrays&&(value->text==".*"||value->text=="./"||value->text==".^")))error("Unsupported native operator.",value->span);if((value->text=="/"||value->text=="./")&&!scalarType(value->children[1]->type)&&!(arrays&&value->text=="./"&&value->children[1]->type==Type::RealMatrix))error("Native division requires a real scalar or entrywise real array denominator.",value->span);if(value->text=="^"||value->text==".^"){const auto n=literal(value->children[1]);if(!n||*n < -100000||*n>100000)error("Native powers require an integer literal in [-100000,100000].",value->span);}break;}
             case ExprKind::PentConstructor:break;
-            case ExprKind::Call:if(!calls.contains(value->text))error("Unsupported native call: "+value->text,value->span);if(value->text=="coeff"&&value->children.size()==2){const auto n=literal(value->children[1]);const auto type=value->children[0]->type;const auto width=type==Type::Tensor?coordinateWidth(value->children[0]->schema->tensorEntryType,value->children[0]->schema):type==Type::Element||type==Type::ElementMatrix?coordinateWidth(Type::Element,value->children[0]->schema):type==Type::RealMatrix||scalarType(type)?1:5;if(!n||*n<0||std::size_t(*n)>=width)error("Native coeff index must be a literal inside the entry algebra dimension.",value->span);}break;
-            case ExprKind::Member:if(value->children.empty()||value->children[0]->type!=Type::Algebra||!value->schema||!value->schema->algebra)error("Native members require an immutable algebra basis.",value->span);break;
+            case ExprKind::Call: {
+                const auto supportedScalar = [](Type type) {
+                    return scalarType(type) || type == Type::Pentarnion;
+                };
+                const bool standalone = function.results.empty() && supportedScalar(function.result) &&
+                    std::all_of(function.parameters.begin(), function.parameters.end(),
+                        [&](const auto& parameter) { return supportedScalar(parameter.type); });
+                const bool extraElementary = standalone && algebra::scalar_math::hasRealUnary(value->text) &&
+                    value->children.size() == 1 && supportedScalar(value->children.front()->type);
+                if (value->text=="sequence" && !value->children.empty()) {
+                    const auto& kind=*value->children.front();
+                    const std::unordered_set<std::string> kinds{"list","queue","stack","deque","ring","array"};
+                    if(kind.kind!=ExprKind::StringLiteral||!kinds.contains(kind.text))error("Native sequence kind must be a supported string literal.",kind.span);
+                    if(value->children.size()>1){
+                        const auto& prototype=*value->children[1];
+                        if(!scalarType(prototype.type)&&prototype.type!=Type::Boolean&&
+                           prototype.type!=Type::Complex&&prototype.type!=Type::Pentarnion)
+                            error("Native sequence elements must be real, integer, boolean, complex or pentarnion values.",prototype.span);
+                    }
+                }
+                if (!calls.contains(value->text) && !extraElementary) {
+                    const auto helper=m_bindings.find(value->text);
+                    if(helper!=m_bindings.end()&&helper->second.function&&helper->second.function.get()!=&function&&
+                       helper->second.function->native&&
+                       (helper->second.function->result==Type::Real||helper->second.function->result==Type::Pentarnion)&&
+                       std::all_of(helper->second.function->parameters.begin(),helper->second.function->parameters.end(),
+                           [](const auto& parameter){return parameter.type==Type::Real||parameter.type==Type::Pentarnion;})) value->function=helper->second.function;
+                    else error("Unsupported native call: "+value->text,value->span);
+                }
+                if(value->text=="coeff"&&value->children.size()==2){const auto n=literal(value->children[1]);const auto type=value->children[0]->type;const auto width=type==Type::Tensor?coordinateWidth(value->children[0]->schema->tensorEntryType,value->children[0]->schema):type==Type::Element||type==Type::ElementMatrix?coordinateWidth(Type::Element,value->children[0]->schema):type==Type::RealMatrix||scalarType(type)?1:5;if(!n||*n<0||std::size_t(*n)>=width)error("Native coeff index must be a literal inside the entry algebra dimension.",value->span);}
+                break;
+            }
+            case ExprKind::Member:if(value->children.empty()||(value->children[0]->type!=Type::Record&&(value->children[0]->type!=Type::Algebra||!value->schema||!value->schema->algebra)))error("Native members require a checked local record or immutable algebra basis.",value->span);break;
             case ExprKind::MatrixLiteral:if(value->children.size()>128||!std::all_of(value->children.begin(),value->children.end(),[](const auto& child){return scalarType(child->type)||child->type==Type::Pentarnion||child->type==Type::Element;}))error("Native array literals require at most128 scalar algebra cells; dynamic block/range expansion is unsupported.",value->span);break;
             default:error("Native functions do not support arrays, callbacks, records or imports.",value->span);}
             for(const auto& child:value->children)expression(child);};
-        std::function<void(const std::vector<Statement>&)> statements=[&](const auto& body){for(const auto& statement:body){if(nativeLimit)return;if(++nativeNodes>20000){nativeLimit=true;error("Native function expression/statement node limit exceeded.",statement.span);return;}switch(statement.kind){case StatementKind::Declaration:if(!supported(statement.declaredType))error("Native locals require a supported numeric scalar or fixed array.",statement.span);break;case StatementKind::IndexedAssignment:if((!universalArrayType(statement.declaredType)&&statement.declaredType!=Type::Tensor)||statement.arguments.empty()||statement.arguments.size()>(statement.declaredType==Type::Tensor?8u:2u))error("Native indexed assignment requires one linear or two row,column selectors.",statement.span);for(const auto& selector:statement.arguments)if(selector->kind!=ExprKind::EndIndex){const auto index=literal(selector);if(!index||*index<1)error("Native indexed assignment requires literal positive indices or end.",selector->span);}break;case StatementKind::Assignment:case StatementKind::If:case StatementKind::Return:break;default:error("Native bodies support declarations, assignment, indexed assignment, if/else and return.",statement.span);}if(statement.kind==StatementKind::Return&&!function.results.empty()&&statement.expression&&statement.expression->kind==ExprKind::TupleLiteral){for(const auto& item:statement.expression->children)expression(item);}else expression(statement.expression);statements(statement.body);statements(statement.alternative);}};statements(function.body);
+        std::function<void(const std::vector<Statement>&)> statements=[&](const auto& body){
+            for(const auto& statement:body){
+                if(nativeLimit)return;
+                if(++nativeNodes>20000){nativeLimit=true;error("Native function expression/statement node limit exceeded.",statement.span);return;}
+                switch(statement.kind){
+                case StatementKind::Declaration:
+                    if(!localType(statement.declaredType))error("Native locals require checked numeric or record types.",statement.span);
+                    break;
+                case StatementKind::IndexedAssignment:
+                    if((!universalArrayType(statement.declaredType)&&statement.declaredType!=Type::Tensor)||statement.arguments.empty()||statement.arguments.size()>(statement.declaredType==Type::Tensor?8u:2u))error("Native indexed assignment requires a checked matrix or tensor.",statement.span);
+                    for(const auto& selector:statement.arguments){subscript(selector,statement.declaredType==Type::Tensor);expression(selector);}
+                    break;
+                case StatementKind::For:{
+                    auto range=statement.expression;
+                    while(range&&range->kind==ExprKind::Group)range=range->children.front();
+                    if(!range||range->kind!=ExprKind::Range||range->type!=Type::IntegerRange)
+                        error("Native for loops require an explicit integer range.",statement.span);
+                    else for(const auto& bound:range->children)expression(bound);
+                    break;
+                }
+                case StatementKind::Assignment:case StatementKind::If:case StatementKind::While:
+                case StatementKind::Break:case StatementKind::Continue:case StatementKind::Return:break;
+                default:error("Native functions support serial computation. Plotting, I/O, and parallel scheduling belong in the caller.",statement.span);
+                }
+                if(statement.kind==StatementKind::Return&&!function.results.empty()&&statement.expression&&statement.expression->kind==ExprKind::TupleLiteral){
+                    for(const auto& item:statement.expression->children)expression(item);
+                }else if(statement.kind!=StatementKind::For)expression(statement.expression);
+                statements(statement.body);statements(statement.alternative);
+            }
+        };
+        statements(function.body);
     }
     static bool typeAssignable(Type actual,Type target) {
-        return actual==target||(target==Type::Real&&actual==Type::Integer)||
+        return actual==target||precisionScalarAssignable(actual,target)||(target==Type::Real&&actual==Type::Integer)||
             (target==Type::Complex&&scalarType(actual))||(target==Type::Element&&scalarType(actual))||
             (target==Type::Pentarnion&&scalarType(actual))||
             (target==Type::RealMatrix&&(rangeType(actual)||actual==Type::LogicalMatrix))||
@@ -97,10 +174,15 @@
             function->parameters.push_back({spelling,type,identifier.span,descriptor});function->parameterSchemas.push_back(descriptor);m_bindings.insert_or_assign(spelling,Binding{type,identifier.span,{},{},descriptor});
         }while(match(","));expect(")");expect("=>");
         auto body=expression();function->result=check(body,true);function->resultSchema=body->schema;
+        if(containsScopedResource(function->result,body->schema))add("E2712","An anonymous function cannot return a live guard.",body->span);
         Statement returned;returned.kind=StatementKind::Return;returned.expression=body;returned.span=body->span;function->body.push_back(returned);function->span=cover(start.span,body->span);
         std::unordered_set<std::string> captures;
         std::function<void(const ExprPtr&)> visit=[&](const ExprPtr& item){
-            if((item->kind==ExprKind::Reference||item->kind==ExprKind::Call||item->kind==ExprKind::FunctionHandle)&&!parameters.contains(item->text)&&outer.contains(item->text)&&outer.at(item->text).type!=Type::Algebra)captures.insert(item->text);
+            if((item->kind==ExprKind::Reference||item->kind==ExprKind::Call||item->kind==ExprKind::FunctionHandle)&&!parameters.contains(item->text)&&outer.contains(item->text)&&outer.at(item->text).type!=Type::Algebra){
+                const auto& binding=outer.at(item->text);
+                if(containsScopedResource(binding.type,binding.schema))add("E2712","A task-bound guard cannot be captured by an anonymous function.",item->span);
+                captures.insert(item->text);
+            }
             for(const auto& child:item->children)visit(child);
         };visit(body);
         for(const auto& name:captures)function->captureNames.push_back(name);
@@ -115,6 +197,15 @@
             for(std::size_t n=0;n<signature.arity;++n)function->parameters.push_back({"arg"+std::to_string(n+1),signature.parameters[n]==Parameter::Pentarnion?Type::Pentarnion:signature.parameters[n]==Parameter::Integer?Type::Integer:Type::Real,{}});
             value->function=function;value->schema=callableSchema(function);return Type::Function;
         }
+        if (m_options.languageVersion == "0.2" && algebra::scalar_math::hasRealUnary(value->text)) {
+            auto function = std::make_shared<FunctionDefinition>();
+            function->name = value->text;
+            function->result = Type::Real;
+            function->parameters.push_back({"arg0", Type::Real, {}});
+            value->function = function;
+            value->schema = callableSchema(function);
+            return Type::Function;
+        }
         add("E1204","A function handle requires a declared function or supported mathematical builtin.",value->span);return Type::Invalid;
     }
     Type checkInvoke(const ExprPtr& value,Type expected) {
@@ -127,7 +218,13 @@
         reorderCallArguments(value,*function,1);
         if(value->children.size()!=function->parameters.size()+1){add("E1205","Incorrect callback argument count.",value->span);return Type::Invalid;}
         for(std::size_t n=0;n<function->parameters.size();++n)if(!assignable(value->children[n+1],value->children[n+1]->type,function->parameters[n].type))add("E1204","Callback argument type does not match.",value->children[n+1]->span);
-        for(std::size_t n=0;n<function->parameters.size();++n){const auto expectedSchema=n<function->parameterSchemas.size()?function->parameterSchemas[n]:function->parameters[n].schema;const auto& argument=value->children[n+1];if(!(function->parameters[n].type==Type::Element&&scalarType(argument->type))&&!compatibleSchema(expectedSchema,argument->schema))add("E2530","Callback argument belongs to a different algebra or structured schema.",argument->span);}
+        for(std::size_t n=0;n<function->parameters.size();++n){
+            const auto& parameter=function->parameters[n];const auto& argument=value->children[n+1];
+            const auto expectedSchema=n<function->parameterSchemas.size()?function->parameterSchemas[n]:parameter.schema;
+            const bool matches=liveTaskType(parameter.type)?parallelArgumentMatches(parameter,argument->type,argument->schema):
+                (parameter.type==Type::Element&&scalarType(argument->type))||compatibleSchema(expectedSchema,argument->schema);
+            if(!matches)add("E2530","Callback argument belongs to a different algebra or structured schema.",argument->span);
+        }
         value->schema=function->resultSchema;return function->result;
     }
     Statement foundationDeclaration() {
@@ -136,6 +233,7 @@
         if(invalid)add("E1203","Declaration requires a new unprotected name.",identifier.span);
         expect("=");auto expressionValue=expression();const Type actual=check(expressionValue,true,false,false,declared);
         if(!assignable(expressionValue,actual,declared))add("E1204","Initializer has an incompatible declared type.",expressionValue->span);
+        if(containsScopedResource(actual,expressionValue->schema))add("E2712","A task-bound guard cannot be copied into another binding.",expressionValue->span);
         if(!invalid){m_bindings.emplace(spelling,Binding{declared,identifier.span,expressionValue->ode,expressionValue->function,expressionValue->schema});m_result.symbols.push_back({spelling,declared,identifier.span,expressionValue->ode,expressionValue->function,expressionValue->schema});}
         Statement result;result.kind=StatementKind::Declaration;result.name=spelling;result.nameSpan=identifier.span;result.declaredType=declared;result.expression=expressionValue;result.span=terminate(beginning.span,expressionValue->span);return result;
     }
@@ -149,11 +247,12 @@
         auto targets=std::make_shared<ValueSchema>();
         std::unordered_set<std::string> distinct;
         if(!is("]"))do{Type type=Type::Invalid;const auto first=current();std::shared_ptr<const ValueSchema> descriptor;
-            if(is("integer")||is("real")||is("pentarnion")||is("complex")||is("string")||is("callback")||is("options")||is("record")||is("matrix")||is("vector")||is("realmatrix")||is("pentarnionmatrix")||is("logicalmatrix")||is("element")||is("algebra")){type=declaredTypeName();descriptor=m_lastDeclaredSchema;}
+            if(is("integer")||is("real")||is("pentarnion")||is("complex")||is("string")||is("callback")||is("options")||is("record")||is("matrix")||is("vector")||is("realmatrix")||is("pentarnionmatrix")||is("logicalmatrix")||is("element")||is("algebra")||is("mltensor")||is("mlmodel")){type=declaredTypeName();descriptor=m_lastDeclaredSchema;}
             const auto identifier=name();const std::string spelling(text(identifier));
             if(protectedName(identifier)||!distinct.insert(spelling).second)add("E1203","Output targets need distinct unprotected names.",identifier.span);
             if(type==Type::Invalid){const auto found=m_bindings.find(spelling);if(found==m_bindings.end())add("E1201","Untyped output target needs an earlier declaration.",identifier.span);else{type=found->second.type;descriptor=found->second.schema;}}
             else if(m_bindings.contains(spelling))add("E1202","A typed output target must be a new declaration.",first.span);
+            if(type==Type::Error)add("E2870","An error binding cannot be reassigned.",identifier.span);
             result.names.push_back(spelling);result.declaredTypes.push_back(type);
             targets->elements.push_back({spelling,type,descriptor});
         }while(match(","));expect("]");expect("=");result.expression=expression();const auto type=check(result.expression,true);
@@ -169,7 +268,9 @@
         result.span=terminate(beginning.span,result.expression->span);return result;
     }
     Statement importStatement() {
-        const auto beginning=expect("import");const auto path=advance();if(path.kind!=TokenKind::String)syntax("E1204","import requires a quoted .p path.",path.span);
+        const auto beginning=expect("import");
+        if(match("extension"))return extensionImport(beginning);
+        const auto path=advance();if(path.kind!=TokenKind::String)syntax("E1204","import requires a quoted .p path.",path.span);
         const std::string requested=decoded(text(path));expect("as");const auto alias=name();const std::string aliasName(text(alias));
         if(protectedName(alias)||m_bindings.contains(aliasName))add("E1203","Import namespace needs a new unprotected name.",alias.span);
         Statement result;result.kind=StatementKind::Import;result.name=aliasName;result.nameSpan=alias.span;result.span=terminate(beginning.span,alias.span);
@@ -230,8 +331,8 @@
         Type result=Type::Real;
         if(name=="complex"){require(count==1||count==2,"complex requires real and optional imaginary parts.");for(std::size_t n=0;n<count;++n)realArgument(n);result=Type::Complex;}
         else if(name=="realpart"||name=="imagpart"||name=="arg"){require(count==1,"This complex query requires one argument.");if(count&&value->children[0]->type!=Type::Complex&&!scalarType(value->children[0]->type)){add("E1204","A complex or real scalar is required.",value->span);valid=false;}}
-        else if(name=="threads"){require(count<=1,"threads() queries, threads(n) sets 0..64 threads.");if(count){if(value->children[0]->type!=Type::Integer){add("E1204","Thread count requires Integer type.",value->span);valid=false;}result=Type::Void;}else result=Type::Integer;}
-        else if(name=="parallel_info"){require(count==0,"parallel_info takes no arguments.");result=Type::Record;auto schema=std::make_shared<ValueSchema>();for(const auto* key:{"requested","effective","last_requested","last_effective","threads_used","peak_active","parallel_calls","serial_calls","last_elements","module_loaded","linalg_module_loaded","roots_module_loaded","fitting_module_loaded","optimization_module_loaded","maps_module_loaded","threshold"})schema->fields.push_back({key,Type::Integer,{}});value->schema=schema;}
+        else if(name=="threads"){require(count<=1,"threads() queries, threads(n) sets 0..256 workers.");if(count){if(value->children[0]->type!=Type::Integer){add("E1204","Thread count requires Integer type.",value->span);valid=false;}result=Type::Void;}else result=Type::Integer;}
+        else if(name=="parallel_info"){require(count==0,"parallel_info takes no arguments.");result=Type::Record;auto schema=std::make_shared<ValueSchema>();for(const auto* key:{"requested","effective","last_requested","last_effective","threads_used","peak_active","parallel_calls","serial_calls","last_elements","module_loaded","linalg_module_loaded","roots_module_loaded","fitting_module_loaded","optimization_module_loaded","maps_module_loaded","threshold","scheduler_capacity","scheduler_active","scheduler_peak","logical_task","request_tasks"})schema->fields.push_back({key,Type::Integer,{}});value->schema=schema;}
         else if(name=="reshape"){require(count==2||count==3,"Use reshape(A,rows,columns) or reshape(A,[rows,columns]).");matrixArgument(0);result=count&&value->children[0]->type==Type::LogicalMatrix?Type::LogicalMatrix:arrayType(0);}
         else if(name=="diag"){require(count==1||count==2,"diag(A[,offset]) requires one or two arguments.");matrixArgument(0);result=count&&value->children[0]->type==Type::LogicalMatrix?Type::LogicalMatrix:arrayType(0);}
         else if(name=="meshgrid"||name=="ndgrid"){require(count==1||count==2,"Grid constructors currently accept one or two real axes.");for(std::size_t n=0;n<count;++n)matrixArgument(n,false);result=name=="ndgrid"&&count==1?Type::RealMatrix:tuple(Type::RealMatrix);}

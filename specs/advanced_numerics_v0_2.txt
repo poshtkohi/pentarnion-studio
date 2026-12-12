@@ -5,7 +5,7 @@ STATUS AND AUTHORITY
 Roadmap categories 5-8, direct native ODE RHS derivatives, and the session-default/
 per-call thread revision are implemented with the bounded semantics below. The
 Windows staged build passed all 37 registered suites. Final installed Release,
-Code::Blocks and native GUI acceptance is recorded by the parent in docs/VALIDATION.md;
+Code::Blocks and native GUI acceptance is recorded by the parent in HANDOFF.txt;
 do not infer an unperformed platform check from a source path. Native Linux
 execution and graphics validation remain unverified.
 
@@ -379,14 +379,14 @@ README.txt and local SDK notices. Reuse C:/msys64; do not install a second MSYS2
 or mutate global settings. Windows is validated; native Linux remains pending.
 
 Runnable projects and expected-value READMEs:
-  examples/parallel-vectors/per_call_threads.p: default versus independent call settings
-  examples/parallel-matrices/project.pprj: parallel GEMM, batches, reductions, grouped chains
-  examples/linear-algebra/project.pprj: real factors/inverse/det,sparse,left/right operators
-  examples/native-derivatives/project.pprj: gradients,Hessians/products,parameter/ODE RHS partials
-  examples/root-finding/project.pprj: scalar/system/Pent roots,fixed point,equilibrium
+  examples/parallel-computing/parallel-vectors/per_call_threads.p: default versus independent call settings
+  examples/parallel-computing/parallel-matrices/project.pprj: parallel GEMM, batches, reductions, grouped chains
+  examples/linear-algebra-and-tensors/linear-algebra/project.pprj: real factors/inverse/det,sparse,left/right operators
+  examples/symbolic-calculus-and-series/native-derivatives/project.pprj: gradients,Hessians/products,parameter/ODE RHS partials
+  examples/optimization-and-control/root-finding/project.pprj: scalar/system/Pent roots,fixed point,equilibrium
 native-derivatives ode_partials and root-finding main include plots; use Studio for full
 figures because penta-run deliberately disables figures. Stage acceptance:37/37
-suites passed. docs/VALIDATION.md supplies final installed build and native GUI evidence.
+suites passed. HANDOFF.txt supplies final installed build and native GUI evidence.
 
 
 RESEARCH EXTENSION SUPERSESSION — 26 OCTOBER2026

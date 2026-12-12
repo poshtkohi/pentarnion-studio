@@ -1,0 +1,22 @@
+{
+  "format": "PentarnionStudioWorksheet",
+  "version": 1,
+  "id": "exact-linear-state-space",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1
+  },
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Use exact rational controllability, observability, stable Lyapunov Gramians and a complex frequency response. Compare a stable nonminimal realization and a singular resolvent."
+    },
+    {
+      "id": "state-space",
+      "kind": "code",
+      "source": "% A stable minimal two-state realization with nonzero feedthrough.\nsymbolic_matrix A=symexactmatrix(\"[-1,1;0,-2]\");\nsymbolic_matrix B=symexactmatrix(\"[0;1]\");\nsymbolic_matrix C=symexactmatrix(\"[1,0]\");\nrecord stable=symadvanced(\"linear_state_space\",A,B,C,options(feedthrough=symexact(\"1/2\"),frequency=1));\nassert(stable.minimal==1 && stable.controllability_rank==2 && stable.observability_rank==2);\nassert(stable.stability==\"hurwitz_certified\" && stable.gramian_status==\"verified_infinite_horizon\");\nassert(symzero(12*stable.controllability_gramian(1,2)-1)==\"proved\");\nassert(symzero(6*stable.observability_gramian(1,2)-1)==\"proved\");\nassert(stable.frequency_status==\"verified_frequency_response\");\nassert(symzero(5*stable.frequency_real(1)-3)==\"proved\");\nassert(symzero(10*stable.frequency_imaginary(1)+3)==\"proved\");\nmathdisplay(stable.controllability_gramian);\nmathdisplay(stable.observability_gramian);\n\n% A stable nonminimal realization still has singular infinite-horizon Gramians.\nrecord nonminimal=symadvanced(\"linear_state_space\",symexactmatrix(\"[-1,0;0,-2]\"),\n    symexactmatrix(\"[1;0]\"),symexactmatrix(\"[0,1]\"),options(frequency=\"1/2\"));\nassert(nonminimal.minimal==0 && nonminimal.controllability_rank==1 && nonminimal.observability_rank==1);\nassert(nonminimal.gramian_status==\"verified_infinite_horizon\");\nassert(symzero(nonminimal.controllability_gramian(2,2))==\"proved\");\nassert(symzero(nonminimal.frequency_real(1))==\"proved\");\n\n% A singular resolvent is separate from exact rank and stability verdicts.\nrecord resonant=symadvanced(\"linear_state_space\",symexactmatrix(\"[0,-1;1,0]\"),B,C,options(frequency=1));\nassert(resonant.minimal==1 && resonant.stability==\"not_hurwitz\");\nassert(resonant.gramian_status==\"requires_hurwitz\" && resonant.frequency_status==\"resolvent_singular\");\ndisplay(resonant.frequency_status);"
+    }
+  ]
+}

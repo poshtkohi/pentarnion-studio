@@ -17,6 +17,9 @@ the exact Pentarnion Studio version or source commit used in the calculation.
    **From Quaternions to Pentarnions II: quadratic differential equations.**
    arXiv:2610.34201. Submitted 25 October 2026.
    [Read the preprint](https://arxiv.org/abs/2610.34201).
+4. Alireza Poshtkohi and Susanne Pumplün.
+   **Pentarnion Studio: symbolic and numerical computation with quaternions,
+   octonions, Clifford algebras and user-defined algebras.** In preparation.
 
 Copyable BibTeX entries are in [references.bib](../references.bib); machine-readable
 software citation metadata and paper references are in [CITATION.cff](../CITATION.cff).

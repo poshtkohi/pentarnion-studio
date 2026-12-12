@@ -22,6 +22,17 @@ struct Options {
 };
 class Error : public std::runtime_error { using std::runtime_error::runtime_error; };
 
+class FileLease final {
+public:
+    explicit FileLease(const std::filesystem::path& path);
+    ~FileLease();
+    FileLease(const FileLease&)=delete;
+    FileLease& operator=(const FileLease&)=delete;
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+
 [[nodiscard]] std::string readBytes(const std::filesystem::path& path,const Options& options={});
 void writeBytesAtomic(const std::filesystem::path& path,std::string_view bytes,const Options& options={});
 
@@ -38,7 +49,7 @@ void writeBytesAtomic(const std::filesystem::path& path,std::string_view bytes,c
 
 // Writes a new single-sheet XLSX workbook, or native CSV. Does not append to a
 // workbook. The original target is preserved until successful validation/commit.
-// A nonempty sheet option is valid only for .xlsx; default output sheet is Sheet1.
+// A sheet name applies to XLSX. An optional header of comma-separated column names applies to CSV.
 void writeMatrix(const std::filesystem::path& path,const NumericTable& table,
-    const std::string& sheet={},const Options& options={});
+    const std::string& sheet={},const Options& options={},std::string_view csvHeader={});
 }

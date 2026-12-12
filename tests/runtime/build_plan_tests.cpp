@@ -1,8 +1,11 @@
+#include "../native_document_cache_test.hpp"
 #include "runtime/interpreter.hpp"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <thread>
 using namespace penta;
 int main(){
@@ -82,6 +85,168 @@ display(compile_info());
     auto runtimeEdit=experimentSource;runtimeEdit.replace(runtimeEdit.find("rate=1.0"),8,"rate=3.0");
     const auto reusedExperiments=runtime::execute(runtimeEdit,{},experimentOptions);if(!reusedExperiments.ok())diagnose(reusedExperiments);
     expect(reusedExperiments.ok()&&reusedExperiments.nativeCompilation.compilerAttempts==0,"experiment runtime parameter edits reuse both native model binaries");
+
+    auto projectRoot=root/"bundled project";
+#ifdef _WIN32
+    // Exercise paths as deep as the current desktop checkout. The final object
+    // path fits MAX_PATH, unlike a temporary name with a PID appended to it.
+    const auto cacheSuffix=std::filesystem::path(".penta-cache")/"odes"/"project-bundles"/
+        std::string(32,'0')/"objects"/(std::string(64,'0')+".cpp");
+    constexpr std::size_t objectPathLength=253;
+    const auto pathLength=(projectRoot/cacheSuffix).native().size();
+    if(pathLength<objectPathLength)
+        projectRoot=projectRoot.parent_path()/(projectRoot.filename().wstring()+
+            std::wstring(objectPathLength-pathLength,L'x'));
+#endif
+    std::filesystem::create_directories(projectRoot);
+    std::ofstream(projectRoot/"project.pprj")<<R"({"schema_version":1,"name":"Bundle test","language_version":"0.2","algebra":{"id":"A_gamma_v1","gamma":1},"sources":["main.p","sibling.p"]})";
+    const auto projectCache=projectRoot/".penta-cache";
+    auto projectOptions=options;
+    projectOptions.dataDirectory=projectRoot;
+    projectOptions.odeCacheDirectory=projectCache/"odes";
+    auto runDocument=[&](std::string_view text,const std::filesystem::path& path) {
+        std::ofstream output(path,std::ios::binary);
+        output<<text;
+        output.close();
+        expect(static_cast<bool>(output),"save physical script for native document execution");
+        language::AnalysisOptions analysis;
+        analysis.sourceDirectory=path.parent_path();
+        const auto identity=path.generic_u8string();
+        analysis.sourceIdentity.assign(identity.begin(),identity.end());
+        auto execution=projectOptions;
+        if (path.parent_path()==projectRoot)
+            execution.odeProjectLibrary=runtime::documentNativeLibraryForSource(path);
+        auto result=runtime::execute(text,analysis,execution);
+        if(!result.ok())diagnose(result);
+        return result;
+    };
+    const std::string projectSource=R"P(
+ode first(t,real x;real rate){x'=rate*x;}
+ode second(t,real x;real rate){x'=-rate*x;}
+function real threshold(real t,real x,real rate){return x-1.1;}
+native function real offset(real x){return x-3.0;}
+solution a=odesolve(first,x=1.0,rate=1.0,t0=0,t1=0.2,sample_step=0.1,method="bdf",rtol=1e-10,atol=1e-12,events=@threshold,event_direction=1,event_terminal=0);
+solution b=odesolve(second,x=1.0,rate=1.0,t0=0,t1=0.2,sample_step=0.1,method="bdf",rtol=1e-10,atol=1e-12);
+assert(abs(a.x(end)-exp(0.2))<1e-8);
+assert(abs(b.x(end)-exp(-0.2))<1e-8);
+record crossing=odeevents(a);
+assert(length(crossing.t)==1&&abs(crossing.t(1)-log(1.1))<1e-7);
+record offset_root=root(offset,[0.0,4.0]);
+assert(offset_root.converged&&abs(offset_root.x-3.0)<1e-9);
+record stats_a=odestats(a);
+record stats_b=odestats(b);
+display(stats_a.cache_key);
+display(stats_b.cache_key);
+display(stats_a.cache_hit,stats_b.cache_hit);
+)P";
+    const auto script=projectRoot/"main.p";
+    const auto projectCold=runDocument(projectSource,script);
+    expect(projectCold.ok()&&projectCold.output.size()==3&&projectCold.output[2]=="0 0",
+        "same-shaped RHS bodies, implicit event and explicit solver callback use separate entry points");
+    const auto coldCache=test::nativeDocumentCache(projectCache);
+    expect(coldCache.libraries.size()==1&&coldCache.objects.size()==4&&
+        coldCache.libraries.begin()->second.members.size()==4&&coldCache.standaloneLibraries.empty(),
+        "two ODEs and two callbacks link as four objects in one script library");
+    const auto projectWarm=runDocument(projectSource,script);
+    const auto warmCache=test::nativeDocumentCache(projectCache);
+    expect(projectWarm.ok()&&projectWarm.output.size()==3&&projectWarm.output[2]=="1 1"&&
+        projectWarm.nativeCompilation.compilerAttempts==0&&warmCache.libraries==coldCache.libraries&&
+        warmCache.objects==coldCache.objects,
+        "warm script execution reuses existing objects and library without compiling or linking");
+
+    const std::string siblingSource=R"P(
+ode first(t,real x;real rate){x'=3*rate*x;}
+solution s=odesolve(first,x=1.0,rate=1.0,t0=0,t1=0.2,sample_step=0.1,method="bdf",rtol=1e-10,atol=1e-12);
+assert(abs(s.x(end)-exp(0.6))<1e-8);
+)P";
+    const auto sibling=projectRoot/"sibling.p";
+    const auto siblingCold=runDocument(siblingSource,sibling);
+    const auto beforeEdit=test::nativeDocumentCache(projectCache);
+    expect(siblingCold.ok()&&siblingCold.nativeCompilation.compilerAttempts==1&&
+        beforeEdit.libraries.size()==2&&beforeEdit.standaloneLibraries.empty(),
+        "independent scripts with the same ODE name own two libraries");
+    const auto mainBundle=coldCache.libraries.empty()?std::filesystem::path():coldCache.libraries.begin()->first;
+    const auto siblingBundle=std::find_if(beforeEdit.libraries.begin(),beforeEdit.libraries.end(),
+        [&](const auto& library){return library.first!=mainBundle;});
+    const auto siblingUntouched=[&](const test::NativeDocumentCache& snapshot) {
+        if(siblingBundle==beforeEdit.libraries.end())return false;
+        const auto next=snapshot.libraries.find(siblingBundle->first);
+        return next!=snapshot.libraries.end()&&next->second==siblingBundle->second;
+    };
+    auto projectEdit=projectSource;
+    projectEdit.replace(projectEdit.find("x'=rate*x;"),10,"x'=2*rate*x;");
+    projectEdit.replace(projectEdit.find("exp(0.2)"),8,"exp(0.4)");
+    projectEdit.replace(projectEdit.find("log(1.1)"),8,"log(1.1)/2");
+    const auto projectChanged=runDocument(projectEdit,script);
+    const auto afterEdit=test::nativeDocumentCache(projectCache);
+    expect(projectChanged.ok()&&projectChanged.output.size()==3&&projectCold.output.size()==3&&
+        projectChanged.output[0]!=projectCold.output[0]&&projectChanged.output[1]==projectCold.output[1]&&
+        projectChanged.output[2]=="0 1"&&projectChanged.nativeCompilation.compilerAttempts==1,
+        "editing one RHS recompiles only that object and keeps the existing callbacks");
+    const auto newMain=afterEdit.libraries.find(mainBundle);
+    expect(afterEdit.libraries.size()==2&&newMain!=afterEdit.libraries.end()&&
+        !coldCache.libraries.empty()&&
+        newMain->second.binary!=coldCache.libraries.begin()->second.binary&&siblingUntouched(afterEdit)&&
+        test::unchangedNativeObjects(beforeEdit,afterEdit)>=4,
+        "editing one RHS relinks only its script and preserves other object files and the sibling DLL");
+
+    auto eventEdit=projectEdit;
+    eventEdit.replace(eventEdit.find("x-1.1"),5,"x-1.2");
+    eventEdit.replace(eventEdit.find("log(1.1)"),8,"log(1.2)");
+    const auto callbackChanged=runDocument(eventEdit,script);
+    const auto afterCallback=test::nativeDocumentCache(projectCache);
+    const auto callbackMain=afterCallback.libraries.find(mainBundle);
+    const auto reused=test::unchangedNativeObjects(afterEdit,afterCallback);
+    expect(callbackChanged.ok()&&callbackChanged.output.size()==3&&callbackChanged.output[2]=="1 1"&&
+        afterCallback.libraries.size()==2&&callbackMain!=afterCallback.libraries.end()&&
+        newMain!=afterEdit.libraries.end()&&callbackMain->second.members.size()==4&&
+        callbackMain->second.binary!=newMain->second.binary&&
+        siblingUntouched(afterCallback)&&afterCallback.standaloneLibraries.empty()&&
+        reused>=4&&afterCallback.objects.size()==reused+1,
+        "editing an event relinks the same script without recompiling either RHS or the other callback");
+
+    const auto siblingWarm=runDocument(siblingSource,sibling);
+    expect(siblingWarm.ok()&&siblingWarm.nativeCompilation.compilerAttempts==0&&
+        test::nativeDocumentCache(projectCache).libraries==afterCallback.libraries,
+        "running the sibling again leaves both active native libraries alone");
+    const auto firstFileCleared=runDocument("display(1);",script);
+    const auto remaining=test::nativeDocumentCache(projectCache);
+    expect(firstFileCleared.ok()&&firstFileCleared.nativeCompilation.compilerAttempts==0&&
+        remaining.libraries.size()==1&&siblingUntouched(remaining),
+        "removing all native declarations retires only that script's active library");
+    const auto secondFileCleared=runDocument("% All ODEs removed.\n",sibling);
+    expect(secondFileCleared.ok()&&secondFileCleared.nativeCompilation.compilerAttempts==0&&
+        test::nativeDocumentCache(projectCache).libraries.empty(),
+        "running a script without native code produces no empty library");
+
+    const auto standalone=root/"standalone";
+    std::filesystem::create_directories(standalone);
+    const auto noProject=standalone/"model.p";
+    projectOptions.dataDirectory=standalone;
+    projectOptions.odeCacheDirectory=standalone/".penta-cache"/"odes";
+    const auto standaloneResult=runDocument(siblingSource,noProject);
+    const auto standaloneCache=test::nativeDocumentCache(standalone/".penta-cache");
+    expect(standaloneResult.ok()&&standaloneCache.libraries.size()==1&&
+        standaloneCache.standaloneLibraries.empty(),"a saved .p outside a project also owns one library");
+
+    const auto derivativeDocument=standalone/"derivatives.p";
+    const std::string derivativeSource=R"P(
+native function real cubic(real x){return x*x*x;}
+assert(cubic(2)==8);
+record d=thirdderivative(@cubic,2,1,2,3);
+assert(abs(d.third(1)-36)<1e-10&&d.values(1)==8);
+)P";
+    const auto derivativeResult=runDocument(derivativeSource,derivativeDocument);
+    const auto derivativeCache=test::nativeDocumentCache(standalone/".penta-cache");
+    expect(derivativeResult.ok()&&derivativeCache.libraries.size()==2&&
+        derivativeCache.objects.size()==standaloneCache.objects.size()+2&&
+        derivativeCache.standaloneLibraries.empty(),
+        "direct native and third-derivative callback ABIs coexist in one source library");
+    const auto reusedDerivatives=runDocument(derivativeSource,derivativeDocument);
+    const auto finalCache=test::nativeDocumentCache(standalone/".penta-cache");
+    expect(reusedDerivatives.ok()&&reusedDerivatives.nativeCompilation.compilerAttempts==0&&
+        finalCache.libraries==derivativeCache.libraries&&finalCache.objects==derivativeCache.objects,
+        "both callback ABI object files and their shared library are reused");
     std::cout<<checks<<" native compilation/help checks, "<<failed<<" failures\n";
     return failed?1:0;
 }

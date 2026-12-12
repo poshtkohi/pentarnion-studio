@@ -115,6 +115,6 @@ https://doi.org/10.1007/s10543-016-0642-9 . Only the matching/offset diagnostic
 defined above is implemented here; the paper's general dummy-derivative solver
 is not claimed.
 
-Examples: examples/native-structural-derivatives/*.p .
+Examples: examples/symbolic-calculus-and-series/native-structural-derivatives/*.p .
 Tests: dependency_pattern_tests,structural_dae_kernel_tests,
 structural_dae_language_tests. Mathematical limits are intentional API results.

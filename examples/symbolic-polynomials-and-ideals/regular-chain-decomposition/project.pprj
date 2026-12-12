@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Exact regular-chain decomposition",
+  "language_version": "0.2",
+  "algebra": {
+    "gamma": 1,
+    "id": "A_gamma_v1"
+  },
+  "sources": [
+    "regular-chain-decomposition.p",
+    "regular-chain-decomposition.pw"
+  ]
+}

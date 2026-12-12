@@ -1,0 +1,40 @@
+{
+  "cells": [
+    {
+      "id": "intro",
+      "kind": "narrative",
+      "source": "Time-varying delay feedback\nA prescribed time-varying delay maps the complete first interval into a triangular history. Run the group to verify the exact history integral and locate the propagated kink."
+    },
+    {
+      "history": {
+        "algebra": "A_gamma_v1",
+        "dependencies": [],
+        "execution": 1,
+        "gamma": 1.0,
+        "sourceHash": "95d53357e5ffa5b919371513e276d3bcddf32ea904c38b9f11774e1742d97634",
+        "status": "completed"
+      },
+      "id": "code",
+      "kind": "code",
+      "recorded_output": "{\"context\":\"dc86af8e12035602ab0e6b6528462a9075fd12e5525572576c813c26b01c91d2\",\"events\":[{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Variable-delay final state: 0.75\",\"views\":[]},{\"label\":\"\",\"latex\":\"\",\"math\":false,\"source\":\"\",\"text\":\"Propagated breakpoints: [0; 0.375; 0.75]\",\"views\":[]}],\"version\":1}",
+      "source": "% Integrate a retarded equation with a decreasing, time-dependent delay.\nuse_algebra(\"A_gamma\", gamma=1);\nnative function real delayed_feedback(real t, real current, real delayed) {\n    return delayed;\n}\n% The specified history is a triangle on [-1, 0]. The retarded argument\n% runs from -1 to 0 over [0, 0.75], so its integral is exactly 0.75.\nrecord varying = ddesolve_variable(@delayed_feedback, [0; 2; 0],\n    options(delay_schedule=[0, 1; 0.75, 0.75], step=0.19));\nassert(abs(varying.t(end)-0.75)<1e-12);\nassert(abs(varying.values(end)-0.75)<1e-12);\nassert(abs(varying.potential_breakpoints(2)-0.375)<1e-12);\ndisplay(\"Variable-delay final state:\", varying.values(end));\ndisplay(\"Propagated breakpoints:\", varying.potential_breakpoints);\n"
+    }
+  ],
+  "format": "PentarnionStudioWorksheet",
+  "id": "variable-delay-feedback",
+  "language": "0.2",
+  "settings": {
+    "algebra": "A_gamma_v1",
+    "gamma": 1.0
+  },
+  "version": 1,
+  "view_state": {
+    "active_cell": "intro",
+    "cursor_offset": 0,
+    "expanded_symbols": [
+      "expressions"
+    ],
+    "symbols_visible": true,
+    "vertical_scroll": 0
+  }
+}
