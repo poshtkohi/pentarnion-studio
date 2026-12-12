@@ -32,8 +32,7 @@ visualization/ - Visualization
 research-tools-and-studio/ - Research Tools and Studio
 published-studies/ - Paper Examples
 
-477 topic projects and 1126 indexed source entries.
-The inventory is separate from executed acceptance checks in HANDOFF.txt.
+483 topic projects and 1137 script and worksheet files.
 
 Core Programming
 ----------------
@@ -47,7 +46,12 @@ Core Programming
   core-programming/standalone-scripts/basics.p
   core-programming/standalone-scripts/ranges.p
   core-programming/data-structures/project.pprj - Data structures
+  core-programming/exception-handling/project.pprj - Exception handling
+  core-programming/file-and-folder-operations/project.pprj - File and folder operations
+  core-programming/native-kernels/project.pprj - Serial native kernels
   core-programming/object-oriented-programming/project.pprj - Object-oriented programming
+  core-programming/serialization/project.pprj - Serialization
+  core-programming/string-processing/project.pprj - String and regular expression processing
 
 Studio Native Extensions
 ------------------------
@@ -346,6 +350,7 @@ Delay and Fractional Equations
 
 PDEs and Finite Elements
 ------------------------
+  pdes-and-finite-elements/1D-clifford-wave-pde/1D-clifford-wave-pde.pprj - 1D Clifford Maxwell–Kerr wave with pdeflux
   pdes-and-finite-elements/adaptive-tetrahedral-volume-fem/project.pprj - Residual-driven tetrahedral refinement
   pdes-and-finite-elements/certified-affine-diffusion-fem/project.pprj - Certified affine anisotropic volume FEM
   pdes-and-finite-elements/certified-cubic-reaction-fem/project.pprj - Cubic tetrahedral certificates and RT0 flux

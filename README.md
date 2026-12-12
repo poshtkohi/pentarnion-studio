@@ -27,7 +27,7 @@ and examples describe the supported mathematical and numerical cases.
   dependency recipes, command-line scripts and Code::Blocks.
 - [Programming guide](documentation/source/fundamentals.md) and
   [quick start](documentation/source/quick-start.md).
-- [Examples](examples/README.txt) and [language specifications](specs).
+- [Examples](examples/) and [language specifications](specs).
 - [Tested platforms and limitations](docs/TESTED_PLATFORMS.md).
 - [Third-party licences](THIRD_PARTY_NOTICES.md) and
   [binary redistribution](docs/REDISTRIBUTION.md).
