@@ -24,11 +24,10 @@ multiple scripts describe the cases in their README.
 | [1D Pentarnion PDE](1D-pentarnion-pde/) | Reaction–diffusion in one spatial dimension and the effect of quadratic bracketing |
 | [2D Pentarnion PDE](2D-pentarnion-pde/) | Reaction–diffusion in two spatial dimensions, including component snapshots and spatial diagnostics |
 
-Reference tables, plot styles, verification utilities, and saved figures and
-CSV results are included where supplied. The scripts generate their own movie
-files on builds with the required export support. The full 2D Clifford wave
-run requires MP4 export support, which is available with a working Windows
-H.264 encoder.
+Reference tables, plot styles, verification utilities, figures, and CSV results
+are included where supplied. The four PDE projects also include the exported
+MP4 movies, linked from each project’s README. To regenerate the movies, use a
+build with MP4 export support, such as Windows with a working H.264 encoder.
 
 ## Cite the software and code
 

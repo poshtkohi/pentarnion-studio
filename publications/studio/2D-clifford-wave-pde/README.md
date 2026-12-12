@@ -4,6 +4,11 @@ Open `2D-clifford-wave-pde.pprj` in Pentarnion Studio and run `2D-clifford-wave-
 
 Verified with Pentarnion Studio 0.2, Windows Release, executable SHA-256 `FBB00AA2481AB39F9F7B2326F04CBB53D75F8F92F0D1054ADF01D43A78295962`.
 
+## Movies
+
+- [Standing wave](movies/2D-clifford-wave-standing.mp4)
+- [Diagonal Kerr wave](movies/2D-clifford-wave-kerr-diagonal.mp4)
+
 ## Model and discretization
 
 The periodic square has side length \(L=1\,\mathrm{m}\). Cartesian cells store area means of the two electric displacement coefficients \(d_1,d_2\) of \(D\in\mathrm{Cl}(3,0)\) and the normalized perpendicular magnetic field \(h=ZH_3/A\). The electric field is scaled by \(A=10^8\,\mathrm{V/m}\), and \(\tau=v_0t/L\) with \(v_0=1.99861638666547\times10^8\,\mathrm{m/s}\). The Kerr relation is \(D=E+\rho(EE)E\), and the normal flux for \(J=e_1e_2\) is \((h(nJ),\langle E(nJ)\rangle_0)\).

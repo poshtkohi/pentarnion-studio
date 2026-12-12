@@ -56,7 +56,15 @@ The Fourier diagnostic averages the squared norm of each positive spatial Fourie
 
 ## Movies
 
-The `1D-eta0-*.mp4` and `1D-eta1-*.mp4` clips show one spatial profile per frame. The horizontal axis is $s$, the vertical axis is the selected coefficient, and the title displays the model time. The coefficient scale is fixed throughout each clip.
+The clips show one spatial profile per frame. The horizontal axis is $s$, the vertical axis is the selected coefficient, and the title displays the model time. The coefficient scale is fixed throughout each clip.
+
+| Coefficient | $B(pp)$, $\eta=0$ | $(Bp)p$, $\eta=1$ |
+| --- | --- | --- |
+| $w$ (scalar) | [MP4](movies/1D-eta0-scalar.mp4) | [MP4](movies/1D-eta1-scalar.mp4) |
+| $x$ | [MP4](movies/1D-eta0-i.mp4) | [MP4](movies/1D-eta1-i.mp4) |
+| $y$ | [MP4](movies/1D-eta0-j.mp4) | [MP4](movies/1D-eta1-j.mp4) |
+| $z$ | [MP4](movies/1D-eta0-k.mp4) | [MP4](movies/1D-eta1-k.mp4) |
+| $u$ | [MP4](movies/1D-eta0-ell.mp4) | [MP4](movies/1D-eta1-ell.mp4) |
 
 Each clip has 201 frames at 15 fps and runs for 13.4 seconds. Frames span $t=0$ to $t=120$ in increments of 0.6 model-time units. Periodic, shape-preserving cubic interpolation draws the profile on 513 display points, passes through the 128 original nodes, and matches the value and slope at the seam.
 

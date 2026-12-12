@@ -79,7 +79,15 @@ Here $\sigma_{s_1,s_2}(t)$ is the spatial RMS deviation from the spatial mean, u
 
 ## Movies
 
-With `write_mp4 = true` (the default), a compatible build writes ten clips to [movies/](movies/), one for each component and bracketing. Filenames follow `2D-eta0-<component>.mp4` and `2D-eta1-<component>.mp4`. The clips are written directly to disk.
+With `write_mp4 = true` (the default), a compatible build writes ten clips directly to [movies/](movies/), one for each component and bracketing.
+
+| Coefficient | $B(pp)$, $\eta=0$ | $(Bp)p$, $\eta=1$ |
+| --- | --- | --- |
+| $w$ (scalar) | [MP4](movies/2D-eta0-w.mp4) | [MP4](movies/2D-eta1-w.mp4) |
+| $x$ | [MP4](movies/2D-eta0-x.mp4) | [MP4](movies/2D-eta1-x.mp4) |
+| $y$ | [MP4](movies/2D-eta0-y.mp4) | [MP4](movies/2D-eta1-y.mp4) |
+| $z$ | [MP4](movies/2D-eta0-z.mp4) | [MP4](movies/2D-eta1-z.mp4) |
+| $u$ | [MP4](movies/2D-eta0-u.mp4) | [MP4](movies/2D-eta1-u.mp4) |
 
 Each clip contains 121 frames from 0 to 120 s at 12 fps and 960 × 640 pixels, giving about 10.1 s of playback. Frame height shows the instantaneous field component over the $s_1$–$s_2$ plane. The exporter holds the scale fixed within each clip. Use the static figures for comparisons that need matched scales.
 

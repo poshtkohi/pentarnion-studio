@@ -44,4 +44,4 @@ The observed electric-field convergence orders on these grids are 1.98–2.01 fo
 - [Paper figure](figures/1D-clifford-wave-profiles-paper.png) compares the initial and final profiles for both cases.
 - [Convergence figure](figures/1D-clifford-wave-convergence.png) shows how the numerical errors change under grid refinement.
 - [Convergence and diagnostics CSV](wave-convergence.csv) records errors, observed orders, conservation drift and CFL for all six runs.
-- The script exports `movies/1D-clifford-wave.mp4` on systems with MP4 support and `movies/1D-clifford-wave.avi` otherwise. The movie contains 65 frames at 6.5 fps for 10 seconds of playback.
+- The [wave propagation movie](movies/1D-clifford-wave.mp4) contains 65 frames at 6.5 fps for 10 seconds of playback. The script exports an AVI on systems without MP4 support.
