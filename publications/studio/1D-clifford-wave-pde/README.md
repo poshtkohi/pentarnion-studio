@@ -15,11 +15,11 @@ A periodic Maxwell–Kerr wave in the built-in Clifford algebra $\mathrm{Cl}(3,0
 
 The periodic domain has length $L=1\,\mathrm{m}$ and the initial electric amplitude is $A=10^8\,\mathrm{V/m}$. In normalized coordinates $x=s/L$ and $\tau=v_0t/L$, the scalar equations on the active polarization are
 
-$$
+```math
 \partial_\tau d + \partial_x h = 0,\qquad
 \partial_\tau h + \partial_x u = 0,\qquad
 d=u+\rho u^3.
-$$
+```
 
 Here $u=E_1/A$ and $h=ZH_2/A$, with $Z$ the linear impedance and $v_0$ the linear wave speed. The native callback evaluates the flux in Clifford algebra with $D=d\,e_1$, $H=h\,e_2$, $J=e_1e_2$ and the constitutive relation $D=E+\rho((EE)E)$. The initial electric profile is $u(x,0)=\sin(2\pi x)$. The initial magnetic profile selects the right-going wave.
 

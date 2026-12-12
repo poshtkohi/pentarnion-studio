@@ -18,11 +18,11 @@ The script writes ten PNG figures. With `write_mp4 = true` and the native Window
 
 The field has five real coefficients, $p(s,t)=w+xi+yj+zk+u\ell$, with position $s$ and model time $t$. The periodic problem is
 
-$$
+```math
 \frac{\partial p}{\partial t}
 = 0.1\frac{\partial^2 p}{\partial s^2} + Ap
   + (1-\eta)B(pp) + \eta(Bp)p.
-$$
+```
 
 | Case | Reaction |
 | --- | --- |

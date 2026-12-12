@@ -15,17 +15,17 @@ Changing parentheses in an octonion product can change the whole trajectory. Thi
 
 Starting from $x_L(0)=x_R(0)=e_3$, the native callbacks evaluate
 
-$$
+```math
 \frac{dx_L}{dt}=(e_1 x_L)e_4,\qquad
 \frac{dx_R}{dt}=e_1(x_R e_4).
-$$
+```
 
 In Studio's basis, left grouping sends $e_3$ to $e_6$ and $e_6$ to $-e_3$. Right grouping reverses both signs. This gives the exact solutions
 
-$$
+```math
 x_L(t)=\cos(t)e_3+\sin(t)e_6,\qquad
 x_R(t)=\cos(t)e_3-\sin(t)e_6.
-$$
+```
 
 The plotted coefficient $x_6$ reaches $+1$ for left grouping and $-1$ for right grouping at $t=\pi/2$. Both solutions return to $e_3$ at $t=2\pi$.
 

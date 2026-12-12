@@ -16,26 +16,30 @@ The script contains the model, validation, diagnostics and exports. The JSON sty
 
 ## Model and numerical settings
 
-$$
-\partial_t p = \nu\left(\partial_{s_1}^2 p + \partial_{s_2}^2 p\right)
-  + Ap + (1-\eta)B(pp) + \eta(Bp)p,
-\qquad p = w + xi + yj + zk + u\ell.
-$$
+```math
+\begin{aligned}
+\partial_t p &= \nu\left(\partial_{s_1}^2 p + \partial_{s_2}^2 p\right)
+  + Ap + (1-\eta)B(pp) + \eta(Bp)p, \\
+p &= w + xi + yj + zk + u\ell.
+\end{aligned}
+```
 
 The spatial coordinates are $s_1$ and $s_2$. The five field components are $w$, $x$, $y$, $z$ and $u$. The run with $\eta=0$ uses $B(pp)$ and the run with $\eta=1$ uses $(Bp)p$. Both use periodic boundaries and the same coefficients and initial field.
 
-$$
-A=-\tfrac12-2i+\tfrac12j-k-\tfrac12\ell,\qquad
-B=1+2j-\tfrac12\ell,\qquad
-p_{\mathrm{base}}=\tfrac12(1-i-j+k-\ell).
-$$
+```math
+\begin{aligned}
+A &= -\tfrac12-2i+\tfrac12j-k-\tfrac12\ell, \\
+B &= 1+2j-\tfrac12\ell, \\
+p_{\mathrm{base}} &= \tfrac12(1-i-j+k-\ell).
+\end{aligned}
+```
 
 With $\theta_1=2\pi s_1/20$ and $\theta_2=2\pi s_2/20$, the initial field is
 
-$$
+```math
 p(s_1,s_2,0)=p_{\mathrm{base}}+0.001\sin(\theta_1)
   +0.0007\cos(2\theta_2)j+0.0004\sin(3\theta_1+\theta_2+0.3)\ell.
-$$
+```
 
 The initial perturbation varies in both spatial directions and has a spatial RMS of approximately $9.083\times10^{-4}$.
 
