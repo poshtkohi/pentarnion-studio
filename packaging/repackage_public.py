@@ -8,7 +8,7 @@ from pathlib import Path,PurePosixPath
 import argparse,datetime,hashlib,json,os,re,shutil,stat,subprocess,sys,zipfile
 sys.dont_write_bytecode=True
 from build_public_manuals import build as build_manuals
-from stage_payload import DOCUMENTS, PRODUCT_VERSION, is_scientific_example
+from stage_payload import DOCUMENTS, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION, is_scientific_example
 
 PE={'.exe','.dll','.pyd','.mexw64'}
 PAGMO_LOCAL_RECEIPTS='licenses/pagmo-relink-kit/validation/'
@@ -260,7 +260,16 @@ def main():
         if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:raise ValueError('Invalid baseline inventory path')
         if name.startswith(('documentation/','share/',PAGMO_LOCAL_RECEIPTS)) or name in ('LICENSE-NOTICES.txt','RELEASE-NOTES.txt','provenance/document-manifest.json','provenance/example-source-identity.json'):
             omitted.append(name);continue
-        copy(base/'payload'/name,payload/name,record['sha256'])
+        original=base/'payload'/name
+        if relative.parent.as_posix()=='bin/sdk/native-extensions/include' and relative.name in NATIVE_EXTENSION_HEADERS:
+            reviewed=source/'sdk/native-extensions/include'/relative.name
+            regular(original)
+            regular(reviewed)
+            if sha(original)!=record['sha256'] or original.read_bytes().replace(b'\r\n',b'\n')!=reviewed.read_bytes().replace(b'\r\n',b'\n'):
+                raise ValueError('The native extension header differs from the reviewed source: '+name)
+            copy(reviewed,payload/name)
+        else:
+            copy(original,payload/name,record['sha256'])
         if Path(name).suffix.lower() in PE:preserved.append({'path':name,'sha256':record['sha256']})
     print('COPIED_VALIDATED_PAYLOAD',len(preserved),'PE images',flush=True)
     source_files=('LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','docs/REDISTRIBUTION.md')
