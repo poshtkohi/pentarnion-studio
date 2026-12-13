@@ -6,6 +6,33 @@ The existing symbolic language and legacy `cas*` calls remain available.
 Worksheet controls and the symbolic module are independently selectable
 through `PENTA_BUILD_WORKSHEETS` and `PENTA_BUILD_SYMBOLIC_WORKFLOW`.
 
+### Exact residuals with trigonometric functions and radicals
+
+Build the analytical expression directly, differentiate it in Studio, and pass
+the residual to `symzero`. For an algebra-valued residual, use `symcomponents`
+and check every coordinate separately. Preserve the multiplication order when
+forming the residual.
+
+For exact real rational expressions, the zero test can lower matching sine and
+cosine calls to coordinates on the same unit circle. It relates each principal
+square root to its radicand and checks exact positive rational scalings and
+products of roots. The native polynomial engine reduces the numerator under
+these relations. This API reports `proved` only for an exact zero on the
+expression’s admissible domain. For example,
+
+```pentarnion
+syms t real;
+symbolic f = ((1+cos(t))*(1-cos(t)))/(sin(t)^2)-1;
+assert(symzero(f)=="proved");
+```
+
+Here `sin(t)` must be nonzero. The expression retains its original exclusions
+even after a zero proof. If a model claims an identity over an entire interval,
+establish that its denominator and square-root conditions hold there. The prover
+uses at most eight polynomial indeterminates. Unrelated trigonometric arguments
+have separate circle constraints, and a residual outside the supported algebraic
+relations can return `unknown`.
+
 ```pentarnion
 use_algebra("A_gamma", gamma=1);
 syms t s x y z w real;

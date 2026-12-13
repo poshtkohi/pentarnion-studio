@@ -10,9 +10,9 @@ The trigonometric cubic is the worked quaternion ODE in the short Studio methods
 
 ## Run the project
 
-1. On Windows, install [Pentarnion Studio v1.0.0](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0) for the numerical examples. On Linux, follow the [source build guide](../../../docs/BUILDING.md#linux-development-build).
+1. On Windows, install [Pentarnion Studio 1.0](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0). On Linux, follow the [source build guide](../../../docs/BUILDING.md#linux-development-build).
 2. Copy this project to a writable folder with `figures/` and `reference/` intact. Open [quaternion-ode.pprj](quaternion-ode.pprj), choose a script, and select **Run File**. The numerical scripts use the supplied reference data and write 300 dpi PNGs in `figures/`, replacing files of the same name in the working copy.
-3. To run the direct cubic proofs, use a build with the updated native symbolic workflow module and exact real trigonometric and radical reduction. The Windows rebuild used for validation identifies itself as `penta-run 1.0`. The original v1.0.0 module returns `unknown` for the direct cubic residuals. The project stays on Studio language version `0.2`.
+3. The exact cubic proofs use the native symbolic workflow module. The project uses Studio language version `0.2`.
 
 The numerical runs use the Studio native toolchain. Boost and NumPy are needed only to regenerate the independent reference tables. Each symbolic script runs in a fresh project or directly from the command line and reads no reference CSV.
 

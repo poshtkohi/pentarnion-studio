@@ -336,6 +336,7 @@ Json result(Ring& ring, const std::vector<Polynomial>& polys, std::string_view v
 
 #include "symbolic_verified_groebner.inc"
 using Groebner = GroebnerResult<Polynomial>;
+#include "symbolic_analytic_zero.inc"
 
 Rational scalarPower(Ring& ring, Rational a, unsigned power) {
     Rational out = 1;
@@ -1407,6 +1408,16 @@ Json idealReduce(Ring& ring, const Polynomial& input, const std::vector<Polynomi
     answer["certificate_scope"] = "Input equals normal form plus the sum of each quotient times its corresponding original generator.";
     return answer;
 }
+}
+
+bool proveAnalyticRationalZero(ScalarContext& context, const Expr& input) {
+    if (context.complex() || context.approximate() || !context.exact(input)) return false;
+    try {
+        return analyticRationalZero(context, input);
+    } catch (const Error& error) {
+        if (error.status == 1) return false;
+        throw;
+    }
 }
 
 std::optional<nlohmann::json> executePolynomials(ScalarContext& context, const nlohmann::json& request,

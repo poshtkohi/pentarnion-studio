@@ -712,6 +712,8 @@ Json execute(ScalarContext& c, const Json& request, std::string action) {
         std::optional<quadratic_field::Field> quadratic;
         for (const auto& value:values) {
             auto verdict=c.zero(value);
+            const bool analytic = verdict=="unknown" && proveAnalyticRationalZero(c,value);
+            if (analytic) verdict="proved";
             // Structural simplification cannot always decide a closed difference
             // between nearby rationals and radicals. Reuse exact field reduction.
             if(verdict=="unknown"&&!c.complex()&&!c.approximate()&&c.symbols(value).empty()) {
@@ -726,6 +728,10 @@ Json execute(ScalarContext& c, const Json& request, std::string action) {
                     // Expressions outside Q(sqrt(2)) retain the original verdict.
                 }
             }
+            // An identically false source guard must not disappear when the
+            // arithmetic simplifies to zero before the analytic reduction.
+            if(verdict=="proved"&&!analytic&&!c.conditions().empty())
+                (void)proveAnalyticRationalZero(c,c.integer(0));
             states.push_back(std::move(verdict));
         }
         result["status"]=std::move(states);

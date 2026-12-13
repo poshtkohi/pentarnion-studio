@@ -6,6 +6,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 extern "C" const penta_cas_api_v1* penta_symbolic_workflow_query_v1(std::uint32_t);
@@ -61,6 +62,40 @@ void scalars() {
     const auto variables=execute({{"action","variables"},{"entries",{"z+y","x/x","z+pi"}}});
     check(variables.at("variables")==Json::array({"x","y","z"}),
         "Free-variable enumeration must include surviving domain guards in sorted identity order");
+}
+
+void exactAlgebraicFunctionIdentities() {
+    const auto zero = [](const std::string& expression, Json conditions = Json::array()) {
+        return execute({{"action","zero"},{"entries",{expression}},{"conditions",std::move(conditions)}});
+    };
+    const auto verify = [&](const std::string& expression, std::string_view expected) {
+        const auto result = zero(expression);
+        check(result.at("status") == Json::array({std::string(expected)}),
+              "Wrong exact zero status for " + expression + ": " + result.dump());
+    };
+
+    verify("1/(2+cos(t))-(2-cos(t))/(3+sin(t)^2)", "proved");
+    verify("1/(2+cos(t))-(2-cos(t))/(3+sin(t)^2)+"
+           "1/(3+sin(u))-(3-sin(u))/(8+cos(u)^2)", "proved");
+    verify("1/(2+cos(t))-(2-cos(t))/(3+sin(u)^2)", "unknown");
+
+    verify("sqrt(2+sqrt(5))*sqrt(3+sqrt(5))-sqrt((2+sqrt(5))*(3+sqrt(5)))", "proved");
+    verify("sqrt(9*(2+sqrt(5)))-3*sqrt(2+sqrt(5))", "proved");
+    verify("(sqrt(2+sin(t)^2)-sqrt(3-cos(t)^2))/(2+cos(t))", "proved");
+    verify("sqrt(x)^2-x", "proved");
+    verify("sqrt(x^2)-x", "unknown");
+    verify("sqrt(2+sqrt(5))+1", "disproved");
+    verify("sin(t)-cos(t)", "unknown");
+    verify("1/(2+cos(t))-(2-cos(t))/(3+sin(t)^2)+0*approx(1)", "unknown");
+
+    const std::string guardedExpression = "(1+cos(t))*(1-cos(t))/sin(t)^2-1";
+    const auto guarded = zero(guardedExpression);
+    check(guarded.at("status") == Json::array({"proved"}) && !guarded.at("conditions").empty(),
+          "Rational normalization lost or failed to prove a valid conditional identity");
+    execute({{"action","numeric"},{"entries",{guardedExpression}},{"conditions",guarded.at("conditions")},
+             {"bindings",{{"t",0}}}}, PENTA_NUMERIC_DOMAIN);
+    execute({{"action","zero"},{"entries",{"0/(sin(t)^2+cos(t)^2-1)"}}}, PENTA_NUMERIC_DOMAIN);
+    execute({{"action","zero"},{"entries",{"sqrt(-1)"}}}, PENTA_NUMERIC_DOMAIN);
 }
 
 void exactGaussianScalars() {
@@ -674,6 +709,7 @@ void jacobianAndLinearSolve() {
 int main() {
     try {
         scalars();
+        exactAlgebraicFunctionIdentities();
         precisionDomains();
         precisionRounding();
         multiprecisionMatrixExponential();
