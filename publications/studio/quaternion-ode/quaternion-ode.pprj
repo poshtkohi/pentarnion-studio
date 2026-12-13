@@ -6,6 +6,9 @@
   "sources": [
     "01-cubic-trigonometric.p",
     "02-cubic-elliptic.p",
-    "03-quaternion-sine.p"
+    "03-quaternion-sine.p",
+    "01-cubic-trigonometric-symbolic-verification.p",
+    "02-cubic-elliptic-symbolic-verification.p",
+    "03-quaternion-sine-symbolic-verification.p"
   ]
 }
