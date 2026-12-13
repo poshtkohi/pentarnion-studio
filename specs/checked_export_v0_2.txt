@@ -31,9 +31,11 @@ and external packages do not execute during export.
 
 Supported numerical calls include the existing five whole-Pentarnion elementary
 functions, scalar real functions, array utilities and explicit real/complex
-queries. Complex values remain distinct from basis i. Generic immutable algebra
-definitions/imported tables, generic element matrices and arbitrary native tensor
-states require a separate table/shape adapter and currently fail export.
+queries. Complex values remain distinct from basis i. Supported quaternion,
+octonion, Clifford and resolved user-defined algebras carry checked immutable
+multiplication tables. Portable element and array operations preserve operand
+grouping. Unmapped algebra operations and arbitrary native tensor states fail
+export at their source location.
 
 Equation adapters: linsolve/solveleft/solveright, leftop/rightop, real det/inv.
 Ordered Pentarnion equations are expanded to complete real coefficient operators;
@@ -47,7 +49,16 @@ explicit real leftop/rightop operators. General matrix ^ remains unsupported by
 Studio itself; .^ entrywise semantics are retained. Unsupported algebra division
 inside target ODE Jacobians fails export.
 
-EXPLICIT ODE ADAPTERS
+ODE ADAPTERS
+The literal method="erk" uses SciPy RK45 or MATLAB ode45. The target ODE or
+scientific adapter option enables it. It supports checked scalar real,
+Pentarnion and immutable-table algebra states and parameters, requested sample
+times or steps, tolerances, initial and maximum steps, and closed callbacks for
+real scalar or tuple events. deval, odeevents and odestats read the target
+solution. Adjoint, sensitivity, mass and other unmapped options fail export for
+this method. Adaptive step selection and solver statistics are target-specific.
+
+The BDF adapter has a separate scope.
 Real/Pentarnion scalar state/parameter groups map to full real coordinate vectors.
 The source method must be bdf, Jacobian analytic. Scalar real/Pentarnion groups,
 t0,t1,sample_step,rtol,atol,initial_step,max_step, constant nonsingular mass,
@@ -109,10 +120,15 @@ With both scientific and target BDF opt-ins:
 Target solver dense storage/object overhead differs from Studio; max_bytes bounds
 the retained numeric hybrid result, not a promise of an identical process peak.
 
-Python requires NumPy; plots use Matplotlib and explicit BDF uses SciPy. MATLAB
-requires script-local functions and ode15s/deval for its ODE adapter. Basic figures,
-subplots, arrows and labels map through documented plotting adapters; Studio
-window docking/tiling and caption placement remain outside this subset.
+Python bundles include requirements.txt listing NumPy and any SciPy or Matplotlib
+dependency used by the export. Install these into the Python environment that
+runs the bundle. Both targets receive the runtime licence and notices, a source
+map and a compatibility report. MATLAB requires script-local functions and the
+mapped target solver for ODEs. Basic figures, subplots, labels and PNG, SVG and
+PDF exports use target graphics. Numeric CSV input accepts headerless files.
+Numeric CSV output can include column headings. Copy any input data beside the
+bundle. Relative file paths resolve from that directory. Studio window docking,
+tiling and caption placement are outside this subset.
 
 EXPLICIT SCIENTIFIC ADAPTERS
 The separate --scientific-adapters opt-in enables the following bounded mappings.
@@ -120,6 +136,13 @@ Target callbacks are emitted directly with the checked function body, bindings
 and argument order. A target run has no embedded Studio source interpreter.
 Studio native DLL/cache/worker settings do not transfer; native_evaluations and
 native_operations remain zero and target backend/work metadata is explicit.
+
+pdeflux supports one-dimensional periodic uniform grids with real, Pentarnion
+or checked immutable-table algebra fields. The portable conservative solver
+supports Rusanov flux, Euler or MC-limited SSPRK2, CFL-controlled steps and
+coefficientwise conservation diagnostics. The compatibility report identifies
+its work and storage limits. Non-periodic grids, other schemes and native
+operation counts remain outside this adapter.
 
 lsqfit/lsqnonlin/curvefit: real scalar unknown groups followed by explicitly bound
 real parameters, real/Pentarnion scalar/tuple or fixed-array residual coordinates.

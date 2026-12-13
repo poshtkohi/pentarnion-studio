@@ -1,9 +1,9 @@
 """Reproducible, offline, low-priority installer builder (Python stdlib + Pillow)."""
 from pathlib import Path
 import argparse,datetime,hashlib,json,os,re,shutil,subprocess,sys
-from stage_payload import DOCUMENTS, PRODUCT_VERSION, sha, copy_file, tree
+from stage_payload import DOCUMENTS, PRODUCT_VERSION, sha, copy_file, stage_export_notice_helper, stage_upstream_notices, tree
 
-SCRIPTS=('installer.iss','uninstall_managed_application.iss','update_managed_application.iss','launcher.cpp','launcher.rc','stage_payload.py','build_release.py','repackage_public.py','build_public_manuals.py','audit_payload.py','pe_imports.py','generate_artwork.py','bootstrap_python.py','extract_msi.py','patch_toolchain_manifests.py','README.txt','RELEASE-NOTES.txt','WINDOWS-10-VM-CHECK.txt')
+SCRIPTS=('installer.iss','uninstall_managed_application.iss','update_managed_application.iss','launcher.cpp','launcher.rc','stage_payload.py','build_release.py','repackage_public.py','build_public_manuals.py','audit_payload.py','pe_imports.py','generate_artwork.py','patch_toolchain_manifests.py','README.txt','RELEASE-NOTES.txt','WINDOWS-10-VM-CHECK.txt')
 
 def run(command,cwd,environment=None,log=None):
     flags=subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name=='nt' else 0
@@ -13,7 +13,7 @@ def run(command,cwd,environment=None,log=None):
     return result.stdout
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--source-archive',type=Path,required=True);p.add_argument('--bin',type=Path,required=True);p.add_argument('--runtime-bin',type=Path,required=True);p.add_argument('--runtime-overrides',type=Path);p.add_argument('--relink-kit',type=Path);p.add_argument('--vendor-materials',action='append',default=[],metavar='ROLE=DIRECTORY');p.add_argument('--sdk',type=Path,required=True);p.add_argument('--compiler',type=Path,required=True);p.add_argument('--dependencies',type=Path,required=True);p.add_argument('--documents',type=Path,required=True);p.add_argument('--python-runtime',type=Path,required=True);p.add_argument('--export-notices',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--inno',type=Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--source-archive',type=Path,required=True);p.add_argument('--bin',type=Path,required=True);p.add_argument('--runtime-bin',type=Path,required=True);p.add_argument('--runtime-overrides',type=Path);p.add_argument('--relink-kit',type=Path);p.add_argument('--vendor-materials',action='append',default=[],metavar='ROLE=DIRECTORY');p.add_argument('--sdk',type=Path,required=True);p.add_argument('--compiler',type=Path,required=True);p.add_argument('--dependencies',type=Path,required=True);p.add_argument('--documents',type=Path,required=True);p.add_argument('--export-notices',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--inno',type=Path,required=True);a=p.parse_args()
     if not (a.source/'LICENSE').is_file() or (a.source/'LICENSE-PENDING.md').exists():
         raise RuntimeError('A confirmed first-party LICENSE is required before building a public installer.')
     if hashlib.sha256((a.source/'LICENSE').read_bytes().replace(b'\r\n',b'\n')).hexdigest()!='cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30':
@@ -36,10 +36,11 @@ def main():
         if mode=='gui':options+=['-mwindows','-DPENTA_GUI_LAUNCHER']
         run([a.compiler/'bin/g++.exe',*options,out/'launcher.cpp',out/'launcher-res.o','-lshell32','-lole32','-luuid','-o',out/f'launcher-{mode}.exe'],out,env,log=out/f'launcher-{mode}-build.log')
     payload=out/'payload'
-    stage_args=[sys.executable,home/'stage_payload.py','--source',a.source,'--source-archive',a.source_archive,'--bin',a.bin,'--runtime-bin',a.runtime_bin,'--sdk',a.sdk,'--compiler',a.compiler,'--build-tools',a.dependencies,'--documents',a.documents,'--python-runtime',a.python_runtime,'--out',payload]
+    stage_args=[sys.executable,home/'stage_payload.py','--source',a.source,'--source-archive',a.source_archive,'--bin',a.bin,'--runtime-bin',a.runtime_bin,'--sdk',a.sdk,'--compiler',a.compiler,'--build-tools',a.dependencies,'--documents',a.documents,'--out',payload]
     if a.runtime_overrides:stage_args+=['--runtime-overrides',a.runtime_overrides]
     run(stage_args,home,log=out/'stage.log')
     tree(a.export_notices,payload/'licenses/Cython')
+    stage_export_notice_helper(a.source, payload)
     if a.relink_kit:
         kit=payload/'licenses/pagmo-relink-kit'
         tree(a.relink_kit,kit,lambda path:path.parts[0]!='validation')
@@ -87,6 +88,7 @@ describe/reproduce the resource changes to the third-party compiler tools.
     for item in a.vendor_materials:
         role,separator,folder=item.partition('=')
         if not separator or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',role):raise RuntimeError('Vendor materials must be a safe ROLE=DIRECTORY pair.')
+        if role == 'wheel-runtime-provenance':raise RuntimeError('Omit wheel-runtime-provenance for an installer without embedded Python.')
         original=Path(folder).resolve();destination=payload/'licenses'/role
         if destination.exists():raise RuntimeError('Vendor materials cannot replace existing installed notices: '+role)
         tree(original,destination)
@@ -98,13 +100,13 @@ describe/reproduce the resource changes to the third-party compiler tools.
         refresh_companion_provenance(payload)
     copy_file(a.source/'LICENSE',payload/'licenses/Pentarnion/LICENSE')
     copy_file(a.source/'NOTICE',payload/'licenses/Pentarnion/NOTICE')
+    stage_upstream_notices(a.source, payload)
     copy_file(home/'RELEASE-NOTES.txt',payload/'RELEASE-NOTES.txt')
     copy_file(out/'launcher-gui.exe',payload/'pentarnion-studio.exe')
     for name in ('penta-run.exe','penta-check.exe','penta-export.exe'):copy_file(out/'launcher-console.exe',payload/name)
-    copy_file(out/'launcher-console.exe',payload/'penta-python.exe')
     from patch_toolchain_manifests import patch_tree
     marker=payload/'.pentarnion-owned-application-staging';marker.write_text('PentarnionApplicationStaging-v1\n',encoding='utf-8')
-    owned_executables=['bin/'+name for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-extension-host.exe')]+['pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-python.exe']
+    owned_executables=['bin/'+name for name in ('pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe','penta-extension-host.exe')]+['pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe']
     patch_tree(payload,owned_executables,marker.name,'PentarnionApplicationStaging-v1','provenance/application-manifest-patches.json');marker.unlink()
     authors='''PENTARNION STUDIO - AUTHORS AND CONTACT
 
@@ -137,10 +139,9 @@ are dynamically linked and retain their applicable LGPL/GPL/commercial terms.
 Replacement of compatible Qt DLLs is not blocked by this package. CMake, Ninja,
 VTK, Eigen, SUNDIALS, Ceres, PETSc, MFEM, OpenBLAS, Boost, pagmo, NLopt, FFT and data
 libraries retain the notices provided with their pinned dependency distributions.
-Private CPython retains its PSF licence; Tcl/Tk retain their permissive notices.
-NumPy, SciPy, Matplotlib and their wheels retain their installed dist-info licence
-directories, including bundled fonts. Cython-generated private export code is
-compiled to a native extension; its original notices are retained in licenses/Cython.
+Python exports run in a separately installed Python environment with the
+dependencies listed alongside the export. The Studio native export companion
+is a compiled extension. Its Cython notices are under licenses/Cython.
 
 Source availability: https://packages.msys2.org and https://github.com/msys2/MINGW-packages
 identify corresponding MSYS2 package recipes and upstream source URLs. Exact

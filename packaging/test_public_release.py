@@ -1,11 +1,25 @@
 """Small source/notice-boundary tests. No GUI, numerical solve or network use."""
 from pathlib import Path
-import argparse,html.parser,importlib.util,json,re,shutil,subprocess,sys,tempfile,unittest
+import argparse,hashlib,html.parser,importlib.util,json,re,shutil,struct,subprocess,sys,tempfile,unittest
 sys.dont_write_bytecode=True
 
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('public_manuals',HERE/'build_public_manuals.py')
 manuals=importlib.util.module_from_spec(spec);spec.loader.exec_module(manuals)
+
+def pe_with_import(name):
+    data=bytearray(512)
+    data[:2]=b'MZ'
+    struct.pack_into('<I',data,0x3c,0x40)
+    data[0x40:0x44]=b'PE\0\0'
+    options=0x58
+    struct.pack_into('<H',data,options,0x20b)
+    struct.pack_into('<I',data,options+60,len(data))
+    struct.pack_into('<II',data,options+120,0x150,40)
+    struct.pack_into('<I',data,0x150+12,0x180)
+    dependency=name.encode('ascii')+b'\0'
+    data[0x180:0x180+len(dependency)]=dependency
+    return data
 
 class CodeText(html.parser.HTMLParser):
     def __init__(self):super().__init__(convert_charrefs=True);self.in_code=False;self.code=[]
@@ -38,6 +52,25 @@ class PublicReleaseTests(unittest.TestCase):
             data=helper.read_bytes()+(b'\n# changed\n' if mode=='changed' else b'')
             (payload/'tools/export-with-notices.py').write_bytes(data)
             if mode=='extra':(payload/'tools/unapproved.py').write_text('print("unapproved")\n')
+            if mode=='bundled-python':
+                for relative in ('penta-python.exe','toolchain/python/Lib/site-packages/library.py',
+                                 'bin/python314.dll','toolchain/package.whl','provenance/python-dependencies.lock.json',
+                                 'licenses/wheel-runtime-provenance/README.txt',
+                                 'licenses/Pentarnion/upstream-notices/python-wheels/old/LICENSE.txt'):
+                    file=payload/relative
+                    file.parent.mkdir(parents=True,exist_ok=True)
+                    file.write_bytes(b'fixture')
+            if mode.startswith('python-import-'):
+                if mode=='python-import-core':
+                    file=payload/'bin/penta-run.exe'
+                else:
+                    file=payload/'runtime-sdk/python/penta_export_runtime.pyd'
+                file.parent.mkdir(parents=True,exist_ok=True)
+                image=pe_with_import('python314.dll' if mode=='python-import-versioned' else 'python3.dll')
+                file.write_bytes(image)
+                if mode in ('python-import-export','python-import-versioned'):
+                    (payload/'runtime-sdk/distribution-sdk.json').write_text(
+                        json.dumps({'files':{'python/penta_export_runtime.pyd':hashlib.sha256(image).hexdigest()}}))
             if mode.startswith('extension-'):
                 name='penta_native_extension.h'
                 source_header=self.source/'sdk/native-extensions/include'/name
@@ -58,6 +91,22 @@ class PublicReleaseTests(unittest.TestCase):
     def test_unapproved_python_file_remains_rejected(self):
         code,result=self.audit_fixture('extra');self.assertNotEqual(code,0)
         self.assertTrue(any(x['file']=='tools/unapproved.py' for x in result['failures']))
+    def test_embedded_python_and_its_distributions_are_rejected(self):
+        code,result=self.audit_fixture('bundled-python')
+        self.assertNotEqual(code,0)
+        self.assertEqual(7,len([item for item in result['failures']
+                                if item['reason']=='unexpected bundled Python runtime or dependency']))
+    def test_export_extension_can_use_external_stable_python_abi(self):
+        code,result=self.audit_fixture('python-import-export')
+        self.assertEqual(code,0)
+        self.assertEqual([{'file':'runtime-sdk/python/penta_export_runtime.pyd','dependency':'python3.dll',
+                           'system':False,'resolved':None,'external_target_runtime':'CPython'}],result['imports'])
+    def test_other_python_imports_remain_unresolved(self):
+        for mode in ('python-import-core','python-import-versioned','python-import-unlisted'):
+            with self.subTest(mode=mode):
+                code,result=self.audit_fixture(mode)
+                self.assertNotEqual(code,0)
+                self.assertTrue(any(item['reason']=='unresolved PE import' for item in result['failures']))
     def test_installed_extension_header_matches_reviewed_source(self):
         code,result=self.audit_fixture('extension-exact')
         self.assertEqual(code,0)

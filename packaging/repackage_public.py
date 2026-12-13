@@ -8,7 +8,9 @@ from pathlib import Path,PurePosixPath
 import argparse,datetime,hashlib,json,os,re,shutil,stat,subprocess,sys,zipfile
 sys.dont_write_bytecode=True
 from build_public_manuals import build as build_manuals
-from stage_payload import DOCUMENTS, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION, is_scientific_example
+from stage_payload import (DOCUMENTS, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION,
+                           is_scientific_example, obsolete_embedded_python_path,
+                           stage_export_notice_helper, stage_upstream_notices)
 
 PE={'.exe','.dll','.pyd','.mexw64'}
 PAGMO_LOCAL_RECEIPTS='licenses/pagmo-relink-kit/validation/'
@@ -23,9 +25,9 @@ available at https://github.com/poshtkohi/pentarnion-studio.
 
 User-authored models, scripts, inputs, data and results keep their authors' terms.
 Studio runtime/helper files copied into generated Python/MATLAB bundles remain
-Apache-2.0. The retained GUI/CLI binary does not automatically add the newly
-supplied runtime notices: use penta-export-with-notices.cmd or attach them with
-tools/export-with-notices.py. See documentation/PUBLIC-RELEASE-GUIDE.txt.
+Apache-2.0. Retain the companion runtime notices with each export. The
+penta-export-with-notices.cmd helper can attach notices to earlier exports
+using a separately installed Python. See documentation/PUBLIC-RELEASE-GUIDE.txt.
 
 Third-party software retains its original copyrights and licences. Full notices,
 matching compiler/Qt and selected LGPL corresponding sources, build/configuration
@@ -33,8 +35,6 @@ patches and the pagmo source/object relinking companion are supplied in licenses
 GCC and binutils are GPL tools; selected GCC runtime files carry the GCC Runtime
 Library Exception. Qt is dynamically linked; replacing compatible Qt libraries
 is not blocked. The supplied first-party licence does not replace these terms.
-Read the qualified wheel runtime provenance: the GCC16 source is not claimed to
-reproduce all runtimes statically incorporated into third-party Python wheels.
 
 The TIFF4.7.2 runtime has JBIG disabled, retaining the other baseline codecs and
 ABI. JBIG-compressed TIFF input is intentionally unsupported. Exact source,
@@ -66,8 +66,10 @@ in provenance/public-source.json. Native bridge, compiler/export implementations
 tests and editable packaging sources are included. No MATLAB SDK is distributed.
 
 EXPORTED PROGRAMS
-The retained validated binary predates automatic attachment of runtime notices.
-After a GUI export, attach companions explicitly from the application directory:
+Run Python exports using a separately installed Python and the dependencies
+listed with the generated files. Keep the runtime notices with the export.
+For an earlier export without notices, run this helper from the application
+directory with Python 3.11 or newer on PATH:
   penta-export-with-notices.cmd attach "C:\\your-work\\export-directory"
 Or use the helper's export subcommand with --exporter and --target. See:
   penta-export-with-notices.cmd --help
@@ -165,13 +167,16 @@ def validated_base(base,lifecycle_receipt,workflows_receipt):
 
 def refresh_licence_metadata(payload):
     changed=[]
-    roots=('compiler-and-qt-sources','shipped-lgpl-sources','corresponding-sources-closure-supplement-v3','jkqtmathtext-sources','wheel-runtime-provenance','libtiff-no-jbig','pagmo-relink-kit')
+    roots=('compiler-and-qt-sources','shipped-lgpl-sources','corresponding-sources-closure-supplement-v3','jkqtmathtext-sources','libtiff-no-jbig','pagmo-relink-kit')
     for name in roots:
         folder=payload/'licenses'/name;readme=folder/'README.txt'
         if not readme.is_file():continue
         old=readme.read_text(encoding='utf-8');new=old
         new=re.sub(r'private\s+Pentarnion','first-party Pentarnion',new,flags=re.I)
-        new=new.replace('private development layout','original development layout').replace('private Python launcher','app-local Python launcher')
+        new=new.replace('private development layout','original development layout')
+        new=new.replace('installed app-local Python launcher','separately installed Python')
+        new=new.replace('installed private Python launcher','separately installed Python')
+        new=new.replace('<Studio>\\penta-python.exe','python')
         if name=='pagmo-relink-kit' and 'This package supports' in new:
             start=new.index('This package supports');end=new.index('\nCONTENTS',start)
             new=new[:start]+'''This companion supplies the exact pagmo source/build inputs and compiled
@@ -186,6 +191,12 @@ supplied recipes can independently verify these inputs.
             new+='\nPUBLIC RELEASE NOTE\nComplete first-party Pentarnion implementation and editable build sources are\navailable at https://github.com/poshtkohi/pentarnion-studio under Apache-2.0.\nThis companion retains third-party source and notice rights.\n'
         if new!=old:readme.write_text(new,encoding='utf-8',newline='\n');changed.append(readme.relative_to(payload).as_posix())
     kit=payload/'licenses/pagmo-relink-kit';terms=kit/'BINARY-OBJECT-RELINK-TERMS.txt'
+    relink=kit/'relink.py'
+    if relink.is_file():
+        original=relink.read_text(encoding='utf-8')
+        updated=original.replace('Run using penta-python.exe.', 'Run using a separately installed Python.')
+        if updated!=original:
+            relink.write_text(updated,encoding='utf-8',newline='\n');changed.append(relink.relative_to(payload).as_posix())
     terms.write_text('''PENTARNION STUDIO - APPLICATION OBJECTS AND LIBRARY RELINKING
 
 The first-party application objects and their complete corresponding readable
@@ -232,6 +243,7 @@ def refresh_companion_provenance(payload):
     data['first_party_material']='Matching compiled relink objects; complete first-party implementation additionally supplied in source/ under Apache-2.0.'
     path.write_text(json.dumps(data,indent=2),encoding='utf-8')
     path=provenance/'vendor-materials.json';data=json.loads(path.read_text(encoding='utf-8'))
+    data=[group for group in data if group['role']!='wheel-runtime-provenance']
     for group in data:
         if group['role']=='pagmo-relink-kit':
             group['files']=[item for item in group['files'] if not item['path'].startswith('validation/')]
@@ -258,7 +270,8 @@ def main():
     for record in audit['inventory']:
         name=record['path'];relative=PurePosixPath(name)
         if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:raise ValueError('Invalid baseline inventory path')
-        if name.startswith(('documentation/','share/',PAGMO_LOCAL_RECEIPTS)) or name in ('LICENSE-NOTICES.txt','RELEASE-NOTES.txt','provenance/document-manifest.json','provenance/example-source-identity.json'):
+        if (obsolete_embedded_python_path(name) or name.startswith(('documentation/','share/',PAGMO_LOCAL_RECEIPTS))
+                or name in ('LICENSE-NOTICES.txt','RELEASE-NOTES.txt','provenance/document-manifest.json','provenance/example-source-identity.json')):
             omitted.append(name);continue
         original=base/'payload'/name
         if relative.parent.as_posix()=='bin/sdk/native-extensions/include' and relative.name in NATIVE_EXTENSION_HEADERS:
@@ -275,9 +288,8 @@ def main():
     source_files=('LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','docs/REDISTRIBUTION.md')
     for name in source_files:copy(source/name,payload/'licenses/Pentarnion'/Path(name).name)
     copy(source/'LICENSE',payload/'LICENSE');copy(source/'NOTICE',payload/'NOTICE')
-    copy_tree(source/'LICENSES',payload/'licenses/Pentarnion/upstream-notices')
-    copy(source/'tools/export-with-notices.py',payload/'tools/export-with-notices.py')
-    (payload/'penta-export-with-notices.cmd').write_text('@echo off\r\n"%~dp0penta-python.exe" "%~dp0tools\\export-with-notices.py" %*\r\nexit /b %errorlevel%\r\n',encoding='utf-8',newline='')
+    stage_upstream_notices(source, payload)
+    stage_export_notice_helper(source, payload)
     copy(a.source_archive,payload/'source/Pentarnion-Studio-Source.zip')
     (payload/'source/README.txt').write_text('COMPLETE PUBLIC SOURCE\n\nSource revision: '+a.source_revision+'\nArchive SHA256: '+sha(a.source_archive)+'\n\nThis archive contains the complete readable first-party implementation, tests,\nexamples and editable build/packaging sources. Select PENTA_DISTRIBUTION_BUILD=ON\nfor the compiled-runtime distribution path used by the retained validated host.\nBuild inputs/toolchain can affect binary bytes; bit-identical reconstruction\nis not claimed. See docs/BUILDING.md and packaging/README.md after extraction.\nThird-party corresponding sources and relink materials are under licenses/.\n',encoding='utf-8')
     help_root=payload/'share/pentarnion-studio'
@@ -309,6 +321,11 @@ def main():
     (payload/'RELEASE-NOTES.txt').write_text(notes,encoding='utf-8')
     public_source={'source_revision':a.source_revision,'source_zip_sha256':sha(a.source_archive),'source_archive_members':members,'source_included':'source/Pentarnion-Studio-Source.zip','first_party_licence':'Apache-2.0','LICENSE_sha256':sha(source/'LICENSE'),'NOTICE_sha256':sha(source/'NOTICE')}
     provenance=payload/'provenance'
+    manifest_patches=provenance/'application-manifest-patches.json'
+    if manifest_patches.is_file():
+        patches=json.loads(manifest_patches.read_text(encoding='utf-8'))
+        patches['files']=[record for record in patches['files'] if not obsolete_embedded_python_path(record['path'])]
+        manifest_patches.write_text(json.dumps(patches,indent=2),encoding='utf-8')
     (provenance/'public-source.json').write_text(json.dumps(public_source,indent=2),encoding='utf-8')
     (provenance/'base-release.json').write_text(json.dumps({'format':'Validated Windows binary provenance, not new installer acceptance','installer':installer_identity,'historical_installed_checks':installed_checks,'preserved_PE_files':preserved,'current_desktop_retested':False},indent=2),encoding='utf-8')
     (provenance/'example-source-identity.json').write_text(json.dumps({'source_zip_sha256':sha(a.source_archive),'files':examples},indent=2),encoding='utf-8')

@@ -6,9 +6,11 @@ examples go into Documents\Pentarnion Studio\Examples. An update preserves
 existing files there.
 
 The package includes Studio, the native GCC toolchain, scientific libraries,
-the Studio Native Extensions host and headers, the Python export runtime,
-and the MATLAB export bridge. To run exported MATLAB programs, use a licensed
-installation of MATLAB. Lean and Machine Learning have separate dependencies.
+the Studio Native Extensions host and headers, and the Python and MATLAB export
+companions. Run Python exports using your own Python installation and the
+generated requirements.txt. Exports include the Studio runtime licence and
+attribution. To run exported MATLAB programs, use a licensed MATLAB
+installation. Lean and Machine Learning have separate dependencies.
 
 Open Quick Start and Programming Fundamentals from the Start menu. Studio
 Help includes individual language and toolbox references and examples.

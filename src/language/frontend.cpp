@@ -1048,6 +1048,7 @@ private:
             Statement result;result.kind=StatementKind::IndexedAssignment;
             result.name=value->children.front()->text;result.nameSpan=value->children.front()->span;
             result.declaredType=value->children.front()->type;result.expression=rhs;
+            if(result.declaredType==Type::ElementMatrix)result.declaredSchema=value->schema;
             result.arguments.assign(value->children.begin()+1,value->children.end());
             result.span=terminate(beginning.span,rhs->span);return result;
         }
@@ -1353,6 +1354,8 @@ private:
         result.name = identifierText;
         result.nameSpan = identifier.span;
         result.declaredType = inferred?actual:target;
+        if(binding!=m_bindings.end()&&(target==Type::Element||target==Type::ElementMatrix))
+            result.declaredSchema=binding->second.schema;
         if(inferred) {
             m_bindings.emplace(identifierText,Binding{actual,identifier.span,{},{},value->schema});
             m_result.symbols.push_back({identifierText,actual,identifier.span,{},{},value->schema});

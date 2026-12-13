@@ -2,10 +2,19 @@
 from pathlib import Path
 import argparse,hashlib,json,os,re,stat
 from pe_imports import pe_imports
-from stage_payload import NATIVE_EXTENSION_EXAMPLES, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION
+from stage_payload import NATIVE_EXTENSION_EXAMPLES, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION, obsolete_embedded_python_path
 
 SYSTEM={'advapi32.dll','bcrypt.dll','bcryptprimitives.dll','cabinet.dll','cfgmgr32.dll','comctl32.dll','comdlg32.dll','crypt32.dll','cryptbase.dll','cryptsp.dll','dbghelp.dll','dnsapi.dll','dwmapi.dll','dwrite.dll','dxgi.dll','d3d11.dll','d3d12.dll','d3dcompiler_47.dll','faultrep.dll','gdi32.dll','glu32.dll','hid.dll','imm32.dll','iphlpapi.dll','kernel32.dll','kernelbase.dll','mpr.dll','msimg32.dll','msvcrt.dll','mswsock.dll','ncrypt.dll','netapi32.dll','normaliz.dll','ntdll.dll','ntdsapi.dll','ole32.dll','oleacc.dll','oleaut32.dll','opengl32.dll','powrprof.dll','propsys.dll','psapi.dll','rpcrt4.dll','secur32.dll','setupapi.dll','shell32.dll','shlwapi.dll','user32.dll','userenv.dll','usp10.dll','ucrtbase.dll','uxtheme.dll','version.dll','wevtapi.dll','winhttp.dll','wininet.dll','winmm.dll','winnsi.dll','winspool.drv','wintrust.dll','wldap32.dll','ws2_32.dll','wsock32.dll','wtsapi32.dll'}
 SOURCE={'.cpp','.c','.cc','.cxx','.hpp','.h','.hxx','.inc','.py','.ps1','.cmake','.a','.o','.obj','.lib','.pdb'}
+PYTHON_EXPORT_EXTENSION = 'runtime-sdk/python/penta_export_runtime.pyd'
+PYTHON_RUNTIME_FILE = re.compile(r'python(?:w\.exe|\.exe|[0-9]+\.(?:dll|zip|_pth))', re.IGNORECASE)
+PORTABLE_EXPORT_SOURCES = {
+    'python_generic.inc', 'matlab_generic.inc',
+    'python_repro.inc', 'matlab_repro.inc',
+    'python_portable_solvers.inc', 'matlab_portable_solvers.inc',
+    'portable/python_flux.inc', 'portable/matlab_flux.inc',
+}
+EXPORT_HOSTS = {'bin/pentarnion-studio.exe', 'bin/penta-export.exe'}
 SYSTEM.update({'authz.dll','d3d9.dll','imagehlp.dll','mscms.dll','shcore.dll','xmllite.dll'})
 def digest(file):
     h=hashlib.sha256()
@@ -35,7 +44,6 @@ def main():
         if hashlib.sha256(licence.replace(b'\r\n',b'\n')).hexdigest()=='cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30':
             public_helpers[helper_name]=digest(helper);public.add(helper_name)
     files=[];failures=[];imports=[]
-    python_dlls={item.name.lower():item for item in (root/'toolchain/python').rglob('*.dll')}
     private={digest(item):str(item.relative_to(a.source)) for item in (a.source/'src').rglob('*') if item.is_file() and item.suffix.lower() in SOURCE}
     snippets=[]
     # Compile-time dimensions and dispatch-only forwarding are the minimal
@@ -62,9 +70,10 @@ def main():
                 return line.startswith('template') and line.endswith('{') and '(' in line and not re.search(r'\b(return|for|while|if|throw)\b|;',line)
             text=item.read_text(encoding='utf-8-sig');lines=[s.strip() for s in text.splitlines() if len(s.strip())>110 and not s.strip().startswith('//') and not signature_only(s.strip()) and s.strip() not in public_glue]
             snippets.extend((item.name,s.encode('utf-8')) for s in lines)
-    for item in (a.source/'src/export').glob('*.inc'):
+    export_sources=a.source/'src/export'
+    for item in export_sources.rglob('*.inc'):
         text=item.read_text(encoding='utf-8-sig');lines=[s.strip() for s in text.splitlines() if len(s.strip())>110 and not s.strip().startswith(('//','#'))]
-        snippets.extend((item.name,s.encode('utf-8')) for s in lines)
+        snippets.extend((item.relative_to(export_sources).as_posix(),s.encode('utf-8')) for s in lines)
     for current,dirs,names in os.walk(root,followlinks=False):
         current=Path(current)
         for name in dirs:
@@ -74,6 +83,10 @@ def main():
             item=current/name;relative=item.relative_to(root).as_posix();info=item.lstat()
             if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:failures.append({'file':relative,'reason':'reparse file'});continue
             h=digest(item);files.append({'path':relative,'size':info.st_size,'sha256':h})
+            if (obsolete_embedded_python_path(relative) or item.suffix.lower()=='.whl'
+                    or PYTHON_RUNTIME_FILE.fullmatch(name)
+                    or (item.suffix.lower()=='.pyd' and relative!=PYTHON_EXPORT_EXTENSION)):
+                failures.append({'file':relative,'reason':'unexpected bundled Python runtime or dependency'})
             if relative in public_helpers and h!=public_helpers[relative]:failures.append({'file':relative,'reason':'public licence utility source identity mismatch'})
             if relative in public_sources and h!=public_sources[relative]:failures.append({'file':relative,'reason':'public native extension source identity mismatch'})
             if h in private:failures.append({'file':relative,'reason':'exact private source match','source':private[h]})
@@ -82,18 +95,20 @@ def main():
             if not vendor and item.suffix.lower() in ('.cpp','.c','.hpp','.h','.inc','.py','.m','.txt','.exe','.dll','.pyd','.mexw64'):
                 data=item.read_bytes()
                 for source,snippet in snippets:
+                    # These reviewed, public companion templates are emitted
+                    # as source by the two export entry points.
+                    if source in PORTABLE_EXPORT_SOURCES and relative in EXPORT_HOSTS:continue
                     if snippet in data:failures.append({'file':relative,'reason':'embedded readable first-party support implementation','source':source});break
             if item.suffix.lower() in ('.exe','.dll','.pyd','.mexw64'):
                 for dependency in pe_imports(item):
                     key=dependency.lower();system=key in SYSTEM or key.startswith(('api-ms-win-','ext-ms-win-'))
                     candidates=[item.parent/dependency,root/'bin'/dependency,root/'bin/modules'/dependency,root/'toolchain/ucrt64/bin'/dependency,root/'toolchain/bin'/dependency]
-                    if relative.startswith(('toolchain/python/','runtime-sdk/python/')):
-                        candidates.append(root/'toolchain/python'/dependency)
-                        if key in python_dlls:candidates.append(python_dlls[key])
                     resolved=next((str(x.relative_to(root)) for x in candidates if x.is_file()),None)
                     matlab=relative.startswith('runtime-sdk/matlab/') and item.suffix.lower()=='.mexw64' and key in ('libmex.dll','libmx.dll','libmat.dll')
-                    imports.append({'file':relative,'dependency':dependency,'system':system,'resolved':resolved,'external_target_runtime':'MATLAB' if matlab else None})
-                    if not system and resolved is None and not matlab:failures.append({'file':relative,'reason':'unresolved PE import','dependency':dependency})
+                    python=relative==PYTHON_EXPORT_EXTENSION and relative in public and key=='python3.dll'
+                    external='MATLAB' if matlab else ('CPython' if python else None)
+                    imports.append({'file':relative,'dependency':dependency,'system':system,'resolved':resolved,'external_target_runtime':external})
+                    if not system and resolved is None and external is None:failures.append({'file':relative,'reason':'unresolved PE import','dependency':dependency})
     for name,expected in sdk['files'].items():
         if digest(root/'runtime-sdk'/name)!=expected:failures.append({'file':'runtime-sdk/'+name,'reason':'SDK input identity mismatch'})
     report={'format':'Pentarnion installer source and dependency audit','files':len(files),'pe_imports':len(imports),'failures':failures,'inventory':files,'imports':imports,'private_implementation_sources':len(private),'private_body_fingerprints':len(snippets),'exact_public_glue_exceptions':sorted(public_glue),'exact_public_licence_utilities':public_helpers,'status':'passed' if not failures else 'failed'}

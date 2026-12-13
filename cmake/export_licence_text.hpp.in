@@ -1,0 +1,9 @@
+#pragma once
+
+namespace penta::exporting::licence_text {
+inline constexpr auto apache = R"PENTA_LICENCE(@PENTA_EXPORT_APACHE_LICENCE@)PENTA_LICENCE";
+inline constexpr auto notice = R"PENTA_LICENCE(@PENTA_EXPORT_ATTRIBUTION@)PENTA_LICENCE";
+inline constexpr auto cythonCopying = R"PENTA_LICENCE(@PENTA_EXPORT_CYTHON_COPYING@)PENTA_LICENCE";
+inline constexpr auto gpl = R"PENTA_LICENCE(@PENTA_EXPORT_GPL_LICENCE@)PENTA_LICENCE";
+inline constexpr auto gccException = R"PENTA_LICENCE(@PENTA_EXPORT_GCC_EXCEPTION@)PENTA_LICENCE";
+}

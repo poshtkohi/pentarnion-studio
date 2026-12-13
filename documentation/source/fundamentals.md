@@ -589,7 +589,16 @@ Source size, nesting, callback coordinate counts, retained data, operation budge
 
 The framework is not an unrestricted MATLAB clone, Excel implementation, TeX engine or general symbolic theorem prover. A checked exporter supports documented MATLAB/Python subsets and explicit target adapters; it does not translate every program or reproduce every external toolbox. Symbolic operations preserve order and declared domains within their stated representation. They do not justify commuting or reassociating products that the algebra does not permit.
 
-For a supported Python export, use the installed `penta-python.exe` launcher with the generated program path. The package includes its scientific Python runtime, so a separate Python or pip installation is not required for those packaged routes. For example, quote both paths when running `"%LocalAppData%\Programs\Pentarnion Studio\penta-python.exe" "C:\path\program.py"`. Keep any generated companion runtime files with the exported program. A MATLAB export requires an appropriate external MATLAB installation; MATLAB itself is not included with Studio.
+Run a supported Python export in your own Python environment. When the export includes the compiled Windows companion, use 64-bit CPython 3.10 or later. From the export directory, install the dependencies listed for that export and run the generated program.
+
+```sh
+python -m pip install -r requirements.txt
+python exported.py
+```
+
+Keep the companion runtime files, the Studio runtime licence and attribution, and `PYTHON-DEPENDENCY-NOTICES.txt` with the export. The notices identify the runtime and its dependencies. Run MATLAB exports with an appropriate licensed MATLAB installation.
+
+For an export that uses reference data, copy the input CSV files to the same relative paths inside the export folder. Supported CSV inputs contain numeric data without a header. Keep `penta_repro.py` or `penta_repro.m` with the program whenever the exporter generates one. These helpers support the documented numeric comparisons and PNG, SVG and PDF figure output.
 
 Some optional numerical libraries or routes may be unavailable in a particular release build. Consult installed Help, dependency notices and the release notes rather than inferring availability from a roadmap title. Cross-platform source support and a successful Windows test do not prove every Linux or Windows 10 configuration. Unperformed compatibility tests remain pending.
 

@@ -144,6 +144,95 @@ begin
   end;
 end;
 
+var RetiredPythonPaths, RetiredPythonHashes: TArrayOfString;
+
+function RetiredPythonDirectory(const Relative: String): Boolean;
+var Folded: String;
+begin
+  Folded:=Lowercase(Relative);
+  Result:=(Pos('toolchain\python\',Folded)=1) or
+    (Pos('licenses\wheel-runtime-provenance\',Folded)=1) or
+    (Pos('licenses\pentarnion\upstream-notices\python\',Folded)=1) or
+    (Pos('licenses\pentarnion\upstream-notices\python-wheels\',Folded)=1);
+end;
+
+function ManifestString(const Row, Key: String): String;
+var Prefix, Value: String; Stop: Integer;
+begin
+  Result:='';
+  Prefix:='"'+Key+'": "';
+  Value:=Trim(Row);
+  if Pos(Prefix,Value)<>1 then Exit;
+  Value:=Copy(Value,Length(Prefix)+1,Length(Value));
+  Stop:=Pos('"',Value);
+  if Stop>1 then Result:=Copy(Value,1,Stop-1);
+end;
+
+procedure AddRetiredPythonBackupRecords(const Root: String; var Records: TArrayOfString);
+var Previous: TArrayOfString; I, J, Position: Integer;
+    Receipt, Relative, Digest, Original, Normalized: String; Valid: Boolean;
+begin
+  SetArrayLength(RetiredPythonPaths,0); SetArrayLength(RetiredPythonHashes,0);
+  Receipt:=RuntimeFilePath(AddBackslash(Root)+'installation-manifest.json');
+  if not LoadStringsFromFile(Receipt,Previous) then Exit;
+  for I:=0 to GetArrayLength(Previous)-3 do begin
+    Relative:=ManifestString(Previous[I],'path');
+    if Relative='' then Continue;
+    StringChangeEx(Relative,'/','\',True);
+    Normalized:=Lowercase(Relative);
+    if not (RetiredPythonDirectory(Relative) or (Normalized='penta-python.exe') or
+            (Normalized='provenance\python-dependencies.lock.json')) then Continue;
+    if (Relative[Length(Relative)]='\') or (Pos('\\',Relative)>0) or
+       (Pos('\..\','\'+Relative+'\')>0) or (Pos('\.\','\'+Relative+'\')>0) then Continue;
+    Valid:=True;
+    for J:=1 to Length(Relative) do
+      if Pos(Relative[J],'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\_.+- ()')=0 then Valid:=False;
+    // Audited installation manifests store the size between the path and digest.
+    Digest:=Lowercase(ManifestString(Previous[I+2],'sha256'));
+    if not Valid or (Length(Digest)<>64) then Continue;
+    for J:=1 to Length(Digest) do
+      if Pos(Digest[J],'abcdef0123456789')=0 then Valid:=False;
+    if not Valid then Continue;
+    Original:=RuntimeFilePath(AddBackslash(Root)+Relative);
+    if not FileExists(Original) then Continue;
+    if Lowercase(GetSHA256OfFile(Original))<>Digest then begin
+      Log('Preserving a modified file from the earlier Python runtime: '+Relative);
+      Continue;
+    end;
+    Position:=GetArrayLength(RetiredPythonPaths);
+    SetArrayLength(RetiredPythonPaths,Position+1); SetArrayLength(RetiredPythonHashes,Position+1);
+    RetiredPythonPaths[Position]:=Relative; RetiredPythonHashes[Position]:=Digest;
+    Position:=GetArrayLength(Records); SetArrayLength(Records,Position+1);
+    Records[Position]:=Relative+'|0000000000000000000000000000000000000000000000000000000000000000';
+  end;
+end;
+
+procedure RemoveRetiredPythonFiles;
+var Root, Relative, Original: String; I: Integer;
+begin
+  Root:=AddBackslash(ExpandConstant('{app}'));
+  for I:=0 to GetArrayLength(RetiredPythonPaths)-1 do begin
+    Relative:=RetiredPythonPaths[I];
+    Original:=Root+Relative;
+    if not NoReparseAncestors(ExtractFileDir(Original)) then
+      RaiseException('An earlier Python runtime directory changed during setup.');
+    if FileExists(RuntimeFilePath(Original)) then begin
+      if ((RuntimeGetFileAttributes(RuntimeFilePath(Original)) and $400)<>0) or
+         (Lowercase(GetSHA256OfFile(RuntimeFilePath(Original)))<>RetiredPythonHashes[I]) then begin
+        Log('Preserving a file changed during the update: '+Relative);
+        Continue;
+      end;
+      if not DeleteFile(RuntimeFilePath(Original)) then
+        RaiseException('Cannot remove a backed-up file from the earlier Python runtime.');
+    end;
+    Relative:=ExtractFileDir(Relative);
+    while RetiredPythonDirectory(AddBackslash(Relative)) do begin
+      if not RemoveDir(RuntimeFilePath(Root+Relative)) then Break;
+      Relative:=ExtractFileDir(Relative);
+    end;
+  end;
+end;
+
 procedure BackupReplacedApplicationFiles;
 var Records: TArrayOfString;I,J,Separator: Integer;Relative,Expected,Original,Backup,Actual,Recovery,Manifest,Root: String;Handle: THandle;
 begin
@@ -153,6 +242,7 @@ begin
   ExtractTemporaryFile('incoming-file-hashes.txt');
   if not LoadStringsFromFile(ExpandConstant('{tmp}\incoming-file-hashes.txt'),Records) then RaiseException('Cannot read the incoming payload inventory.');
   AddStaleMlBackupRecords(Root,Records);
+  AddRetiredPythonBackupRecords(Root,Records);
   Recovery:='';Manifest:='Pentarnion Studio verified pre-update recovery'+#13#10+'relative_path|saved_sha256'+#13#10;
   for I:=0 to GetArrayLength(Records)-1 do begin
     Separator:=Pos('|',Records[I]);if Separator<=1 then RaiseException('Invalid incoming payload inventory.');

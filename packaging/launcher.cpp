@@ -22,21 +22,11 @@ fs::path modulePath(){std::vector<wchar_t> b(32768);DWORD n=GetModuleFileNameW(n
 void variable(const wchar_t* name,const fs::path& value){if(!SetEnvironmentVariableW(name,value.c_str()))throw std::runtime_error("Cannot configure the private application environment.");}
 int run(){
     const auto launcher=modulePath(),root=launcher.parent_path(),invocationDirectory=fs::current_path();
-    const bool python=CompareStringOrdinal(launcher.filename().c_str(),-1,L"penta-python.exe",-1,TRUE)==CSTR_EQUAL;
-    const auto real=python?root/L"toolchain/python/python.exe":root/L"bin"/launcher.filename();
+    const auto real=root/L"bin"/launcher.filename();
     if(!fs::is_regular_file(real))throw std::runtime_error("Installed application executable is missing.");
     variable(L"PENTA_INSTALL_ROOT",root);variable(L"PENTA_NATIVE_COMPILER",root/L"toolchain/ucrt64/bin/g++.exe");
     variable(L"PENTA_RUNTIME_SDK",root/L"runtime-sdk");variable(L"PENTA_INSTALL_SETTINGS",root/L"settings/Workbench.ini");
     const auto cache=root/L"cache";fs::create_directories(cache);variable(L"PENTA_NATIVE_CACHE",cache/L"native");
-    if(python){
-        variable(L"PYTHONPYCACHEPREFIX",cache/L"python");variable(L"MPLCONFIGDIR",cache/L"matplotlib");
-        const auto tcl=root/L"toolchain/python/tcl";
-        if(fs::is_directory(tcl))for(const auto& entry:fs::directory_iterator(tcl)){
-            if(fs::is_regular_file(entry.path()/L"init.tcl"))variable(L"TCL_LIBRARY",entry.path());
-            if(fs::is_regular_file(entry.path()/L"tk.tcl"))variable(L"TK_LIBRARY",entry.path());
-        }
-        if(!GetEnvironmentVariableW(L"MPLBACKEND",nullptr,0)&&fs::is_directory(tcl))SetEnvironmentVariableW(L"MPLBACKEND",L"TkAgg");
-    }
     std::wstring path=(root/L"bin").wstring()+L";"+(root/L"bin/modules").wstring()+L";"+(root/L"toolchain/ucrt64/bin").wstring();
     wchar_t windows[32768];const UINT length=GetWindowsDirectoryW(windows,32768);if(!length||length>=32768)throw std::runtime_error("Windows directory unavailable.");
     path+=L";"+(root/L"toolchain/bin").wstring()+L";"+(fs::path(windows)/L"System32").wstring()+L";"+windows;
@@ -54,10 +44,6 @@ int run(){
     }
     int count=0;wchar_t** args=CommandLineToArgvW(GetCommandLineW(),&count);if(!args)throw std::runtime_error("Command line unavailable.");
     std::wstring command=winQuote(real.wstring());
-    // Embeddable Python's _pth imports site explicitly. Also use -I so a user
-    // site-packages directory can never enter this private runtime; explicit
-    // -X keeps bytecode under the owned app even when Python ignores env vars.
-    if(python)command+=L" -I -X "+winQuote(L"pycache_prefix="+(cache/L"python").wstring());
     for(int i=1;i<count;++i){
         std::wstring argument=args[i];
 #ifdef PENTA_GUI_LAUNCHER

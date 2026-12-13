@@ -26,7 +26,9 @@ Source files entered by users are not automatically licensed by Pentarnion's app
 
 Export packaging must provide the complete Apache-2.0 text and applicable Studio `NOTICE` attribution with copied first-party runtime/helpers, for both inline-source and compiled-runtime routes. Use the helper's scoped companion names `PENTARNION-RUNTIME-LICENSE.txt` and `PENTARNION-RUNTIME-NOTICE.txt`; do not label the user's own model as Apache-2.0. Preserve relevant upstream notices for any bundled dependencies. A root repository licence does not by itself put these notice files into an exported bundle: verify the actual generated files before redistributing them.
 
-The existing GUI exporters do **not** automatically add these licence/NOTICE companions. Use `tools/export-with-notices.py` (see its `--help`) to prepare the companions, or copy the complete root `LICENSE` and `NOTICE` to those scoped names beside an existing export. This packaging step adds notices without changing the exported equations or helpers. Retain any separately applicable dependency notices and check the actual output directory before sharing it.
+The GUI and command-line exporters attach the Studio runtime licence, attribution and a README that scopes them to the reusable runtime. Python exports also include `requirements.txt` and `PYTHON-DEPENDENCY-NOTICES.txt`. When an export includes the compiled Windows companion, that notice file carries the applicable Cython and GCC licence texts. Users install the listed third-party packages in their own Python environment. If you redistribute any of those packages yourself, preserve the notices and source materials applicable to the packaged versions.
+
+For an older export, use `tools/export-with-notices.py` (see its `--help`) to add the Studio runtime notices. This step leaves the exported equations and runtime files intact.
 
 ```sh
 # Source checkout: invoke the CLI exporter and attach the runtime companions.
@@ -36,17 +38,17 @@ python tools/export-with-notices.py attach existing-export-directory
 ```
 
 For the standalone Windows installation, the helper is in `tools/` and the
-licence originals are in `licenses/Pentarnion/`. Run it using the bundled
-`penta-python.exe`, or an existing Python 3.11+ installation. Identical companion
-files are retained; different existing notices are never overwritten.
+licence originals are in `licenses/Pentarnion/`. The legacy launcher
+`penta-export-with-notices.cmd` uses an external Python 3.11+ installation
+available on PATH. It preserves existing notices and reports conflicting files.
 
-The GCC Runtime Library Exception is conditional on the covered files and eligible compilation. It does not remove the GPL obligations of distributing GCC itself or standalone GCC libraries. Retain the original wheel notices; do not claim the bundled GCC 16.2 source reproduces every library embedded in third-party Python wheels. The preserved wheel provenance describes its evidence and uncertainties.
+The GCC Runtime Library Exception is conditional on the covered files and eligible compilation. Distributing GCC itself or standalone GCC libraries has separate requirements. The previous Windows packages that carried third-party wheels documented those specific wheel builds and their provenance.
 
 MATLAB integration uses external proprietary APIs. The first-party adapter and generator sources are Apache-2.0; that grant does not cover MathWorks material. Do not publish `mex.h`, `matrix.h`, MathWorks import libraries, MATLAB installations or licence files. Building and running MATLAB adapters requires the separately licensed external MATLAB installation and compliance with its applicable terms. Audit any additional GPL-covered dependencies separately rather than assuming the first-party licence overrides their linking conditions.
 
 ## Platform runtime carve-outs
 
-Keep Microsoft's original Windows Python redistribution conditions and wheel notices with the applicable runtime components. Do not apply Microsoft-specific restrictions to the open-source application, LGPL replacement/debugging rights or user scripts. These runtime components are not claimed to be open source. Optional signing services decide whether a particular platform-runtime arrangement meets their System Libraries exception.
+Preserve the applicable third-party notices and conditions when redistributing an earlier Windows bundle with Python, its wheels, or their Microsoft redistributable components. The current Windows installer supplies Studio's compiled export companion, and exported programs use a separate Python installation and its package licences. Optional signing services decide whether a particular platform-runtime arrangement meets their System Libraries exception.
 
 ## Existing local installer
 

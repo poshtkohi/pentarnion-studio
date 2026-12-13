@@ -137,6 +137,7 @@ void MainWindow::initializeDesktop(){
     for (const char* name : {"dataNewWorkbook", "dataOpenWorkbook"}) add(tr("Home"), tr("Data"), name, true);
     add(tr("Home"),tr("Documents"),"fileNewWorksheet");
     for(const char* name:{"fileSave","fileSaveAs","fileSaveAll","fileCloseTab","fileCloseAllDocuments","filePrint","filePrintPreview"})add(tr("Home"),tr("Documents"),name);
+    add(tr("Home"),tr("Documents"),"fileExportRibbon");
     m_desktop->addCommand(tr("Home"),tr("Snapshot"),m_snapshots->regionAction(),true);
     m_desktop->addCommand(tr("Home"),tr("Snapshot"),m_snapshots->windowAction());
     for(const char* name:{"editUndo","editRedo","editCut","editCopy","editPaste","editSelectAll","editFindReplace"})add(tr("Home"),tr("Edit"),name);

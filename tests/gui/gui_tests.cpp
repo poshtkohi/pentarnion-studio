@@ -162,6 +162,7 @@ private slots:
     void externalChangeKeepProtectsFormerlyCleanBuffer();
     void removeMissingSourceKeepsOtherFilesAndRetainedBuffer();
     void studioBrandingAndAuthorHelp();
+    void ribbonExportOpensClassicTargetDialog();
     void shellHasInterpreterButNoNativeOrOdeActions();
     void runSavesCurrentBufferBeforeEvaluation();
     void staticErrorPreventsEveryStatement();
@@ -1001,6 +1002,41 @@ void GuiTests::removeMissingSourceKeepsOtherFilesAndRetainedBuffer() {
     QCOMPARE(retained->text(), retainedText);
     QVERIFY(retained->save(&error, true));
     QVERIFY(window.close());
+}
+
+void GuiTests::ribbonExportOpensClassicTargetDialog() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    MainWindow window(false,nullptr,false);
+    auto* classic = window.findChild<QAction*>(QStringLiteral("fileExportCode"));
+    auto* ribbon = window.findChild<QAction*>(QStringLiteral("fileExportRibbon"));
+    auto* mode = window.findChild<QAction*>(QStringLiteral("interfaceRibbon"));
+    QVERIFY(classic&&ribbon&&mode);
+    QVERIFY(!ribbon->isEnabled());
+    const auto source = QDir(temporary.path()).filePath(QStringLiteral("export-example.p"));
+    QVERIFY(writeBytes(source,"real a=2;\n"));
+    QString error;
+    QVERIFY2(window.openSourcePath(source,&error),qPrintable(error));
+    mode->trigger();
+    window.resize(1600,800);
+    window.show();
+    QApplication::processEvents();
+    QToolButton* button=nullptr;
+    for(auto* candidate:window.findChildren<QToolButton*>())
+        if(candidate->defaultAction()==ribbon)button=candidate;
+    QVERIFY(button&&button->isEnabled());
+    QVERIFY(!button->menu());
+    bool sawTargets = false;
+    QTimer::singleShot(0,&window,[&]{
+        auto* dialog=window.findChild<QDialog*>(QStringLiteral("codeExportDialog"));
+        if(!dialog)return;
+        auto* target=dialog->findChild<QComboBox*>(QStringLiteral("codeExportTarget"));
+        sawTargets=target&&target->count()==2&&target->itemText(0)==QStringLiteral("Python (.py)")
+            &&target->itemText(1)==QStringLiteral("MATLAB (.m)");
+        dialog->reject();
+    });
+    button->click();
+    QVERIFY(sawTargets);
 }
 
 void GuiTests::studioBrandingAndAuthorHelp() {

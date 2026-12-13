@@ -23,6 +23,14 @@ NATIVE_EXTENSION_EXAMPLES = {
 }
 EXAMPLE_SUFFIXES = {'.p','.pw','.pprj','.txt','.md','.csv','.tsv','.json','.xlsx','.pmesh','.dat'}
 
+def obsolete_embedded_python_path(path):
+    relative = str(path).replace('\\', '/').lower()
+    return relative in ('penta-python.exe', 'provenance/python-dependencies.lock.json') or relative.startswith((
+        'toolchain/python/', 'licenses/wheel-runtime-provenance/',
+        'licenses/python/', 'licenses/python-wheels/',
+        'licenses/pentarnion/upstream-notices/python/', 'licenses/pentarnion/upstream-notices/python-wheels/',
+    ))
+
 def is_scientific_example(path):
     return (len(path.parts)>1 and path.parts[0]=='examples'
             and path.parts[1] not in ('machine-learning','ml-tensors')
@@ -46,6 +54,17 @@ def copy_file(source,target):
     if not source.is_file(): raise RuntimeError(f'Missing regular file: {source}')
     target.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(source,target)
 
+def stage_export_notice_helper(source, payload):
+    copy_file(source / 'tools/export-with-notices.py', payload / 'tools/export-with-notices.py')
+    (payload / 'penta-export-with-notices.cmd').write_text(
+        '@echo off\r\nsetlocal\r\n'
+        'set "NoDefaultCurrentDirectoryInExePath=1"\r\n'
+        'python.exe "%~dp0tools\\export-with-notices.py" %*\r\n'
+        'set "result=%errorlevel%"\r\n'
+        'if "%result%"=="9009" echo Install Python 3.11 or newer and add it to PATH to run this helper. 1>&2\r\n'
+        'exit /b %result%\r\n',
+        encoding='utf-8', newline='')
+
 def tree(source,target,accept=lambda p:True):
     regular(source)
     for current,dirs,files in os.walk(source,followlinks=False):
@@ -54,6 +73,19 @@ def tree(source,target,accept=lambda p:True):
         for name in files:
             original=current/name
             if accept(original.relative_to(source)):copy_file(original,target/original.relative_to(source))
+
+def stage_upstream_notices(source, payload):
+    relative = Path('licenses/Pentarnion/upstream-notices')
+    destination = payload / relative
+
+    def included(path):
+        return not obsolete_embedded_python_path(relative / path)
+
+    tree(source / 'LICENSES', destination, included)
+    inventory = destination / 'NOTICE-INVENTORY.json'
+    records = json.loads(inventory.read_text(encoding='utf-8'))
+    records['files'] = [record for record in records['files'] if included(record['file'])]
+    inventory.write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
 
 def stage_gcc(gcc,target):
     """Preserve the compiler's relative prefix; no shell/system tools required."""
@@ -96,7 +128,6 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True)
     p.add_argument('--bin',type=Path,required=True);p.add_argument('--runtime-bin',type=Path,required=True);p.add_argument('--sdk',type=Path,required=True)
     p.add_argument('--compiler',type=Path,required=True);p.add_argument('--build-tools',type=Path,required=True);p.add_argument('--documents',type=Path,required=True)
-    p.add_argument('--python-runtime',type=Path,required=True)
     p.add_argument('--runtime-overrides',type=Path)
     p.add_argument('--source-archive',type=Path,required=True)
     p.add_argument('--out',type=Path,required=True);a=p.parse_args()
@@ -110,6 +141,7 @@ def main():
         'bin/penta_native_controls.dll',
         'lib/libpenta_native_controls.dll.a',
         'include/pentarnion/native_controls.hpp',
+        'python/penta_export_runtime.pyd',
     }
     if missing := required_sdk.difference(manifest['files']):
         raise RuntimeError('Missing compiled SDK entries: '+', '.join(sorted(missing)))
@@ -156,8 +188,6 @@ def main():
                 role,original=found;copy_file(original,out/'bin'/name);pending.append(out/'bin'/name);runtime_inputs.append({'name':name,'source_role':role,'sha256':sha(original)})
     (out/'provenance').mkdir(parents=True,exist_ok=True)
     (out/'provenance/deployed-runtime-inputs.json').write_text(json.dumps(runtime_inputs,indent=2),encoding='utf-8')
-    if not (a.python_runtime/'python-dependencies.lock.json').is_file():raise RuntimeError('Pinned private Python runtime is required.')
-    tree(a.python_runtime,out/'toolchain/python',lambda p:'__pycache__' not in p.parts and p.suffix.lower()!='.pyc')
     # Preserve GCC's relative prefix layout so cc1plus, headers and linker work
     # without C:/msys64, a shell, a registry entry or developer PATH.
     gcc=a.compiler.resolve();target=out/'toolchain/ucrt64'
@@ -214,7 +244,6 @@ def main():
     for item in (source/'third-party').glob('*lock.json'):
         copy_file(item,out/'provenance'/item.name);locks[item.name]=sha(item)
     (out/'provenance/third-party-inputs.json').write_text(json.dumps(locks,indent=2),encoding='utf-8')
-    copy_file(a.python_runtime/'python-dependencies.lock.json',out/'provenance/python-dependencies.lock.json')
     (out/'provenance/example-source-identity.json').write_text(json.dumps({'format':'Pentarnion frozen example provenance','source_archive_sha256':sha(a.source_archive),'files':example_inventory},indent=2),encoding='utf-8')
     (out/'provenance/ml-owned-files.txt').write_text('',encoding='utf-8')
     print(json.dumps({'payload':str(out),'sdk':manifest.get('version'),'status':'staged'}))

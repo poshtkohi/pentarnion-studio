@@ -212,6 +212,7 @@ var DesktopPath: String;
 begin
   if CurStep=ssPostInstall then begin
     RemoveStaleMlFiles;
+    RemoveRetiredPythonFiles;
     WriteInstallRootOwner;
     if not SaveStringToFile(ExpandConstant('{app}\workspace-path.txt'),UTF8Encode(WorkspaceDir('')+#13#10),False) then RaiseException('Cannot record the writable workspace.');
     if not SaveStringToFile(ExpandConstant('{app}\installer-menu-path.txt'),UTF8Encode(MenuDir('')+#13#10),False) then RaiseException('Cannot record installation identity.');

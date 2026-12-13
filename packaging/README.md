@@ -21,9 +21,10 @@ project dependency SDKs. Optional Python adapter compilation uses the CPython
 The MATLAB adapter uses an external, separately licensed MATLAB R2020a developer
 SDK. MATLAB and its headers/import libraries are not redistributed.
 
-Use a regular developer Python installation for packaging. The installed
-application's isolated embedded Python is intended for running exports and the
-standalone notice helper, rather than importing the packaging build modules.
+Use a regular developer Python installation for packaging. On a user's machine,
+Python exports run with an external Python installation. Windows exports that
+include the compiled companion use 64-bit CPython 3.10 or later and the packages
+listed in the generated `requirements.txt`.
 
 Download the Cython wheel from the official PyPI Cython 3.1.8 release and verify
 it against `components/export-python/cython-wheel.json`. No wheel is committed.
@@ -73,9 +74,8 @@ python packaging/repackage_public.py --base-release C:/validated-release --lifec
 `build_public_manuals.py` creates the local HTML/Markdown guides from the public
 authoring text. All styling and formula text are offline. The package retains
 matching third-party corresponding sources and relink materials. Installer
-acceptance applies to its specific installer hash.
-After a GUI export, use the installed notice helper before redistributing runtime
-files; see `docs/REDISTRIBUTION.md`.
+acceptance applies to its specific installer hash. Current exports carry their
+runtime licence notices. For an older export, see `docs/REDISTRIBUTION.md`.
 
 For a **fresh host/SDK rebuild**, use the ordinary source and component builders
 above, then the original lower-level staging path described below. That path
@@ -84,9 +84,10 @@ expects separately generated, public-reviewed DOCX/PDF editions named
 
 `build_release.py --help` lists every explicit input. Prepare a new source archive
 using `tools/source-archive.py`, the built application `bin`, deployed vendor DLLs,
-the generated runtime SDK, the full pinned MSYS2 development prefix including
-package metadata, documentation and a Python runtime built using
-`bootstrap_python.py --lock python-dependencies.lock.json --out NEW_DIRECTORY`.
+the generated runtime SDK, the full pinned MSYS2 development prefix with its
+package metadata, and the reviewed documentation. The SDK retains the compiled
+Python export companion. Users supply the Python interpreter and scientific
+packages when running exported Python programs.
 Use Inno Setup 7.1.1 and a new output directory. The builder downloads nothing.
 Large dependency corresponding-source/relink companions are separate inputs and
 GitHub Release assets. Do not commit their archives or installed SDKs to Git.

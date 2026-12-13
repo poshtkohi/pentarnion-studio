@@ -706,6 +706,10 @@ void MainWindow::buildUi() {
         const auto exported=ide::showCodeExportDialog(this,std::string(bytes.constData(),static_cast<std::size_t>(bytes.size())),options,sourcePath);
         if(exported.written)statusBar()->showMessage(exported.summary,15000);
     });file->addAction(a);
+    auto* exportRibbon = action(QStringLiteral("fileExportRibbon"),tr("Export"));
+    exportRibbon->setToolTip(tr("Export this source file to Python or MATLAB"));
+    connect(exportRibbon,&QAction::triggered,a,&QAction::trigger);
+    connect(a,&QAction::changed,exportRibbon,[a, exportRibbon]{exportRibbon->setEnabled(a->isEnabled());});
     a = action(QStringLiteral("filePageSetup"),tr("Page Set&up…"));
     connect(a,&QAction::triggered,this,&MainWindow::requestPageSetup);file->addAction(a);
     file->addSeparator();

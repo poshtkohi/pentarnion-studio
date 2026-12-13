@@ -52,12 +52,13 @@ def attach(bundle: Path, licence_root: Path) -> list[str]:
                ("penta_export_runtime.py", "penta_export_runtime.pyd", "penta_runtime.m", "penta_runtime_native.mexw64")):
         raise ValueError("The directory does not contain a recognised Studio export runtime.")
     files = licence_files(licence_root)
-    # Validate every destination before writing; never replace a different file.
+    # The C++ exporter writes LF. Treat CRLF copies of the same notices as
+    # equivalent and leave their existing bytes in place.
     for name, data in files.items():
         target = bundle / name
         if target.exists() or target.is_symlink():
             regular(target)
-            if target.read_bytes() != data:
+            if target.read_bytes().replace(b"\r\n", b"\n") != data.replace(b"\r\n", b"\n"):
                 raise ValueError("Existing companion differs; review it before choosing a new bundle: " + name)
     written = []
     for name, data in files.items():

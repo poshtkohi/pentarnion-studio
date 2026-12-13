@@ -21,13 +21,13 @@ The repository's confirmed first-party licence is Apache-2.0; see `LICENSE` and 
 | nlohmann/json, ExprTk and supporting parsers | Their individual MIT or other retained upstream terms; the project licence does not replace them. |
 | GCC 16.2, GNU binutils and MinGW runtime | Separate toolchain components with GPL and applicable runtime exceptions/per-file terms. Shipping the compiler requires its own source/notice treatment; merely compiling independent user code does not automatically impose the compiler's GPL on it. |
 | CMake, Ninja and runtime dependency closure | Retain their own licences and the licences of linked libraries. The release closure includes LGPL dependencies beyond the GUI, including CMake/curl's IDN/unistring dependencies. |
-| CPython 3.14.10, Tcl/Tk, NumPy, SciPy, Matplotlib and wheel dependencies | PSF, Tcl/Tk and each package's original notices, including bundled fonts/native libraries. Preserve the complete wheel licence directories. Cython's original licence/COPYING notices are retained for the native export build; generated output is addressed by Cython's own published exception. |
+| Python export companion and Cython | The Windows installer includes Studio's compiled export companion. The export lists the Python packages it uses and their notices. Users install those packages in their own Python environment. The native export build retains Cython's original licence and COPYING notices. Cython's published exception addresses generated output. |
 
 The detailed release inventory controls which binaries are actually shipped. A retained package notice is not proof that every tool or optional codec from that package is included. For example, retaining an upstream JBIG notice does not mean the no-JBIG release contains its DLL.
 
 ## Microsoft runtime and MATLAB boundaries
 
-The inspected Windows Python/wheel bundle includes `vcruntime140.dll`, `vcruntime140_1.dll` and a wheel-named `msvcp140` DLL. These are Microsoft components, not first-party open-source code. Preserve the full Python Windows additional conditions in `LICENSES/python/LICENSE.txt` and the relevant wheel notices. Those conditions apply to Microsoft Distributable Code and must not be extended into restrictions on Python, Pentarnion code or users' own programs. Do not replace Microsoft's notices or describe its files as relicensed by this repository.
+Earlier Windows installers with bundled Python and wheels included `vcruntime140.dll`, `vcruntime140_1.dll` and a wheel-named `msvcp140` DLL. Preserve the additional Windows conditions in `LICENSES/python/LICENSE.txt` and the relevant wheel notices when redistributing those installers. The Microsoft conditions govern the affected redistributable components.
 
 MATLAB is an optional, externally licensed target. MATLAB itself, proprietary SDK headers and MathWorks import/runtime libraries are not supplied by this source repository. Any locally compiled MEX adapter is subject to the selected first-party licensing policy and applicable external MATLAB terms. See `docs/REDISTRIBUTION.md` before distributing such binaries.
 

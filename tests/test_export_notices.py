@@ -44,6 +44,15 @@ class ExportNoticeTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(),b'existing attribution')
             self.assertFalse((bundle/'PENTARNION-RUNTIME-LICENSE.txt').exists())
 
+    def test_accepts_automatic_notices_with_different_line_endings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle,licence=self.fixture(Path(temporary))
+            for name,data in HELPER.licence_files(licence).items():
+                (bundle/name).write_bytes(data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
+            notice=bundle/'PENTARNION-RUNTIME-NOTICE.txt'
+            self.assertEqual(HELPER.attach(bundle,licence),[])
+            self.assertEqual(notice.read_bytes(),b'First-party attribution\r\n')
+
     def test_pending_licence_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             bundle,licence=self.fixture(Path(temporary))
