@@ -1,4 +1,4 @@
-"""Build a licence-aware public installer while preserving validated host binaries.
+"""Build a public installer from a validated base and optional rebuilt hosts.
 
 Inputs are explicit and offline. The validated base release is read-only. New
 documentation, licence notices, source and inventories receive a new identity;
@@ -13,6 +13,8 @@ from stage_payload import (DOCUMENTS, NATIVE_EXTENSION_HEADERS, PRODUCT_VERSION,
                            stage_export_notice_helper, stage_upstream_notices)
 
 PE={'.exe','.dll','.pyd','.mexw64'}
+REBUILT_HOSTS=tuple('bin/'+name for name in (
+    'pentarnion-studio.exe','penta-run.exe','penta-check.exe','penta-export.exe'))
 PAGMO_LOCAL_RECEIPTS='licenses/pagmo-relink-kit/validation/'
 NOTICES='''PENTARNION STUDIO - PUBLIC WINDOWS RELEASE
 
@@ -108,6 +110,27 @@ def copy_tree(source,target,accept=lambda p:True):
         for name in files:
             relative=(current/name).relative_to(source)
             if accept(relative):copy(current/name,target/relative)
+
+def stage_rebuilt_hosts(payload, rebuild_bin, existing_inventory, patches):
+    from patch_toolchain_manifests import patch_tree
+
+    for name in REBUILT_HOSTS:
+        if name not in existing_inventory:
+            raise ValueError('Validated base is missing a host: '+name)
+        build_host=rebuild_bin/Path(name).name
+        with build_host.open('rb') as image:
+            if image.read(2)!=b'MZ':
+                raise ValueError('Expected a Windows executable: '+str(build_host))
+        copy(build_host,payload/name)
+    marker=payload/'.pentarnion-owned-application-staging'
+    marker.write_text('PentarnionApplicationStaging-v1\n',encoding='utf-8')
+    try:
+        updated=patch_tree(payload,REBUILT_HOSTS,marker.name,'PentarnionApplicationStaging-v1',
+                           'provenance/application-manifest-patches.json')
+    finally:
+        marker.unlink()
+    patches['files']=[record for record in patches['files'] if record['path'] not in REBUILT_HOSTS]+updated
+    return updated
 
 def run(command,cwd,log):
     environment=dict(os.environ);environment['OMP_NUM_THREADS']='1';environment['OPENBLAS_NUM_THREADS']='1'
@@ -255,8 +278,13 @@ def main():
     for option in ('base-release','source','source-archive','out','inno'):parser.add_argument('--'+option,type=Path,required=True)
     parser.add_argument('--lifecycle-receipt',type=Path,required=True)
     parser.add_argument('--workflows-receipt',type=Path,required=True)
+    parser.add_argument('--base-payload',type=Path,
+                        help='Verified payload from an isolated installation of the base installer')
+    parser.add_argument('--rebuilt-bin',type=Path,
+                        help='Use four host executables from the reviewed distribution-mode build')
     parser.add_argument('--source-revision',required=True);parser.add_argument('--stage-only',action='store_true');a=parser.parse_args()
     base=a.base_release.resolve();source=a.source.resolve();out=a.out.resolve();home=Path(__file__).resolve().parent
+    base_payload=a.base_payload.resolve() if a.base_payload else base/'payload'
     if out.exists() or out==source or source in out.parents or out in source.parents or out==base or base in out.parents or out in base.parents:raise ValueError('Output must be a new directory outside the source checkout and immutable base release')
     if (source/'LICENSE-PENDING.md').exists() or not (source/'NOTICE').is_file():raise ValueError('Confirmed LICENSE and NOTICE are required')
     licence=(source/'LICENSE').read_bytes()
@@ -267,13 +295,15 @@ def main():
     run([sys.executable,'-B',source/'tools/audit-public-source.py','--root',source,'--release'],
         source,out/'public-source-audit.log')
     payload=out/'payload';payload.mkdir();preserved=[];omitted=[]
+    baseline_inventory={record['path']:record['sha256'] for record in audit['inventory']}
+    rebuilt_names=set(REBUILT_HOSTS) if a.rebuilt_bin else set()
     for record in audit['inventory']:
         name=record['path'];relative=PurePosixPath(name)
         if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:raise ValueError('Invalid baseline inventory path')
         if (obsolete_embedded_python_path(name) or name.startswith(('documentation/','share/',PAGMO_LOCAL_RECEIPTS))
                 or name in ('LICENSE-NOTICES.txt','RELEASE-NOTES.txt','provenance/document-manifest.json','provenance/example-source-identity.json')):
             omitted.append(name);continue
-        original=base/'payload'/name
+        original=base_payload/name
         if relative.parent.as_posix()=='bin/sdk/native-extensions/include' and relative.name in NATIVE_EXTENSION_HEADERS:
             reviewed=source/'sdk/native-extensions/include'/relative.name
             regular(original)
@@ -283,7 +313,8 @@ def main():
             copy(reviewed,payload/name)
         else:
             copy(original,payload/name,record['sha256'])
-        if Path(name).suffix.lower() in PE:preserved.append({'path':name,'sha256':record['sha256']})
+        if Path(name).suffix.lower() in PE and name not in rebuilt_names:
+            preserved.append({'path':name,'sha256':record['sha256']})
     print('COPIED_VALIDATED_PAYLOAD',len(preserved),'PE images',flush=True)
     source_files=('LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','docs/REDISTRIBUTION.md')
     for name in source_files:copy(source/name,payload/'licenses/Pentarnion'/Path(name).name)
@@ -291,7 +322,7 @@ def main():
     stage_upstream_notices(source, payload)
     stage_export_notice_helper(source, payload)
     copy(a.source_archive,payload/'source/Pentarnion-Studio-Source.zip')
-    (payload/'source/README.txt').write_text('COMPLETE PUBLIC SOURCE\n\nSource revision: '+a.source_revision+'\nArchive SHA256: '+sha(a.source_archive)+'\n\nThis archive contains the complete readable first-party implementation, tests,\nexamples and editable build/packaging sources. Select PENTA_DISTRIBUTION_BUILD=ON\nfor the compiled-runtime distribution path used by the retained validated host.\nBuild inputs/toolchain can affect binary bytes; bit-identical reconstruction\nis not claimed. See docs/BUILDING.md and packaging/README.md after extraction.\nThird-party corresponding sources and relink materials are under licenses/.\n',encoding='utf-8')
+    (payload/'source/README.txt').write_text('COMPLETE PUBLIC SOURCE\n\nSource revision: '+a.source_revision+'\nArchive SHA256: '+sha(a.source_archive)+'\n\nThis archive contains the complete readable first-party implementation, tests,\nexamples and editable build/packaging sources. Select PENTA_DISTRIBUTION_BUILD=ON\nfor the compiled-runtime distribution path used by the Windows host.\nBuild inputs/toolchain can affect binary bytes; bit-identical reconstruction\nis not claimed. See docs/BUILDING.md and packaging/README.md after extraction.\nThird-party corresponding sources and relink materials are under licenses/.\n',encoding='utf-8')
     help_root=payload/'share/pentarnion-studio'
     for path in source.glob('*'):
         if path.is_file() and path.suffix.lower() in ('.txt','.md') and path.name not in ('PLAN.txt',):copy(path,help_root/path.name)
@@ -307,8 +338,15 @@ def main():
             examples.append({'path':entry.filename,'sha256':hashlib.sha256(data).hexdigest()})
     counts=build_manuals(source/'documentation/source',payload/'documentation')
     for name,digest in manual_hashes.items():
-        copy(base/'payload/documentation'/name,payload/'documentation'/name,digest)
-    (payload/'documentation/PUBLIC-RELEASE-GUIDE.txt').write_text(GUIDE,encoding='utf-8')
+        copy(base_payload/'documentation'/name,payload/'documentation'/name,digest)
+    guide=GUIDE
+    notices=NOTICES
+    if a.rebuilt_bin:
+        guide=guide.replace('The scientific executable/module/SDK byte identities are preserved from the\nvalidated Windows release identified in provenance/base-release.json.',
+                            'Studio and its command-line hosts were rebuilt from the source revision above.\nThe scientific modules and SDK come from the validated baseline recorded in\nprovenance/base-release.json.')
+        notices=notices.replace('This package retains the validated Windows scientific host, native modules, SDK\nand toolchain bytes.',
+                                'The Studio and command-line hosts were rebuilt. The scientific modules, SDK\nand toolchain match the validated Windows baseline.')
+    (payload/'documentation/PUBLIC-RELEASE-GUIDE.txt').write_text(guide,encoding='utf-8')
     doc_manifest=payload/'documentation/document-manifest.json'
     documents=json.loads(doc_manifest.read_text(encoding='utf-8'))
     documents['approved_1_0_pdf_docx']=manual_hashes
@@ -316,20 +354,21 @@ def main():
     doc_manifest.write_text(json.dumps(documents,indent=2),encoding='utf-8')
     changes=refresh_licence_metadata(payload)
     refresh_companion_provenance(payload)
-    (out/'LICENSE-NOTICES.txt').write_text(NOTICES,encoding='utf-8');copy(out/'LICENSE-NOTICES.txt',payload/'LICENSE-NOTICES.txt')
-    notes='PENTARNION STUDIO '+PRODUCT_VERSION+' - APACHE-2.0 PUBLIC WINDOWS RELEASE\n\n'+NOTICES+'\nThe public source revision is '+a.source_revision+'.\nOpen the Quick Start and Programming Fundamentals PDFs from the Start menu.\n'
+    (out/'LICENSE-NOTICES.txt').write_text(notices,encoding='utf-8');copy(out/'LICENSE-NOTICES.txt',payload/'LICENSE-NOTICES.txt')
+    notes='PENTARNION STUDIO '+PRODUCT_VERSION+' - APACHE-2.0 PUBLIC WINDOWS RELEASE\n\n'+notices+'\nThe public source revision is '+a.source_revision+'.\nOpen the Quick Start and Programming Fundamentals PDFs from the Start menu.\n'
     (payload/'RELEASE-NOTES.txt').write_text(notes,encoding='utf-8')
     public_source={'source_revision':a.source_revision,'source_zip_sha256':sha(a.source_archive),'source_archive_members':members,'source_included':'source/Pentarnion-Studio-Source.zip','first_party_licence':'Apache-2.0','LICENSE_sha256':sha(source/'LICENSE'),'NOTICE_sha256':sha(source/'NOTICE')}
     provenance=payload/'provenance'
     manifest_patches=provenance/'application-manifest-patches.json'
-    if manifest_patches.is_file():
-        patches=json.loads(manifest_patches.read_text(encoding='utf-8'))
-        patches['files']=[record for record in patches['files'] if not obsolete_embedded_python_path(record['path'])]
+    patches=json.loads(manifest_patches.read_text(encoding='utf-8')) if manifest_patches.is_file() else {'files':[]}
+    patches['files']=[record for record in patches['files'] if not obsolete_embedded_python_path(record['path'])]
+    rebuilt=stage_rebuilt_hosts(payload,a.rebuilt_bin.resolve(),baseline_inventory,patches) if a.rebuilt_bin else []
+    if manifest_patches.is_file() or rebuilt:
         manifest_patches.write_text(json.dumps(patches,indent=2),encoding='utf-8')
     (provenance/'public-source.json').write_text(json.dumps(public_source,indent=2),encoding='utf-8')
-    (provenance/'base-release.json').write_text(json.dumps({'format':'Validated Windows binary provenance, not new installer acceptance','installer':installer_identity,'historical_installed_checks':installed_checks,'preserved_PE_files':preserved,'current_desktop_retested':False},indent=2),encoding='utf-8')
+    (provenance/'base-release.json').write_text(json.dumps({'format':'Validated Windows binary provenance, not new installer acceptance','installer':installer_identity,'historical_installed_checks':installed_checks,'preserved_PE_files':preserved,'rebuilt_hosts':rebuilt,'current_desktop_retested':False},indent=2),encoding='utf-8')
     (provenance/'example-source-identity.json').write_text(json.dumps({'source_zip_sha256':sha(a.source_archive),'files':examples},indent=2),encoding='utf-8')
-    (provenance/'public-notice-updates.json').write_text(json.dumps({'first_party_notice_updates':changes,'signed_upstream_archives_modified':False,'scientific_binaries_modified':False},indent=2),encoding='utf-8')
+    (provenance/'public-notice-updates.json').write_text(json.dumps({'first_party_notice_updates':changes,'signed_upstream_archives_modified':False,'scientific_binaries_modified':bool(rebuilt)},indent=2),encoding='utf-8')
     copy(payload/'documentation/document-manifest.json',provenance/'document-manifest.json')
     for name in ('installer.iss','update_managed_application.iss','uninstall_managed_application.iss','audit_payload.py','pe_imports.py','stage_payload.py','repackage_public.py','build_public_manuals.py'):
         copy(home/name,out/name)
@@ -337,6 +376,7 @@ def main():
     run([sys.executable,'-B',out/'audit_payload.py','--payload',payload,'--source',source,'--out',out/'source-and-dependency-audit.json'],out,out/'audit.log')
     new_audit=json.loads((out/'source-and-dependency-audit.json').read_text());actual={x['path']:x['sha256'] for x in new_audit['inventory']}
     if any(actual.get(x['path'])!=x['sha256'] for x in preserved):raise ValueError('Scientific/toolchain PE preservation failed')
+    if any(actual.get(x['path'])!=x['patched_sha256'] for x in rebuilt):raise ValueError('Rebuilt host identity changed')
     published_manuals={name.removeprefix('documentation/'):digest for name,digest in actual.items()
                        if name.startswith('documentation/') and name.lower().endswith(('.docx','.pdf'))}
     if published_manuals!=manual_hashes:raise ValueError('The installed Word and PDF manuals must match the four approved 1.0 versions.')
@@ -344,7 +384,7 @@ def main():
     copy(out/'installation-manifest.json',payload/'installation-manifest.json')
     (out/'incoming-file-hashes.txt').write_text(''.join(p.relative_to(payload).as_posix().replace('/','\\')+'|'+sha(p)+'\n' for p in sorted(payload.rglob('*')) if p.is_file()),encoding='utf-8')
     copy(payload/'provenance/ml-owned-files.txt',out/'incoming-ml-owned-files.txt')
-    receipt={'format':'Pentarnion public Windows repack','source':public_source,'preserved_PE_files':len(preserved),'old_files_replaced':len(omitted),'manual_counts':counts,'payload_files':new_audit['files'],'PE_imports':new_audit['pe_imports'],'audit':new_audit['status'],'scientific_host_rebuilt':False,'desktop_started':False,'status':'staged; final-artifact acceptance pending'}
+    receipt={'format':'Pentarnion public Windows repack','source':public_source,'preserved_PE_files':len(preserved),'old_files_replaced':len(omitted),'manual_counts':counts,'payload_files':new_audit['files'],'PE_imports':new_audit['pe_imports'],'audit':new_audit['status'],'scientific_host_rebuilt':bool(rebuilt),'rebuilt_hosts':rebuilt,'desktop_started':False,'status':'staged; final-artifact acceptance pending'}
     if not a.stage_only:
         run([a.inno.resolve(),'/Qp',out/'installer.iss'],out,out/'installer-build.log')
         installer=out/'release/Pentarnion Studio Installer.exe'

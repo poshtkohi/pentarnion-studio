@@ -3,6 +3,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <filesystem>
 #include <map>
 namespace penta::exporting {
 enum class Target { Python, Matlab };
@@ -16,6 +17,7 @@ struct Options {
     // Optional host-supplied compiled target resources. exportProgram remains
     // a pure checked-AST transformation; the explicit export UI/CLI loads these.
     std::map<std::string,std::string> compiledRuntimeFiles;
+    std::filesystem::path sourceDirectory{}; // Root for bundling literal CSV and plot-style inputs.
 };
 struct File {std::string name,contents;};
 struct SourceMapping {std::string file,source;std::size_t line=1;language::SourceSpan span;};

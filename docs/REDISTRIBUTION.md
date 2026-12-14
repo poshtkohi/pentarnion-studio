@@ -48,7 +48,7 @@ MATLAB integration uses external proprietary APIs. The first-party adapter and g
 
 ## Platform runtime carve-outs
 
-Preserve the applicable third-party notices and conditions when redistributing an earlier Windows bundle with Python, its wheels, or their Microsoft redistributable components. The current Windows installer supplies Studio's compiled export companion, and exported programs use a separate Python installation and its package licences. Optional signing services decide whether a particular platform-runtime arrangement meets their System Libraries exception.
+Preserve the applicable third-party notices and conditions when redistributing an earlier Windows bundle with Python, its wheels, or their Microsoft redistributable components. The current exporter produces editable Python and MATLAB runtime files. Exported Python programs use a separate Python installation and its package licences. Optional signing services decide whether a particular platform-runtime arrangement meets their System Libraries exception.
 
 ## Existing local installer
 

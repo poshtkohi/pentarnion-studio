@@ -16,12 +16,15 @@ def p_geometry(name,*args):
         if len(axis)<2 or not np.all(np.isfinite(axis)) or not np.all(np.diff(axis)>0):raise ValueError('Geometry axes must be finite and strictly increasing')
     total=len(x)*len(y)*(len(z) if volume else 1)
     if total>1000000 or not np.all(np.isfinite(values)) or values.size!=total or (not volume and values.shape!=(len(y),len(x))):raise ValueError('Geometry shape or1million sample bound exceeded')
-    dimensions=3 if name in ('surf','isosurface') else 2;axes=plt.gca()
-    if dimensions==3 and not hasattr(axes,'get_zlim'):axes.remove();axes=plt.gcf().add_subplot(111,projection='3d')
+    if name in ('surf','imagesc'):
+        _portable_field_plot(plt,name,x,y,values)
+        return 0
+    axes=_portable_geometry_axes(plt,3 if name=='isosurface' else 2)
+    if not getattr(axes,'_penta_plot_style',{}).get('hold',False):
+        _portable_remove_colorbar(axes)
+        _portable_clear_plot_artists(axes)
     X,Y=np.meshgrid(x,y)
-    if name=='surf':axes.plot_surface(X,Y,values,cmap='viridis')
-    elif name=='imagesc':axes.pcolormesh(x,y,values,shading='nearest',cmap='viridis')
-    elif name=='contour':
+    if name=='contour':
         levels=np.asarray(args[3],dtype=float).ravel() if len(args)>3 else np.linspace(float(values.min()),float(values.max()),10)[1:-1]
         if not 1<=len(levels)<=32 or not np.all(np.isfinite(levels)):raise ValueError('Contour needs1..32 finite levels')
         axes.contour(X,Y,values,levels=np.unique(levels))

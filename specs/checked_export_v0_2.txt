@@ -31,11 +31,43 @@ and external packages do not execute during export.
 
 Supported numerical calls include the existing five whole-Pentarnion elementary
 functions, scalar real functions, array utilities and explicit real/complex
-queries. Complex values remain distinct from basis i. Supported quaternion,
-octonion, Clifford and resolved user-defined algebras carry checked immutable
-multiplication tables. Portable element and array operations preserve operand
-grouping. Unmapped algebra operations and arbitrary native tensor states fail
-export at their source location.
+queries. Complex values remain distinct from basis i. A checked built-in Hamilton declaration uses the four-coefficient Hamilton
+adapter. Portable built-in and imported algebra definitions (up to 64 basis
+vectors and 8192 terms each) embed their checked multiplication tables, unit,
+conjugation and metric. Target numerical arithmetic uses binary64 coefficients
+and preserves operand order and grouping. Supported operations include scalar
+embedding, basis access, coefficient extraction, ordered products, literal
+nonnegative powers, conjugation, metric norms and unique ordered equation
+solves. Whole-element exp/sin/cos/sinh/cosh map for Hamilton quaternions and
+octonions. Larger tables and unsupported methods reject before creating a bundle.
+
+Portable value classes retain single inheritance, abstract and interface
+dispatch, static methods and checked operators. Checked lists of class
+instances retain value semantics. Portable file operations resolve inside
+the bundle. Class checkpoints use Studio's versioned JSON/PBIN format for
+real, Boolean, string and nested object properties. Explicit script errors
+keep code and message, including nested handlers and rethrow. Target runtime
+faults retain target diagnostics.
+
+PORTABLE COLLECTIONS
+Typed fixed and growable sequences, stacks, queues, deques, priority queues,
+circular and byte buffers, and bitsets preserve value semantics and one-based
+indices. Equal priorities retain insertion order. Maps, sets, sorted collections,
+multimaps and multisets retain key types, counts and ordered results as defined by
+the Studio collection. Keys may be strings or signed integers. Supported int64
+literals and integer keys retain identity beyond binary64 exact precision.
+General target arithmetic uses the integer policy in compatibility.json.
+Checked structs, enums, tagged variants, options and results retain their declared
+values. Variant construction requires a literal case name. Typed tables retain
+the validity mask, so a present numeric zero remains distinct from a missing
+value. Trees, tries, interval and spatial queries, and disjoint sets preserve
+their public operations. Interval and spatial lookups use target scans, with
+different time and memory costs from Studio. The adapter supports the documented
+collection operations; exchanging internal collection snapshots with the Studio
+serializer is outside this mapping.
+
+The five data-structures projects under examples/core-programming run through
+the same export entry point in both targets.
 
 Equation adapters: linsolve/solveleft/solveright, leftop/rightop, real det/inv.
 Ordered Pentarnion equations are expanded to complete real coefficient operators;
@@ -49,19 +81,19 @@ explicit real leftop/rightop operators. General matrix ^ remains unsupported by
 Studio itself; .^ entrywise semantics are retained. Unsupported algebra division
 inside target ODE Jacobians fails export.
 
-ODE ADAPTERS
-The literal method="erk" uses SciPy RK45 or MATLAB ode45. The target ODE or
-scientific adapter option enables it. It supports checked scalar real,
-Pentarnion and immutable-table algebra states and parameters, requested sample
-times or steps, tolerances, initial and maximum steps, and closed callbacks for
-real scalar or tuple events. deval, odeevents and odestats read the target
-solution. Adjoint, sensitivity, mass and other unmapped options fail export for
-this method. Adaptive step selection and solver statistics are target-specific.
+EXPLICIT ODE ADAPTERS
+With the target ODE flag or --scientific-adapters, method="erk" maps to SciPy RK45 or MATLAB ode45 for
+real, Pentarnion and supported immutable-table scalar states and parameters. This
+values-only adapter supports explicit output_times, t0/t1, sample_step,
+rtol/atol, initial_step and max_step. Supported real-valued root callbacks may
+set direction and terminal flags. Mass, explicit Jacobian and sensitivity
+options are unsupported in this adapter. Target adaptive stepping and
+interpolation differ from the Studio integrator. ODEs over immutable algebra tables require ERK.
 
-The BDF adapter has a separate scope.
-Real/Pentarnion scalar state/parameter groups map to full real coordinate vectors.
+For the separately opted-in BDF adapters, real/Pentarnion scalar state and
+parameter groups map to full real coordinate vectors.
 The source method must be bdf, Jacobian analytic. Scalar real/Pentarnion groups,
-t0,t1,sample_step,rtol,atol,initial_step,max_step, constant nonsingular mass,
+t0,t1,sample_step,output_times,rtol,atol,initial_step,max_step, constant nonsingular mass,
 event roots/directions/terminal flags and simultaneous error-controlled trajectory
 sensitivities have explicit mappings. Generic/complex/fixed-array state groups,
 other methods or matrix-valued RHS subexpressions have no implicit mapping.
@@ -120,15 +152,39 @@ With both scientific and target BDF opt-ins:
 Target solver dense storage/object overhead differs from Studio; max_bytes bounds
 the retained numeric hybrid result, not a promise of an identical process peak.
 
-Python bundles include requirements.txt listing NumPy and any SciPy or Matplotlib
-dependency used by the export. Install these into the Python environment that
-runs the bundle. Both targets receive the runtime licence and notices, a source
-map and a compatibility report. MATLAB requires script-local functions and the
-mapped target solver for ODEs. Basic figures, subplots, labels and PNG, SVG and
-PDF exports use target graphics. Numeric CSV input accepts headerless files.
-Numeric CSV output can include column headings. Copy any input data beside the
-bundle. Relative file paths resolve from that directory. Studio window docking,
-tiling and caption placement are outside this subset.
+Both targets bundle their editable runtime, Apache-2.0 licence and attribution.
+Python requirements.txt lists NumPy and the dependencies used by the export.
+Plots use Matplotlib, mapped ODE solvers use SciPy and symbolic work uses SymPy. MATLAB
+requires script-local functions and ode15s/deval for its ODE adapter. Basic figures,
+subplots, arrows and labels map through plotting adapters. The portable figure
+subset also supports captions, axis limits, view angles, line styles, legends
+and compact PNG, SVG and PDF export with explicit dimensions and DPI. Layout, fonts and
+math typesetting follow the target renderer. Studio window docking/tiling
+remains outside this subset.
+
+A one-argument readmatrix("relative/path.csv") can bundle a numeric CSV from
+within the entry script's directory. The exported script reads the copied data
+from its own bundle and writes supported figures within that bundle. The generated
+files can be moved together or launched from a different working directory.
+
+The three numerical quaternion ODE benchmarks use the scientific adapter option.
+The symbolic exporter maps exact literals, symbolic declarations, arrays,
+derivatives, Jacobians, simultaneous substitution and ordered Hamilton
+component proof operations to SymPy or MATLAB Symbolic Math Toolbox. The three
+quaternion verification scripts retain their exact identities and deliberately
+false witnesses. An undecidable zero query stays unknown. General symbolic
+model definitions, local domain assumptions, user-defined symbolic tables and
+formal proof certificates remain outside this target contract.
+
+SIGNAL AND STATISTICS ADAPTERS
+FFT/IFFT preserve the full split real and imaginary arrays, the selected axis,
+padding/truncation and forward/inverse scaling. Welch uses complete segments,
+the specified window, detrending and power-density normalization. Normalized
+autocorrelation uses zero-lag energy. Sample and population variance, standard
+deviation, covariance, type-7 quantiles and histogram bin counts/densities use
+the same definitions on both targets. These operations use NumPy or base
+MATLAB. Unsupported signal options report X1601. Floating-point extremes may
+still differ from Studio's wide accumulators.
 
 EXPLICIT SCIENTIFIC ADAPTERS
 The separate --scientific-adapters opt-in enables the following bounded mappings.
@@ -137,15 +193,10 @@ and argument order. A target run has no embedded Studio source interpreter.
 Studio native DLL/cache/worker settings do not transfer; native_evaluations and
 native_operations remain zero and target backend/work metadata is explicit.
 
-pdeflux supports one-dimensional periodic uniform grids with real, Pentarnion
-or checked immutable-table algebra fields. The portable conservative solver
-supports Rusanov flux, Euler or MC-limited SSPRK2, CFL-controlled steps and
-coefficientwise conservation diagnostics. The compatibility report identifies
-its work and storage limits. Non-periodic grids, other schemes and native
-operation counts remain outside this adapter.
-
-lsqfit/lsqnonlin/curvefit: real scalar unknown groups followed by explicitly bound
-real parameters, real/Pentarnion scalar/tuple or fixed-array residual coordinates.
+lsqfit/lsqnonlin/curvefit: real or Pentarnion scalar unknown groups followed by
+explicitly bound scalar parameters, and real/Pentarnion scalar/tuple or fixed-array
+residual coordinates. A fit over one Pentarnion restores its full value. Both
+target Jacobians use its five independent real coefficients.
 Compiler result layouts are retained; generic-algebra/fixed-array unknown groups
 are not yet mapped. Python Ceres LM maps to scipy least_squares TRF, dogleg to
 dogbox; MATLAB maps to lsqnonlin LM without bounds, TRF otherwise. MATLAB dogleg
@@ -196,8 +247,36 @@ Dirichlet values are enforced at RK stages and implicit elimination; field means
 and centered spatial RMS use the original quadrature weights. Output nodes/
 sample grids and complete coefficients are retained; target sparseLU rounding can
 differ. Samples<=1million field values, step/reaction/wall bounds explicit.
-No max_native_operations quota mapping, adaptive/2D/3D/PETSc PDE target adapter,
-native code cache or Studio CPU budget is implied; unsupported calls/options fail.
+Adaptive PDE, 3D and PETSc, max_native_operations quotas, native code caching
+and Studio CPU budgets require separate adapters.
+
+pdesolve2 adds uniform structured 2D finite differences with axis-dependent
+constant diffusion, RK4 and IMEX Euler, and the same three boundary families.
+Coefficients and grid points retain their x-fastest layout. pdeslice selects
+a field sample or one coefficient as a ny-by-nx frame. Adaptive PDE, 3D grids,
+2D/3D finite elements and native-operation budgets use separate contracts.
+
+pdeflux with --scientific-adapters maps periodic uniform 1D and rectangular 2D
+cell grids. It keeps the Rusanov flux, forward Euler with piecewise-constant
+states (order=1), and SSPRK2 with the monotonized-central (MC) limiter (order=2).
+The CFL calculation, requested sample times, flux parameter defaults and complete
+conserved fields are retained. Real, Pentarnion and supported checked
+multiplication-table scalar fields may be mixed. Ordered products in a Clifford
+flux retain their grouping. Output includes complete cell coefficients, endpoint
+integrals, conservation drift, step counts and max CFL. The target runs a checked
+scalar callback or evaluates supported independent callback lanes in a batch.
+Batched callback loops allow up to 256 iterations. This is a single-process
+adapter and accepts no Studio task-pool or operation-budget directives.
+
+Wave figures support centred legends, projection controls, selected plot style
+settings, compact layouts and H.264 MP4 export. Plot JSON assets are copied into
+the export bundle from the source directory. Dynamic style paths resolve against
+its styles/ directory. Movie capture retains the requested frame count and
+playback frame rate. Python uses Matplotlib with an H.264-capable FFmpeg
+(system or imageio-ffmpeg), and MATLAB uses VideoWriter with MPEG-4 support.
+Graphics layout, font metrics and shading follow the target renderer. The
+verified sequential 1D and 2D Clifford benchmarks omit Studio's parlimits
+directive and retain the numerical setup and output requests.
 
 Mechanics:1..8 real scalar coordinate groups. Newton supports RK4/position-force
 velocity Verlet, constant positive masses and state/position forces. Lagrangian

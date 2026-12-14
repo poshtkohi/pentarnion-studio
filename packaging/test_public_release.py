@@ -79,6 +79,15 @@ class PublicReleaseTests(unittest.TestCase):
                 data=source_header.read_bytes()
                 if mode=='extension-changed':data+=b'\n// changed\n'
                 target_header.write_bytes(data)
+            if mode.startswith('editable-export-'):
+                template=(self.source/'src/export/matlab_advanced_ode.inc').read_text(encoding='utf-8')
+                body=re.search(r'R"([A-Za-z0-9_]{0,16})\((.*?)\)\1"',template,re.S)[2]
+                line=next(line.strip() for line in body.splitlines()
+                          if len(line.strip())>110 and not line.strip().startswith(('//','#')))
+                name='penta-export.exe' if mode=='editable-export-host' else 'penta-run.exe'
+                file=payload/'bin'/name
+                file.parent.mkdir(parents=True)
+                file.write_bytes(pe_with_import('kernel32.dll')+line.encode('utf-8'))
             process=subprocess.run([sys.executable,'-B',self.source/'packaging/audit_payload.py','--payload',payload,
                 '--source',self.source,'--out',root/'audit.json'],capture_output=True,timeout=30)
             result=json.loads((root/'audit.json').read_text())
@@ -114,6 +123,15 @@ class PublicReleaseTests(unittest.TestCase):
         code,result=self.audit_fixture('extension-changed')
         self.assertNotEqual(code,0)
         self.assertTrue(any('native extension source identity mismatch' in x['reason'] for x in result['failures']))
+    def test_target_templates_are_only_embedded_in_export_hosts(self):
+        code,result=self.audit_fixture('editable-export-host')
+        self.assertEqual(code,0)
+        self.assertFalse(result['failures'])
+        code,result=self.audit_fixture('editable-export-unrelated')
+        self.assertNotEqual(code,0)
+        self.assertTrue(any(x['file']=='bin/penta-run.exe' and
+                            x['reason']=='embedded readable first-party support implementation'
+                            for x in result['failures']))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--source',type=Path,required=True);parser.add_argument('--work',type=Path,required=True);a=parser.parse_args()

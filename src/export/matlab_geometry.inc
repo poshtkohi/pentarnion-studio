@@ -12,8 +12,7 @@ for k=1:numel(axesValues),axisValue=axesValues{k};if numel(axisValue)<2||any(~is
 total=numel(x)*numel(y);if volume,total=total*numel(z);end;if total>1000000||numel(values)~=total||any(~isfinite(values(:)))||(~volume&&~isequal(size(values),[numel(y),numel(x)])),error('Geometry shape or1million sample bound exceeded');end
 [X,Y]=meshgrid(x,y);out=0;
 switch name
-case 'surf',surf(X,Y,values);
-case 'imagesc',surf(X,Y,zeros(size(values)),values,'EdgeColor','none');view(2);
+case {'surf','imagesc'},penta_wave_grid_plot(gca,name,x,y,values);
 case 'contour'
     if numel(varargin)>3,levels=varargin{4};else,levels=linspace(min(values(:)),max(values(:)),10);levels=levels(2:end-1);end
     levels=unique(levels(:));if isempty(levels)||numel(levels)>32||any(~isfinite(levels)),error('Contour needs1..32 finite levels');end;if isscalar(levels),levels=[levels,levels];end;contour(X,Y,values,levels);

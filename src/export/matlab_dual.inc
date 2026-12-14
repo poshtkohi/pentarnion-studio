@@ -47,6 +47,10 @@ methods
     function c=sinh(a),c=penta_dual.chain(a,sinh(a.value),cosh(a.value),sinh(a.value));end
     function c=cosh(a),c=penta_dual.chain(a,cosh(a.value),sinh(a.value),cosh(a.value));end
     function c=log(a),c=penta_dual.chain(a,log(a.value),1./a.value,-1./a.value.^2);end
+    function c=log10(a),c=penta_dual.chain(a,log10(a.value),1./(a.value*log(10)),-1./(a.value.^2*log(10)));end
+    function c=log2(a),c=penta_dual.chain(a,log2(a.value),1./(a.value*log(2)),-1./(a.value.^2*log(2)));end
+    function c=asinh(a),r=hypot(1,a.value);c=penta_dual.chain(a,asinh(a.value),1./r,-(a.value./r)./(r.^2));end
+    function c=acos(a),base=1-a.value.^2;c=penta_dual.chain(a,acos(a.value),-1./sqrt(base),-a.value./base.^1.5);end
     function c=sqrt(a),v=sqrt(a.value);c=penta_dual.chain(a,v,.5./v,-.25./a.value.^1.5);end
     function c=tan(a),v=tan(a.value);factor=1./cos(a.value).^2;c=penta_dual.chain(a,v,factor,2*v.*factor);end
     function c=tanh(a),v=tanh(a.value);factor=1./cosh(a.value).^2;c=penta_dual.chain(a,v,factor,-2*v.*factor);end

@@ -40,17 +40,23 @@ class Dual:
     def __ge__(self,b):return self.value>=(b.value if isinstance(b,Dual) else b)
 
 class Penta:
+    width = 5
+
     def __init__(self, value=0):
-        if isinstance(value,Penta): self.c=value.c.copy()
+        if isinstance(value,Penta):
+            if type(value) is not type(self):
+                raise ValueError('Cannot mix distinct exported algebras')
+            self.c=value.c.copy()
         elif isinstance(value,(list,tuple,np.ndarray)):
-            if len(value)!=5: raise ValueError('Pentarnions require five coefficients')
+            if len(value)!=self.width: raise ValueError('Wrong number of algebra coefficients')
             self.c=list(value)
-        else: self.c=[value,0,0,0,0]
-    def __add__(self,b): return Penta([a+c for a,c in zip(self.c,Penta(b).c)])
+        else: self.c=[value]+[0]*(self.width-1)
+    def __pos__(self): return type(self)(self)
+    def __add__(self,b): return type(self)([a+c for a,c in zip(self.c,type(self)(b).c)])
     __radd__=__add__
-    def __neg__(self): return Penta([-a for a in self.c])
-    def __sub__(self,b): return self+-Penta(b)
-    def __rsub__(self,b): return Penta(b)+-self
+    def __neg__(self): return type(self)([-a for a in self.c])
+    def __sub__(self,b): return self+-type(self)(b)
+    def __rsub__(self,b): return type(self)(b)+-self
     def __mul__(self,b):
         b=Penta(b); c=[0]*5
         k=1/math.sqrt(1+GAMMA*GAMMA); s=GAMMA*k; h=1/math.sqrt(2)
@@ -67,24 +73,47 @@ class Penta:
                 else:
                     for z,t in enumerate(table[i,j]): c[z]=c[z]+q*t
         return Penta(c)
-    __rmul__=__mul__
+    def __rmul__(self,b): return type(self)(b)*self
     def __truediv__(self,b):
         if isinstance(b,Penta): raise ValueError('Equation division requires a validated adapter')
-        return Penta([a/b for a in self.c])
+        return type(self)([a/b for a in self.c])
     def __pow__(self,n):
-        if int(n)!=n: raise ValueError('Pentarnion powers require integers')
-        if n<0: raise ValueError('Negative Pentarnion powers require a validated adapter')
-        out=Penta(1)
+        if int(n)!=n or n<0: raise ValueError('Algebra powers require nonnegative integers')
+        out=type(self)(1)
         for _ in range(int(n)): out=out*self
         return out
-    def __eq__(self,b): return all(a==c for a,c in zip(self.c,Penta(b).c))
-    def __repr__(self): return 'Penta('+repr(self.c)+')'
+    def __eq__(self,b):
+        if isinstance(b,Penta) and type(b) is not type(self): return False
+        return all(a==c for a,c in zip(self.c,type(self)(b).c))
+    def __repr__(self): return type(self).__name__+'('+repr(self.c)+')'
+
+
+class Quaternion(Penta):
+    width = 4
+
+    def __mul__(self,b):
+        # Hamilton convention. In particular i*j=k and j*i=-k.
+        a0,a1,a2,a3=self.c
+        b0,b1,b2,b3=Quaternion(b).c
+        return Quaternion([a0*b0-a1*b1-a2*b2-a3*b3,
+                           a0*b1+a1*b0+a2*b3-a3*b2,
+                           a0*b2-a1*b3+a2*b0+a3*b1,
+                           a0*b3+a1*b2-a2*b1+a3*b0])
+
 
 def p_basis(n):
     c=[0]*5; c[n]=1; return Penta(c)
+def p_quaternion_basis(n):
+    c=[0]*4; c[n]=1; return Quaternion(c)
 def p_cast(a, kind):
+    if kind.startswith('table:'): return p_table_element(kind[6:],a)
+    if kind.startswith('table_array:'):
+        return np.vectorize(lambda value:p_table_element(kind[12:],value),otypes=[object])(np.asarray(a))
     if kind=='pentarnion': return Penta(a)
     if kind=='pentarnionmatrix': return np.vectorize(Penta,otypes=[object])(np.asarray(a))
+    if kind=='quaternion': return Quaternion(a)
+    if kind in ('quaternionmatrix','quaternionseries'):
+        return np.vectorize(Quaternion,otypes=[object])(np.asarray(a))
     if kind=='realmatrix': return np.asarray(a).copy() if np.asarray(a).dtype==object else np.asarray(a,dtype=float).copy()
     return a.copy() if isinstance(a,np.ndarray) else a
 def p_truth(a):
@@ -93,8 +122,15 @@ def p_truth(a):
         a=a.item()
     return bool(a)
 def p_unary(name,a):
-    if isinstance(a,np.ndarray): return np.vectorize(lambda x:p_unary(name,x),otypes=[object] if a.dtype==object else [float])(a)
+    if isinstance(a,np.ndarray):
+        if a.dtype.kind in 'biufc':
+            operation=getattr(np,{'acos':'arccos','asinh':'arcsinh','abs':'absolute'}.get(name,name))
+            with np.errstate(invalid='raise',divide='raise',over='raise'):
+                return operation(a)
+        return np.vectorize(lambda x:p_unary(name,x),otypes=[object])(a)
     if isinstance(a,Penta):
+        if isinstance(a,TableElement) and a.table.kind!='octonion':
+            raise ValueError('No portable whole-element elementary function for this algebra')
         x=a.c[0]; r2=sum(v*v for v in a.c[1:]); r=p_unary('sqrt',r2) if not isinstance(r2,Dual) or r2.value else 0
         # sinc and sinhc are analytic in r^2 at zero, including their tangent.
         if (r.value if isinstance(r,Dual) else r)==0: sinc=1-r2/6+r2*r2/120; sinhc=1+r2/6+r2*r2/120;circular=1-r2/2+r2*r2/24;hyperbolic=1+r2/2+r2*r2/24
@@ -105,7 +141,8 @@ def p_unary(name,a):
         elif name=='sinh': real=p_unary('sinh',x)*circular; factor=p_unary('cosh',x)*sinc
         elif name=='cosh': real=p_unary('cosh',x)*circular; factor=p_unary('sinh',x)*sinc
         else: raise ValueError('Unsupported Pentarnion function '+name)
-        return Penta([real]+[factor*v for v in a.c[1:]])
+        coefficients = [real]+[factor*v for v in a.c[1:]]
+        return a.with_coordinates(coefficients) if isinstance(a,TableElement) else type(a)(coefficients)
     if isinstance(a,Dual):
         x=a.value
         if name in ('abs','floor','ceil'):
@@ -113,8 +150,17 @@ def p_unary(name,a):
             return a.chain(abs(x) if name=='abs' else getattr(math,name)(x),(1 if x>0 else -1) if name=='abs' else 0,0)
         slopes={'sin':lambda:math.cos(x),'cos':lambda:-math.sin(x),'exp':lambda:math.exp(x),'sinh':lambda:math.cosh(x),'cosh':lambda:math.sinh(x),'log':lambda:1/x,'sqrt':lambda:.5/math.sqrt(x),'tan':lambda:1/math.cos(x)**2,'tanh':lambda:1/math.cosh(x)**2}
         curvature={'sin':lambda:-math.sin(x),'cos':lambda:-math.cos(x),'exp':lambda:math.exp(x),'sinh':lambda:math.sinh(x),'cosh':lambda:math.cosh(x),'log':lambda:-1/x**2,'sqrt':lambda:-.25/x**1.5,'tan':lambda:2*math.tan(x)/math.cos(x)**2,'tanh':lambda:-2*math.tanh(x)/math.cosh(x)**2}
+        if name=='acos':
+            return a.chain(math.acos(x),-1/math.sqrt(1-x*x),-x/(1-x*x)**1.5)
+        if name in ('log10','log2'):
+            base=10 if name=='log10' else 2
+            return a.chain(getattr(math,name)(x),1/(x*math.log(base)),-1/(x*x*math.log(base)))
+        if name=='asinh':
+            radial=math.hypot(1,x)
+            return a.chain(math.asinh(x),1/radial,-(x/radial)/(radial*radial))
         return a.chain(getattr(math,name)(x),slopes[name](),curvature[name]() if a.second is not None else 0)
     if name=='abs': return abs(a)
+    if name=='log2' and isinstance(a,complex): return cmath.log(a)/math.log(2)
     return getattr(cmath if isinstance(a,complex) else math,name)(a)
 def p_member(value,name): return value.fields[name] if isinstance(value,PentaSolution) else value[name] if isinstance(value,dict) else getattr(value,name)
 def p_record(names,values):return SimpleNamespace(**dict(zip(names,values)))
@@ -184,6 +230,12 @@ def p_bin(op,a,b,am=False,bm=False):
     if (am and bm) and np.shape(a)!=np.shape(b): raise ValueError('Array dimensions must match')
     if isinstance(a,np.ndarray) or isinstance(b,np.ndarray):
         aa,bb=np.broadcast_arrays(a,b)
+        direct={'+':np.add,'-':np.subtract,'*':np.multiply,'.*':np.multiply,
+                '/':np.divide,'./':np.divide,'^':np.power,'.^':np.power,
+                '<':np.less,'<=':np.less_equal,'>':np.greater,'>=':np.greater_equal,
+                '&':np.logical_and,'|':np.logical_or}
+        if aa.dtype.kind in 'biufc' and bb.dtype.kind in 'biufc' and op in direct:
+            return direct[op](aa,bb)
         out=np.empty(aa.shape,dtype=object if aa.dtype==object or bb.dtype==object else (bool if op in ('<','<=','>','>=','&','|') else float))
         for i in np.ndindex(aa.shape): out[i]=p_bin(op,aa[i],bb[i])
         return out
@@ -239,12 +291,15 @@ def p_set(a,selectors,b):
         out[np.ix_(first,second)]=b
     return out
 def p_transpose(a,conjugate):
-    def conj(x): return Penta([x.c[0]]+[-v for v in x.c[1:]]) if isinstance(x,Penta) else x if isinstance(x,Dual) else np.conjugate(x)
+    def conj(x):
+        if isinstance(x,TableElement): return x.conjugate()
+        if isinstance(x,Penta): return type(x)([x.c[0]]+[-v for v in x.c[1:]])
+        return x if isinstance(x,Dual) else np.conjugate(x)
     if isinstance(a,np.ndarray): return np.vectorize(conj,otypes=[object] if a.dtype==object else [float])(a).T if conjugate else a.T.copy()
     return conj(a) if conjugate else a
 def p_call(name,*args):
     a=args[0] if args else None
-    if name in ('sin','cos','exp','sinh','cosh','sqrt','log','tan','tanh','abs','floor','ceil'): return p_unary(name,a)
+    if name in ('sin','cos','exp','sinh','cosh','sqrt','log','log2','log10','acos','asinh','tan','tanh','abs','floor','ceil'): return p_unary(name,a)
     if name=='assert':
         if not p_truth(a): raise AssertionError(args[1] if len(args)>1 else 'Studio assertion')
         return 0
@@ -254,21 +309,46 @@ def p_call(name,*args):
     if name=='imag':return np.imag(a)
     if name in ('linsolve','solveleft','solveright'):
         if len(args)!=2:raise ValueError('Portable equation solve currently uses default numerical policy')
+        if any(isinstance(value,TableElement) for value in args):
+            return p_table_solve(args[0],args[1],name=='solveright')
         return p_ordered_solve(args[0],args[1],name=='solveright')
-    if name in ('leftop','rightop'):return p_ordered_operator(a,name=='rightop')
+    if name in ('leftop','rightop','algebra_leftop','algebra_rightop'):
+        right=name in ('rightop','algebra_rightop')
+        return a.multiplication_operator(right) if isinstance(a,TableElement) else p_ordered_operator(a,right)
     if name=='det':return np.linalg.det(np.asarray(a,dtype=float))
     if name=='inv':return p_dense_solve(np.asarray(a,dtype=float),np.eye(np.shape(a)[0]))
     if name=='coeff':
-        index=int(args[1]); return np.vectorize(lambda p:Penta(p).c[index],otypes=[object] if a.dtype==object else [float])(a) if isinstance(a,np.ndarray) else Penta(a).c[index]
+        if len(args)==1: return np.asarray((a if isinstance(a,Penta) else Penta(a)).c).reshape(1,-1)
+        index=int(args[1])
+        if index<0 or index!=args[1]: raise ValueError('Invalid coefficient index')
+        def coefficient(value):
+            return (value if isinstance(value,Penta) else Penta(value)).c[index]
+        if isinstance(a,np.ndarray):
+            return np.asarray([coefficient(value) for value in a.flat]).reshape(a.shape)
+        return coefficient(a)
+    if name=='algebra_coefficients':
+        return np.asarray(a.c).reshape(1,-1)
     if name=='scalarpart': return p_call('coeff',a,0)
     if name=='purepart':
-        if isinstance(a,np.ndarray): return np.vectorize(lambda p:Penta([0]+Penta(p).c[1:]),otypes=[object])(a)
-        return a-Penta(Penta(a).c[0])
+        def pure(value):
+            value=value if isinstance(value,Penta) else Penta(value)
+            coefficients=[0]+value.c[1:]
+            return value.with_coordinates(coefficients) if isinstance(value,TableElement) else type(value)(coefficients)
+        if isinstance(a,np.ndarray): return np.vectorize(pure,otypes=[object])(a)
+        return pure(a)
     if name=='conj': return p_transpose(a,True).T if isinstance(a,np.ndarray) else p_transpose(a,True)
-    if name=='norm2':
-        if isinstance(a,complex):return abs(a)**2
-        if isinstance(a,np.ndarray): return np.vectorize(lambda p:sum(v*v for v in Penta(p).c),otypes=[object] if a.dtype==object else [float])(a)
-        return sum(v*v for v in Penta(a).c)
+    if name in ('norm2','algebra_norm'):
+        def element_norm(value):
+            if isinstance(value,complex): return abs(value)**2
+            coefficients=(value if isinstance(value,Penta) else Penta(value)).c
+            if name=='norm2':
+                return value.metric_norm() if isinstance(value,TableElement) else sum(v*v for v in coefficients)
+            if any(isinstance(v,Dual) for v in coefficients):
+                return p_unary('sqrt',sum(v*v for v in coefficients))
+            return math.hypot(*coefficients)
+        if isinstance(a,np.ndarray):
+            return np.asarray([element_norm(value) for value in a.flat]).reshape(a.shape)
+        return element_norm(a)
     if name=='commutator': return args[0]*args[1]-args[1]*args[0]
     if name=='associator': return (args[0]*args[1])*args[2]-args[0]*(args[1]*args[2])
     if name=='norm':
@@ -298,6 +378,20 @@ def p_call(name,*args):
     if name=='transpose': return p_transpose(a,False)
     if name=='find': return (np.flatnonzero(np.asarray(a).ravel(order='F'))+1).reshape(-1,1)
     if name=='logical': return np.asarray(a,dtype=bool).reshape(np.shape(a) if isinstance(a,np.ndarray) else (1,1))
+    if name in ('min','max'):
+        if len(args)==2:
+            b=args[1]
+            if isinstance(a,np.ndarray) and isinstance(b,np.ndarray) and a.shape!=b.shape:
+                raise ValueError('Pairwise min/max require equal-size arrays or one scalar')
+            return (np.minimum if name=='min' else np.maximum)(a,b)
+        if not isinstance(a,np.ndarray): return a
+        if len(args)==3 and np.asarray(args[1]).size!=0:
+            raise ValueError('Dimension reduction uses min/max(A,[],dimension)')
+        axis=(1 if a.shape[0]==1 else 0) if len(args)==1 else int(args[2])-1
+        if axis<0 or (len(args)==3 and axis+1!=args[2]):
+            raise ValueError('A reduction dimension must be a positive integer')
+        if axis>=2 or a.shape[axis]==0: return a.copy()
+        return (np.min if name=='min' else np.max)(a,axis=axis,keepdims=True)
     if name in ('sum','mean'):
         if not isinstance(a,np.ndarray): return a
         axis=int(args[1])-1 if len(args)>1 else (1 if a.shape[0]==1 else 0)
@@ -333,9 +427,9 @@ def p_plot(dim,axes,args):
         ax.plot(*[np.asarray(a).ravel(order='F') for a in args]); return
     for a in args:
         if isinstance(a,np.ndarray):
-            points=np.asarray([[Penta(p).c[d] for d in axes[:dim]] for p in a.ravel(order='F')]); ax.plot(*points.T)
+            points=np.asarray([[(p if isinstance(p,Penta) else Penta(p)).c[d] for d in axes[:dim]] for p in a.ravel(order='F')]); ax.plot(*points.T)
         else:
-            coords=[Penta(a).c[d] for d in axes[:dim]]
+            coords=[(a if isinstance(a,Penta) else Penta(a)).c[d] for d in axes[:dim]]
             if dim==2: ax.quiver(0,0,*coords,angles='xy',scale_units='xy',scale=1)
             else: ax.quiver(0,0,0,*coords)
 )PENTA_PY"

@@ -34,15 +34,21 @@ structures-and-ordered-equations.p adds nested records, tuples/destructuring,
 named/default function calls, captured expression lambdas and complex scalars.
 It also exercises real linsolve/inv/det and complete ordered Pentarnion equation
 operators. Real coefficient operators preserve nonassociative ordering; a single
-scaled SVD is reused for reliability and solving. Generic imported algebra/table
-and native fixed-array state export remain separate work.
+scaled SVD is reused for reliability and solving. Built-in and imported
+algebra tables have bounded portable arithmetic and explicit ODE support.
+Native fixed-array and tensor ODE states remain outside this subset.
 
 Scientific examples use the separate --scientific-adapters flag. Fitting maps
 Ceres LM/dogleg to documented SciPy/MATLAB least-squares algorithms; minimization
 maps a bounded real objective/constraint subset with explicit target stopping
 policies. weighted-graph-analysis.p covers complete edge IDs/loops/components,
 negative-cycle status and centralities. diffusion-and-field-decay.p uses real
-and five-coefficient1D FD/P1 FEM fields, RK4/IMEX and coefficient extraction.
+and five-coefficient 1D FD/P1 FEM fields, RK4/IMEX and coefficient extraction.
+pentarnion-reaction-diffusion.p checks all five coefficients of a structured
+2D periodic grid against the exact discrete Fourier mode of the IMEX scheme.
+Run it in Studio, or export it with --scientific-adapters for either target.
+signal-and-statistics.p checks split-complex FFT round-trips, Welch power,
+autocorrelation, covariance, quantiles and histogram conventions.
 newton-motion-and-sampled-geometry.p shows RK4/Verlet and sampled curve/field
 plots. MATLAB fitting/fminunc/fmincon need Optimization Toolbox; the included
 PDE, graph, Newton and geometry algorithms do not require that toolbox.
@@ -58,11 +64,10 @@ Target BDF algorithms, telemetry and stopping policies differ from SUNDIALS;
 none of these mappings reuses Studio DLLs or promises identical chaotic paths.
 
 Unsupported syntax/calls produce X1601 at the original byte span and no
-executable bundle. Native kernel/cache/MEX export, generic-algebra/fixed-array
-unknown ABI adapters, intrinsic geometry, adaptive/multidimensional PDE,
-constraint/generalized-force/unit-aware mechanics, singular/general DAE or
-non-BDF advanced solver exports, general MATLAB/Python import and Studio GUI
-dock/tile/caption behavior remain outside
+executable bundle. Native kernel/cache/MEX export, arbitrary fixed-array callback
+layouts, intrinsic geometry, adaptive PDE and general 2D/3D finite elements,
+constraint/generalized-force/unit-aware mechanics, singular/general DAE and
+Studio GUI dock/tile behavior remain outside
 the current explicit mappings. Review specs/checked_export_v0_2.txt and every
 generated compatibility.json before interpreting target results.
 Target binary64 arithmetic does not reproduce Studio's extended accumulator

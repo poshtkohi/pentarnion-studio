@@ -5,10 +5,32 @@ if any(strcmp(name,{'lsqfit','lsqnonlin','curvefit'})),out=fitadapter(name,varar
 end
 function out=fitadapter(name,fn,point,varargin)
 if exist('lsqnonlin','file')~=2,error('Explicit MATLAB least-squares adapter requires Optimization Toolbox');end
-curve=strcmp(name,'curvefit');names=varargin{end};options=varargin{end-1};
+curve=strcmp(name,'curvefit');names=varargin{end-1};kinds=varargin{end};options=varargin{end-2};
 allowed={'parameters','method','loss','loss_scale','jacobian','weights','lower','upper','parameter_scale','max_iterations','max_evaluations','max_wall_seconds','ftol','gtol','xtol','covariance','noise_variance','threads','history_limit'};if curve,allowed=[allowed,{'coefficient_weights','observation_weights'}];end
-checkoptions(options,allowed);x=penta_runtime('pack',{point});n=numel(x);if n<1||n>128||any(~isfinite(x)),error('Target point requires1..128 finite real coordinates');end
-fixed=opt(options,'parameters',struct);bound=names(n+1:end-curve);if ~isequal(sort(fieldnames(fixed)),sort(bound(:))),error('Bind every trailing callback parameter once');end;tail=cell(size(bound));for k=1:numel(bound),tail{k}=fixed.(bound{k});end
+checkoptions(options,allowed);
+fixed=opt(options,'parameters',struct);
+unknownCount=numel(names)-numel(fieldnames(fixed))-curve;
+bound=names(unknownCount+1:end-curve);
+if unknownCount<1||~isequal(sort(fieldnames(fixed)),sort(bound(:)))
+    error('Bind every trailing fitting parameter after the unknown groups');
+end
+widths=1+4*strcmp(kinds(1:unknownCount),'pentarnion');n=sum(widths);
+hasAlgebra=any(widths==5);
+if hasAlgebra
+    if unknownCount==1,groups={point};elseif iscell(point),groups=point;else,groups={};end
+    if numel(groups)~=unknownCount,error('Mixed fitting unknowns require a tuple matching the checked layout');end
+    for j=1:unknownCount,groups{j}=penta_runtime('cast',groups{j},kinds{j});end
+    x=penta_runtime('pack',groups);
+else
+    x=penta_runtime('pack',{point});
+end
+if n<1||n>128||numel(x)~=n||~isreal(x)||any(~isfinite(x))
+    error('Initial point differs from the checked fitting coordinate layout');
+end
+tail=cell(size(bound));
+for j=1:numel(bound)
+    tail{j}=penta_runtime('cast',fixed.(bound{j}),kinds{unknownCount+j});
+end
 method=opt(options,'method','lm');if ~any(strcmp(method,{'lm','levenberg_marquardt','dogleg'})),error('Unmapped least-squares source method');end
 jacobian=opt(options,'jacobian','analytic');analytic=any(strcmp(jacobian,{'analytic','ad','automatic'}));if ~analytic&&~strcmp(jacobian,'finite_difference'),error('Unknown Jacobian selector');end
 loss=opt(options,'loss','none');if strcmp(loss,'none'),loss='linear';end;if ~any(strcmp(loss,{'linear','huber','cauchy','soft_l1'})),error('Unmapped robust loss');end
@@ -26,13 +48,26 @@ if analytic,[~,J]=raw(solution,true);else,J=zeros(m,n);for k=1:n,h=eps^(1/3)*(1+
 weighted=J.*rootweights;[~,S,V]=svd(weighted,'econ');s=diag(S);rankvalue=sum(s>1e-12*max([s;0]));condition=0;if numel(s)>=n&&~isempty(s)&&s(1)>0,condition=s(end)/s(1);end
 covariance=zeros(0,0);covarianceValid=false;noise=opt(options,'noise_variance',-1);assumption='Unavailable: target covariance contract not satisfied';dof=sum(weights>0)-rankvalue;inactive=all(solution>lower+1e-8*(1+abs(solution)))&&all(solution<upper-1e-8*(1+abs(solution)));
 if opt(options,'covariance',0)&&flag>0&&strcmp(loss,'linear')&&inactive&&rankvalue==n&&condition>1e-12&&(noise>=0||dof>0),if noise<0,noise=sum(weights.*residual.^2)/dof;end;covariance=(V./(s.'.^2))*V.'*noise;covarianceValid=true;assumption='Local linearization; independent Gaussian residuals after sqrt(weights) scaling; full rank and inactive bounds. Local rank is not parameter uniqueness.';end
-if iscell(point),resultPoint=num2cell(solution.');else,resultPoint=reshape(solution,size(point));end
+if hasAlgebra
+    resultPoint=unpack(solution);
+    if unknownCount==1,resultPoint=resultPoint{1};end
+elseif iscell(point),resultPoint=num2cell(solution.');
+else,resultPoint=reshape(solution,size(point));end
 [~,influence]=robust(rootweights.*residual);out=struct('x',0,'residuals',residual,'jacobian',J,'jacobian_available',1,'covariance',covariance,'covariance_valid',double(covarianceValid),'covariance_assumption',assumption,'noise_variance',noise,'cost',resnorm/2,'initial_cost',robustcost(rootweights.*initial),'residual_norm',norm(residual),'weighted_residual_norm',norm(rootweights.*residual),'gradient_norm',norm(J.'*(weights.*residual.*influence),inf),'rcond',condition,'rank',rankvalue,'iterations',details.iterations,'evaluations',evaluations,'jacobian_evaluations',jacobians,'native_evaluations',0,'starts_completed',1,'best_start',1,'converged',double(flag>0),'status',status(flag),'message',details.message,'flag',flag,'history',history,'elapsed_seconds',toc(started),'method',method,'loss',loss,'jacobian_method',jacobian,'backend',['matlab.lsqnonlin/',algorithm],'cache_hit',0,'cache_key','','threads_requested',opt(options,'threads',0),'threads_used',1,'backend_threads',1,'seed',0);
 out.x=resultPoint;
 if curve,out.xdata=datax;out.fitted=reshape(residual+observations,width,numel(datax)).';out.observations=reshape(observations,width,numel(datax)).';end
     function value=vector(key,count,fallback),value=opt(options,key,fallback);value=value(:);if isscalar(value),value=repmat(value,count,1);end;if numel(value)~=count,error([key,' has wrong coordinate count']);end;end
+    function args=unpack(position)
+        args=cell(1,unknownCount);offset=0;
+        for j=1:unknownCount
+            if widths(j)==5,args{j}=struct('c',reshape(position(offset+(1:5)),1,5));
+            else,args{j}=position(offset+1);end
+            offset=offset+widths(j);
+        end
+    end
     function [value,J]=raw(position,derivatives)
-        if derivatives,seed=penta_dual(position,eye(n));args=cell(1,n);for j=1:n,args{j}=seed(j);end;else,args=num2cell(position.');end
+        if derivatives,position=penta_dual(position,eye(n));end
+        args=unpack(position);
         if curve,parts=cell(numel(datax),1);for sample=1:numel(datax),parts{sample}=penta_runtime('pack',{fn(args{:},tail{:},datax(sample))});end;value=vertcat(parts{:});if derivatives,value=value-observations;else,value=value-observations;end
         else,value=penta_runtime('pack',{fn(args{:},tail{:})});end
         if derivatives,if isa(value,'penta_dual'),J=value.tangent;value=value.value;else,J=zeros(numel(value),n);end;else,J=[];end

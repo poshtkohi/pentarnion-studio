@@ -9,11 +9,56 @@ def p_target_ad(function,point,order=1):
     if not np.all(np.isfinite(values)) or not np.all(np.isfinite(first)) or (second is not None and not np.all(np.isfinite(second))):raise ValueError('Nonfinite target analytic derivative')
     return values,first,second
 
-def p_unpack_groups(flat,widths):
+def p_ode_group(coordinates,width,prototype=None):
+    if isinstance(prototype,TableElement):
+        return prototype.with_coordinates(coordinates)
+    if width==1:
+        return coordinates[0]
+    if width==4:
+        return Quaternion(coordinates)
+    if width==5:
+        return Penta(coordinates)
+    raise ValueError('Unknown scalar ODE coordinate layout')
+
+def p_unpack_groups(flat,widths,prototypes=None):
     result=[];offset=0
-    for width in widths:result.append(Penta(flat[offset:offset+5]) if width==5 else flat[offset]);offset+=width
+    for index,width in enumerate(widths):
+        prototype = None if prototypes is None else prototypes[index]
+        result.append(p_ode_group(flat[offset:offset+width],width,prototype))
+        offset+=width
     if offset!=len(flat):raise ValueError('Complete target coordinate layout mismatch')
     return result
+
+def p_ode_sample_times(t0,t1,sample,settings):
+    direction=1 if t1>=t0 else -1
+    if 'output_times' in settings:
+        requested=np.asarray(settings['output_times'])
+        if (not np.isrealobj(requested) or requested.size==0 or requested.ndim>2
+                or (requested.ndim==2 and min(requested.shape)>1)):
+            raise ValueError('ODE output_times must be a nonempty real row or column vector')
+        requested=requested.astype(float).ravel(order='F')
+        if (len(requested)>1000000 or not np.all(np.isfinite(requested))
+                or np.any(direction*(requested-t0)<0) or np.any(direction*(t1-requested)<0)
+                or np.any(direction*np.diff(requested)<0)):
+            raise ValueError('ODE output_times must be finite, ordered and within the integration interval')
+        times=np.concatenate(([t0],requested,[t1]))
+        times=times[np.r_[True,np.diff(times)!=0]]
+    else:
+        count=abs(t1-t0)/sample
+        if not np.isfinite(count) or count>1000000:
+            raise ValueError('ODE target retained sample allowance exceeded')
+        times=t0+direction*sample*np.arange(int(np.floor(count))+1)
+        times=np.append(times[direction*(t1-times)>0],t1)
+        if np.any(direction*np.diff(times)<=0):
+            raise ValueError('ODE sample spacing is not representable at this time')
+    if len(times)>1000000:
+        raise ValueError('ODE target retained sample allowance exceeded')
+    return times
+
+def p_ode_sample_column(values,width,prototype=None):
+    if width==1 and not isinstance(prototype,TableElement):
+        return values[0,:,None]
+    return np.asarray([p_ode_group(column,width,prototype) for column in values.T],dtype=object)[:,None]
 
 def p_target_solve(M,b,firstM=None,firstB=None,secondM=None,secondB=None):
     M=np.asarray(M,dtype=float);b=np.asarray(b,dtype=float);scale=float(np.max(abs(M)));normalized=M/scale if scale else M;u,s,vh=np.linalg.svd(normalized,full_matrices=False)
@@ -33,8 +78,8 @@ class PentaSolution:
     def __init__(self,fields,metadata):self.fields,self.metadata=fields,metadata
 
 def p_target_field(function,t,y,params,widths,mass=None,order=0):
-    n=len(y);parameter_widths=[5 if isinstance(value,Penta) else 1 for value in params];point=np.concatenate((y,p_pack(params)))
-    def rhs(seeded):return function(t,list(seeded[:n]),p_unpack_groups(seeded[n:],parameter_widths))
+    n=len(y);parameter_widths=[len(value.c) if isinstance(value,Penta) else 1 for value in params];point=np.concatenate((y,p_pack(params)))
+    def rhs(seeded):return function(t,list(seeded[:n]),p_unpack_groups(seeded[n:],parameter_widths,params))
     if order:values,J,H=p_target_ad(rhs,point,order)
     else:values=np.asarray(p_pack([rhs(point)]),dtype=float);J=H=None
     if mass is None:return values,J,H
@@ -48,7 +93,17 @@ def p_ode_target(function,names,widths,initial,params,settings,mass=None):
     from scipy.integrate import solve_ivp
     t0=float(settings.get('t0',0));t1=float(settings.get('t1',10));sample=float(settings.get('sample_step',.01));y0=np.asarray(p_pack(initial),dtype=float);n=len(y0);np_=len(p_pack(params));started=time.perf_counter()
     if not np.all(np.isfinite([t0,t1,sample])) or sample<=0 or not np.all(np.isfinite(y0)) or n>64:raise ValueError('ODE target requires finite scalar-state coordinates/times and positive sample step')
-    if settings.get('method','bdf')!='bdf' or settings.get('jacobian','analytic')!='analytic':raise ValueError('This explicit advanced target mapping requires BDF with analytic derivatives')
+    method=settings.get('method','bdf')
+    if method=='erk':
+        p_check_options(settings,{'method','t0','t1','sample_step','output_times','rtol','atol','initial_step','max_step'})
+        if mass is not None:
+            raise ValueError('The explicit RK45 target does not accept a mass matrix')
+    elif method!='bdf' or settings.get('jacobian','analytic')!='analytic':
+        raise ValueError('Target ODE mapping requires BDF with analytic derivatives or values-only ERK')
+    if method!='erk' and any(isinstance(value,TableElement) for value in (*initial,*params)):
+        raise ValueError('Generic table ODE groups require the values-only explicit RK adapter')
+    if n==0 or sum(widths)!=n or len(names)!=len(widths) or len(initial)!=len(widths):
+        raise ValueError('ODE target coordinate layout mismatch')
     if 'mass' in settings:
         if mass is not None:raise ValueError('Ambiguous constant and state-dependent target mass')
         constant=np.asarray(settings['mass'],dtype=float)
@@ -106,17 +161,18 @@ def p_ode_target(function,names,widths,initial,params,settings,mass=None):
                 return values[i]
             event.direction=int(directions_flags[index]);event.terminal=bool(terminal_flags[index]);roots.append(event)
     elif 'event_direction' in settings or 'event_terminal' in settings:raise ValueError('Event flags require callback')
-    times=t0+np.arange(int(np.floor(abs(t1-t0)/sample))+1)*math.copysign(sample,t1-t0)
-    if len(times)>1000000:raise ValueError('ODE target retained sample allowance exceeded')
-    if abs(times[-1]-t1)>1e-13*max(1,abs(t1)):times=np.append(times,t1)
-    else:times[-1]=t1
+    times=p_ode_sample_times(t0,t1,sample,settings)
     initial_aug=np.concatenate((y0,S.T.ravel()));result=None;events=[];terminated=False
     if t0==t1:values=initial_aug[:,None]
     else:
         extras={}
         if float(settings.get('initial_step',0))>0:extras['first_step']=float(settings['initial_step'])
         if float(settings.get('max_step',0))>0:extras['max_step']=float(settings['max_step'])
-        result=solve_ivp(rhs,(t0,t1),initial_aug,method='BDF',jac=jacobian,dense_output=True,events=roots or None,rtol=settings.get('rtol',1e-7),atol=settings.get('atol',1e-9),**extras)
+        if method=='bdf':
+            extras['jac']=jacobian
+        result=solve_ivp(rhs,(t0,t1),initial_aug,method='RK45' if method=='erk' else 'BDF',
+                        dense_output=True,events=roots or None,rtol=settings.get('rtol',1e-7),
+                        atol=settings.get('atol',1e-9),**extras)
         if not result.success:raise ValueError(result.message)
         for i,event_times in enumerate(result.t_events or []):
             for time_value in event_times:
@@ -125,8 +181,11 @@ def p_ode_target(function,names,widths,initial,params,settings,mass=None):
         if not len(times) or abs(times[-1]-actual)>16*np.finfo(float).eps*max(1,abs(actual)):times=np.append(times,actual)
         values=result.sol(times)
     output={'t':times[:,None]};offset=0
-    for name,width in zip(names,widths):output[name]=values[offset,:][:,None] if width==1 else np.asarray([Penta(values[offset:offset+5,k]) for k in range(len(times))],dtype=object)[:,None];offset+=width
+    for name,width,prototype in zip(names,widths,initial):
+        output[name]=p_ode_sample_column(values[offset:offset+width],width,prototype)
+        offset+=width
     metadata=SimpleNamespace(n=n,widths=widths,names=names,values=values[:n].T,sensitivities=values[n:].T.copy(),directions=directions,events=events,event_directions=directions_flags,event_terminal=terminated,result=result,settings=settings,field=field,params=params,elapsed=time.perf_counter()-started,rhs_evaluations=calls,jacobian_evaluations=jac_calls,event_evaluations=event_calls)
+    metadata.initial_groups=initial
     return PentaSolution(output,metadata)
 
 def p_ode_query(name,solution,*args):
@@ -139,14 +198,18 @@ def p_ode_query(name,solution,*args):
         if index+1!=args[0] or not 0<=index<len(meta.directions):raise ValueError('Sensitivity direction out of range')
         return meta.sensitivities[:,index*n:(index+1)*n].copy()
     if name=='odeevents':return SimpleNamespace(t=np.asarray([e[0] for e in meta.events])[:,None],y=np.asarray([e[2] for e in meta.events]).reshape(-1,n),index=np.asarray([e[1]+1 for e in meta.events])[:,None],direction=np.asarray([e[3] for e in meta.events])[:,None],terminal=int(meta.event_terminal))
-    if name=='odestats':return SimpleNamespace(method='scipy_bdf',jacobian='analytic_target_ad2' if meta.directions else 'analytic_target_ad1',steps=0 if meta.result is None else len(meta.result.t)-1,rhs_evaluations=meta.rhs_evaluations,jacobian_evaluations=meta.jacobian_evaluations,event_evaluations=meta.event_evaluations,sensitivity_rhs_evaluations=meta.rhs_evaluations if meta.directions else 0,error_test_failures=-1,nonlinear_iterations=-1,last_step=0 if meta.result is None or len(meta.result.t)<2 else meta.result.t[-1]-meta.result.t[-2],last_order=-1,elapsed_seconds=meta.elapsed,cache_hit=0,cache_key='',terminal_event=int(meta.event_terminal),dense_segments=0 if meta.result is None else len(meta.result.t)-1,sensitivity_count=len(meta.directions),sensitivity_parameters=np.asarray([d+1 if d>=0 else 0 for d in meta.directions])[None,:])
+    if name=='odestats':
+        explicit=meta.settings.get('method','bdf')=='erk'
+        jacobian='not_used' if explicit else ('analytic_target_ad2' if meta.directions else 'analytic_target_ad1')
+        return SimpleNamespace(method='scipy_rk45' if explicit else 'scipy_bdf',jacobian=jacobian,steps=0 if meta.result is None else len(meta.result.t)-1,rhs_evaluations=meta.rhs_evaluations,jacobian_evaluations=meta.jacobian_evaluations,event_evaluations=meta.event_evaluations,sensitivity_rhs_evaluations=meta.rhs_evaluations if meta.directions else 0,error_test_failures=-1,nonlinear_iterations=-1,last_step=0 if meta.result is None or len(meta.result.t)<2 else meta.result.t[-1]-meta.result.t[-2],last_order=-1,elapsed_seconds=meta.elapsed,cache_hit=0,cache_key='',terminal_event=int(meta.event_terminal),dense_segments=0 if meta.result is None else len(meta.result.t)-1,sensitivity_count=len(meta.directions),sensitivity_parameters=np.asarray([d+1 if d>=0 else 0 for d in meta.directions])[None,:])
     if name=='deval':
         query=np.asarray(args[0],dtype=float);state=args[1] if len(args)>1 else meta.names[0] if len(meta.names)==1 else None
         if state not in meta.names or meta.result is None:raise ValueError('Dense query requires a valid state and nonzero integrated interval')
         low,high=sorted([solution.fields['t'][0,0],solution.fields['t'][-1,0]])
         if np.any(query<low) or np.any(query>high):raise ValueError('Dense query outside retained interval')
         index=meta.names.index(state);offset=sum(meta.widths[:index]);values=meta.result.sol(query.ravel())
-        return values[offset].reshape(query.shape) if meta.widths[index]==1 else np.asarray([Penta(values[offset:offset+5,k]) for k in range(query.size)],dtype=object).reshape(query.shape)
+        prototype = meta.initial_groups[index] if hasattr(meta,'initial_groups') else None
+        return p_ode_sample_column(values[offset:offset+meta.widths[index]],meta.widths[index],prototype).reshape(query.shape)
     raise ValueError('Unsupported advanced ODE query')
 
 def p_masssolve(rhs,mass,initial,initial_derivative,settings,metadata):

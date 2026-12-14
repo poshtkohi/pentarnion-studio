@@ -13,6 +13,8 @@
     "native-fitting-and-constraints.p",
     "weighted-graph-analysis.p",
     "diffusion-and-field-decay.p",
+    "pentarnion-reaction-diffusion.p",
+    "signal-and-statistics.p",
     "newton-motion-and-sampled-geometry.p",
     "events-mass-and-analytic-mechanics.p",
     "hybrid-resets-and-reverse-costs.p"

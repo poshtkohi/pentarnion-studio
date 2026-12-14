@@ -36,9 +36,45 @@ def p_first_derivative(callback,x):
     point=[Dual(value,np.eye(len(x))[i]) for i,value in enumerate(x)]
     values=p_pack([callback(point)])
     return np.asarray([v.value if isinstance(v,Dual) else v for v in values],dtype=float),np.asarray([v.tangent if isinstance(v,Dual) else np.zeros(len(x)) for v in values],dtype=float)
+def p_fitting_arguments(function, names, kinds, parameters, point, curve):
+    fixed = p_options(parameters)
+    count = len(names)-len(fixed)-int(curve)
+    trailing = names[count:len(names)-int(curve)]
+    if count < 1 or set(trailing) != set(fixed):
+        raise ValueError("Bind every trailing fitting parameter after the unknown groups")
+    widths = [5 if kind == 'pentarnion' else 1 for kind in kinds[:count]]
+    tail = [p_cast(fixed[name], kind) for name, kind in zip(trailing, kinds[count:])]
+    n = sum(widths)
+    if all(width == 1 for width in widths):
+        values, restore = p_real_point(point)
+        if len(values) != n:
+            raise ValueError("Initial point differs from the checked real unknown layout")
+    else:
+        groups = [point] if count == 1 else list(point) if isinstance(point,tuple) else []
+        if len(groups) != count or n > 128:
+            raise ValueError("Mixed fitting unknowns require a tuple matching the checked layout")
+        initial = [p_cast(value, kind) for value,kind in zip(groups,kinds)]
+        values = np.asarray(p_pack(initial), dtype=float)
+        if values.shape != (n,) or not np.all(np.isfinite(values)):
+            raise ValueError("Initial point differs from the checked fitting coordinate layout")
+        def restore(position):
+            restored = unpack(position)
+            return restored[0] if count == 1 else tuple(restored)
+    def unpack(position):
+        args=[];offset=0
+        for width in widths:
+            args.append(Penta(position[offset:offset+5]) if width == 5 else position[offset])
+            offset+=width
+        return args
+    def evaluate(position, independent=None):
+        return function(*unpack(position), *tail, *([independent] if curve else []))
+    return values,restore,evaluate
+
 def p_scientific_fit(name,function,point,*arguments):
     from scipy.optimize import least_squares
-    curve=name=='curvefit';names=arguments[-1];options=p_options(arguments[-2]);x,restore=p_real_point(point);n=len(x)
+    curve=name=='curvefit';names,kinds=arguments[-2:];options=p_options(arguments[-3])
+    x,restore,bound=p_fitting_arguments(function,names,kinds,options.get('parameters'),point,curve)
+    n=len(x)
     allowed={'parameters','method','loss','loss_scale','jacobian','weights','lower','upper','parameter_scale','max_iterations','max_evaluations','max_wall_seconds','ftol','gtol','xtol','covariance','noise_variance','threads','history_limit'}
     if curve:allowed|={'observation_weights','coefficient_weights'}
     p_check_options(options,allowed)
@@ -48,7 +84,6 @@ def p_scientific_fit(name,function,point,*arguments):
     if not analytic and jacobian!='finite_difference':raise ValueError('Unknown Jacobian selector')
     loss=options.get('loss','none');loss='linear' if loss in ('none','linear') else loss
     if loss not in ('linear','huber','cauchy','soft_l1'):raise ValueError('Unmapped robust loss')
-    bound=p_bound_callback(function,names,n,options.get('parameters'),curve)
     if curve:
         datax=np.asarray(arguments[0],dtype=float).ravel(order='C');datay=np.asarray(arguments[1],dtype=float);observations=datay.ravel(order='C')
         if not datax.size or observations.size%datax.size:raise ValueError('Curve observations require complete output coordinates per independent value')

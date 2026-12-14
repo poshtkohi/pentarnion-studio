@@ -15,6 +15,8 @@
 | [`native-fitting-and-constraints.p`](native-fitting-and-constraints.p) | Fit a model by least squares with `lsqfit`. |
 | [`weighted-graph-analysis.p`](weighted-graph-analysis.p) | Plot a graph using its nodes and edges with `plotgraph`. |
 | [`diffusion-and-field-decay.p`](diffusion-and-field-decay.p) | Solve a partial differential equation with `pdesolve`. |
+| [`pentarnion-reaction-diffusion.p`](pentarnion-reaction-diffusion.p) | Check a structured 2D periodic solution against the discrete Fourier mode of the IMEX scheme. |
+| [`signal-and-statistics.p`](signal-and-statistics.p) | Check FFT round trips, Welch power, autocorrelation, covariance, quantiles and histograms. |
 | [`newton-motion-and-sampled-geometry.p`](newton-motion-and-sampled-geometry.p) | Evaluate a mechanics model with `mechanics`. |
 | [`events-mass-and-analytic-mechanics.p`](events-mass-and-analytic-mechanics.p) | Export with --scientific-adapters plus the chosen target BDF adapter flag. |
 | [`hybrid-resets-and-reverse-costs.p`](hybrid-resets-and-reverse-costs.p) | Solve a hybrid model with event handling with `hybridsolve`. |
@@ -30,6 +32,6 @@ penta-export --target python --python-bdf-adapter decay-ode.p python-decay
 penta-export --target matlab --matlab-ode15s-adapter decay-ode.p matlab-decay
 ```
 
-Run Python's `exported.py` with NumPy installed. Figure exports additionally use Matplotlib; the explicit ODE adapter uses SciPy. Run MATLAB's exported.m with its directory on the path. Each bundle contains its small target runtime, `source-map.json` and `compatibility.json`. The CLI never overwrites a directory.
+Install the packages listed in each bundle's `requirements.txt` and run Python's `exported.py`. Run MATLAB's `exported.m` with its directory on the path. Each bundle contains its target runtime, licence notices, `source-map.json` and `compatibility.json`. The CLI never overwrites a directory.
 
 [Category guide](../README.md) · [All examples](../../README.md) · [Original project notes](README.txt)

@@ -20,7 +20,7 @@ except ImportError as error:
 
 root = Path(sys.argv[1]).resolve()
 names = ["python-basic", "python-import", "python-ode", "python-figures", "python-structures", "python-fitting", "python-optimization", "python-graphs", "python-pdes", "python-mechanics-geometry", "python-advanced-ode", "python-hybrid", "python-reverse-costs", "python-reproduction"]
-names.append("python-conservative-pde")
+names.extend(["python-generic-algebra", "python-conservative-flux", "python-portable-collections"])
 for name in names:
     sys.path.insert(0, str(root / name))
     runpy.run_path(str(root / name / "exported.py"), run_name="penta_validation")
@@ -31,6 +31,8 @@ assert (reproduction / "report.csv").read_text(encoding="utf-8").splitlines() ==
     "input,reference,error", "0,1,1", "2,4,2"
 ]
 assert (reproduction / "results/error.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+assert b"<svg" in (reproduction / "results/error.svg").read_bytes()
+assert (reproduction / "results/error.pdf").read_bytes().startswith(b"%PDF")
 
 import penta_export_runtime as runtime
 # Independent centered-difference oracle for the automatically generated

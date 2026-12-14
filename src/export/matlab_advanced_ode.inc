@@ -6,8 +6,49 @@ if isa(result,'penta_dual'),values=result.value;first=result.tangent;second=resu
 if order==2,if numel(values)*n*n>1048576,error('Target Hessian coordinate allowance exceeded');end;if isempty(second),second=zeros(numel(values),n,n);end;end
 if any(~isfinite(values(:)))||any(~isfinite(first(:)))||any(~isfinite(second(:))),error('Nonfinite target analytic derivative');end
 end
-function result=unpackgroups(flat,widths)
-result=cell(size(widths));offset=0;for k=1:numel(widths),width=widths(k);if width==5,result{k}=struct('c',reshape(flat(offset+(1:5)),1,5));else,result{k}=flat(offset+1);end;offset=offset+width;end;count=numel(flat);if isa(flat,'penta_dual'),count=numel(flat.value);end;if offset~=count,error('Complete target coordinate layout mismatch');end
+function result=unpackgroups(flat,widths,prototypes)
+if nargin<3,prototypes=cell(size(widths));end
+result=cell(size(widths));offset=0;
+for k=1:numel(widths)
+    width=widths(k);result{k}=odescalargroup(flat(offset+(1:width)),width,prototypes{k});offset=offset+width;
+end
+count=numel(flat);if isa(flat,'penta_dual'),count=numel(flat.value);end
+if offset~=count,error('Complete target coordinate layout mismatch');end
+end
+function out=odescalargroup(coordinates,width,prototype)
+if nargin>=3&&penta_is_table(prototype),out=penta_table_coordinates(prototype.table,coordinates);return;end
+switch width
+case 1,out=coordinates(1);
+case {4,5},out=struct('c',reshape(coordinates,1,width));
+otherwise,error('Unknown scalar ODE coordinate layout');
+end
+end
+function out=odesamplecolumn(values,width,prototype)
+if nargin<3,prototype=[];end
+if width==1&&~penta_is_table(prototype),out=values(:,1);return;end
+out=cell(size(values,1),1);
+for k=1:numel(out),out{k}=odescalargroup(values(k,:),width,prototype);end
+end
+function times=odesampletimes(t0,t1,sample,settings)
+direction=1;if t1<t0,direction=-1;end
+if isfield(settings,'output_times')
+    requested=settings.output_times;
+    if ~(isnumeric(requested)||islogical(requested))||~isreal(requested)||isempty(requested)||~isvector(requested)
+        error('ODE output_times must be a nonempty real row or column vector');
+    end
+    requested=double(requested(:).');
+    if numel(requested)>1000000||any(~isfinite(requested))||any(direction*(requested-t0)<0)||any(direction*(t1-requested)<0)||any(direction*diff(requested)<0)
+        error('ODE output_times must be finite, ordered and within the integration interval');
+    end
+    times=[t0,requested,t1];times=times([true,diff(times)~=0]);
+else
+    count=abs(t1-t0)/sample;
+    if ~isfinite(count)||count>1000000,error('ODE target retained sample allowance exceeded');end
+    times=t0+direction*sample*(0:floor(count));
+    times=[times(direction*(t1-times)>0),t1];
+    if any(direction*diff(times)<=0),error('ODE sample spacing is not representable at this time');end
+end
+if numel(times)>1000000,error('ODE target retained sample allowance exceeded');end
 end
 function [value,first,second]=targetsolve(M,b,firstM,firstB,secondM,secondB)
 scale=max(abs(M(:)));if isempty(scale)||scale==0,error('Target mass/regularity matrix has no reliable inverse');end
@@ -17,21 +58,31 @@ first=[];second=[];if nargin<4,return;end;d=size(firstB,2);load=firstB;for k=1:d
 if nargin>=6&&~isempty(secondB),second=zeros(numel(b),d,d);for i=1:d,for j=1:d,second(:,i,j)=solve(secondB(:,i,j)-secondM(:,:,i,j)*value-firstM(:,:,i)*first(:,j)-firstM(:,:,j)*first(:,i));end;end;end
 end
 function [values,J,H]=targetfield(fn,t,y,parameters,widths,mass,order)
-n=numel(y);parameterWidths=ones(size(parameters));for k=1:numel(parameters),if isstruct(parameters{k}),parameterWidths(k)=5;end;end
+n=numel(y);parameterWidths=ones(size(parameters));for k=1:numel(parameters),if isstruct(parameters{k}),parameterWidths(k)=numel(parameters{k}.c);end;end
 point=[y(:);penta_runtime('pack',parameters)];if order,[values,J,H]=targetad(@right,point,order);else,values=penta_runtime('pack',{right(point)});J=[];H=[];end
 if isempty(mass),return;end
 if order
     [flat,first,second]=targetad(@left,point,order);M=reshape(flat,n,n).';d=numel(point);Mj=zeros(n,n,d);for k=1:d,Mj(:,:,k)=reshape(first(:,k),n,n).';end;Mh=[];if order==2,Mh=zeros(n,n,d,d);for i=1:d,for j=1:d,Mh(:,:,i,j)=reshape(second(:,i,j),n,n).';end;end;end
     [values,J,H]=targetsolve(M,values,Mj,J,Mh,H);
 else,flat=penta_runtime('pack',{left(point)});values=targetsolve(reshape(flat,n,n).',values);end
-    function out=right(seeded),params=unpackgroups(seeded(n+1:end),parameterWidths);out=fn(t,seeded(1:n),params);end
+    function out=right(seeded),params=unpackgroups(seeded(n+1:end),parameterWidths,parameters);out=fn(t,seeded(1:n),params);end
     function out=left(seeded),states=unpackgroups(seeded(1:n),widths);params=unpackgroups(seeded(n+1:end),parameterWidths);out=mass(t,states{:},params{:});end
 end
 function out=pentaodetarget(fn,names,widths,initial,parameters,settings,varargin)
 mass=[];if ~isempty(varargin),mass=varargin{1};end
 t0=option(settings,'t0',0);t1=option(settings,'t1',10);sample=option(settings,'sample_step',.01);y0=penta_runtime('pack',initial);n=numel(y0);np=numel(penta_runtime('pack',parameters));started=tic;
 if any(~isfinite([t0,t1,sample]))||sample<=0||any(~isfinite(y0))||n>64,error('ODE target needs finite scalar-state coordinates and positive sample step');end
-if ~strcmp(option(settings,'method','bdf'),'bdf')||~strcmp(option(settings,'jacobian','analytic'),'analytic'),error('Advanced target mapping requires BDF with analytic derivatives');end
+method=option(settings,'method','bdf');explicit=strcmp(method,'erk');
+if explicit
+    checkoptions(settings,{'method','t0','t1','sample_step','output_times','rtol','atol','initial_step','max_step'});
+    if ~isempty(mass),error('The explicit ode45 target does not accept a mass matrix');end
+elseif ~strcmp(method,'bdf')||~strcmp(option(settings,'jacobian','analytic'),'analytic')
+    error('Target ODE mapping requires BDF with analytic derivatives or values-only ERK');
+end
+if ~explicit&&any(cellfun(@penta_is_table,[initial,parameters]))
+    error('Generic table ODE groups require the values-only explicit RK adapter');
+end
+if n==0||sum(widths)~=n||numel(names)~=numel(widths)||numel(initial)~=numel(widths),error('ODE target coordinate layout mismatch');end
 if isfield(settings,'mass'),if ~isempty(mass),error('Ambiguous constant and state-dependent target mass');end;constant=settings.mass;if ~isequal(size(constant),[n,n]),error('Constant target mass shape mismatch');end;mass=@constantMass;end
 selection=option(settings,'sensitivities','none');if ~any(strcmp(selection,{'none','parameters','initial','all'})),error('Unknown target sensitivity selection');end
 selected=[];initialCount=0;if any(strcmp(selection,{'parameters','all'})),selected=1:np;end;if any(strcmp(selection,{'initial','all'})),initialCount=n;end
@@ -42,16 +93,27 @@ if ~strcmp(option(settings,'sensitivity_method','simultaneous'),'simultaneous')|
 if n*(1+nd)>512||n*(n+np)^2>1048576,error('Target augmented/Hessian coordinate bound exceeded');end
 calls=0;jacobianCalls=0;eventCalls=0;maximum=option(settings,'max_evaluations',1000000);seconds=option(settings,'max_seconds',120);cachedTime=nan;cachedY=[];cachedOrder=-1;cachedResult={};
 eventsCallback=[];eventCount=0;eventDirections=[];eventTerminals=[];if isfield(settings,'events'),eventsCallback=settings.events;groups=unpackgroups(y0,widths);roots=penta_runtime('pack',{eventsCallback(t0,groups{:},parameters{:})});eventCount=numel(roots);if eventCount<1||eventCount>16,error('Target event callback needs1..16 roots');end;eventDirections=flags('event_direction',0,-1,1);eventTerminals=flags('event_terminal',0,0,1);elseif isfield(settings,'event_direction')||isfield(settings,'event_terminal'),error('Event flags need a callback');end
-times=t0:sign(t1-t0)*sample:t1;if t0==t1,times=t0;end;if isempty(times),times=t0;end;if numel(times)>1000000,error('ODE target retained sample allowance exceeded');end;if abs(times(end)-t1)>1e-13*max(1,abs(t1)),times(end+1)=t1;else,times(end)=t1;end
+times=odesampletimes(t0,t1,sample,settings);
 initialAug=[y0;S(:)];result=[];eventTimes=zeros(0,1);eventValues=zeros(0,n);eventIndices=zeros(0,1);eventSigns=zeros(0,1);terminated=false;
 if t0==t1,values=initialAug.';else
-    config=odeset('RelTol',option(settings,'rtol',1e-7),'AbsTol',option(settings,'atol',1e-9),'BDF','on','Jacobian',@jacobian);
+    config=odeset('RelTol',option(settings,'rtol',1e-7),'AbsTol',option(settings,'atol',1e-9));
+    if ~explicit,config=odeset(config,'BDF','on','Jacobian',@jacobian);end
     if option(settings,'initial_step',0)>0,config=odeset(config,'InitialStep',settings.initial_step);end;if option(settings,'max_step',0)>0,config=odeset(config,'MaxStep',settings.max_step);end;if ~isempty(eventsCallback),config=odeset(config,'Events',@events);end
-    result=ode15s(@rhs,[t0,t1],initialAug,config);actual=result.x(end);terminated=abs(actual-t1)>16*eps*max(1,abs(t1));times=times((times-actual)*sign(t1-t0)<=0);if isempty(times)||abs(times(end)-actual)>16*eps*max(1,abs(actual)),times(end+1)=actual;end;values=deval(result,times).';
+    if explicit
+        result=ode45(@rhs,[t0,t1],initialAug,config);
+        if result.x(end)~=t1,error('MATLAB ode45 failed to reach the requested final time');end
+    else
+        result=ode15s(@rhs,[t0,t1],initialAug,config);
+    end
+    actual=result.x(end);terminated=abs(actual-t1)>16*eps*max(1,abs(t1));times=times((times-actual)*sign(t1-t0)<=0);if isempty(times)||abs(times(end)-actual)>16*eps*max(1,abs(actual)),times(end+1)=actual;end;values=deval(result,times).';
     if isfield(result,'xe')&&~isempty(result.xe),eventTimes=result.xe(:);eventValues=result.ye(1:n,:).';eventIndices=result.ie(:);for k=1:numel(eventTimes),[~,J]=targetad(@eventSeed,[eventTimes(k);eventValues(k,:).'],1);f=field(eventTimes(k),eventValues(k,:).',0);eventSigns(k,1)=sign(J(eventIndices(k),1)+J(eventIndices(k),2:end)*f);end;end
 end
-fields=struct('t',times(:));offset=0;for k=1:numel(names),width=widths(k);if width==1,fields.(names{k})=values(:,offset+1);else,data=cell(numel(times),1);for row=1:numel(times),data{row}=struct('c',values(row,offset+(1:5)));end;fields.(names{k})=data;end;offset=offset+width;end
+fields=struct('t',times(:));offset=0;
+for k=1:numel(names)
+    width=widths(k);fields.(names{k})=odesamplecolumn(values(:,offset+(1:width)),width,initial{k});offset=offset+width;
+end
 metadata=struct('n',n,'widths',widths,'names',{names},'values',values(:,1:n),'sensitivities',values(:,n+1:end),'directions',directions,'event_times',eventTimes,'event_values',eventValues,'event_indices',eventIndices,'event_signs',eventSigns,'event_terminal',terminated,'result',result,'settings',settings,'elapsed',toc(started),'rhs_evaluations',calls,'jacobian_evaluations',jacobianCalls,'event_evaluations',eventCalls);
+metadata.initial_groups=initial;
 out=struct('penta_solution_format',1,'fields',fields,'metadata',metadata);
     function value=constantMass(varargin),value=constant;end
     function [value,J,H]=field(timeValue,y,order)
@@ -77,12 +139,15 @@ case 'odesens'
 case 'odeevents',out=struct('t',meta.event_times,'y',meta.event_values,'index',meta.event_indices,'direction',meta.event_signs,'terminal',double(meta.event_terminal));
 case 'odestats'
     steps=0;last=0;if ~isempty(meta.result),steps=numel(meta.result.x)-1;if steps,last=meta.result.x(end)-meta.result.x(end-1);end;end
-    jacobian='analytic_target_ad1';if ~isempty(meta.directions),jacobian='analytic_target_ad2';end
-    out=struct('method','matlab_ode15s_bdf','jacobian',jacobian,'steps',steps,'rhs_evaluations',meta.rhs_evaluations,'jacobian_evaluations',meta.jacobian_evaluations,'event_evaluations',meta.event_evaluations,'sensitivity_rhs_evaluations',meta.rhs_evaluations*double(~isempty(meta.directions)),'error_test_failures',-1,'nonlinear_iterations',-1,'last_step',last,'last_order',-1,'elapsed_seconds',meta.elapsed,'cache_hit',0,'cache_key','','terminal_event',double(meta.event_terminal),'dense_segments',steps,'sensitivity_count',numel(meta.directions),'sensitivity_parameters',meta.directions);
+    method='matlab_ode15s_bdf';jacobian='analytic_target_ad1';
+    if strcmp(option(meta.settings,'method','bdf'),'erk'),method='matlab_ode45';jacobian='not_used';elseif ~isempty(meta.directions),jacobian='analytic_target_ad2';end
+    out=struct('method',method,'jacobian',jacobian,'steps',steps,'rhs_evaluations',meta.rhs_evaluations,'jacobian_evaluations',meta.jacobian_evaluations,'event_evaluations',meta.event_evaluations,'sensitivity_rhs_evaluations',meta.rhs_evaluations*double(~isempty(meta.directions)),'error_test_failures',-1,'nonlinear_iterations',-1,'last_step',last,'last_order',-1,'elapsed_seconds',meta.elapsed,'cache_hit',0,'cache_key','','terminal_event',double(meta.event_terminal),'dense_segments',steps,'sensitivity_count',numel(meta.directions),'sensitivity_parameters',meta.directions);
 case 'deval'
     query=varargin{1};if numel(varargin)>1,state=varargin{2};elseif numel(meta.names)==1,state=meta.names{1};else,error('Select a dense-output state by name');end
     index=find(strcmp(meta.names,state),1);interval=sort([solution.fields.t(1),solution.fields.t(end)]);if isempty(index)||isempty(meta.result)||any(query(:)<interval(1))||any(query(:)>interval(2)),error('Dense state/time selection outside retained integration interval');end
-    values=deval(meta.result,query(:));offset=sum(meta.widths(1:index-1));if meta.widths(index)==1,out=reshape(values(offset+1,:),size(query));else,out=cell(size(query));for k=1:numel(query),out{k}=struct('c',values(offset+(1:5),k).');end;end
+    values=deval(meta.result,query(:));offset=sum(meta.widths(1:index-1));width=meta.widths(index);
+    prototype=[];if isfield(meta,'initial_groups'),prototype=meta.initial_groups{index};end
+    out=reshape(odesamplecolumn(values(offset+(1:width),:).',width,prototype),size(query));
 otherwise,error('Unsupported advanced ODE query');
 end
 end

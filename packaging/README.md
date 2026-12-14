@@ -71,6 +71,20 @@ within filesystem/tool limits; no global long-path policy change is needed:
 python packaging/repackage_public.py --base-release C:/validated-release --lifecycle-receipt C:/validation/installer-lifecycle.json --workflows-receipt C:/validation/installed-acceptance.json --source C:/extracted-release-source --source-archive C:/downloads/Pentarnion-Studio-Source.zip --source-revision COMMIT_SHA --out C:/new-public-release --inno C:/tools/innosetup/ISCC.exe
 ```
 
+To refresh Studio and its command-line tools while retaining the baseline
+scientific DLLs and SDK, build `pentarnion-studio`, `penta-run`, `penta-check`
+and `penta-export` from the reviewed source with `PENTA_DISTRIBUTION_BUILD=ON`.
+Add `--rebuilt-bin C:/penta-build/studio/bin` when repackaging. The packager
+applies the Windows UTF-8 and long-path manifests to the four rebuilt executables
+and records their hashes. Check the new installer's import audit and rerun
+installed tests on the resulting artifact. Use the full build procedure below
+for changes to the scientific DLLs or SDK.
+
+To obtain the baseline payload, install the checksum-verified release in an
+isolated installer test directory and pass the installed application directory
+with `--base-payload`. The packager verifies the required files against the
+validated baseline inventory before copying them.
+
 `build_public_manuals.py` creates the local HTML/Markdown guides from the public
 authoring text. All styling and formula text are offline. The package retains
 matching third-party corresponding sources and relink materials. Installer

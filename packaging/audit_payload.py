@@ -15,6 +15,7 @@ PORTABLE_EXPORT_SOURCES = {
     'portable/python_flux.inc', 'portable/matlab_flux.inc',
 }
 EXPORT_HOSTS = {'bin/pentarnion-studio.exe', 'bin/penta-export.exe'}
+TARGET_TEMPLATE = re.compile(r'R"([A-Za-z0-9_]{0,16})\((.*?)\)\1"',re.S)
 SYSTEM.update({'authz.dll','d3d9.dll','imagehlp.dll','mscms.dll','shcore.dll','xmllite.dll'})
 def digest(file):
     h=hashlib.sha256()
@@ -71,9 +72,20 @@ def main():
             text=item.read_text(encoding='utf-8-sig');lines=[s.strip() for s in text.splitlines() if len(s.strip())>110 and not s.strip().startswith('//') and not signature_only(s.strip()) and s.strip() not in public_glue]
             snippets.extend((item.name,s.encode('utf-8')) for s in lines)
     export_sources=a.source/'src/export'
+    public_export_templates=set()
     for item in export_sources.rglob('*.inc'):
-        text=item.read_text(encoding='utf-8-sig');lines=[s.strip() for s in text.splitlines() if len(s.strip())>110 and not s.strip().startswith(('//','#'))]
-        snippets.extend((item.relative_to(export_sources).as_posix(),s.encode('utf-8')) for s in lines)
+        name=item.relative_to(export_sources).as_posix()
+        text=item.read_text(encoding='utf-8-sig')
+        lines=[s.strip() for s in text.splitlines() if len(s.strip())>110 and not s.strip().startswith(('//','#'))]
+        snippets.extend((name,s.encode('utf-8')) for s in lines)
+        # Approved source exports carry editable target-language runtime text.
+        # Allow only raw-string content from target templates, in export hosts.
+        if public_helpers and item.name.startswith(('python_','matlab_')):
+            for _,body in TARGET_TEMPLATE.findall(text):
+                for line in body.splitlines():
+                    stripped=line.strip()
+                    if len(stripped)>110:
+                        public_export_templates.add((name,stripped.encode('utf-8')))
     for current,dirs,names in os.walk(root,followlinks=False):
         current=Path(current)
         for name in dirs:
@@ -97,7 +109,8 @@ def main():
                 for source,snippet in snippets:
                     # These reviewed, public companion templates are emitted
                     # as source by the two export entry points.
-                    if source in PORTABLE_EXPORT_SOURCES and relative in EXPORT_HOSTS:continue
+                    if relative in EXPORT_HOSTS and (source in PORTABLE_EXPORT_SOURCES or
+                            (source,snippet) in public_export_templates):continue
                     if snippet in data:failures.append({'file':relative,'reason':'embedded readable first-party support implementation','source':source});break
             if item.suffix.lower() in ('.exe','.dll','.pyd','.mexw64'):
                 for dependency in pe_imports(item):
@@ -111,7 +124,7 @@ def main():
                     if not system and resolved is None and external is None:failures.append({'file':relative,'reason':'unresolved PE import','dependency':dependency})
     for name,expected in sdk['files'].items():
         if digest(root/'runtime-sdk'/name)!=expected:failures.append({'file':'runtime-sdk/'+name,'reason':'SDK input identity mismatch'})
-    report={'format':'Pentarnion installer source and dependency audit','files':len(files),'pe_imports':len(imports),'failures':failures,'inventory':files,'imports':imports,'private_implementation_sources':len(private),'private_body_fingerprints':len(snippets),'exact_public_glue_exceptions':sorted(public_glue),'exact_public_licence_utilities':public_helpers,'status':'passed' if not failures else 'failed'}
+    report={'format':'Pentarnion installer source and dependency audit','files':len(files),'pe_imports':len(imports),'failures':failures,'inventory':files,'imports':imports,'private_implementation_sources':len(private),'private_body_fingerprints':len(snippets),'exact_public_glue_exceptions':sorted(public_glue),'exact_public_licence_utilities':public_helpers,'public_export_template_fingerprints':len(public_export_templates),'status':'passed' if not failures else 'failed'}
     a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(report,indent=2),encoding='utf-8')
     (a.out.parent/'installation-manifest.json').write_text(json.dumps({'format':'Pentarnion Studio offline Windows x64 installation','version':PRODUCT_VERSION,'files':files},indent=2),encoding='utf-8')
     print(json.dumps({k:report[k] for k in ('status','files','pe_imports','failures')}))

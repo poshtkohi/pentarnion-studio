@@ -63,6 +63,7 @@ private slots:
     void ribbonViewExposesClassicAndLocation();
     void ribbonGroupsReflowWithoutScrolling();
     void dataCommandsLiveInFileAndHome();
+    void sourceExportSharesOneAction();
     void editorFontIsSharedAndPersisted();
     void preferencesRestorePresentationWithoutExecutingCommands();
     void preferencesRestoreCollapsedAndHiddenDockControllers();
@@ -283,6 +284,28 @@ void DesktopShellTests::dataCommandsLiveInFileAndHome() {
         QVERIFY(action);
         QCOMPARE(homeActions.count(action), 1);
     }
+}
+
+void DesktopShellTests::sourceExportSharesOneAction() {
+    penta::MainWindow window(false, nullptr, false);
+    auto* file = window.findChild<QMenu*>(QStringLiteral("studioFileMenu"));
+    auto* action = window.findChild<QAction*>(QStringLiteral("fileExportCode"));
+    QVERIFY(file && action);
+    QCOMPARE(file->actions().count(action), 1);
+    QVERIFY(!action->isEnabled());
+
+    auto* shell = window.desktopShell();
+    shell->setRibbonMode(true);
+    auto* ribbon = shell->toolstrip();
+    ribbon->setCurrentPage(0);
+    const auto* pages = ribbon->findChild<QStackedWidget*>(QStringLiteral("toolstripBody"));
+    QVERIFY(pages && pages->currentWidget());
+    QList<QToolButton*> exports;
+    for(auto* button : pages->currentWidget()->findChildren<QToolButton*>())
+        if(button->defaultAction()==action)exports.append(button);
+    QCOMPARE(exports.size(), 1);
+    QCOMPARE(exports.front()->text(), QStringLiteral("Export"));
+    QVERIFY(exports.front()->menu()==nullptr);
 }
 
 void DesktopShellTests::ribbonViewExposesClassicAndLocation() {

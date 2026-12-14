@@ -1,5 +1,4 @@
 #include "code_export.hpp"
-#include "distribution_resources.hpp"
 #include "../../apps/distribution_activity.hpp"
 #include <chrono>
 #include <charconv>
@@ -18,7 +17,7 @@ int run(const std::vector<std::string>& arguments){
     std::vector<std::string> positional;Target target=Target::Python;Options options;penta::language::AnalysisOptions analysis;
     for(std::size_t n=0;n<arguments.size();++n){
         const auto& arg=arguments[n];
-        if(arg=="--help"||arg=="-h"){std::cout<<"penta-export --target python|matlab [--gamma NUMBER] [--python-bdf-adapter|--matlab-ode15s-adapter] [--scientific-adapters] source.p NEW_OUTPUT_DIRECTORY\nExports the checked supported subset, runtime, licence notices, source map and compatibility report. Python exports include requirements.txt.\nUse --gamma for a project's default context when the source has no use_algebra directive.\nExplicit ODE mappings use SciPy BDF or MATLAB ode15s BDF with generated analytic Jacobians; their adaptive trajectories differ from SUNDIALS.\n";return 0;}
+        if(arg=="--help"||arg=="-h"){std::cout<<"penta-export --target python|matlab [--gamma NUMBER] [--python-bdf-adapter|--matlab-ode15s-adapter] [--scientific-adapters] source.p NEW_OUTPUT_DIRECTORY\nExports the checked supported subset, runtime, licence notices, source map and compatibility report. Python exports include requirements.txt.\nUse --gamma for a project's default context when the source has no use_algebra directive.\nThe target ODE flag enables SciPy BDF and RK45 or MATLAB ode15s and ode45. --scientific-adapters also enables explicit Runge-Kutta export. Target adaptive steps can differ from Studio.\n";return 0;}
         if(arg=="--target"){if(++n==arguments.size())throw std::runtime_error("--target requires python or matlab");if(arguments[n]=="python")target=Target::Python;else if(arguments[n]=="matlab")target=Target::Matlab;else throw std::runtime_error("Unknown export target");}
         else if(arg=="--python-bdf-adapter")options.allowPythonBdfAdapter=true;
         else if(arg=="--matlab-ode15s-adapter")options.allowMatlabOde15sAdapter=true;
@@ -36,9 +35,8 @@ int run(const std::vector<std::string>& arguments){
     const auto input=std::filesystem::absolute(path(positional[0])),output=std::filesystem::absolute(path(positional[1]));
     if(input.extension()!=".p"||std::filesystem::file_size(input)>4*1024*1024)throw std::runtime_error("Input requires a .p source of at most4MiB");
     std::ifstream stream(input,std::ios::binary);if(!stream)throw std::runtime_error("Cannot read input source");const std::string source{std::istreambuf_iterator<char>(stream),{}};
-    analysis.sourceDirectory=input.parent_path();options.sourceName=positional[0];
+    analysis.sourceDirectory=input.parent_path();options.sourceDirectory=analysis.sourceDirectory;options.sourceName=positional[0];
     const auto checked=penta::language::analyse(source,analysis);
-    std::string resourceError;if(!loadCompiledRuntimeFiles(options,target,resourceError))throw std::runtime_error(resourceError);
     const auto result=exportProgram(checked,target,options);
     if(!result.ok()){
         for(const auto& diagnostic:result.diagnostics){const auto location=penta::language::sourceLocation(source,diagnostic.span.offset);std::cerr<<positional[0]<<":"<<location.line<<":"<<location.column<<": "<<diagnostic.code<<": "<<diagnostic.message<<'\n';}return 1;

@@ -1,8 +1,14 @@
 R"PENTA_PDE_PY(
 
 def p_pde(name,*args):
+    if name=='pdesolve2':return p_grid_solve(*args)
+    if name=='pdeslice':return p_grid_slice(*args)
+    if name=='meshgrid':
+        return tuple(np.meshgrid(*[np.asarray(v).ravel(order='F') for v in args],indexing='xy'))
     if name=='pdecoeff':
-        field,index=args;index=int(index);values=np.asarray(field.values);pent=values.size and isinstance(values.flat[0],Penta)
+        field,index=args
+        if index!=int(index):raise ValueError('PDE coefficient index must be integral')
+        index=int(index);values=np.asarray(field.values);pent=values.size and isinstance(values.flat[0],Penta)
         if index<0 or index>=(5 if pent else 1):raise ValueError('PDE coefficient index out of range')
         return np.asarray([value.c[index] if pent else value for value in values.flat],dtype=float).reshape(values.shape)
     from scipy.sparse import lil_matrix,eye

@@ -1,5 +1,8 @@
 R"PENTA_PDE_M(
 function out=pentapde(name,varargin)
+if strcmp(name,'pdesolve2'),out=penta_grid_solve(varargin{:});return;end
+if strcmp(name,'pdeslice'),out=penta_grid_slice(varargin{:});return;end
+if strcmp(name,'meshgrid'),[xq,yq]=meshgrid(varargin{:});out={xq,yq};return;end
 if strcmp(name,'pdecoeff')
     field=varargin{1};index=varargin{2};data=field.values;components=1;if iscell(data),components=5;end
     if index~=floor(index)||index<0||index>=components,error('PDE coefficient index out of range');end

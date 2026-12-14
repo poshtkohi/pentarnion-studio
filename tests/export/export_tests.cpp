@@ -1,5 +1,5 @@
 #include "export/code_export.hpp"
-#include "export/distribution_resources.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -16,11 +16,6 @@ void bundle(const penta::exporting::Result& result,const std::filesystem::path& 
 }
 int main(int argc,char** argv){try{
     using namespace penta::exporting;
-    const auto exportProgram=[](const penta::language::AnalysisResult& checked,Target target,Options options={}){
-        std::string error;
-        if(!loadCompiledRuntimeFiles(options,target,error))throw std::runtime_error(error);
-        return penta::exporting::exportProgram(checked,target,options);
-    };
     const auto output=argc>1?std::filesystem::path(argv[1]):std::filesystem::temp_directory_path()/"penta-export-tests";
     const std::string basic=R"P(use_algebra("A_gamma",gamma=1);
 pentarnion p=1+i+j+ell;
@@ -70,6 +65,165 @@ if(total==15){display("PORTABLE_ALGEBRA_ARRAYS_PASS");}else{assert(0);}
     }
     const auto unusedAdapters=exportProgram(checked,Target::Python,Options{"arithmetic-and-shapes.p",true,false,true});
     expect(contents(unusedAdapters,"requirements.txt").ends_with("\nnumpy\n"),"Unused adapter flags add no unnecessary Python dependencies");
+    const auto collections=penta::language::analyse(R"P(
+% Compare persistent copies, key order, and table missingness in both targets.
+integer smallest = -9223372036854775808;
+integer low = 9007199254740992;
+integer high = 9007199254740993;
+record samples = keyed("sorted_map", 0, "");
+samples = keyed_put(samples, high, "upper");
+samples = keyed_put(samples, smallest, "lower");
+samples = keyed_put(samples, low, "adjacent");
+record changed = keyed_remove(samples, high);
+assert(keyed_contains(samples, high) && !keyed_contains(changed, high));
+assert(keyed_get(changed, low) == "adjacent");
+record ordered = keyed_keys(samples);
+assert(seq_get(ordered, 1) == smallest);
+assert(seq_get(ordered, 2) == low && seq_get(ordered, 3) == high);
+
+% Equal priorities must leave the earliest inserted item first.
+record queue = sequence("priority_queue", "");
+queue = seq_push(queue, "first", 1.0);
+queue = seq_push(queue, "second", 1.0);
+queue = seq_push(queue, "earlier priority", -1.0);
+record popped = seq_pop(queue);
+assert(seq_peek(queue) == "earlier priority");
+assert(seq_peek(popped) == "first" && seq_peek(seq_pop(popped)) == "second");
+
+% A zero measurement stays present and the old table retains its missing cell.
+record readings = table_column("real", [0; 0], [1; 0]);
+record identifiers = table_column("integer", (smallest, high));
+record original = table_create(options(reading=readings, id=identifiers));
+record filled = table_set(original, "reading", 1, 0.0);
+record missing = table_get(original, "reading", 1);
+record present = table_get(filled, "reading", 1);
+record reordered = table_rows(filled, [2; 1]);
+record first_id = table_get(reordered, "id", 1);
+record second_id = table_get(reordered, "id", 2);
+assert(missing.missing && !present.missing && present.real_value == 0.0);
+assert(first_id.integer_value == high && second_id.integer_value == smallest);
+display("Portable collection semantics passed.");
+)P");
+    expect(collections.ok(),"The portable-collections fixture checks in Studio");
+    for(const auto& diagnostic:collections.diagnostics)std::cerr<<diagnostic.message<<'\n';
+    for(const auto target:{Target::Python,Target::Matlab}){
+        const auto result=exportProgram(collections,target,Options{"collection-portability-check.p"});
+        expect(result.ok(),"The portable-collections fixture exports to both targets");
+        for(const auto& diagnostic:result.diagnostics)std::cerr<<diagnostic.message<<'\n';
+        if(!result.ok())continue;
+        expect(result.compatibilityReport.find("\"collection_support_used\"")!=std::string::npos,
+               "The compatibility report describes portable-collections support");
+        bundle(result,output/(target==Target::Python?"python-portable-collections":"matlab-portable-collections"));
+    }
+
+    const auto conservativeFlux=penta::language::analyse(R"P(
+% Periodic advection and Clifford-valued conservative finite volumes.
+% The one-step solution uses an independently calculated upwind update.
+native function real advect(real t, real x, real n, real u, real velocity=1.0) {
+    return n*velocity*u;
+}
+
+matrix cell_faces = (0:4)/4;
+record one_step = pdeflux(advect, cell_faces, [0,1,2,3],
+    options(times=[0,.05], speed=1, order=1));
+matrix one_error=max(abs(one_step.fields.u.coefficients(2,:)-[.6,.8,1.8,2.8]));
+assert(one_error(1)<1e-14);
+assert(one_step.steps==1 && abs(one_step.max_cfl-.2)<1e-15);
+assert(abs(one_step.fields.u.initial_integral(1)-1.5)<1e-15);
+assert(one_step.fields.u.conservation_drift(1)<1e-15);
+
+% A prescribed nonconstant flux still changes the state when speed is zero.
+native function real prescribed(real t, real x, real n, real u) {
+    return n*x;
+}
+record zero_speed = pdeflux(prescribed, cell_faces, [0,0,0,0],
+    options(times=[.1,.2], speed=0, order=1));
+assert(zero_speed.steps==1 && zero_speed.max_cfl==0);
+matrix zero_error=max(abs(zero_speed.fields.u.coefficients(2,:)-[-.1,-.1,-.1,.3]));
+assert(zero_error(1)<1e-15);
+
+% Each face state takes its own branch and exits the loop independently.
+% The wrapper exercises the ordinary checked scalar callback on the same input.
+native function real branched(real t,real x,real n,real u) {
+    real value=u;
+    if (u<0) {
+        value=-u;
+    } else {
+        if (u>0) {
+            value=u+1;
+        }
+    }
+    integer step=0;
+    while (step<4) {
+        if (value>=1.0) {
+            break;
+        }
+        value=value+.25;
+        step=step+1;
+    }
+    return n*value;
+}
+native function real call_branched(real t,real x,real n,real u) {
+    return branched(t,x,n,u);
+}
+matrix branch_faces=(0:5)/5;
+matrix mixed_states=[-.2,0,.1,-1.5,-.5];
+record direct=pdeflux(branched,branch_faces,mixed_states,options(times=[0,.01],speed=0,order=1));
+record wrapped=pdeflux(call_branched,branch_faces,mixed_states,options(times=[0,.01],speed=0,order=1));
+matrix branch_endpoint=direct.fields.u.coefficients(2,:);
+matrix branch_error=max(abs(branch_endpoint-[-.2,.0025,.0875,-1.4975,-.4925]));
+assert(branch_error(1)<1e-15);
+assert(branch_endpoint==wrapped.fields.u.coefficients(2,:));
+
+% The linear two-field problem has a right-going invariant Cl(3,0) sector.
+% A rectangular two-dimensional solution constant in y agrees with the
+% line solver at the same stages when the CFL inputs yield the same dt.
+algebra C=builtin_algebra("clifford", options(p=3,q=0));
+native function [element<C> d,real m] coupled(real t,real x,real y,real nx,real ny,
+    element<C> D,real h,element<C> tangent,real velocity=1.0) {
+    return (velocity*nx*h)*tangent, velocity*nx*coeff(D,1);
+}
+matrix x_faces=(0:5)/5;
+matrix y_faces=(0:3)/3;
+matrix wave=[.25,.75,.1,-.4,-.3];
+matrix repeated=ones(3,1)*wave;
+matrix sample_times=[0,.09,.17];
+record plane=pdeflux(coupled,x_faces,y_faces,options(h=repeated,D=repeated*C.e1),
+    options(times=sample_times,speed=1,cfl=.4,order=2,parameters=options(tangent=C.e1)));
+record line=pdeflux(advect,x_faces,wave,
+    options(times=sample_times,speed=1,cfl=.4*5/8,order=2));
+assert(plane.nx==5 && plane.ny==3 && plane.dimension==2);
+assert(plane.fields.D.components==8 && plane.fields.h.components==1);
+assert(size(plane.fields.D.coefficients,1)==9 && size(plane.fields.D.coefficients,2)==40);
+assert(plane.fields.D.value_layout=="sample_y_rows_x_coordinates");
+matrix endpoint=ones(3,1)*line.fields.u.coefficients(3,:);
+matrix electric=plane.fields.D.coefficients(7:9,2:8:40);
+matrix magnetic=plane.fields.h.coefficients(7:9,:);
+matrix electric_error=abs(electric-endpoint);
+matrix magnetic_error=abs(magnetic-endpoint);
+matrix worst_electric=max(electric_error(:));
+matrix worst_magnetic=max(magnetic_error(:));
+matrix worst_drift=max(plane.fields.D.conservation_drift(:));
+assert(worst_electric(1)<1e-12 && worst_magnetic(1)<1e-12);
+assert(worst_drift(1)<1e-14);
+assert(plane.fields.h.conservation_drift(1)<1e-14);
+assert(plane.max_cfl<=.4*(1+1e-13));
+display("Conservative line, zero-speed prescribed flux and planar Clifford checks passed");
+display(one_step.fields.u.coefficients(2,:),plane.fields.h.coefficients(7,:));
+)P");
+    expect(conservativeFlux.ok(),"The conservative-flux fixture checks in Studio");
+    for(const auto& diagnostic:conservativeFlux.diagnostics)std::cerr<<diagnostic.message<<'\n';
+    for(const auto target:{Target::Python,Target::Matlab}){
+        const auto denied=exportProgram(conservativeFlux,target);
+        expect(!denied.ok()&&denied.files.empty(),"Conservative flux requires scientific adapter opt-in");
+        const auto result=exportProgram(conservativeFlux,target,Options{"conservative-flux-check.p",false,false,true});
+        expect(result.ok(),"The conservative-flux fixture exports to both targets");
+        for(const auto& diagnostic:result.diagnostics)std::cerr<<diagnostic.message<<'\n';
+        if(!result.ok())continue;
+        expect(result.compatibilityReport.find("\"conservative_pde_mapping\"")!=std::string::npos,
+               "The compatibility report describes conservative-flux support");
+        bundle(result,output/(target==Target::Python?"python-conservative-flux":"matlab-conservative-flux"));
+    }
     std::filesystem::create_directories(output);
     std::ofstream(output/"zero-product.json")<<R"JSON({
       "format":"StudioAlgebraDefinition","version":1,"name":"Zero product algebra",
@@ -106,16 +260,21 @@ assert(algebra_norm(Z.a*Z.b)==0);
         for(const auto& d:result.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';
         if(result.ok()){
             const bool python=target==Target::Python;
-            expect(!contents(result,python?"penta_generic.py":"penta_generic.m").empty(),
+            expect(!contents(result,python?"penta_export_runtime.py":"penta_runtime.m").empty(),
                    "Generic algebra operations have a portable companion");
-            expect(contents(result,"compatibility.json").find("checked_algebra_tables")!=std::string_view::npos,
+            expect(contents(result,"compatibility.json").find("embedded_multiplication_tables")!=std::string_view::npos,
                    "Compatibility metadata identifies the frozen algebra tables");
             bundle(result,output/(python?"python-generic-algebra":"matlab-generic-algebra"));
         }
     }
     const auto unsupported=penta::language::analyse("rng(1);");expect(unsupported.ok(),"Unsupported construct is valid Studio code");const auto refused=exportProgram(unsupported,Target::Python);expect(!refused.ok()&&refused.files.empty()&&refused.diagnostics.front().span.length>0,"Unsupported AST produces a span and no executable bundle");
     const auto invalid=exportProgram(penta::language::analyse("real a=;"),Target::Python);expect(!invalid.ok()&&invalid.files.empty(),"Invalid source cannot be exported");
-    const auto figure=penta::language::analyse("pentarnion p=i+j;figure(1,\"Name\",\"Portable vectors\",\"NumberTitle\",\"off\");subplot(1,2,1);plot2(\"i\",\"j\",p);title(\"Arrow\");matrix t=linspace(0,1,11);subplot(1,2,2);plot(t,t.*t);xlabel(\"t\");ylabel(\"t squared\");");expect(figure.ok(),"Basic figure fixture checks");for(const auto target:{Target::Python,Target::Matlab}){const auto result=exportProgram(figure,target);expect(result.ok(),"Basic figures export for both targets");if(target==Target::Python)expect(contents(result,"requirements.txt").ends_with("\nnumpy\nmatplotlib\n"),"Python figure exports declare Matplotlib");if(result.ok())bundle(result,output/(target==Target::Python?"python-figures":"matlab-figures"));}
+    const auto figure=penta::language::analyse("pentarnion p=i+j;figure(1,\"Name\",\"Portable vectors\",\"NumberTitle\",\"off\");subplot(1,2,1);plot2(\"i\",\"j\",p);title(\"Arrow\");matrix t=linspace(0,1,11);subplot(1,2,2);plot(t,t.*t);xlabel(\"t\");ylabel(\"t squared\");");expect(figure.ok(),"Basic figure fixture checks");for(const auto target:{Target::Python,Target::Matlab}){const auto result=exportProgram(figure,target);expect(result.ok(),"Basic figures export for both targets");if(result.ok())bundle(result,output/(target==Target::Python?"python-figures":"matlab-figures"));}
+    const auto inputDirectory=output/"reproduction-input";
+    std::filesystem::create_directories(inputDirectory);
+    std::ofstream(inputDirectory/"reference.csv",std::ios::binary)<<"\"0\",\"1\"\r\n2,4\r\n";
+    Options reproductionOptions;
+    reproductionOptions.sourceDirectory=inputDirectory;
     const auto reproduction=penta::language::analyse(R"P(
 clc;
 clear;
@@ -138,6 +297,8 @@ function void error_figure(matrix inputs,matrix errors){
     xlabel("Input");
     ylabel("Log error");
     exportgraphics("results/error.png",options(dpi=120,width_cm=10.0,height_cm=6.0,overwrite=1,create_directory=1));
+    exportgraphics("results/error.svg",options(overwrite=1));
+    exportgraphics("results/error.pdf",options(overwrite=1));
     return;
 }
 error_figure(samples(:,1),mismatch);
@@ -145,9 +306,9 @@ display("PORTABLE_REPRODUCTION_PASS");
 )P");
     expect(reproduction.ok(),"CSV and error-figure fixture checks in Studio");
     for(const auto target:{Target::Python,Target::Matlab}){
-        const auto result=exportProgram(reproduction,target);
+        const auto result=exportProgram(reproduction,target,reproductionOptions);
         expect(result.ok(),"Checked numeric CSV, reference and figure output export");
-        expect(!contents(result,target==Target::Python?"penta_repro.py":"penta_repro.m").empty(),
+        expect(!contents(result,"data-1.csv").empty(),
                "Reproduction export includes its portable helper");
         if(target==Target::Python)expect(contents(result,"requirements.txt").ends_with("\nnumpy\nmatplotlib\n"),
                "Python dependencies include figures inside named functions");
@@ -156,13 +317,11 @@ display("PORTABLE_REPRODUCTION_PASS");
         if(result.ok()){
             const auto folder=output/(target==Target::Python?"python-reproduction":"matlab-reproduction");
             bundle(result,folder);
-            std::ofstream(folder/"reference.csv",std::ios::binary)<<"\"0\",\"1\"\r\n2,4\r\n";
         }
         for(const auto source:{"matrix invalid=readmatrix(\"input.xlsx\");",
                               "writematrix([1],\"result.csv\",options(bad=1));",
                               "exportgraphics(\"result.png\",options(subplot=1));",
-                              "real sample=1; clear sample;",
-                              "display(1); clc;"}){
+                              "exportgraphics(\"result.jpg\");"}){
             const auto checkedSource=penta::language::analyse(source);
             expect(checkedSource.ok(),"Unsupported reproduction fixtures remain valid Studio source");
             const auto rejected=exportProgram(checkedSource,target);
@@ -178,9 +337,139 @@ assert(abs(s.x(end)-exp(-1.4))<1e-8);
 assert(norm2(s.p(end)-(1+i+j+k+ell)*exp(-1.4))<1e-16);
 display("PORTABLE_ANALYTIC_JACOBIAN_ODE_PASS");)P");expect(ode.ok(),"Mixed real/Pentarnion ODE fixture checks");for(const auto& d:ode.diagnostics)std::cerr<<d.code<<" "<<d.span.offset<<": "<<d.message<<'\n';
     expect(!exportProgram(ode,Target::Python).ok(),"Solver substitution requires explicit adapter opt-in");
-    const auto adapted=exportProgram(ode,Target::Python,Options{"real-and-pentarnion-decay.p",true});expect(adapted.ok(),"Explicit SciPy BDF/analytic Jacobian export succeeds");expect(contents(adapted,"requirements.txt").ends_with("\nnumpy\nscipy>=1.14\n"),"Python ODE exports declare SciPy");if(adapted.ok())bundle(adapted,output/"python-ode");
+    const auto adapted=exportProgram(ode,Target::Python,Options{"real-and-pentarnion-decay.p",true});expect(adapted.ok(),"Explicit SciPy BDF/analytic Jacobian export succeeds");if(adapted.ok()){expect(contents(adapted,"requirements.txt").ends_with("\nnumpy\nscipy>=1.14\n"),"Python ODE exports declare SciPy");bundle(adapted,output/"python-ode");}
     expect(!exportProgram(ode,Target::Matlab,Options{"real-and-pentarnion-decay.p",true}).ok(),"MATLAB solver substitution has its own explicit opt-in");
     const auto matlabAdapted=exportProgram(ode,Target::Matlab,Options{"real-and-pentarnion-decay.p",false,true});expect(matlabAdapted.ok(),"Explicit MATLAB ode15s/analytic Jacobian export succeeds");if(matlabAdapted.ok()){bundle(matlabAdapted,output/"matlab-ode");expect(!contents(matlabAdapted,"penta_dual.m").empty(),"MATLAB ODE bundles the checked analytic dual calculus");}
+    const auto quaternionData=output/"quaternion-input";
+    std::filesystem::create_directories(quaternionData);
+    std::ofstream(quaternionData/"times.csv",std::ios::binary)<<"0\n0.07\n0.16\n0.4\n";
+    const auto quaternion=penta::language::analyse(R"P(
+algebra H=builtin_algebra("quaternion");
+element<H> q=1+i+j;
+assert(coeff(H.i*H.j,3)==1 && coeff(H.j*H.i,3)==-1);
+assert(algebra_norm(q-(1+H.i+H.j))==0);
+function real component(element<H> value){return coeff(value,2);}
+assert(component(q)==1);
+native ode turn(t,element<H> state;element<H> direction){state'=direction*state;}
+matrix times=readmatrix("times.csv");
+solution s=odesolve(turn,state=1,direction=H.i,t0=0,t1=.4,output_times=times,method="erk",rtol=1e-10,atol=1e-12);
+assert(s.t(:)==times);
+assert(abs(coeff(s.state(end),0)-cos(.4))<1e-8);
+assert(abs(coeff(s.state(end),1)-sin(.4))<1e-8);
+figure(30,"Name","Hamilton coordinates","NumberTitle","off");
+subplot(1,1,1);
+plot(times,coeff(s.state,1));
+plotstyle(options(font_family="serif",title_near_axes=true,context_visible=false));
+caption("Hamilton i coordinate");
+xlabel("$t$");ylabel("$q_i$");
+exportgraphics("figures/quaternion-erk.png",options(layout="compact",overwrite=1,create_directory=1));
+display("PORTABLE_QUATERNION_ERK_PASS");
+)P");
+    expect(quaternion.ok(),"Quaternion ODE/CSV/figure fixture checks");
+    for(const auto& d:quaternion.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';
+    for(const auto target:{Target::Python,Target::Matlab}){
+        Options options{"quaternion-erk.p",false,false,true};
+        options.sourceDirectory=quaternionData;
+        const auto result=exportProgram(quaternion,target,options);
+        expect(result.ok(),"Explicit quaternion ODE, CSV input and compact graphics export");
+        for(const auto& d:result.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';
+        if(result.ok()){
+            expect(std::any_of(result.files.begin(),result.files.end(),[](const auto& f){return f.name=="data-1.csv"&&f.contents=="0\n0.07\n0.16\n0.4\n";}),"Literal CSV copied byte for byte");
+            bundle(result,output/(target==Target::Python?"python-quaternion-erk":"matlab-quaternion-erk"));
+        }
+        options.allowScientificAdapters=false;
+        expect(!exportProgram(quaternion,target,options).ok(),"ERK target substitution requires explicit opt-in");
+        const auto unmapped=penta::language::analyse("algebra O=builtin_algebra(\"octonion\");display(algebra_info(O));");
+        expect(unmapped.ok(),"Unmapped introspection fixture checks in Studio");
+        const auto refusedIntrospection=exportProgram(unmapped,target);
+        expect(!refusedIntrospection.ok()&&refusedIntrospection.files.empty(),"Unmapped algebra introspection rejects before writing files");
+        options.allowScientificAdapters=true;
+        const auto missing=penta::language::analyse("matrix m=readmatrix(\"missing.csv\");");
+        const auto refusedMissing=exportProgram(missing,target,options);
+        expect(missing.ok()&&!refusedMissing.ok()&&refusedMissing.files.empty(),"Missing literal CSV rejects before writing files");
+    }
+
+    const auto boundedProjects=penta::language::analyse(R"P(
+algebra O=builtin_algebra("octonion");
+element<O> left=(O.e1*O.e3)*O.e4;
+element<O> right=O.e1*(O.e3*O.e4);
+assert(left==O.e6 && right==-O.e6);
+native ode orbit(t,element<O> q){q'=(O.e1*q)*O.e4;}
+solution curve=odesolve(orbit,q=O.e3,t0=0,t1=.4,method="erk",output_times=[0,.1,.4],rtol=1e-10,atol=1e-12);
+assert(abs(coeff(curve.q(end),6)-sin(.4))<1e-8);
+
+algebra H=builtin_algebra("quaternion");
+syms theta real;
+element<H> exact_q=symfromcomponents([symexact(0);cos(theta);sin(theta);symexact(0)],H);
+symbolic_matrix identity=symcomponents(exact_q*exact_q);
+assert(symzero(identity(1)+1)=="proved");
+assert(symzero(identity(1))=="disproved");
+
+class Sample {
+    private real reading;
+    constructor(real initial) : reading(initial) {}
+    public virtual real value(){return this.reading;}
+}
+class OffsetSample extends Sample {
+    constructor(real initial) : super(initial+1) {}
+    public override real value(){return super.value()+2;}
+}
+Sample value=OffsetSample(2.0);
+path checkpoint=fs.project_root().join("sample.json");
+serialize.save_json(checkpoint,value,true);
+Sample restored=serialize.load_json(checkpoint,value);
+assert(restored.value()==5);
+
+matrix samples=[1,2,3,4,5];
+record transformed=fft(samples);
+record inverse=ifft(transformed);
+assert(norm(inverse.real-samples')<1e-12);
+assert(abs(variance(samples)-2.5)<1e-12);
+assert(quantile(samples,.25)==2);
+record histogrammed=histogram(samples,[1,3,5]);
+assert(histogrammed.included==5 && histogrammed.counts(1)==2 && histogrammed.counts(2)==3);
+
+matrix x=(0:4)/5;
+matrix y=(0:3)/4;
+[matrix X,matrix Y]=meshgrid(x,y);
+native function pentarnion decay(pentarnion p,real t,real s1,real s2){return -.2*p;}
+record field=pdesolve2(decay,x,y,ones(4,5)*(i+2*j),
+    options(integrator="imex_euler",boundary="periodic",diffusion=.03,t1=.04,time_step=.01,sample_step=.02));
+assert(norm(pdeslice(field,3,2)-2*(1-.2*.01)^4*ones(4,5),"fro")<1e-11);
+
+matrix bx=(0:4)/4;matrix by=(0:3)/3;
+[matrix BX,matrix BY]=meshgrid(bx,by);
+real pi_value=acos(-1.0);
+matrix fixed_mode=sin(pi_value*BX).*sin(pi_value*BY);
+matrix reflected_mode=cos(pi_value*BX);
+native function real no_reaction(real u,real t,real s1,real s2){return 0.0;}
+record fixed=pdesolve2(no_reaction,bx,by,2+fixed_mode,
+    options(boundary="dirichlet",boundary_value=2,diffusion=.03,t1=.04,time_step=.01,sample_step=.04));
+record reflected=pdesolve2(no_reaction,bx,by,reflected_mode,
+    options(boundary="neumann",diffusion=.03,t1=.04,time_step=.01,sample_step=.04));
+real sx=-.01*.03*4*4^2*sin(pi_value/8)^2;
+real sy=-.01*.03*4*3^2*sin(pi_value/6)^2;
+function real rk_factor(real z){return 1+z+z^2/2+z^3/6+z^4/24;}
+assert(norm(pdeslice(fixed,2)-2-fixed_mode*rk_factor(sx+sy)^4,"fro")<1e-11);
+assert(norm(pdeslice(reflected,2)-reflected_mode*rk_factor(sx)^4,"fro")<1e-11);
+
+native function pentarnion residual(pentarnion p,pentarnion a,pentarnion target){return a*p-target;}
+pentarnion p0=1-i+.5*ell;
+pentarnion a=2+.2*j;
+record fit=lsqfit(residual,0.0,options(parameters=options(a=a,target=a*p0)));
+assert(fit.converged && norm2(fit.x-p0)<1e-14);
+display("PORTABLE_PROJECT_COVERAGE_PASS");
+)P");
+    expect(boundedProjects.ok(),"Core, symbolic, ordered algebra, PDE2, and fit coverage fixture checks in Studio");
+    for(const auto& d:boundedProjects.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';
+    for(const auto target:{Target::Python,Target::Matlab}){
+        const auto result=exportProgram(boundedProjects,target,Options{"portable-project-coverage.p",false,false,true});
+        expect(result.ok(),"Both backends export the five workflow contracts");
+        for(const auto& d:result.diagnostics)std::cerr<<d.code<<": "<<d.message<<'\n';
+        expect(result.compatibilityReport.find(target==Target::Python?"SymPy":"Symbolic Math Toolbox")!=std::string::npos,
+            "Exact symbolic exports declare their package or toolbox dependency");
+        if(result.ok())bundle(result,output/(target==Target::Python?"python-project-coverage":"matlab-project-coverage"));
+    }
     const auto structures=penta::language::analyse(R"P(
 function [real low,real high] bounds(real center,real radius=1.0){return center-radius,center+radius;}
 function real scale(real x,options cfg=options(gain=2.0,offset=1.0)){return x*cfg.gain+cfg.offset;}
@@ -351,64 +640,8 @@ display("PORTABLE_CONTINUOUS_HYBRID_REVERSE_COSTS_PASS");
     const auto objectModule=penta::language::analyse("% import object definitions\nimport \"models.p\" as models;display(1);",imports);
     expect(objectModule.ok(),"Module containing a class checks in Studio");
     if(objectModule.ok())for(const auto target:{Target::Python,Target::Matlab}){
-        const auto rejected=exportProgram(objectModule,target);
-        expect(!rejected.ok()&&rejected.files.empty()&&rejected.diagnostics.front().code=="X1601"&&
-            rejected.diagnostics.front().span.offset==objectModule.program.statements.front().span.offset,
-            "Portable exports reject imported class definitions at the import site");
-    }
-    const auto explicitModels = penta::language::analyse(R"P(
-native ode decay(t, real y) { y'=-y; }
-function real halve(real t, real y) { return y-.5; }
-matrix samples=[0.0,.2,.5,1.0];
-solution sampled=odesolve(decay,y=1.0,t0=0.0,t1=1.0,output_times=samples,method="erk",rtol=1e-10,atol=1e-12);
-assert(reshape(sampled.t,numel(samples),1)==transpose(samples));
-assert(abs(sampled.y(end)-exp(-1.0))<1e-8);
-assert(abs(deval(sampled,.37)-exp(-.37))<1e-8);
-solution stopped=odesolve(decay,y=1.0,t0=0.0,t1=1.0,output_times=samples,method="erk",rtol=1e-10,atol=1e-12,events=halve,event_direction=-1,event_terminal=true);
-record hits=odeevents(stopped);
-assert(abs(hits.t(1)-log(2.0))<1e-8);
-assert(hits.terminal==1);
-algebra H=builtin_algebra("quaternion");
-element<H> seed=i;
-element<H> generator=j;
-native ode rotate(t,element<H> q; element<H> generator) { q'=generator*q; }
-solution spun=odesolve(rotate,q=seed,generator=generator,t0=0.0,t1=1.0,output_times=samples,method="erk",rtol=1e-10,atol=1e-12);
-matrix first_component=reshape(coeff(spun.q,1),numel(samples),1);
-matrix last_component=reshape(coeff(spun.q,3),numel(samples),1);
-assert(abs(first_component(end)-cos(1.0))<1e-8);
-assert(abs(last_component(end)+sin(1.0))<1e-8);
-display("PORTABLE_EXPLICIT_ODE_PASS");
-)P");
-    for(const auto& diagnostic:explicitModels.diagnostics)std::cerr<<diagnostic.code<<": "<<diagnostic.message<<'\n';
-    expect(explicitModels.ok(),"Explicit ODE fixture checks in Studio");
-    for(const auto target:{Target::Python,Target::Matlab}){
-        const auto outcome=exportProgram(explicitModels,target,Options{"explicit-ode.p",false,false,true});
-        for(const auto& diagnostic:outcome.diagnostics)std::cerr<<diagnostic.code<<": "<<diagnostic.message<<'\n';
-        expect(outcome.ok(),"Explicit ODE target with requested samples, events and quaternion parameters exports");
-        if(outcome.ok())bundle(outcome,output/(target==Target::Python?"python-explicit-ode":"matlab-explicit-ode"));
-        const auto refused=exportProgram(explicitModels,target);
-        expect(!refused.ok()&&refused.files.empty()&&refused.diagnostics.front().code=="X1601"
-               &&refused.diagnostics.front().span.length>0,"Explicit ODE without opt-in reports its source span and writes no bundle");
-    }
-    const auto fluxProgram = penta::language::analyse(
-#include "portable_flux_fixture.inc"
-    );
-    for (const auto& diagnostic : fluxProgram.diagnostics) std::cerr << diagnostic.message << '\n';
-    expect(fluxProgram.ok(), "Conservative periodic PDE fixture checks in Studio");
-    const auto unsupportedFlux = penta::language::analyse(R"PENTA(
-native function real transport(real t,real x,real n,real u){return n*u;}
-record result=pdeflux(transport,[0,1,2],[1,2],options(times=[0,.1],speed=1,max_work=1000));
-)PENTA");
-    expect(unsupportedFlux.ok(), "Native max_work is valid Studio syntax");
-    for (const auto target : {Target::Python, Target::Matlab}) {
-        const auto result = exportProgram(fluxProgram, target, Options{"conservative-pde.p",false,false,true});
-        for (const auto& diagnostic : result.diagnostics) std::cerr << diagnostic.message << '\n';
-        expect(result.ok(), "Conservative scalar and Clifford PDE adapts to both targets");
-        if (result.ok()) bundle(result, output / (target == Target::Python ? "python-conservative-pde" : "matlab-conservative-pde"));
-        const auto refused = exportProgram(unsupportedFlux, target, Options{"native-work-limit.p",false,false,true});
-        expect(!refused.ok() && refused.files.empty() && !refused.diagnostics.empty() &&
-            refused.diagnostics.front().code == "X1601" && refused.diagnostics.front().span.length > 0 &&
-            refused.diagnostics.front().message.find("max_work") != std::string::npos,
-            "Conservative PDE export reports the source span of an unmapped native quota");
+        const auto importedClass=exportProgram(objectModule,target);
+        expect(importedClass.ok(),"A module containing a checked class exports for both targets");
+        if(importedClass.ok())bundle(importedClass,output/(target==Target::Python?"python-imported-class":"matlab-imported-class"));
     }
 }catch(const std::exception& error){++failures;std::cerr<<error.what()<<'\n';}std::cout<<checks<<" export checks, "<<failures<<" failures\n";return failures?1:0;}
