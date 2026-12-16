@@ -1,6 +1,6 @@
 # Quaternion ODE benchmarks
 
-The trigonometric cubic is the worked quaternion ODE in the short Studio methods paper. The elliptic cubic and the quaternion sine ODE are supplementary examples. All three pair a Studio integration with an independent reference and a separate exact symbolic script.
+The trigonometric cubic is the worked quaternion ODE in the short Studio methods paper. The elliptic cubic and the quaternion sine ODE are supplementary examples. All three use implicit BDF integration with an automatically differentiated Jacobian. Each benchmark includes an independent reference and a separate symbolic check. [Compare the numerical results](#numerical-results).
 
 | Benchmark | Numerical script | Exact symbolic script | Independent reference | Figure |
 | --- | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ The trigonometric cubic is the worked quaternion ODE in the short Studio methods
 ## Run the project
 
 1. On Windows, install [Pentarnion Studio 1.0](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0). On Linux, follow the [source build guide](../../../docs/BUILDING.md#linux-development-build).
-2. Copy this project to a writable folder with `figures/` and `reference/` intact. Open [quaternion-ode.pprj](quaternion-ode.pprj), choose a script, and select **Run File**. The numerical scripts use the supplied reference data and write 300 dpi PNGs in `figures/`, replacing files of the same name in the working copy.
+2. Copy this project to a writable folder with `figures/` and `reference/` intact. Open [quaternion-ode.pprj](quaternion-ode.pprj), choose a script, and select **Run File**. Each numerical script writes a 300 dpi PNG in `figures/`. The trigonometric script also writes [solver statistics](trigonometric-bdf.csv) and [Jacobian checks](trigonometric-jacobian.csv) in the project root. Rerunning a script replaces its outputs.
 3. The exact cubic proofs use the native symbolic workflow module. The project uses Studio language version `0.2`.
 
 The numerical runs use the Studio native toolchain. Boost and NumPy are needed only to regenerate the independent reference tables. Each symbolic script runs in a fresh project or directly from the command line and reads no reference CSV.
@@ -22,7 +22,7 @@ penta-run --language-version 0.2 -- 01-cubic-trigonometric-symbolic-verification
 python tests/test_symbolic_verification.py --penta-run penta-run --penta-check penta-check
 ```
 
-The [test runner](tests/test_symbolic_verification.py) checks individual proof statuses in clean directories and runs the original [half-angle](tests/trigonometric-half-angle-reference.p) and [elliptic ideal](tests/elliptic-ideal-reference.p) proofs as regressions. Deliberate mutations exercise coefficient order, clock scaling, principal branches, and exact input. The [backend fixture](tests/check-symbolic-backend.p) checks exact arithmetic and guard handling. Python only launches the Studio tools and checks their output.
+The [test runner](tests/test_symbolic_verification.py) checks individual proof statuses in clean directories and runs the original [half-angle](tests/trigonometric-half-angle-reference.p) and [elliptic ideal](tests/elliptic-ideal-reference.p) proofs as regressions. The tests deliberately change coefficient order, the order of factors in the Jacobian, clock scaling, principal branches and exact inputs to check that the verifiers reject incorrect claims. The [backend fixture](tests/check-symbolic-backend.p) checks exact arithmetic and guard handling. Python only launches the Studio tools and checks their output.
 
 ## Hamilton conventions and comparison
 
@@ -34,7 +34,9 @@ Use the ordered basis $(1,i,j,k)$ with $i^2=j^2=k^2=ijk=-1$. Quaternion multipli
 
 The source uses `A+B*q+C*(q*q)+D*((q*q)*q)` to make the order explicit. Moving a coefficient from the left to the right can change the ODE. The symbolic scripts differentiate exact expressions and require `symzero(...) == "proved"` for each Hamilton component. Their exact checks and stated domain conditions are independent of the numerical trajectory comparisons.
 
-The numerical scripts use Studio's adaptive explicit Runge–Kutta method (`erk`). Both tolerance runs request 241 physical output times over one reference period, including the endpoints. The standard pair is `rtol=1e-9`, `atol=1e-11`, and the tighter pair is `rtol=1e-12`, `atol=1e-14`. Maximum error is the largest Euclidean distance to the reference across the four Hamilton components at those times. Closure error is the distance from the final numerical state to the initial state. The reference trajectory is constructed independently of Studio's numerical solve.
+All three scripts select the implicit backward differentiation formula (BDF) method in CVODES with `method="bdf"` and `jacobian="analytic"`. Studio uses forward-mode automatic differentiation to generate the real $4\times4$ state Jacobian in Hamilton coordinates. Each script checks `odestats` to confirm that the solver requested the generated Jacobian at both tolerance settings.
+
+Each run returns 241 equally spaced samples over one reference period, including both endpoints. The standard relative and absolute tolerances are $(10^{-9},10^{-11})$. The tighter pair is $(10^{-12},10^{-14})$. The solver chooses its internal steps adaptively.
 
 ## Trigonometric cubic
 
@@ -59,6 +61,18 @@ Q(t)=Xi+\frac{3Y-4Z}{5}j+\frac{4Y+3Z}{5}k.
 ```
 
 The verifier defines $Q(t)$ directly and proves the four residual components and the initial state exactly. The unit-circle bound gives $h\ge 2-\sqrt2>0$ for all real $t$. Exact angle addition gives periodicity, including the points at odd multiples of $\pi$. A return to $Q(0)$ fixes $h=3$ from the $i$ component. The inverse rotation recovers $Y$ from the $j,k$ components, so $X+Y-3=\sin t=0$ and $\cos t=1$ at a return. The least positive period is $2\pi$. Swapping the order of the $B$ term produces an exact nonzero witness in the $i$ component at $t=0$.
+
+### Checking the Jacobian
+
+For the trigonometric cubic, the product rule gives the derivative of the vector field in a quaternion direction $v$.
+
+```math
+\mathrm{D}F(q)[v]=Bv+C(vq+qv)+D\bigl((vq+qv)q+(qq)v\bigr).
+```
+
+The [symbolic verifier](01-cubic-trigonometric-symbolic-verification.p) differentiates the four real components of $F$ with `symjacobian`. It proves that all 16 entries agree with the ordered product rule for arbitrary $q$, including states with a nonzero real component.
+
+The [numerical script](01-cubic-trigonometric.p) independently checks the compiled Jacobian in the four directions $1,i,j,k$ at $Q(m\pi/12)$ for $m=0,\ldots,23$. The largest absolute difference across the 384 entries was $2.78\times10^{-15}$. The [24 sampled checks](trigonometric-jacobian.csv) run separately from the integration and are excluded from the [solver statistics](trigonometric-bdf.csv).
 
 [![Four panels showing the imaginary orbit, the four quaternion coefficients, and the numerical errors over one period](figures/quaternion-cubic-trigonometric.png)](figures/quaternion-cubic-trigonometric.png)
 
@@ -185,14 +199,19 @@ Panel (a) marks the normalised coordinates $u/R$ and $v/R$ at successive project
 
 ## Numerical results
 
-The rebuilt Windows Studio reproduced the following measurements. The two reference generators also reproduced their checked-in CSVs byte for byte when run in scratch copies.
+The table reports measurements from the Windows build of Studio. **Maximum error** is the largest Euclidean distance between the numerical quaternion and the independent reference at the 241 output times. **Closure error** is the distance from the final numerical state to the initial quaternion. The Jacobian counts come from `odestats`.
 
-| Benchmark | Reference period | Standard max error | Standard closure | Tighter max error | Tighter closure |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Trigonometric cubic | 6.283185307179586 | 4.25232 × 10⁻⁹ | 3.21344 × 10⁻⁹ | 4.49688 × 10⁻¹² | 4.49670 × 10⁻¹² |
-| Elliptic cubic | 0.27537051156579965 | 1.59107 × 10⁻⁸ | 1.92804 × 10⁻⁹ | 1.64752 × 10⁻¹¹ | 1.67106 × 10⁻¹² |
-| Quaternion sine | 2.6846357385393325 | 8.72356 × 10⁻⁹ | 8.72356 × 10⁻⁹ | 9.24288 × 10⁻¹² | 9.24372 × 10⁻¹² |
+| Benchmark | Tolerances | Maximum error | Closure error | Jacobian calls |
+| --- | --- | ---: | ---: | ---: |
+| Trigonometric cubic | Standard | $3.44956\times10^{-7}$ | $2.17381\times10^{-7}$ | 7 |
+| Trigonometric cubic | Tighter | $2.47053\times10^{-9}$ | $2.47053\times10^{-9}$ | 19 |
+| Elliptic cubic | Standard | $1.78443\times10^{-7}$ | $6.50709\times10^{-8}$ | 11 |
+| Elliptic cubic | Tighter | $6.33591\times10^{-10}$ | $2.48206\times10^{-10}$ | 32 |
+| Quaternion sine | Standard | $8.05961\times10^{-7}$ | $8.05961\times10^{-7}$ | 8 |
+| Quaternion sine | Tighter | $4.56038\times10^{-9}$ | $4.56038\times10^{-9}$ | 22 |
 
-The trigonometric reference is purely imaginary. The maximum absolute numerical real component was 9.56089 × 10⁻¹⁰ at the standard tolerances and 1.29329 × 10⁻¹² at the tighter tolerances. In the sine run, the tighter normalised meridian return coordinates agreed with the reference to within 5.1 × 10⁻¹² per coordinate.
+The reference periods were $2\pi$ for the trigonometric cubic, approximately $0.27537051156579965$ for the elliptic cubic and $2.6846357385393325$ for the sine problem. Panel (d) of each figure adds $10^{-16}$ to the error before taking its logarithm. The table uses the unmodified errors.
+
+The trigonometric reference is purely imaginary. The maximum absolute real component of the numerical solution fell from $6.27336\times10^{-8}$ to $1.79339\times10^{-10}$ as the tolerances tightened. For the tighter sine run, the normalised coordinates $(u/R,v/R)$ at the initial state and the three meridian returns agreed with the expected values to within $2.47\times10^{-9}$ per coordinate.
 
 [Back to the paper projects](../README.md)

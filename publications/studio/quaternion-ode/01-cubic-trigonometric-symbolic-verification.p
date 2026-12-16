@@ -81,11 +81,29 @@ prove_zero("return determines h",2*h*(recovered_x-symexact("7/2"))-1);
 prove_zero("return determines sine",recovered_x+recovered_y-3-sine);
 display("PERIOD least positive return 2*pi from component recovery and exact closure");
 
+% Verify the state Jacobian as a polynomial identity for arbitrary q and v.
+% The real coordinate q0 is free, even though Q(t) has real part zero.
+syms q0 qi qj qk v0 vi vj vk real;
+symbolic_element q = symfromcomponents([q0;qi;qj;qk],H);
+symbolic_element v = symfromcomponents([v0;vi;vj;vk],H);
+symbolic_element field = A+B*q+C*(q*q)+D*((q*q)*q);
+symbolic_matrix J = symjacobian(symode(field,[q0;qi;qj;qk],t));
+% In the product rule, each differentiated factor stays in its own slot.
+symbolic_element ds = v*q+q*v;
+symbolic_element action = B*v+C*ds+D*(ds*q+(q*q)*v);
+symbolic_matrix discrepancy = symcomponents(action)-J*[v0;vi;vj;vk];
+% The discrepancy is linear in v. Its four coefficients give all 16 entries.
+prove_components("Jacobian column 1",symdiff(discrepancy,v0));
+prove_components("Jacobian column i",symdiff(discrepancy,vi));
+prove_components("Jacobian column j",symdiff(discrepancy,vj));
+prove_components("Jacobian column k",symdiff(discrepancy,vk));
+
+
 % Reverse one genuinely order-sensitive product and test an exact witness.
 symbolic_element wrong_F = A+Q*B+C*(Q*Q)+D*((Q*Q)*Q);
 symbolic_matrix witness = symcompose(symcomponents(dQ-wrong_F),t,symexact(0));
 string wrong_order = symzero(witness(2));
 display("PROOF altered product order is zero at witness",wrong_order);
 require_status(wrong_order,"disproved");
-display("EVIDENCE exact residual, exact initial state, positive denominator and angle addition");
+display("EVIDENCE exact residual, exact initial state, period and all 16 state Jacobian entries");
 display("PASS EXACT cubic trigonometric");

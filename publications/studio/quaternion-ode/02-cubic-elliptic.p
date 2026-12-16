@@ -1,4 +1,4 @@
-% Section 4.1. A left-coefficient Hamilton cubic with an elliptic orbit.
+% A left-coefficient Hamilton cubic with an elliptic orbit.
 % Start with an empty workspace and close figures from any preceding run.
 clc;
 clear;
@@ -35,12 +35,20 @@ real run_rtol = 1e-9;
 real run_atol = 1e-11;
 real tight_rtol = 1e-12;
 real tight_atol = 1e-14;
+% CVODES requests the state Jacobian computed by forward-mode differentiation.
 solution first_run = odesolve(cubic, q=initial, A=A, B=B, C=C, D=D,
     t0=0.0, t1=period, output_times=report_times,
-    method="erk", rtol=run_rtol, atol=run_atol);
+    method="bdf", jacobian="analytic", rtol=run_rtol, atol=run_atol);
 solution tight_run = odesolve(cubic, q=initial, A=A, B=B, C=C, D=D,
     t0=0.0, t1=period, output_times=report_times,
-    method="erk", rtol=tight_rtol, atol=tight_atol);
+    method="bdf", jacobian="analytic", rtol=tight_rtol, atol=tight_atol);
+
+record standard_stats = odestats(first_run);
+record tight_stats = odestats(tight_run);
+assert(standard_stats.method == "bdf" && standard_stats.jacobian == "analytic" && standard_stats.jacobian_evaluations > 0);
+assert(tight_stats.method == "bdf" && tight_stats.jacobian == "analytic" && tight_stats.jacobian_evaluations > 0);
+display("BDF Jacobian calls", "standard", standard_stats.jacobian_evaluations,
+    "tighter", tight_stats.jacobian_evaluations);
 
 function matrix euclidean_error(matrix numeric, matrix reference) {
     % Each row is one sample in the ordered Hamilton basis (1, i, j, k).
@@ -56,7 +64,7 @@ function real maximum_value(matrix values) {
 
 function void report_run(string label, real relative_tolerance, real absolute_tolerance,
                          real period, matrix samples, matrix error_values, real closure) {
-    display(label, "method", "erk", "rtol", relative_tolerance, "atol", absolute_tolerance);
+    display(label, "method", "bdf", "rtol", relative_tolerance, "atol", absolute_tolerance);
     display(label, "comparison points", size(samples,1), "reference period", period);
     display(label, "maximum Euclidean error", maximum_value(error_values), "closure error", closure);
 }
@@ -75,8 +83,8 @@ function void comparison_panel(matrix t, matrix first, matrix second, matrix fir
     real scale = maximum_value(abs([first;second;first_ref;second_ref]));
     real span = maximum_value([first;second;first_ref;second_ref])
         + maximum_value(-[first;second;first_ref;second_ref]);
-    real vertical_step = max(0.012*span, 1e-8*max(1.0, scale));
-    real horizontal_step = 0.008*(t(end)-t(1));
+    real vertical_step = max(0.018*span, 1e-8*max(1.0, scale));
+    real horizontal_step = 0.0105*(t(end)-t(1));
     matrix angle = linspace(0.0, 2.0*acos(-1.0), 17);
     % Keep markers away from the plot borders. Error evaluation still uses every point.
     for (sample_index = 13:24:229) {
@@ -147,11 +155,11 @@ title("(a) Imaginary-coordinate projection");
 subplot(2,2,2);
 comparison_panel(times, tighter(:,1), tighter(:,2), reference_values(:,1), reference_values(:,2));
 title("(b)$\\;\\textcolor{#1a579e}{q_0}\\;$and$\\;\\textcolor{#c24a1f}{q_i}$");
-caption("Studio: lines   |   Analytic reference: circles");
+caption("BDF curves and analytic samples (circles)");
 subplot(2,2,3);
 comparison_panel(times, tighter(:,3), tighter(:,4), reference_values(:,3), reference_values(:,4));
 title("(c)$\\;\\textcolor{#1a579e}{q_j}\\;$and$\\;\\textcolor{#c24a1f}{q_k}$");
 subplot(2,2,4);
 error_panel(times, standard_error, tighter_error, 1e-16);
-exportgraphics("figures/quaternion-cubic-elliptic.png", options(width_cm=21.6, height_cm=14.7, dpi=300,
+exportgraphics("figures/quaternion-cubic-elliptic.png", options(width_cm=20.0, height_cm=13.8, dpi=300,
     layout="compact", overwrite=1, create_directory=1));

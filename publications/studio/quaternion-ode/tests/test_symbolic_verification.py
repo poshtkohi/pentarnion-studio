@@ -75,6 +75,8 @@ class SymbolicVerificationTests(unittest.TestCase):
             self.hamilton(proof_result, "residual", "initial", "closure")
             self.proof(proof_result, "altered product order is zero at witness", "disproved")
         self.hamilton(original, "square", "closed-form chart", "chart extension", "period")
+        for column in COMPONENTS:
+            self.hamilton(result, f"Jacobian column {column}")
         for label in ("unit circle bound", "positive lower bound identity", "period cosine",
                       "period sine", "return determines h", "return determines sine"):
             self.proof(result, label)
@@ -131,6 +133,10 @@ class SymbolicVerificationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertRegex(result.stdout + result.stderr, evidence_pattern)
         self.assertNotRegex(result.stdout, r"(?m)^PASS\b")
+
+    def test_trigonometric_wrong_jacobian_order_fails(self):
+        self.rejects(TRIG, ("symbolic_element ds = v*q+q*v;", "symbolic_element ds = v*q+v*q;"),
+                     r"(?m)^PROOF Jacobian column [1ijk] [1ijk] (?:disproved|unknown)$")
 
     def test_trigonometric_wrong_order_fails(self):
         self.rejects(TRIG, ("symbolic_element F = A+B*Q", "symbolic_element F = A+Q*B"),
