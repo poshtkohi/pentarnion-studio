@@ -3,7 +3,7 @@
 **Pentarnion Studio: symbolic and numerical computation with quaternions,
 octonions, Clifford algebras and user-defined algebras**
 
-Alireza Poshtkohi and Susanne Pumplün · In preparation
+Submitted for publication.
 
 ## Run a project
 

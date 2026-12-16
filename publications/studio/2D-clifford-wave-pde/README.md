@@ -2,8 +2,6 @@
 
 Open `2D-clifford-wave-pde.pprj` in Pentarnion Studio and run `2D-clifford-wave-pde.p` with **Run File**. The project uses the native 2D `pdeflux` overload and an H.264 encoder. Keep the `styles` folder with the project. A successful run regenerates `wave-convergence.csv`, two PNG figures, and two MP4s in the project folder. Both movies show the magnetic field $h$ as a 3D surface over $s_1,s_2$, with fixed camera, axis limits and colour scale throughout each clip. Horizontal arrows show the in-plane electric field and sit slightly above the surface for visibility. Both movies retain all 60 frames at 6 fps. The times beside the titles are physical simulation times in seconds.
 
-Verified with Pentarnion Studio 0.2, Windows Release, executable SHA-256 `FBB00AA2481AB39F9F7B2326F04CBB53D75F8F92F0D1054ADF01D43A78295962`.
-
 ## Movies
 
 - [Standing wave](movies/2D-clifford-wave-standing.mp4)
