@@ -133,6 +133,50 @@ actual_rhs = I*((-pi_exact)*one+q+sine_q*q);
 coordinate_rhs = (-sine_g*y)*one+sine_f*I+(-sine_g*v)*J+(sine_g*u)*K;
 prove_hamilton("rhs", symcomponents(actual_rhs-coordinate_rhs));
 
+% Check the full state Jacobian in the original Hamilton basis. Here the
+% three imaginary coordinates vary freely on the branch norm_h > 0.
+syms qi qj qk dx di dj dk t real;
+h_state = symfromcomponents([0;qi;qj;qk],H);
+state = x*one+h_state;
+symbolic norm_h = sqrt(qi^2+qj^2+qk^2);
+symbolic radial = sinh(norm_h)/norm_h;
+symbolic beta_h = cos(x)*radial;
+sine_state = (sin(x)*cosh(norm_h))*one+beta_h*h_state;
+field = I*((-pi_exact)*one+state+sine_state*state);
+symbolic_matrix jac = symjacobian(symode(field,[x;qi;qj;qk],t));
+
+% In direction d=dx+w the radius changes by <h_state,w>/norm_h. Differentiate
+% both scalar kernels, then keep the factors of sin(q)*q in their own slots.
+w = symfromcomponents([0;di;dj;dk],H);
+direction = dx*one+w;
+symbolic dr = (qi*di+qj*dj+qk*dk)/norm_h;
+symbolic da = cos(x)*cosh(norm_h)*dx+sin(x)*sinh(norm_h)*dr;
+symbolic db = -sin(x)*radial*dx+cos(x)*(cosh(norm_h)-radial)*dr/norm_h;
+ds = da*one+db*h_state+beta_h*w;
+action = I*(direction+ds*state+sine_state*direction);
+symbolic_matrix discrepancy = symcomponents(action)-jac*[dx;di;dj;dk];
+prove_hamilton("Jacobian column 1",symdiff(discrepancy,dx));
+prove_hamilton("Jacobian column i",symdiff(discrepancy,di));
+prove_hamilton("Jacobian column j",symdiff(discrepancy,dj));
+prove_hamilton("Jacobian column k",symdiff(discrepancy,dk));
+
+% At a real state x, avoid the removable 0/0. Differentiate the exact
+% restrictions to x+s and to x+s*e for e=i,j,k. On each imaginary line
+% sin(x+s*e)=sin(x)*cosh(s)+cos(x)*sinh(s)*e. Keep w formal and substitute
+% each unit vector only after differentiation with respect to s (=scale).
+symbolic slope = 1+sin(x)+x*cos(x);
+axis_rhs = I*((-pi_exact+x+x*sin(x))*one);
+prove_hamilton("Real Jacobian column 1",symdiff(symcomponents(axis_rhs),x)-symcomponents(slope*I));
+line_state = x*one+scale*w;
+line_sine = (sin(x)*cosh(scale))*one+(cos(x)*sinh(scale))*w;
+line_rhs = I*((-pi_exact)*one+line_state+line_sine*line_state);
+symbolic_matrix line_derivative = symcompose(symdiff(symcomponents(line_rhs),scale),scale,zero_exact);
+symbolic_matrix line_check = line_derivative-symcomponents(slope*(I*w));
+prove_hamilton("Real Jacobian column i",symcompose(line_check,[di;dj;dk],symexact([1;0;0])));
+prove_hamilton("Real Jacobian column j",symcompose(line_check,[di;dj;dk],symexact([0;1;0])));
+prove_hamilton("Real Jacobian column k",symcompose(line_check,[di;dj;dk],symexact([0;0;1])));
+display("EVIDENCE all 16 state Jacobian entries for r>0 and separately on the real axis");
+
 % Reject a change to the multiplication order with an exact witness. At
 % x=y=v=0 and u=1, sin(q)=sinh(1)*J and g=1, independent of beta.
 symbolic_matrix wrong = symcomponents(inner*I-candidate);

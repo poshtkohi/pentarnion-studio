@@ -93,6 +93,8 @@ class SymbolicVerificationTests(unittest.TestCase):
             self.has_line(proof_result, "DOMAIN b>0, 0<m<1, r>=b, n>0, omega>0, dt/dphi>0")
             self.has_line(proof_result, "PROOF first positive return phi=2*pi proved from the k and i components")
             self.has_line(proof_result, "PERIOD exact: integral from 0 to 2*pi of r/(omega*n) dphi")
+        for column in COMPONENTS:
+            self.hamilton(result, f"Jacobian column {column}")
         for root in ("sqrt(26)", "n", "omega"):
             self.proof(result, f"principal root {root}")
         self.proof(result, "half-turn i sign")
@@ -110,6 +112,8 @@ class SymbolicVerificationTests(unittest.TestCase):
                       "analytic cosine scalar derivative", "analytic cosine imaginary derivative",
                       "real continuation sinh slope", "real continuation value"):
             self.proof(result, group)
+        for column in COMPONENTS:
+            self.hamilton(result, f"Jacobian column {column}", f"Real Jacobian column {column}")
         self.proof(result, "negative product order", "disproved")
         self.assertIn("Y>0 and G!=0", result.stdout)
         self.assertIn("R>0", result.stdout)
@@ -150,6 +154,10 @@ class SymbolicVerificationTests(unittest.TestCase):
         self.rejects(TRIG, ("symbolic h = 2+cos(t)-sin(t);", "symbolic h = symexact(0);"),
                      r"(?i)0 cannot satisfy nonzero|(?:denominator|division by) .*zero")
 
+    def test_elliptic_wrong_jacobian_order_fails(self):
+        self.rejects(ELLIPTIC, ("symbolic_element ds = v*q+q*v;", "symbolic_element ds = v*q+v*q;"),
+                     r"(?m)^PROOF Jacobian column [1ijk] [1ijk] (?:disproved|unknown)$")
+
     def test_elliptic_wrong_coefficient_fails(self):
         self.rejects(ELLIPTIC, ("[0;-24;-10;0]", "[0;24;-10;0]"),
                      r"(?m)^PROOF residual [1ijk] (?:disproved|unknown)$")
@@ -165,6 +173,18 @@ class SymbolicVerificationTests(unittest.TestCase):
     def test_elliptic_negative_radical_branch_fails(self):
         self.rejects(ELLIPTIC, ("symbolic n=sqrt(1-m*s^2);", "symbolic n=-sqrt(1-m*s^2);"),
                      r"(?m)^PROOF principal root n (?:disproved|unknown)$")
+
+    def test_sine_wrong_jacobian_order_fails(self):
+        self.rejects(SINE, ("ds*state+sine_state*direction", "state*ds+sine_state*direction"),
+                     r"(?m)^PROOF Jacobian column [1ijk] [1ijk] (?:disproved|unknown)$")
+
+    def test_sine_missing_radial_derivative_fails(self):
+        self.rejects(SINE, ("db*h_state+beta_h*w", "beta_h*w"),
+                     r"(?m)^PROOF Jacobian column [1ijk] [1ijk] (?:disproved|unknown)$")
+
+    def test_sine_wrong_real_axis_jacobian_fails(self):
+        self.rejects(SINE, ("slope*(I*w)", "slope*(w*I)"),
+                     r"(?m)^PROOF Real Jacobian column [ijk] [ijk] (?:disproved|unknown)$")
 
     def test_sine_wrong_order_fails(self):
         self.rejects(SINE, ("actual_rhs = I*((-pi_exact)*one+q+sine_q*q);",

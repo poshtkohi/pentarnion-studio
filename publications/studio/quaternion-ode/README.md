@@ -1,18 +1,18 @@
 # Quaternion ODE benchmarks
 
-The trigonometric cubic is the worked quaternion ODE in the short Studio methods paper. The elliptic cubic and the quaternion sine ODE are supplementary examples. All three use implicit BDF integration with an automatically differentiated Jacobian. Each benchmark includes an independent reference and a separate symbolic check. [Compare the numerical results](#numerical-results).
+The trigonometric cubic is the worked quaternion ODE in the short Studio methods paper. The elliptic cubic and the quaternion sine ODE are supplementary examples. All three use implicit BDF integration with an automatically differentiated Jacobian. Each benchmark includes an independent trajectory reference, an exact proof of all 16 Jacobian entries and a numerical check of the compiled derivative. [Jacobian checks](#state-jacobian-checks) · [Integration errors](#numerical-results)
 
 | Benchmark | Numerical script | Exact symbolic script | Independent reference | Figure |
 | --- | --- | --- | --- | --- |
-| [Trigonometric cubic](#trigonometric-cubic) | [Run the ODE](01-cubic-trigonometric.p) | [Verify the ODE](01-cubic-trigonometric-symbolic-verification.p) | Closed form evaluated in the numerical script | [Orbit and errors](figures/quaternion-cubic-trigonometric.png) |
-| [Elliptic cubic](#elliptic-cubic) | [Run the ODE](02-cubic-elliptic.p) | [Verify the ODE](02-cubic-elliptic-symbolic-verification.p) | [Generator](reference/generate-elliptic-reference.cpp) · [CSV](reference/elliptic-reference.csv) | [Orbit and errors](figures/quaternion-cubic-elliptic.png) |
+| [Trigonometric cubic](#trigonometric-cubic) | [Run the ODE](01-cubic-trigonometric.p) | [Verify the identities](01-cubic-trigonometric-symbolic-verification.p) | Closed form evaluated in the numerical script | [Orbit and errors](figures/quaternion-cubic-trigonometric.png) |
+| [Elliptic cubic](#elliptic-cubic) | [Run the ODE](02-cubic-elliptic.p) | [Verify the identities](02-cubic-elliptic-symbolic-verification.p) | [Generator](reference/generate-elliptic-reference.cpp) · [CSV](reference/elliptic-reference.csv) | [Orbit and errors](figures/quaternion-cubic-elliptic.png) |
 | [Quaternion sine ODE](#quaternion-sine-ode) | [Run the ODE](03-quaternion-sine.p) | [Verify the identities](03-quaternion-sine-symbolic-verification.p) | [Generator](reference/generate-quaternion-sine-reference.py) · [CSV](reference/quaternion-sine-reference.csv) | [Meridian returns and errors](figures/quaternion-sine.png) |
 
 ## Run the project
 
 1. On Windows, install [Pentarnion Studio 1.0](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0). On Linux, follow the [source build guide](../../../docs/BUILDING.md#linux-development-build).
-2. Copy this project to a writable folder with `figures/` and `reference/` intact. Open [quaternion-ode.pprj](quaternion-ode.pprj), choose a script, and select **Run File**. Each numerical script writes a 300 dpi PNG in `figures/`. The trigonometric script also writes [solver statistics](trigonometric-bdf.csv) and [Jacobian checks](trigonometric-jacobian.csv) in the project root. Rerunning a script replaces its outputs.
-3. The exact cubic proofs use the native symbolic workflow module. The project uses Studio language version `0.2`.
+2. Copy this project to a writable folder with `figures/` and `reference/` intact. Open [quaternion-ode.pprj](quaternion-ode.pprj), choose a script, and select **Run File**. Each numerical script writes a 300 dpi PNG in `figures/` and a CSV of [Jacobian checks](#state-jacobian-checks) in the project root. The trigonometric script also writes [solver statistics](trigonometric-bdf.csv). Rerunning a script replaces its outputs.
+3. For all 24 sine samples, run the [numerical tests](tests/test_numerical_jacobians.py) below or select each [sine group](#sine-jacobian) in Studio. The project uses language version `0.2` and the native symbolic workflow module.
 
 The numerical runs use the Studio native toolchain. Boost and NumPy are needed only to regenerate the independent reference tables. Each symbolic script runs in a fresh project or directly from the command line and reads no reference CSV.
 
@@ -20,9 +20,12 @@ The numerical runs use the Studio native toolchain. Boost and NumPy are needed o
 penta-check --language-version 0.2 -- 01-cubic-trigonometric-symbolic-verification.p
 penta-run --language-version 0.2 -- 01-cubic-trigonometric-symbolic-verification.p
 python tests/test_symbolic_verification.py --penta-run penta-run --penta-check penta-check
+python tests/test_numerical_jacobians.py --penta-run penta-run
 ```
 
-The [test runner](tests/test_symbolic_verification.py) checks individual proof statuses in clean directories and runs the original [half-angle](tests/trigonometric-half-angle-reference.p) and [elliptic ideal](tests/elliptic-ideal-reference.p) proofs as regressions. The tests deliberately change coefficient order, the order of factors in the Jacobian, clock scaling, principal branches and exact inputs to check that the verifiers reject incorrect claims. The [backend fixture](tests/check-symbolic-backend.p) checks exact arithmetic and guard handling. Python only launches the Studio tools and checks their output.
+The [symbolic tests](tests/test_symbolic_verification.py) check individual proof statuses in clean directories and run the original [half-angle](tests/trigonometric-half-angle-reference.p) and [elliptic ideal](tests/elliptic-ideal-reference.p) proofs as regressions. The tests deliberately change coefficient order, the order of factors in the Jacobian, clock scaling, principal branches and exact inputs to check that the verifiers reject incorrect claims. The [backend fixture](tests/check-symbolic-backend.p) checks exact arithmetic and guard handling.
+
+The [numerical tests](tests/test_numerical_jacobians.py) run the elliptic cubic and all three sine groups in temporary folders. They check sample times and errors, confirm that BDF requested the generated Jacobian and require Studio to reject deliberately incorrect derivatives. Both test suites use only the Python standard library and the Studio tools. On Windows, if the native compiler reports that its cache path is too long, set `TEMP` and `TMP` to a short writable path before running the tests.
 
 ## Hamilton conventions and comparison
 
@@ -37,6 +40,18 @@ The source uses `A+B*q+C*(q*q)+D*((q*q)*q)` to make the order explicit. Moving a
 All three scripts select the implicit backward differentiation formula (BDF) method in CVODES with `method="bdf"` and `jacobian="analytic"`. Studio uses forward-mode automatic differentiation to generate the real $4\times4$ state Jacobian in Hamilton coordinates. Each script checks `odestats` to confirm that the solver requested the generated Jacobian at both tolerance settings.
 
 Each run returns 241 equally spaced samples over one reference period, including both endpoints. The standard relative and absolute tolerances are $(10^{-9},10^{-11})$. The tighter pair is $(10^{-12},10^{-14})$. The solver chooses its internal steps adaptively.
+
+## State Jacobian checks
+
+For each model, the symbolic script uses `symjacobian` to differentiate the four real components of the vector field. It compares the resulting columns with an independently derived directional derivative in the directions $1,i,j,k$. Each of the 16 differences must give `"proved"` with `symzero`. The sine script handles the real axis separately.
+
+The numerical scripts call `jacobian` on the declared native ODE at independent reference states $Q(mT/24)$ for $m=0,\ldots,23$. This gives 384 entry comparisons per orbit. The table reports the largest absolute difference on the tested Windows build. The scripts require every absolute entry difference to be below $10^{-12}$. These calls are separate from the solver statistics.
+
+| Model | Reference states | Largest absolute entry difference | Per-state results |
+| --- | ---: | ---: | --- |
+| Trigonometric cubic | 24 | $2.78\times10^{-15}$ | [CSV](trigonometric-jacobian.csv) |
+| Elliptic cubic | 24 | $7.11\times10^{-15}$ | [CSV](elliptic-jacobian.csv) |
+| Quaternion sine | 24 | $1.78\times10^{-15}$ | [Group 0](sine-jacobian-0.csv) · [Group 1](sine-jacobian-1.csv) · [Group 2](sine-jacobian-2.csv) |
 
 ## Trigonometric cubic
 
@@ -72,7 +87,7 @@ For the trigonometric cubic, the product rule gives the derivative of the vector
 
 The [symbolic verifier](01-cubic-trigonometric-symbolic-verification.p) differentiates the four real components of $F$ with `symjacobian`. It proves that all 16 entries agree with the ordered product rule for arbitrary $q$, including states with a nonzero real component.
 
-The [numerical script](01-cubic-trigonometric.p) independently checks the compiled Jacobian in the four directions $1,i,j,k$ at $Q(m\pi/12)$ for $m=0,\ldots,23$. The largest absolute difference across the 384 entries was $2.78\times10^{-15}$. The [24 sampled checks](trigonometric-jacobian.csv) run separately from the integration and are excluded from the [solver statistics](trigonometric-bdf.csv).
+The [numerical script](01-cubic-trigonometric.p) uses the closed form at $t=m\pi/12$ for the [24 checks](trigonometric-jacobian.csv).
 
 [![Four panels showing the imaginary orbit, the four quaternion coefficients, and the numerical errors over one period](figures/quaternion-cubic-trigonometric.png)](figures/quaternion-cubic-trigonometric.png)
 
@@ -132,6 +147,12 @@ T=\int_0^{2\pi}\frac{c-d\sin^2\phi}{\omega\sqrt{1-m\sin^2\phi}}\,d\phi
 
 Here $K(m)$ and $E(m)$ are the complete Legendre integrals of the first and second kinds, both written with **parameter** $m$. The exact integral expression follows from $r=a+Ln^2$ and the four equal quarter-period integrals. The decimal is its numerical evaluation. Boost.Math expects the **modulus** $k=\sqrt m$.
 
+### Elliptic Jacobian
+
+The [verification script](02-cubic-elliptic-symbolic-verification.p) applies the [ordered product rule](#checking-the-jacobian) with $B=26i$, $C=-3i$ and $D=i$. The state $q$ is arbitrary. This checks the derivative with respect to the four state coordinates independently of the change of time variable in the trajectory proof.
+
+The [numerical script](02-cubic-elliptic.p) takes every tenth row of the independent table, starting at the initial state and omitting the repeated endpoint. The [24 states](elliptic-jacobian.csv) are equally spaced in physical time. The corresponding amplitude increments vary.
+
 ### Independent reference
 
 The C++ generator evaluates the elliptic time map in 70-decimal-digit arithmetic and inverts it with bracketed Newton iteration at 241 uniformly spaced physical times including both endpoints. It checks the time map by composite Gauss–Legendre quadrature and compares the analytical derivative with the Hamilton vector field. The documented Windows run found maximum time inversion and quadrature differences of $1.210\times10^{-60}$ and $3.645\times10^{-52}$, and an analytical derivative residual of $4.064\times10^{-75}$. The CSV stores 25 significant digits in five columns, for time and $(q_0,q_i,q_j,q_k)$. Its measured binary64 reference error at the stored times is $1.820\times10^{-15}$ in the four-component norm. [C++ generator](reference/generate-elliptic-reference.cpp) · [Reference CSV](reference/elliptic-reference.csv) · [Reference notes](reference/elliptic-reference.md)
@@ -171,6 +192,23 @@ F=-\pi+x+x\alpha-r^2\beta,\qquad G=1+\alpha+x\beta,\qquad
 ```
 
 The last two equations give $d(u^2+v^2)/dt=0$. For $R>0$ set $u=R\cos\theta$ and $v=R\sin\theta$, with $\theta(0)=0$. Then $\dot\theta=G$ and $r^2=y^2+R^2$.
+
+### Sine Jacobian
+
+Write $S(q)=\sin q$ and $f(q)=I(-\pi+q+S(q)q)$. The [verification script](03-quaternion-sine-symbolic-verification.p) differentiates the coordinate expression for $f$ in the original Hamilton basis. To check it independently, let $d=\delta x+w$ with $w$ purely imaginary. For $r>0$ the change in radius is $\delta r=\langle h,w\rangle/r$. With $c=\sinh(r)/r$, the two scalar kernels above give
+
+```math
+\begin{aligned}
+\delta\alpha &= \cos x\cosh r\,\delta x + \sin x\sinh r\,\delta r,\\
+\delta\beta &= -\sin x\,c\,\delta x + \cos x\,\frac{\cosh r-c}{r}\,\delta r,\\
+\mathrm{D}S(q)[d] &= \delta\alpha + \delta\beta\,h+\beta w,\\
+\mathrm{D}f(q)[d] &= I\bigl(d+\mathrm{D}S(q)[d]\,q+S(q)d\bigr).
+\end{aligned}
+```
+
+The order matters because $d$ and $q$ need not commute. On the real axis the script differentiates the restrictions to $x+s$ and $x+se$ for $e=i,j,k$ at $s=0$. It proves all four columns of $\mathrm{D}f(x)[d]=(1+\sin x+x\cos x)\,I d$ without dividing by $r$.
+
+The [numerical script](03-quaternion-sine.p) checks eight interleaved orbit samples per run to stay within Studio's operation limit. Set `jacobian_group` to 0 (default), 1 or 2 and use **Run File** for each group. Group $g$ covers $m=g,g+3,\ldots,g+21$. Each group writes its own CSV and checks one additional real state. Groups 0, 1 and 2 use $x=0.75$, $0$ and $-1.25$, respectively. The maximum absolute difference across those 48 extra entries was $2.22\times10^{-16}$.
 
 ### Independent quadrature reference
 

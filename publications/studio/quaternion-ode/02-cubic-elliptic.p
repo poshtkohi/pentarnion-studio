@@ -62,6 +62,15 @@ function real maximum_value(matrix values) {
     return largest(1);
 }
 
+% Differentiate by hand in direction h, keeping the factors in order.
+% A is constant. The four basis directions give the columns of the Jacobian.
+function matrix derivative_column(element<H> q, element<H> h,
+                                  element<H> B, element<H> C, element<H> D) {
+    element<H> ds = h*q + q*h;
+    element<H> column = B*h + C*ds + D*(ds*q + (q*q)*h);
+    return reshape(algebra_coefficients(column),4,1);
+}
+
 function void report_run(string label, real relative_tolerance, real absolute_tolerance,
                          real period, matrix samples, matrix error_values, real closure) {
     display(label, "method", "bdf", "rtol", relative_tolerance, "atol", absolute_tolerance);
@@ -134,6 +143,30 @@ matrix standard = [reshape(coeff(first_run.q,0),241,1), reshape(coeff(first_run.
 matrix tighter = [reshape(coeff(tight_run.q,0),241,1), reshape(coeff(tight_run.q,1),241,1),
     reshape(coeff(tight_run.q,2),241,1), reshape(coeff(tight_run.q,3),241,1)];
 matrix reference_values = reference_table(:,2:5);
+
+% Ask for derivatives of the declared ODE at the reference states. This
+% separate check does not count towards the integrators' Jacobian calls.
+record problem = options(model=cubic, parameters=options(A=A,B=B,C=C,D=D));
+options fixed = options(parameters=problem.parameters,method="analytic");
+real jacobian_error = 0.0;
+% Take every tenth reference state at t = m*T/24, m = 0,...,23.
+% Physical time is uniform on this grid, but the elliptic amplitude is not.
+matrix checks = zeros(24,2);
+for (phase = 1:24) {
+    integer n = 1 + 10*(phase-1);
+    element<H> point = reference_values(n,1)*H.one + reference_values(n,2)*H.i
+        + reference_values(n,3)*H.j + reference_values(n,4)*H.k;
+    matrix J = jacobian(problem.model,point,fixed);
+    matrix expected = [derivative_column(point,H.one,B,C,D), derivative_column(point,H.i,B,C,D),
+                       derivative_column(point,H.j,B,C,D), derivative_column(point,H.k,B,C,D)];
+    assert(size(J,1) == 4 && size(J,2) == 4);
+    real difference = maximum_value(abs(J - expected));
+    assert(difference < 1e-12);
+    checks(phase,:) = [times(n),difference];
+    jacobian_error = max(jacobian_error,difference);
+}
+display("Maximum absolute Jacobian entry error at 24 reference states", jacobian_error);
+
 % Compare all four coordinates at each output time. Closure separately
 % measures the distance from the last computed point back to q(0).
 matrix standard_error = euclidean_error(standard, reference_values);
@@ -144,7 +177,7 @@ assert(standard_error(1) < 1e-12);
 assert(maximum_value(tighter_error) < maximum_value(standard_error));
 report_run("Standard", run_rtol, run_atol, period, standard, standard_error, standard_closure);
 report_run("Tighter", tight_rtol, tight_atol, period, tighter, tighter_error, tighter_closure);
-
+writematrix(checks,"elliptic-jacobian.csv",options(header="time,max_abs_entry_error"));
 
 % Panel (a) shows the orbit. Panels (b) and (c) overlay the tighter solve
 % with reference circles. Panel (d) shows both runs' errors.

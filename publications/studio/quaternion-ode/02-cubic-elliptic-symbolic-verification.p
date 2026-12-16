@@ -23,14 +23,31 @@ symbolic_element dQ=symfromcomponents(diff(components,phi),H);
 symbolic_element timed_derivative=(omega*n/r)*dQ;
 symbolic_matrix residual=symcomponents(timed_derivative-(A+B*Q+C*(Q*Q)+D*((Q*Q)*Q)));
 
-function void require_proof(string label, string status) {
-    display("PROOF",label,status);
+function void require_proved(string status) {
     if (status=="unknown") {
         display("INCOMPLETE cubic elliptic");
     } else if (status!="proved") {
         display("FAIL cubic elliptic");
     }
     assert(status=="proved");
+}
+
+function void require_proof(string label, string status) {
+    display("PROOF",label,status);
+    require_proved(status);
+}
+
+function void prove_component(string label, string component, symbolic value) {
+    string status = symzero(value);
+    display("PROOF",label,component,status);
+    require_proved(status);
+}
+
+function void prove_components(string label, symbolic_matrix values) {
+    prove_component(label,"1",values(1));
+    prove_component(label,"i",values(2));
+    prove_component(label,"j",values(3));
+    prove_component(label,"k",values(4));
 }
 
 % The positive root of the strictly increasing x^2-26 on x>0 lies in (5,6).
@@ -77,6 +94,23 @@ symbolic_matrix half_turn=symcompose(components,phi,symexact("pi"));
 require_proof("half-turn i sign",symzero(half_turn(2)+initial(2)));
 display("PROOF first positive return phi=2*pi proved from the k and i components");
 
+% Differentiate at an arbitrary Hamilton state q, independently of the
+% elliptic parametrisation Q(phi). The field has no explicit time dependence.
+syms t q0 qi qj qk v0 vi vj vk real;
+symbolic_element q = symfromcomponents([q0;qi;qj;qk],H);
+symbolic_element v = symfromcomponents([v0;vi;vj;vk],H);
+symbolic_element field = A+B*q+C*(q*q)+D*((q*q)*q);
+symbolic_matrix J = symjacobian(symode(field,[q0;qi;qj;qk],t));
+% In the product rule, each differentiated factor stays in its own slot.
+symbolic_element ds = v*q+q*v;
+symbolic_element action = B*v+C*ds+D*(ds*q+(q*q)*v);
+symbolic_matrix discrepancy = symcomponents(action)-J*[v0;vi;vj;vk];
+% The discrepancy is linear in v. Its four coefficients give all 16 entries.
+prove_components("Jacobian column 1",symdiff(discrepancy,v0));
+prove_components("Jacobian column i",symdiff(discrepancy,vi));
+prove_components("Jacobian column j",symdiff(discrepancy,vj));
+prove_components("Jacobian column k",symdiff(discrepancy,vk));
+
 % Reverse the sign of A's i coefficient. Substituting phi=0 in the altered
 % residual gives an exact nonzero witness without numerical evaluation.
 symbolic_element wrong_A=symfromcomponents(symexactmatrix("[0;24;-10;0]"),H);
@@ -94,5 +128,5 @@ symbolic period=4*(a*Kcomplete+L*Ecomplete)/omega;
 display("PERIOD exact: integral from 0 to 2*pi of r/(omega*n) dphi");
 display("PERIOD identity, Kcomplete=K(m), Ecomplete=E(m)");
 mathdisplay(period);
-display("EVIDENCE exact direct Hamilton residual, with principal real branches");
+display("EVIDENCE exact direct Hamilton residual with principal real branches and all 16 state Jacobian entries");
 display("PASS EXACT cubic elliptic");

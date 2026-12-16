@@ -29,6 +29,68 @@ native ode resonant_sine(t, element<H> q; element<H> I, real pi_value) {
     q' = I*(-pi_value + q + (sin(q)*q));
 }
 
+% Differentiate the real scalar kernels of sin(q) independently of the
+% compiled ODE. For a noncommuting direction d, cos(q)*d need not equal
+% Dsin(q)[d]. Write q=x+h and d=dx+w with h and w purely imaginary.
+function matrix sine_column(element<H> point, element<H> d, element<H> axis_i) {
+    real x = coeff(point,0);
+    real dx = coeff(d,0);
+    element<H> h = point-x;
+    element<H> w = d-dx;
+    real r = algebra_norm(h);
+    if (r == 0.0) {
+        % The real-axis derivative is finite in all four basis directions.
+        return reshape(algebra_coefficients((1.0+sin(x)+x*cos(x))*(axis_i*d)),4,1);
+    }
+    real dr = (coeff(h,1)*coeff(w,1) + coeff(h,2)*coeff(w,2) + coeff(h,3)*coeff(w,3))/r;
+    real radial = sinh(r)/r;
+    real beta = cos(x)*radial;
+    real da = cos(x)*cosh(r)*dx + sin(x)*sinh(r)*dr;
+    real db = -sin(x)*radial*dx + cos(x)*(cosh(r)-radial)*dr/r;
+    element<H> sine_value = sin(x)*cosh(r) + beta*h;
+    element<H> ds = da + db*h + beta*w;
+    element<H> column = axis_i*(d + ds*point + sine_value*d);
+    return reshape(algebra_coefficients(column),4,1);
+}
+
+function real sine_check(element<H> point, element<H> axis_i, matrix computed) {
+    matrix expected = [sine_column(point,H.one,axis_i), sine_column(point,H.i,axis_i),
+                       sine_column(point,H.j,axis_i), sine_column(point,H.k,axis_i)];
+    assert(size(computed,1) == 4 && size(computed,2) == 4);
+    matrix largest = max(abs(computed(:)-expected(:)));
+    assert(largest(1) < 1e-12);
+    return largest(1);
+}
+
+% Check the declared ODE independently of the solver. The native sine
+% derivative is expensive. Three interleaved groups keep each run within
+% Studio's work limit. Set jacobian_group to 0, 1 or 2, or use the numerical
+% test runner to exercise all 24 states without repeating the endpoint.
+integer jacobian_group = 0;
+assert(jacobian_group >= 0 && jacobian_group <= 2);
+record problem = options(model=resonant_sine, parameters=options(I=I,pi_value=pi_value));
+options fixed = options(parameters=problem.parameters,method="analytic");
+real jacobian_error = 0.0;
+matrix checks = zeros(8,2);
+for (phase = 1:8) {
+    integer n = 1 + 10*jacobian_group + 30*(phase-1);
+    element<H> point = reference_table(n,2) + reference_table(n,3)*H.i
+                       + reference_table(n,4)*H.j + reference_table(n,5)*H.k;
+    matrix computed = jacobian(problem.model,point,fixed);
+    real difference = sine_check(point,I,computed);
+    checks(phase,:) = [report_times(n),difference];
+    jacobian_error = max(jacobian_error,difference);
+}
+display("Maximum absolute Jacobian entry error at 8 reference states",jacobian_error);
+
+% The orbit stays off the real axis. Probe the real continuation separately.
+matrix real_inputs = [0.75,0.0,-1.25];
+real probe = real_inputs(jacobian_group+1);
+element<H> real_point = probe*H.one;
+matrix axis_jacobian = jacobian(problem.model,real_point,fixed);
+real axis_error = sine_check(real_point,I,axis_jacobian);
+display("Real-axis Jacobian at x",probe,"maximum absolute entry error",axis_error);
+
 % Evaluate both adaptive solves at the same times used by the reference.
 real run_rtol = 1e-9;
 real run_atol = 1e-11;
@@ -173,6 +235,11 @@ display("Normalized t=0, T_m, 2T_m, T projections onto J,K", projected);
 real sine_change = algebra_norm(sin(tight_run.q(41))-sin(tight_run.q(1)));
 assert(sine_change > 1e-2);
 display("Change in sin(q) after half a meridian circuit", sine_change);
+
+string check_file = "sine-jacobian-0.csv";
+if (jacobian_group == 1) { check_file = "sine-jacobian-1.csv"; }
+if (jacobian_group == 2) { check_file = "sine-jacobian-2.csv"; }
+writematrix(checks,check_file,options(header="time,max_abs_entry_error"));
 
 % Panel (a) shows the orbit. Panels (b) and (c) overlay the tighter solve
 % with reference circles. Panel (d) shows both runs' errors.
