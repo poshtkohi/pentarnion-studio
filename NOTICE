@@ -5,8 +5,8 @@ The first-party implementation, documentation, examples and reusable runtime
 helpers in this repository are licensed under the Apache License, Version 2.0.
 See LICENSE for the complete terms.
 
-Reusable Qt GUI components were adapted from GTG Cell Studio. Retained
-adaptation provenance and original source identities are recorded in
+Reusable Qt GUI components were adapted from GTG Cell Studio (https://www.gtgcell.com).
+Retained adaptation provenance and original source identities are recorded in
 src/ide/desktop/GTG_COMPONENT_PROVENANCE.txt.
 
 Third-party software, libraries, fonts and tools retain their own copyright
