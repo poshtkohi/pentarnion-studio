@@ -99,7 +99,8 @@ tools alone do not provide a publicly trusted Windows signing identity. See
 
 Pentarnion Studio's first-party code, documentation, examples and reusable
 runtime helpers are licensed under the [Apache License 2.0](LICENSE).
-See [NOTICE](NOTICE) for attribution and retained GTG component provenance.
+See [NOTICE](NOTICE) for attribution and retained
+[GTG Cell Studio](https://www.gtgcell.com) component provenance.
 
 Third-party code, libraries, fonts and tools retain their own licences and
 notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
