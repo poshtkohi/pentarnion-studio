@@ -1,7 +1,8 @@
 # Research papers
 
-The following three arXiv preprints by Alireza Poshtkohi and Susanne Pumplün
-describe the Pentarnion algebra and related geometry and differential equations.
+The following four arXiv preprints by Alireza Poshtkohi and Susanne Pumplün
+describe the Pentarnion algebra, related geometry and differential equations,
+and the Pentarnion Studio scientific computing environment.
 When using the corresponding mathematics, cite the relevant papers alongside
 the exact Pentarnion Studio version or source commit used in the calculation.
 
@@ -17,9 +18,10 @@ the exact Pentarnion Studio version or source commit used in the calculation.
    **From Quaternions to Pentarnions II: quadratic differential equations.**
    arXiv:2610.34201. Submitted 25 October 2026.
    [Read the preprint](https://arxiv.org/abs/2610.34201).
-4. Alireza Poshtkohi and Susanne Pumplün.
+4. Alireza Poshtkohi and Susanne Pumplün (2026).
    **Pentarnion Studio: symbolic and numerical computation with quaternions,
-   octonions, Clifford algebras and user-defined algebras.** In preparation.
+   octonions, Clifford algebras and user-defined algebras.** arXiv:2612.23481.
+   [Read the preprint](https://arxiv.org/abs/2612.23481).
 
 Copyable BibTeX entries are in [references.bib](../references.bib); machine-readable
 software citation metadata and paper references are in [CITATION.cff](../CITATION.cff).

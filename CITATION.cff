@@ -62,4 +62,9 @@ references:
         given-names: "Alireza"
       - family-names: "Pumplün"
         given-names: "Susanne"
-    notes: "In preparation."
+    year: 2026
+    url: "https://arxiv.org/abs/2612.23481"
+    identifiers:
+      - type: other
+        value: "arXiv:2612.23481"
+    notes: "arXiv preprint."

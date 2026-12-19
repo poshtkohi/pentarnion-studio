@@ -77,7 +77,7 @@ background and describes the software.
 1. [A Five-Dimensional Nonassociative Algebra: elliptic integrability and bracketing-dependent dynamics](https://arxiv.org/abs/2610.34202).
 2. [From Quaternions to Pentarnions I: Algebra, geometry, and a spin model](https://arxiv.org/abs/2610.31485).
 3. [From Quaternions to Pentarnions II: quadratic differential equations](https://arxiv.org/abs/2610.34201).
-4. **Pentarnion Studio: symbolic and numerical computation with quaternions, octonions, Clifford algebras and user-defined algebras.** In preparation.
+4. [Pentarnion Studio: symbolic and numerical computation with quaternions, octonions, Clifford algebras and user-defined algebras](https://arxiv.org/abs/2612.23481).
 
 See [paper details and citation formats](docs/RESEARCH_PAPERS.md). Cite the relevant
 papers when using their scientific results, alongside the exact software version.
