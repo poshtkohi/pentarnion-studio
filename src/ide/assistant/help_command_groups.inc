@@ -45,26 +45,39 @@
     {"Calculus and Optimization",
      "jacobianpattern|petscsolve|sin|sinh|exp|strict_convex_qp|certify_improper_integral|"
      "certify_exponential_integral|certify_weighted_improper_integral|certify_integral|jacobian|root|"
-     "minimize|interp1|trapz|fft|symfeasible|sympredicate|certify_root|certify_range|thirdderivative"},
+     "minimize|trapz|symfeasible|sympredicate|certify_root|certify_range|thirdderivative"},
+    {"Interpolation and Approximation", "interp1|interp2|interp3|interpnd|scatteredinterp"},
+    {"Signal Processing",
+     "fft|ifft|fft2|ifft2|fftn|ifftn|pwelch|spectrogram|istft|cpsd|mscohere|autocorr|findpeaks|peakprops|"
+     "fir1|butter|cheby1|cheby2|ellip|iirnotch|iirpeak|filter|filterstate|filtfilt|freqz|impz|resample|decimate|dwt|idwt|wavedec|waverec"},
+    {"Geometry and Meshing", cadCommands},
+    {"Multiphysics Modelling", multiphysicsCommands},
     {"Differential Equations",
-     "daestructure|ito_transform|fdesolve|fdemodel|sdesolve_ito_system|sdesolve_ito_refine|"
+     "deval|daestructure|ito_transform|fdesolve|fdemodel|sdesolve_ito_system|sdesolve_ito_refine|"
      "sdesolve_geometric|sde_passage|sdesolve_linear|ddesolve|ddesolve_variable|ddesolve_state|"
      "certify_retarded_delay|certify_neutral_delay|certified_history_delay_events|"
      "certified_polynomial_delay_events|certified_delay_events|ddesolve_neutral_native|ddesolve_neutral|"
      "ddesolve_linear|daeanalyze|bvpsolve|odeadjoint|masssolve|ode|odeevents|mpcomplexodesolve|"
      "mpbvpsolve|mpfdesolve|mpodesolve|dae_analytic_lift|dae_decompose|daesolve|hybridsolve"},
-    {"Symbolic Computing and Special Functions",
+    {"Special Functions",
+     "gamma|rgamma|loggamma|digamma|zeta|hurwitzzeta|erf|erfc|erfi|erfcx|sinpi|cospi|sincpi|"
+     "fresnels|fresnelc|airyai|airybi|besselj|bessely|besseli|besselk|"
+     "hypergeometric0f1|hypergeometric1f1|hypergeometric2f1|tricomi|dilog|"
+     "beta|gammainc|gammaincc|betainc|ellipk|ellipe|ellipf|ellipeinc|"
+     "jacobisn|jacobicn|jacobidn|legendre|chebyshevt|chebyshevu|hermite|laguerre|"
+     "special_function_enclosure|hypergeometric_series|gauss_series"},
+    {"Symbolic Computing",
      "cas|syms|symode|symform interior|ode_taylor|fuchsian_matrix_monodromy|trajectory_identifiability|"
      "constrained_output_eliminate|input_residuals|differential_identifiability|"
      "differential_characteristic_decompose|differential_decompose|differential_jet_fiber|"
      "differential_eliminate|observable_ode|irregular_riccati_connection|coupled_stokes_connection|"
      "irregular_auto_connection|irregular_polynomial_connection|irregular_stokes_connection|"
-     "special_function_enclosure|fuchsian_singular_connection|fuchsian_matrix_transport|"
+     "fuchsian_singular_connection|fuchsian_matrix_transport|"
      "reconstruct_recurrence|match_rational_ansatz|fuchsian_monodromy|operator_adjoint|"
      "operator_transform|operator_closure|ramified_series|discover_rational_integrals|"
      "search_time_symmetries|operator_factor|exterior_power|fuchsian_rank_one|fuchsian_exterior|"
-     "fuchsian_algebraic_rank_one|fuchsian_algebraic_exterior|operator_compose|hypergeometric_series|"
-     "gauss_series|symadvanced|sympoly|integrating_factors|symoriginal|symrule|sym|symexpand"},
+     "fuchsian_algebraic_rank_one|fuchsian_algebraic_exterior|operator_compose|"
+     "symadvanced|sympoly|integrating_factors|symoriginal|symrule|sym|symexpand"},
     {"Dynamics and Certificates",
      "exclude_periodic_orbits|discover_polynomial_connections|certify_generalized_hopf|"
      "certify_double_hopf|certify_directional_escape|verify_rational_connection|"
@@ -77,7 +90,8 @@
      "common_linear_lyapunov|linear_lyapunov|quartic_sos|affine_sdp_line|poisson_synthesize|"
      "poisson_structure|periodicorbit|refinebifurcation"},
     {"Statistics and Inference",
-     "bayes_trajectory_design|filter|distpdf|odemultistartfit|bayes_hmc|bayes_hierarchical_hmc|"
+     "distpdf|distcdf|distinv|distrand|bootstrap|covariance|quantile|histogram|normpdf|"
+     "bayes_trajectory_design|odemultistartfit|bayes_hmc|bayes_hierarchical_hmc|"
      "bayes_slice|bayes_metropolis|bayes_gaussian_schedule|shapley_gaussian_quadratic|shapley_gaussian|"
      "bayes_gaussian_hierarchical|bayes_linear_gaussian|bayes_adaptive_design|bayes_design|"
      "bayes_discrete|predictionbands|lsqfit|variance|shapley_finite|shapley_gaussian_polynomial|"

@@ -69,6 +69,9 @@ public:
     [[nodiscard]] const std::vector<double>& conjugation() const noexcept; // Row major.
     [[nodiscard]] const std::vector<double>& metric() const noexcept; // Row major.
     [[nodiscard]] const Properties& properties() const noexcept;
+    // Half-trace coefficients of an exactly checked quadratic identity.
+    // Empty when the importer has not established a quadratic structure.
+    [[nodiscard]] const std::vector<double>& quadraticTrace() const noexcept;
     [[nodiscard]] std::size_t retainedBytes() const noexcept; // Owned storage, excluding allocator bookkeeping.
     [[nodiscard]] double coefficient(std::size_t left,std::size_t right,std::size_t output) const;
     [[nodiscard]] std::string json() const;

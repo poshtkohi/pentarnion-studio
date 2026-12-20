@@ -5,7 +5,7 @@ START WITH THE EXAMPLES
 Open a project.pprj using File > Open Project. Select its .p source and Run File/F5
 or right-click Run. Named dirty source saves before execution; conflicts prevent
 the run. Examples live in:
-examples/
+./examples
 
 least-squares/project.pprj:
   main.p — Ceres LM/Dogleg and robust fitting. Four subplots show observations,

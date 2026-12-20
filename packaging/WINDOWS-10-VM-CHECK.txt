@@ -1,42 +1,71 @@
-PENTARNION STUDIO - CLEAN WINDOWS 10 X64 VM CHECKLIST
+PENTARNION STUDIO 1.1
+Windows 10 x64 clean-machine test plan
 
-This checklist is a compatibility test plan, not a claim that this host is a
-Windows10VM. Record OS edition/build, CPU, RAM, graphics driver, token elevation,
-installer SHA256 and test date in the acceptance report.
+Record each check as PASS, FAIL or PENDING. Attach the exact installer
+SHA-256, test date, Windows edition and build, VM CPU and memory, display
+driver, account elevation and relevant logs. Keep Windows 11 results separate.
 
-1. Use a clean Windows10x64 version1903+ local non-administrator account.
-   No MATLAB, MSYS2, GCC, CMake, Ninja, Qt, VTK, Python or developer PATH.
-2. Disconnect networking. Copy the single installer plus SHA256SUMS.
-   Verify the digest before launch. Record unsigned/SmartScreen presentation.
-3. Install with defaults; verify no UAC prompt, global PATH/font/service changes.
-   Check branded wizard proportions, authors/contact and Start Menu shortcuts.
-4. Start Studio. Verify Project and source are visible, beginner calculations
-   example opens, local Copilot welcome appears, Help and manuals work offline.
-5. Run calculations then a small native ODE with analytic Jacobian. Confirm
-   successful first compile, cache hit with unchanged body, runtime parameters
-   change without rebuilding, and timer excludes compilation as documented.
-6. Exercise matrices, one native optimization callback, one small PDE and a
-   generated/translated program supported by the installed exporter. Check no
-   private implementation source in caches or exported support interfaces.
-7. Plot/export PNG,SVG,PDF; rotate/zoom one small3D plot. No stress/resize loops.
-   Check labels/private fonts and both manuals' DOCX/PDF opening.
-8. Install separately in a path containing spaces and Unicode. Repeat compiler,
-   CLI and graphics checks with a system-only PATH. Verify complete PE closure.
-9. Edit an example and create outside work/data/results/checkpoint sentinels.
-   Update. Confirm hashes unchanged, recovery hashes verified, and running
-   calculations cause update refusal without termination or partial replacement.
-10. Replace an internal payload directory with a junction to an outside folder
-    containing MATCHING INSTALLED FILENAMES. Uninstall. Verify outside hashes
-    remain exact, the junction itself is removed and the complete app root goes.
-    Repeat with nested/file links where the VM permits symlink creation.
-11. Verify uninstall removes only owned app/internal caches/settings/shortcuts/
-    registration and preserves workspaces, credentials and recovery. Refuse
-    cleanup when the owner marker/root/ancestor/shortcut parent is unsafe.
-12. Save logs, source-disclosure audit, dependency closure, SHA256 receipts and
-    screenshots. Mark each executed item pass/fail/pending, never inferred pass.
+PREPARATION
 
-The installer minimum is Windows10build18362 (version1903). The private native
-compiler/binutils use per-process UTF-8 manifests for Unicode installation paths;
-this Windows feature starts in1903. No system locale/UTF-8 setting is changed.
-Windows11x64 is also a target. An executed Windows11host test does not replace
-the Windows10VM checks above.
+1. Start from a clean, disposable Windows 10 x64 VM, version 1903
+   (build 18362) or later. Use a standard account with no developer PATH,
+   Studio, MATLAB, Python, MSYS2, Qt, CMake or Ninja installation. Record
+   the initial system PATH, installed fonts, services and workspace files.
+2. Disconnect the network. Copy the installer and its checksum into the VM.
+   Compare Get-FileHash -Algorithm SHA256 with the release record. Record
+   the signature status and any Windows warnings. Stop on a digest mismatch.
+
+INSTALL AND RUN
+
+3. Install with the default choices. Check for unexpected elevation,
+   downloads or system changes. Open each Start menu shortcut and verify
+   that the four PDFs match the document manifest. If a document viewer
+   is unavailable, verify the targets and record the viewing check as pending.
+4. Open Studio and check the main title and About for 1.1. From the
+   installation root run .\penta-check.exe --version and
+   .\penta-run.exe --version. Check that new projects select language 0.2.
+   Confirm the absence of a Python interpreter, wheel files, ML provider
+   and Lean proof environment. Check that ordinary work runs offline.
+5. Open Examples\core-programming\calculations\project.pprj and run main.p.
+   Expect half to be 0.5. Run interpolation\one-dimensional\spline-and-periodic.p
+   from Examples. Check its assertions and the reported value 0.6875.
+6. Run a small native ODE twice, checking initial compilation and cache
+   reuse. Change a runtime parameter and compare the results. Exercise a
+   matrix operation, a native optimisation callback and a small PDE.
+7. Create a box of size 2 by 1 by 1 with cadbox. Check that the solid has
+   volume 2 and that cadmesh produces tetrahedra. Open the heated plate in
+   Examples\multiphysics\model-builder\builder-heated-plate. Verify 325 K at
+   the centre with the supplied 350 K and 300 K boundary values. In Model
+   Builder change hot to 380 K and solve again. Expect 340 K at the centre.
+8. Inspect a small 3D plot. Export a figure to PNG, SVG and PDF and inspect
+   its labels. In About, check that the component notices for OCCT, Gmsh
+   and the CAD runtime can be opened.
+9. Export research-tools-and-studio\portable-code-export\algebra-and-shapes.p
+   from Examples to two new folders, one per target. Verify exported.py or
+   exported.m, the matching runtime, source-map.json, compatibility.json
+   and all three PENTARNION-RUNTIME notices. Check Python requirements.txt
+   and dependency notices. Record target execution separately on a VM with
+   the user's own Python or MATLAB environment.
+10. Repeat the compiler, CAD, CLI and export checks in a separate installation
+    path containing spaces and non-ASCII characters. Retain a system-only PATH.
+    Check the dependency audit for unresolved imports.
+
+UPDATE AND REMOVE
+
+11. In a fresh VM snapshot install 1.0. Edit an example, add a workspace file
+    and create external data, result, checkpoint and recovery fixtures. Record
+    their hashes. With a calculation running, attempt an update to 1.1 and
+    confirm that it stops before replacing files. Close Studio normally,
+    retry the update and verify the example, external file and backup hashes.
+12. On disposable test folders only, verify that Setup rejects an unrelated
+    nonempty directory. Check unsafe owner-marker and linked-parent cases
+    in isolated snapshots. Use a junction inside the test installation to
+    an external test folder with matching filenames. Check that uninstall
+    leaves the external files intact. Repeat with symlinks if available.
+13. Uninstall the normal test installation. Check removal of its application
+    files, internal settings and caches, shortcuts and registration. Verify
+    the separate examples, work, recovery files and external fixtures against
+    their saved hashes. Confirm that unrelated credentials remain untouched.
+14. Archive the logs, hashes and screenshots. List skipped checks with reasons.
+    Record optional toolbox downloads and online checks only in a separate
+    network-enabled session.

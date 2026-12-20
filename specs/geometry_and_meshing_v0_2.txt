@@ -1,0 +1,141 @@
+GEOMETRY AND MESHING TOOLBOX (L181)
+
+Scope
+
+Language 0.2 uses positional arguments and record values. CAD calls belong
+in the owning script, worksheet or command session. Numerical callbacks
+receive the computed data through the existing solver interfaces. Parallel
+tasks cannot start CAD operations. Geometry is constructed in the model's
+own consistent units. Angles are in radians. All coordinates are finite
+with absolute value at most 1e12. Positive feature lengths exceed 1e-7.
+
+Open CASCADE Technology constructs and validates a boundary representation
+(BREP) of each shape. The record contains format="PentarnionCAD-v1", brep,
+dimension (2 or 3), bounds=[xmin,ymin,zmin,xmax,ymax,zmax], counts vertices,
+edges, faces and solids, and real values length, area and volume. Length
+and area sum distinct edges and faces respectively, including internal
+interfaces once. Volume is zero for a face. Pass the complete record to a
+subsequent operation. The BREP determines the geometry.
+
+Construction and operations returning shape records
+
+  cadrectangle(x,y,w,h)             XY face from its lower-left corner
+  caddisk(x,y,r)                    XY circular face
+  cadellipse(x,y,rx,ry)             XY face with axis-aligned semi-axes
+  cadpolygon(xy)                    simple loop, one [x,y] per row
+  cadbox(x,y,z,dx,dy,dz)            positive extents from the given corner
+  cadsphere(x,y,z,r)                centre and radius
+  cadcylinder(x,y,z,r,h)            base centre and positive z height
+  cadcone(x,y,z,r1,r2,h)            distinct base and top radii, one may be 0
+  cadtorus(x,y,z,R,r)               ring centred at (x,y,z), z axis, R > r
+  cadunion(a,b)                     fuse like-dimensional shapes
+  cadintersect(a,b)                 retain the common area or volume
+  caddifference(a,b)                subtract b from a
+  cadfragment(a,b)                  partition with conforming interfaces
+  cadtranslate(s,dx,dy,dz)          signed translation
+  cadscale(s,factor)                positive uniform scale about the origin
+  cadrotate(s,x,y,z,u,v,w,angle)    axis through (x,y,z) in direction (u,v,w)
+  cadmirror(s,x,y,z,u,v,w)          plane through (x,y,z) with normal (u,v,w)
+  cadextrude(s,dx,dy,dz)            planar profile to a solid
+  cadrevolve(s,x,y,z,u,v,w,angle)   revolve about the specified axis
+  cadloft(a,b)                      ruled loft between two single-loop faces
+  cadsweep(s,xyz)                   one loop along an open polyline
+  cadfillet(s,r)                    round eligible sharp edges of a solid
+  cadchamfer(s,d)                   bevel eligible sharp edges of a solid
+  cadsew(s,tolerance)               join faces into one closed solid
+  cadread(path)                     BREP, STEP/STP or IGES/IGS
+
+Booleans on planar faces require coplanarity. Results with no area or
+volume of the requested dimension fail. Axis and normal vectors must be
+nonzero. The magnitude of a revolution angle is at most 2*pi. Sweeps use
+absolute XYZ coordinates starting in the profile plane. Sewing requires
+tolerance >= 1e-7 and a single closed manifold shell.
+
+Mesh generation
+
+  record m=cadmesh(shape,h[,options(...)]);
+  matrix groups=cadgroups(m,kind);
+  cadplot(shape,h);
+  cadplot(m);
+  cadwrite(shape,path);
+  cadmeshwrite(m,path);
+
+Gmsh targets an approximate edge length h in
+(1e-7,1e12]. Geometry and conformity affect
+the realised sizes. mode="auto" selects volume for solids and planar for
+faces at z=0. Other faces use surface. Explicit modes are
+
+  "planar"    XY nodes and triangles, absolute z <= 1e-12
+  "surface"   XYZ nodes and triangles in space
+  "volume"    XYZ nodes and tetrahedra in closed solids
+
+geometry_order=1 (default) uses affine simplices. geometry_order=2
+requests quadratic geometry on edges, triangles and tetrahedra. A curved
+map must pass orientation and regularity checks. Reduce h or improve the
+shape near a tight feature if the element folds. Multiphysics studies
+consume the full geometry record under L189. Using only vertices and
+cells yields the linear corner mesh.
+
+optimize=1 requests optimisation by default. Set optimize=0 to disable it.
+refine_box=[xmin,ymin,zmin,xmax,ymax,zmax,local_h] requires positive box
+extents, intersection with model bounds and 1e-7 < local_h < h.
+region_map and boundary_map each take rows [source,target]. Tags are
+positive signed 32-bit integers. Each source must occur, and may appear
+only once in its map. The planar boundary tag limit is 1000000. A change
+in geometry or import can renumber groups. Query a fresh mesh before
+assigning material properties or boundary conditions.
+
+Mesh records use format="PentarnionCADMesh-v1" and contain
+
+  dimension         topological cell dimension, 2 or 3
+  geometry_order    1 for straight or 2 for quadratic geometry
+  midpoints         [v1,v2,x,y] or [v1,v2,x,y,z] per quadratic edge
+  node_count        rows of corner vertices, excluding edge nodes
+  cell_count        rows of cells with 3 or 4 one-based node indices
+  regions           one group per cell
+  quality           one mean-ratio score per cell
+  min_quality       smallest score
+  measure           total mesh area or volume
+  boundary_count    rows of boundary, exterior facets followed by their tag
+  interface_count   rows of interfaces, interior facets followed by their tag
+
+A boundary or interface row has two vertices in a planar mesh and three
+in a volume mesh. Surface mode has empty boundary and interface tables.
+With S the sum of squared edge lengths, quality equals 4*sqrt(3)*area/S
+for triangles and 12*(3*volume)^(2/3)/S for tetrahedra. Regular cells
+score one. Quality is measured on the corner mesh. For geometry_order=2,
+measure uses the mapped cells. cadmeshwrite emits VTK quadratic edge,
+triangle and tetrahedron types 21, 22 and 24 where applicable.
+
+cadgroups accepts "region", "boundary" or "interface" and returns one row
+per group [id,count,xmin,ymin,zmin,xmax,ymax,zmax]. Planar z bounds are 0.
+cadplot(shape,h) generates a planar or surface preview. cadplot(m) reuses
+the cells and shows the exterior for volume meshes. Both use the current
+figure and support subplot and style commands. cadwrite uses the same
+extensions as cadread. cadmeshwrite writes legacy ASCII VTK (.vtk) with
+region, quality, boundary and interface cell arrays. Both writers require
+a new path. Use the ordinary project and source file resolution rules.
+
+Execution and limits
+
+module_info() lists opencascade and gmsh as external programs. Their status
+is available, missing or disabled. Availability checks the program path
+and, on Linux, execute permission. It does not probe DLLs. These programs
+have no in-process module ABI. module_load returns their inventory entry
+without starting a process and loaded remains false.
+
+An optional worker processes BREP operations. The standalone Gmsh program
+performs meshing and STEP/IGES conversion. Each helper has a 120 second
+deadline, a 1536 MiB process limit and cancellation checks. Input budgets
+include 4096 profile/path rows, 32 MiB exchange files and 16 MiB BREP.
+There may be at most 4096 solids, 16384 faces, 65536 edges and 65536
+vertices. A size estimate rejects excessive mesh requests before generation.
+The mesh reader limits the combined file to 200000 nodes and 300000
+elements including lower-dimensional entities. The runtime returns at most
+100000 rows per matrix. Ordinary interpreter, plot and solver limits apply.
+A script may encounter those limits sooner.
+
+E2220 reports invalid argument kinds and arities. R2220 reports CAD
+validation, backend and data errors. R2702 rejects calls in parallel tasks.
+See docs/geometry-and-meshing.md and examples/geometry-and-meshing for
+planar trimesh/femsolve and volume femsolve3 workflows.

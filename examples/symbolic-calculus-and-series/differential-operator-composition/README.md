@@ -4,7 +4,7 @@ Verify the multiplication–differentiation commutator and the second-order Leib
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`differential-operator-composition.p`](differential-operator-composition.p) and choose **Run File** (F5).
 
 For the worksheet, open [`differential-operator-composition.pw`](differential-operator-composition.pw) and choose **Run All**.

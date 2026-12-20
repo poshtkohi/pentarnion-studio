@@ -1,21 +1,77 @@
-PENTARNION STUDIO 1.0 - WINDOWS SCIENTIFIC EDITION
+PENTARNION STUDIO 1.1
+Windows x64 release notes
 
-Run Pentarnion Studio Installer.exe as the current Windows user. The installer
-runs offline and defaults to %LocalAppData%\Programs\Pentarnion Studio. Writable
-examples go into Documents\Pentarnion Studio\Examples. An update preserves
-existing files there.
+WHAT'S NEW
 
-The package includes Studio, the native GCC toolchain, scientific libraries,
-the Studio Native Extensions host and headers, and the Python and MATLAB export
-companions. Run Python exports using your own Python installation and the
-generated requirements.txt. Exports include the Studio runtime licence and
-attribution. To run exported MATLAB programs, use a licensed MATLAB
-installation. Lean and Machine Learning have separate dependencies.
+Geometry and Meshing lets you construct profiles and solids, cut holes,
+generate meshes and inspect the resulting cells. Open Help > Toolboxes >
+Geometry and Meshing for lessons. The Windows installation includes the
+Open CASCADE Technology 7.9.3 worker and Gmsh 5.0.0.
 
-Open Quick Start and Programming Fundamentals from the Start menu. Studio
-Help includes individual language and toolbox references and examples.
+Multiphysics Modelling adds Model Builder for stationary and transient
+studies. Choose Modelling > Model Builder or use Open from Editor with a
+supported script. Save a model as a .pmp file and use Open Model to revisit
+it. See Examples\multiphysics\model-builder for worked projects.
 
-Studio's first-party source, tools, examples, and documentation are licensed
-under Apache-2.0. See the source release and the LICENSE, NOTICE, and
-third-party notices in the package. The builder records the installer SHA256
-in SHA256SUMS.txt. Check the validation receipt for the matching installer hash.
+Studio 1.1 also includes work on special functions, interpolation, signal
+processing and statistics. The language version remains 0.2.
+
+INSTALLATION AND FIRST RUN
+
+Run Pentarnion Studio Installer.exe under your usual Windows account.
+The installer targets Windows 10 x64 version 1903 (build 18362) or later
+and Windows 11 x64. The default location is
+%LocalAppData%\Programs\Pentarnion Studio.
+
+The core installer works offline and includes a local compiler. Keep your
+projects outside the application folder. Setup places writable examples in
+Documents\Pentarnion Studio\Examples and leaves existing copies in place.
+To try a first calculation, open core-programming\calculations\project.pprj,
+select main.p and press F5.
+
+FOUR GUIDES
+
+Choose a PDF guide in the Start menu or open the Documentation folder.
+
+  Quick Start                 Run a first example and explore Studio.
+  Programming Fundamentals    Write scripts and work with data.
+  Geometry and Meshing        Build shapes and inspect finite element meshes.
+  Multiphysics Modelling      Set up models, solve studies and review fields.
+
+OPTIONAL TOOLS AND EXPORTS
+
+Machine Learning and Lean are separate on-demand downloads. Choose a
+matching Windows toolbox if a project uses either feature. The scientific
+installer omits the ML runtime, CUDA libraries and Lean proof environment.
+Copilot is optional and requires a configured provider for online requests.
+
+Use Export to MATLAB or Python for supported scripts. Read compatibility.json
+in the output folder for solver, numerical and dependency details. Keep the
+runtime licence and attribution files with the exported program.
+
+The installer ships no Python interpreter or wheels. To run a Python export,
+use your own Python 3.10 or later in the export folder. Select an environment
+that supports the packages listed in requirements.txt, then run
+
+  python -m pip install -r requirements.txt
+  python exported.py
+
+Running MATLAB exports requires your own MATLAB installation and any
+toolboxes listed in the report. The TIFF library in this release cannot
+read JBIG-compressed TIFF images.
+
+UPDATES AND REMOVAL
+
+Help > Check for Updates checks the latest stable release online. Save
+your work and close Studio and its command-line tools before updating.
+Run the new installer in the existing Studio application folder. Setup
+checks that it owns the folder and backs up changed application files under
+%LocalAppData%\Pentarnion Studio\InstallerRecovery by default.
+
+Use Uninstall Pentarnion Studio in the Start menu to remove the application,
+its internal settings and caches, shortcuts and registration. Your separate
+Documents workspace, edited examples and external recovery files remain.
+
+Read LICENSE-NOTICES.txt for component details. Match the installer to its
+published checksum or local build record. The Windows 10 checklist describes
+the tests to run. Consult the acceptance record for results on each platform.

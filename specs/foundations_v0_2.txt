@@ -163,6 +163,9 @@ interp1 supports piecewise linear interpolation of matching sampled vectors;
 values may be real/Pentarnion or solution series. Coordinates are finite and
 strictly increasing/decreasing. Query scalar/array shape and element type are
 preserved. Outside queries fail by default; "linear","extrap" is explicit.
+This is the original linear contract. L179 extends interp1 to spline and
+shape-preserving methods and algebra-valued samples. See
+specs/interpolation_v0_2.txt for the expanded interpolation family.
 deval uses cubic Hermite interpolation from stored solution values and retained
 compiled-RHS endpoint slopes. It IS NOT the integrator's internal dense-output
 polynomial. Accuracy depends on output sample spacing; validate refinement.

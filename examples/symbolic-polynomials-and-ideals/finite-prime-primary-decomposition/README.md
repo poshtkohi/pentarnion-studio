@@ -4,7 +4,7 @@ Recover finite local factors, including nonreduced components, using exact Frobe
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`frobenius-and-nilpotent-components.p`](frobenius-and-nilpotent-components.p) and choose **Run File** (F5).
 
 For the worksheet, open [`frobenius-and-nilpotent-components.pw`](frobenius-and-nilpotent-components.pw) and choose **Run All**.

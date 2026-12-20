@@ -1,7 +1,7 @@
 #include "ide/compact_scrollbar.hpp"
-#include "penta_studio_product_version.hpp"
 #include "ide/linux_qt_runtime.hpp"
 #include "main_window.hpp"
+#include "penta_studio_product_version.hpp"
 #include "studio_branding.hpp"
 #include "distribution_paths.hpp"
 #include "../distribution_activity.hpp"

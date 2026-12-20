@@ -1,5 +1,6 @@
 #pragma once
 #include "science_extended_api.h"
+#include "science/fft_core.hpp"
 #include <nlohmann/json.hpp>
 #include <atomic>
 #include <cmath>
@@ -27,6 +28,6 @@ struct Work {
 void signal(const penta_science_request_v2&,const Json&,Work&,Json&,std::vector<double>&);
 void distribution(const penta_science_request_v2&,const Json&,Work&,Json&,std::vector<double>&);
 void bootstrap(const penta_science_request_v2&,const Json&,Work&,Json&,std::vector<double>&);
-inline void radix(std::vector<Complex>& a,bool inverse,Work& work){const auto n=a.size();for(std::size_t i=1,j=0;i<n;++i){auto bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j)std::swap(a[i],a[j]);}for(std::size_t length=2;length<=n;length<<=1){work.spend(n);const double phase=(inverse?2:-2)*std::acos(-1.)/length;const Complex root(std::cos(phase),std::sin(phase));for(std::size_t first=0;first<n;first+=length){Complex factor=1;for(std::size_t c=0;c<length/2;++c){const auto x=a[first+c],y=a[first+c+length/2]*factor;a[first+c]=x+y;a[first+c+length/2]=x-y;factor*=root;}}}if(inverse)for(auto& x:a)x/=n;}
-inline void transform(std::vector<Complex>& a,bool inverse,Work& work){const auto n=a.size();if(n<=1)return;if(inverse){for(auto& x:a)x=std::conj(x);transform(a,false,work);for(auto& x:a)x=std::conj(x)/static_cast<double>(n);return;}if((n&(n-1))==0){radix(a,false,work);return;}std::size_t m=1;while(m<2*n-1)m<<=1;std::vector<Complex> x(m),y(m);const auto pi=std::acos(-1.);for(std::size_t c=0;c<n;++c){const double phase=pi*static_cast<double>((uint64_t(c)*c)%(2*n))/n;const Complex chirp(std::cos(phase),std::sin(phase));x[c]=a[c]*std::conj(chirp);y[c]=chirp;if(c)y[m-c]=chirp;}radix(x,false,work);radix(y,false,work);work.spend(m);for(std::size_t c=0;c<m;++c)x[c]*=y[c];radix(x,true,work);for(std::size_t c=0;c<n;++c){const double phase=pi*static_cast<double>((uint64_t(c)*c)%(2*n))/n;a[c]=x[c]*Complex(std::cos(phase),-std::sin(phase));}}
+using fft_core::radix;
+using fft_core::transform;
 }

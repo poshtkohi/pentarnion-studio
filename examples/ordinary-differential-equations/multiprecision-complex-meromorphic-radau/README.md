@@ -4,7 +4,7 @@ Use an exact affine trajectory to verify a stiff complex Radau problem with mero
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`integrate-guarded-trigonometric-stiff-flow.p`](integrate-guarded-trigonometric-stiff-flow.p) and choose **Run File** (F5).
 
 For the worksheet, open [`integrate-guarded-trigonometric-stiff-flow.pw`](integrate-guarded-trigonometric-stiff-flow.pw) and choose **Run All**.

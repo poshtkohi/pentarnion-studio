@@ -4,7 +4,7 @@ Check a time-dependent point generator using both the prolongation and evolution
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`clock-and-spatial-generators.p`](clock-and-spatial-generators.p) and choose **Run File** (F5).
 
 For the worksheet, open [`clock-and-spatial-generators.pw`](clock-and-spatial-generators.pw) and choose **Run All**.

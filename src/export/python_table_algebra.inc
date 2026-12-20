@@ -145,3 +145,4 @@ def p_table_solve(left, right, right_operation):
     return left.with_coordinates(solution)
 
 )PENTA_TABLE_PY"
+

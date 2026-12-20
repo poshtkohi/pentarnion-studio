@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Heat through a composite wall with convective cooling",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "composite-heat-transfer.p"
+  ]
+}

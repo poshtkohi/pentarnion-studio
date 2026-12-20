@@ -9,6 +9,20 @@
         if(info==optionKeys.end()&&!summaries.contains(value.text))return std::nullopt;
         if(value.text=="ifft"&&(value.children.empty()||value.children.front()->type!=Type::Record))
             unsupported("Portable inverse FFT requires a checked split-complex real/imag record.",value.span);
+        if((value.text=="fft"||value.text=="ifft")&&!value.children.empty()){
+            const auto& input=value.children.front();
+            const auto requiresNewTargetAdapter=[](Type type){
+                return type==Type::Tensor||type==Type::Element||type==Type::ElementMatrix||
+                    type==Type::ElementSeries||type==Type::Pentarnion||type==Type::PentarnionMatrix||
+                    type==Type::PentarnionSeries||type==Type::Complex;
+            };
+            if(requiresNewTargetAdapter(input->type))
+                unsupported("The portable Fourier adapter supports the documented real and split-complex arrays; algebra and tensor Fourier transforms require a target adapter.",input->span);
+            if(input->type==Type::Record&&input->schema)
+                for(const auto& entry:input->schema->fields)
+                    if((entry.name=="real"||entry.name=="imag")&&requiresNewTargetAdapter(entry.type))
+                        unsupported("Algebra or tensor Fourier spectra require a target adapter.",input->span);
+        }
         if(info!=optionKeys.end()&&value.children.size()>=2&&value.children[1]->type==Type::Record){
             const auto& options=value.children[1];
             if(!options->schema)unsupported("Portable signal options require a checked record.",options->span);

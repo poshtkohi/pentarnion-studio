@@ -350,3 +350,4 @@ def _core_format_int(value, base):
         formatted=digits[digit]+formatted
     return ("-" if value<0 else "")+(formatted or "0")
 )PENTA_P"
+

@@ -11,7 +11,7 @@
         "revision": "1",
         "session": "8fd5ff24-e339-4646-a1e2-5709280212d7/2",
         "source_hash": "3cb90dad5b463dd7284c266b73f2695588d5e7e9df0430b827d6bcbef2a773f8",
-        "source_identity": "background-owner.pw#cell=launch",
+        "source_identity": "./examples/parallel-computing/parallel-programming/background-owner.pw#cell=launch",
         "state": "completed",
         "telemetry": {
           "compilation_seconds": 0.0,

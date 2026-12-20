@@ -28,7 +28,8 @@ constexpr std::array descriptions{
     Description{"networks","penta_network_query_v1"},Description{"geometry","penta_geometry_query_v1"},Description{"sensitivity","penta_sensitivity_query_v1"},
     Description{"dae","penta_dae_query_v1"},Description{"mechanics","penta_mechanics_query_v1"},Description{"units","penta_units_query_v1"},
     Description{"nd","penta_nd_query_v1"},Description{"inference","penta_inference_query_v1"},Description{"evolution","penta_evolution_query_v1"},Description{"science","penta_science_query_v1"},Description{"petsc","penta_petsc_query_v1"},Description{"cas","penta_cas_query_v1"},Description{"symbolic_workflow","penta_symbolic_workflow_query_v1"},Description{"vector_plot","penta_vector_plot_query_v1"},
-    Description{interactiveToolboxName,interactiveToolboxQuery},Description{"ml","penta_ml_query_v1"},Description{"lean",nullptr}};
+    Description{interactiveToolboxName,interactiveToolboxQuery},Description{"ml","penta_ml_query_v1"},Description{"lean",nullptr},
+    Description{"opencascade",nullptr},Description{"gmsh",nullptr}};
 constexpr std::uint32_t expectedAbi=0x00010000u;
 std::mutex mutex;
 std::map<std::filesystem::path,void*> retained;
@@ -46,6 +47,22 @@ std::filesystem::path moduleDirectory(std::filesystem::path directory){
 }
 std::filesystem::path modulePath(const std::filesystem::path& directory,const Description& description){
     if(std::strcmp(description.name,"ml")==0)return detail::mlModulePath(directory);
+    if(std::strcmp(description.name,"opencascade")==0) {
+#ifdef _WIN32
+        return directory.parent_path()/"penta-cad.exe";
+#else
+        return directory.parent_path()/"penta-cad";
+#endif
+    }
+    if(std::strcmp(description.name,"gmsh")==0) {
+#ifdef _WIN32
+        return directory.parent_path()/"tools/gmsh/gmsh.exe";
+#elif defined(PENTA_GMSH_PATH)
+        return PENTA_GMSH_PATH;
+#else
+        return "/usr/bin/gmsh";
+#endif
+    }
     if(!description.query)return directory.parent_path()/"tools/lean/penta-lean.json";
 #ifdef _WIN32
     return directory/(std::string("penta_")+description.name+".dll");
@@ -86,6 +103,16 @@ std::uint32_t queryAbi(void* handle,const Description& description){
 }
 ModuleInfo inspect(const Description& description,const std::filesystem::path& directory){
     ModuleInfo item;item.name=description.name;item.path=modulePath(directory,description);std::error_code error;item.available=std::filesystem::is_regular_file(item.path,error);
+    // An earlier build can leave workers in the output directory.
+    if(item.name=="opencascade" || item.name=="gmsh") {
+#if !defined(PENTA_BUILD_CAD) || !PENTA_BUILD_CAD
+        item.available=false;
+        item.status="disabled";
+        return item;
+#elif !defined(_WIN32)
+        item.available=item.available && access(item.path.c_str(),X_OK)==0;
+#endif
+    }
     if(!description.query){item.status=item.available?"available":"missing";return item;}
     if(auto* handle=opened(item.path,false)){item.loaded=true;item.abi=queryAbi(handle,description);
 #ifndef _WIN32

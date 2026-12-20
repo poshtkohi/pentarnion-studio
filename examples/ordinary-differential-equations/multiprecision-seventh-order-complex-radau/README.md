@@ -4,7 +4,7 @@ Resolve both coordinates of a damped complex oscillation with a seventh-order st
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`resolve-a-complex-transient.p`](resolve-a-complex-transient.p) and choose **Run File** (F5).
 
 For the worksheet, open [`resolve-a-complex-transient.pw`](resolve-a-complex-transient.pw) and choose **Run All**.

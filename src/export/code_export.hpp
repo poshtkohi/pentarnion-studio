@@ -14,10 +14,8 @@ struct Options {
     bool allowPythonBdfAdapter=false;
     bool allowMatlabOde15sAdapter=false;
     bool allowScientificAdapters=false;
-    // Optional host-supplied compiled target resources. exportProgram remains
-    // a pure checked-AST transformation; the explicit export UI/CLI loads these.
-    std::map<std::string,std::string> compiledRuntimeFiles;
-    std::filesystem::path sourceDirectory{}; // Root for bundling literal CSV and plot-style inputs.
+    std::filesystem::path sourceDirectory{}; // Root for bundling literal numeric CSV inputs.
+    std::map<std::string,std::string> compiledRuntimeFiles; // Optional host-supplied target runtime resources.
 };
 struct File {std::string name,contents;};
 struct SourceMapping {std::string file,source;std::size_t line=1;language::SourceSpan span;};

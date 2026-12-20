@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "Real and complex special functions",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "real-and-complex.p",
+    "elliptic-and-polynomial.p",
+    "native-derivatives.p"
+  ]
+}

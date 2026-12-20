@@ -1,0 +1,50 @@
+SPECIAL FUNCTIONS — LANGUAGE 0.2
+
+Direct numerical mathematical functions return binary64 values. Real arguments
+return real values. Complex arguments return complex values. Pentarnion and
+generic algebra arguments retain the immutable algebra definition and all basis
+coefficients. Numeric arrays use entrywise evaluation with fixed real parameters.
+
+Function signatures:
+gamma(x), rgamma(x), loggamma(x), digamma(x), zeta(x), hurwitzzeta(a,x),
+erf(x), erfc(x), erfi(x), erfcx(x), sinpi(x), cospi(x), sincpi(x),
+fresnels(x), fresnelc(x), airyai(x), airybi(x),
+besselj(nu,x), bessely(nu,x), besseli(nu,x), besselk(nu,x),
+hypergeometric0f1(b,x), hypergeometric1f1(a,b,x),
+hypergeometric2f1(a,b,c,x), tricomi(a,b,x), dilog(x),
+beta(a,x), gammainc(a,x), gammaincc(a,x), betainc(a,b,x),
+ellipk(m), ellipe(m), ellipf(m,phi), ellipeinc(m,phi),
+jacobisn(u,m), jacobicn(u,m), jacobidn(u,m),
+legendre(n,x), chebyshevt(n,x), chebyshevu(n,x), hermite(n,x), laguerre(n,x).
+Legacy Jacobi and error-function conventions remain. Existing variable and
+user-function names remain contextual. See docs/special-functions.md for
+shape/degree conventions and domains.
+
+The mathematical interpretation is a real-coefficient, one-element functional
+calculus. For complex slices, x=a+r*I, I^2=-1, independent real routines lift
+Re(f(a+ir))+I Im(f(a+ir)). Split and dual directions use real eigenvalue
+interpolation or the analytic first derivative. The dual quaternion lift uses
+the Fréchet derivative of the quaternion function. General certified unital
+power-associative algebras use the cyclic subalgebra of the argument and a
+checked diagonalizable spectral calculation; a defective higher-degree
+cyclic algebra is outside this transcendental numerical method. Orthogonal
+polynomials instead use a finite recurrence directly in the algebra. An exact
+rational or quadratic imported table with a canonical unit may gain a proof of
+power associativity from the polarized quadratic identity. A mere user claim
+of power associativity is insufficient. General nonunital or non-power-
+associative tables do not acquire an implicit bracketing convention.
+
+FLINT is optional; the compiled real/complex feature set depends on its
+availability. The numerical routines guard branch cuts, poles, singular
+derivatives, invalid parameters, work bounds and nonrepresentable results.
+A scalar result or spectral image requiring a missing complex direction is
+rejected. Ordinary native callbacks can use the value provider. First argument
+derivatives are supported for real, complex and supported canonical algebra
+values with real parameters held fixed. No parameter/higher-order/generic
+algebra derivative or standalone native ODE support is inferred.
+
+The separate symadvanced("special_function_enclosure",...) workflow continues
+to return certified complex intervals and documented analytic mixed
+derivatives; that evidence is distinct from ordinary numerical evaluation.
+See examples/special-functions/ for tested scripts.
+

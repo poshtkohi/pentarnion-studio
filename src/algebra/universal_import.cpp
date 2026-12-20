@@ -149,6 +149,59 @@ public:
         for(std::size_t i=0;i<n_;++i)for(std::size_t j=0;j<n_;++j)for(std::size_t k=0;k<n_;++k){budget.step();const auto a=associator(i,j,k,budget),b=associator(j,i,k,budget),c=associator(i,k,j,budget);for(std::size_t q=0;q<n_;++q)if(!equal(sum(a[q],b[q]),Number{})||!equal(sum(a[q],c[q]),Number{}))return no("Polarized alternativity fails at("+std::to_string(i)+","+std::to_string(j)+","+std::to_string(k)+").");}
         return yes("Full polarized left/right alternativity identities hold.");
     }
+    // Prove x^2 - 2*t(x)*x is scalar for every x by checking the basis
+    // squares and the polarized identity. Only exact coefficient domains
+    // can establish this additional one-element calculus. A canonical unit
+    // basis vector suffices; the generic associative path covers other units.
+    std::vector<double> quadraticTrace(Budget& budget) const {
+        if constexpr(std::is_same_v<Number,long double>) return {};
+        else {
+            if (data_.unit.empty()) return {};
+            const auto unit=metadata(data_.unit,data_.unitExact);
+            std::size_t unitIndex=n_;
+            for (std::size_t i=0;i<n_;++i) {
+                if (unit[i]==Number{}) continue;
+                if (unit[i]!=constant(true)||unitIndex!=n_) return {};
+                unitIndex=i;
+            }
+            if (unitIndex==n_) return {};
+            std::vector<Number> twiceTrace(n_);
+            twiceTrace[unitIndex]=sum(constant(true),constant(true));
+            for (std::size_t i=0;i<n_;++i) {
+                if (i==unitIndex) continue;
+                for (const auto& term:table_[i*n_+i]) {
+                    budget.step();
+                    if (term.output==i) accumulate(twiceTrace[i],term.value,budget);
+                    else if (term.output!=unitIndex && term.value!=Number{}) return {};
+                }
+            }
+            for (std::size_t i=0;i<n_;++i) {
+                if (i==unitIndex) continue;
+                for (std::size_t j=i+1;j<n_;++j) {
+                    if (j==unitIndex) continue;
+                    std::vector<Number> polarized(n_);
+                    for (const auto& term:table_[i*n_+j])
+                        accumulate(polarized[term.output],term.value,budget);
+                    for (const auto& term:table_[j*n_+i])
+                        accumulate(polarized[term.output],term.value,budget);
+                    accumulate(polarized[i],twiceTrace[j],budget,true);
+                    accumulate(polarized[j],twiceTrace[i],budget,true);
+                    for (std::size_t k=0;k<n_;++k) {
+                        budget.step();
+                        if (k!=unitIndex && polarized[k]!=Number{}) return {};
+                    }
+                }
+            }
+            std::vector<double> trace(n_);
+            for (std::size_t i=0;i<n_;++i) {
+                if constexpr(std::is_same_v<Number,Quadratic>)
+                    trace[i]=positiveEmbedding(Quadratic{twiceTrace[i].scalar/2,twiceTrace[i].radical/2});
+                else
+                    trace[i]=detail::finite(Rational(twiceTrace[i]/2).template convert_to<long double>());
+            }
+            return trace;
+        }
+    }
     Property conjugation(Budget& general)const{
         if(data_.conjugation.empty())return {false,Evidence::Unknown,"No conjugation map was supplied."};
         const auto s=metadata(data_.conjugation,data_.conjugationExact);
@@ -168,6 +221,16 @@ template<class Number>void properties(Definition::Data& data,const ImportOptions
     try{p.associative=checker.associative(budget);}catch(const ProofBudget&){p.associative=unknown("Associativity");}
     if(p.associative.value){p.alternative={true,p.associative.evidence,"Associativity implies alternativity."};p.powerAssociative={true,p.associative.evidence,"Associativity implies power associativity."};}
     else{try{p.alternative=checker.alternative(budget);}catch(const ProofBudget&){p.alternative=unknown("Alternativity");}p.powerAssociative=p.alternative.value?Property{true,p.alternative.evidence,"Alternativity implies power associativity."}:Property{false,Evidence::Unknown,"General power associativity has not been established."};}
+    if(p.unital.value && p.unital.evidence==Evidence::ProvedExact) {
+        try {
+            data.quadraticTrace=checker.quadraticTrace(budget);
+            if(!data.quadraticTrace.empty() && !p.powerAssociative.value)
+                p.powerAssociative={true,Evidence::ProvedExact,
+                    "The exact polarized quadratic identity proves closure and associativity of every one-element subalgebra."};
+        } catch(const ProofBudget&) {
+            // An incomplete additional proof does not alter the existing evidence.
+        }
+    }
     try{p.conjugation=checker.conjugation(budget);}catch(const ProofBudget&){p.conjugation=unknown("Conjugation anti-automorphism");}
     p.division=checker.division();
 }

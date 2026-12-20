@@ -213,7 +213,7 @@ std::vector<std::string> textLines(const std::string& value,int width,int scale,
     return result;
 }
 Color fieldColor(double value,double low,double high){const double t=high>low?static_cast<double>(std::clamp((static_cast<long double>(value)-low)/(static_cast<long double>(high)-low),0.L,1.L)):0;return {std::clamp(1.5-std::abs(4*t-3),0.,1.),std::clamp(1.5-std::abs(4*t-2),0.,1.),std::clamp(1.5-std::abs(4*t-1),0.,1.)};}
-void triangle(Image& image,Point a,Point b,Point c,Color color,Bounds clip){
+void triangle(Image& image,Point a,Point b,Point c,Color color,Bounds clip,double elementWidth=0){
     if(image.captureGeometry()){image.check(1);VectorCommand item;item.data.kind=1;item.data.x[0]=a[0];item.data.y[0]=a[1];item.data.x[1]=b[0];item.data.y[1]=b[1];item.data.x[2]=c[0];item.data.y[2]=c[1];std::copy(color.begin(),color.end(),item.data.color);item.data.clip[0]=clip.left;item.data.clip[1]=clip.top;item.data.clip[2]=clip.right;item.data.clip[3]=clip.bottom;image.commands->push_back(std::move(item));return;}
 
     const double area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(!std::isfinite(area)||std::abs(area)<1e-12)return;
@@ -221,7 +221,25 @@ void triangle(Image& image,Point a,Point b,Point c,Color color,Bounds clip){
     const int right=static_cast<int>(std::clamp(std::ceil(std::max({a[0],b[0],c[0]})),static_cast<double>(clip.left),static_cast<double>(clip.right)));
     const int top=static_cast<int>(std::clamp(std::floor(std::min({a[1],b[1],c[1]})),static_cast<double>(clip.top),static_cast<double>(clip.bottom)));
     const int bottom=static_cast<int>(std::clamp(std::ceil(std::max({a[1],b[1],c[1]})),static_cast<double>(clip.top),static_cast<double>(clip.bottom)));
-    for(int y=top;y<=bottom;++y){image.check(static_cast<std::uint64_t>(right-left+1));for(int x=left;x<=right;++x){const double p=x+.5,q=y+.5;const double u=((b[0]-p)*(c[1]-q)-(b[1]-q)*(c[0]-p))/area,v=((c[0]-p)*(a[1]-q)-(c[1]-q)*(a[0]-p))/area,w=1-u-v;if(u>=0&&v>=0&&w>=0)image.pixel(x,y,color,u*a[2]+v*b[2]+w*c[2],true);}}
+    // Draw element edges within the projected triangle. Independent line
+    // rasterisation would flicker at coincident depths or expose hidden edges.
+    const auto threshold=[&](const Point& start,const Point& end) {
+        return elementWidth>0?.5*elementWidth*std::hypot(end[0]-start[0],end[1]-start[1])/std::abs(area):0.;
+    };
+    const auto du=threshold(b,c),dv=threshold(c,a),dw=threshold(a,b);
+    constexpr Color edge{22./255,57./255,79./255};
+    for(int y=top;y<=bottom;++y) {
+        image.check(static_cast<std::uint64_t>(right-left+1));
+        for(int x=left;x<=right;++x) {
+            const double p=x+.5,q=y+.5;
+            const double u=((b[0]-p)*(c[1]-q)-(b[1]-q)*(c[0]-p))/area,
+                         v=((c[0]-p)*(a[1]-q)-(c[1]-q)*(a[0]-p))/area,w=1-u-v;
+            if(u>=0&&v>=0&&w>=0) {
+                const bool stroke=elementWidth>0 && (u<=du || v<=dv || w<=dw);
+                image.pixel(x,y,stroke?edge:color,u*a[2]+v*b[2]+w*c[2],true);
+            }
+        }
+    }
 }
 std::string number(double x){char out[64];std::snprintf(out,sizeof(out),"%.5g",x);return out;}
 std::vector<std::pair<double,std::string>> axisTicks(long double low,long double high){
@@ -424,6 +442,28 @@ void panel(Image& image,const NativePanel& p,Bounds box){
     int xTickFont=font;while(xTickFont>1&&static_cast<int>(widestX)*6*xTickFont>(area.right-area.left)/4)--xTickFont;
     const double az=p.cameraAzimuth*pi/180,el=p.cameraElevation*pi/180;
     const double width=area.right-area.left,height=area.bottom-area.top,uniform=std::min(width,height);
+    const bool cad=p.mesh && p.mesh->elementEdges;
+    double cadScale=uniform*.28;
+    if(cad && equal) {
+        // Fit the projected bounding box in physical units. Leave the camera
+        // zoom and focus free for manual adjustments after the initial fit.
+        const double roll=p.cameraRoll*pi/180;
+        double halfWidth=0,halfHeight=0;
+        for(int i=0;i<8;++i) {
+            const auto extent=[&](int d) { return double((high[d]-low[d])/(2*common))*(i&(1<<d)?1:-1); };
+            double u=extent(0),v=extent(1);
+            if(p.dimensions==3) {
+                const double h=std::cos(az)*u+std::sin(az)*v;
+                const double s=-std::sin(az)*u+std::cos(az)*v;
+                const double t=-std::sin(el)*s+std::cos(el)*extent(2);
+                u=std::cos(roll)*h-std::sin(roll)*t;
+                v=std::sin(roll)*h+std::cos(roll)*t;
+            }
+            halfWidth=std::max(halfWidth,std::abs(u));
+            halfHeight=std::max(halfHeight,std::abs(v));
+        }
+        cadScale=(p.dimensions==3?.41:.46)*std::min(width/std::max(halfWidth,1e-10),height/std::max(halfHeight,1e-10));
+    }
     auto project=[&](const Point& x){double a[3]{};for(int d=0;d<p.dimensions;++d)a[d]=static_cast<double>(std::clamp((static_cast<long double>(x[d])-center[d])/units[d],-1e10L,1e10L));double u=a[0],v=a[1],z=0;if(p.dimensions==3){
         for(std::size_t axis=0;axis<3;++axis)a[axis]-=p.cameraFocus[axis];
         const double side=-std::sin(az)*a[0]+std::cos(az)*a[1];
@@ -433,7 +473,9 @@ void panel(Image& image,const NativePanel& p,Bounds box){
         u=p.cameraZoom*(std::cos(roll)*horizontal-std::sin(roll)*vertical);
         v=p.cameraZoom*(std::sin(roll)*horizontal+std::cos(roll)*vertical);
         z=std::cos(el)*side+std::sin(el)*a[2];
-    }const double sx=p.dimensions==3?uniform*.28:(equal?uniform:width)*.45,sy=p.dimensions==3?uniform*.28:(equal?uniform:height)*.45;return Point{area.left+width*.5+u*sx,area.top+height*.5-v*sy,z};};
+    }
+    const bool fit=(cad&&equal)||p.dimensions==3;
+    const double sx=fit?cadScale:(equal?uniform:width)*.45,sy=fit?cadScale:(equal?uniform:height)*.45;return Point{area.left+width*.5+u*sx,area.top+height*.5-v*sy,z};};
     auto line=[&](const Point& a,const Point& b,Color color,double weight=1,const std::string& style="solid",bool depth=false){image.line(project(a),project(b),color,weight,style,area,depth);};
     constexpr Color gridColor{.83,.86,.89};
     Point boxLow{},boxHigh{},rear{},front{};
@@ -520,12 +562,27 @@ void panel(Image& image,const NativePanel& p,Bounds box){
             std::vector<std::array<std::uint32_t,3>> ordered;std::span<const std::array<std::uint32_t,3>> faces(m.triangles);
             if(image.captureGeometry()&&p.dimensions==3){ordered=m.triangles;std::stable_sort(ordered.begin(),ordered.end(),[&](const auto& a,const auto& b){return project(m.points[a[0]])[2]+project(m.points[a[1]])[2]+project(m.points[a[2]])[2]<project(m.points[b[0]])[2]+project(m.points[b[1]])[2]+project(m.points[b[2]])[2];});faces=ordered;}
             for(const auto& face:faces){
-                const auto color=scalarMesh?meshColor(m.scalars[face[0]]/3+m.scalars[face[1]]/3+m.scalars[face[2]]/3):uniformColor;
-                triangle(image,project(m.points[face[0]]),project(m.points[face[1]]),project(m.points[face[2]]),color,area);
+                auto color=scalarMesh?meshColor(m.scalars[face[0]]/3+m.scalars[face[1]]/3+m.scalars[face[2]]/3):uniformColor;
+                const auto a=project(m.points[face[0]]),b=project(m.points[face[1]]),c=project(m.points[face[2]]);
+                if (m.elementEdges) {
+                    double shade=1;
+                    if(p.dimensions==3) {
+                        const double sx=cadScale*p.cameraZoom;
+                        const double x=(b[0]-a[0])/sx,y=(b[1]-a[1])/sx,z=b[2]-a[2];
+                        const double u=(c[0]-a[0])/sx,v=(c[1]-a[1])/sx,w=c[2]-a[2];
+                        const double nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;
+                        const auto norm=std::hypot(nx,ny,nz);
+                        if(norm>0) shade=.58+.42*std::abs(.25*nx+.35*ny+.9*nz)/norm;
+                    }
+                    for(auto& channel:color)channel=(.65+.35*channel)*shade;
+                }
+                triangle(image,a,b,c,color,area,m.elementEdges?std::max(1.,p.style.lineWidth*.65):0.);
             }
             for(const auto& edge:m.segments){
-                const auto color=scalarMesh?meshColor(m.scalars[edge[0]]*.5+m.scalars[edge[1]]*.5):uniformColor;
-                line(m.points[edge[0]],m.points[edge[1]],color,p.style.lineWidth,"solid",true);
+                const bool overlay=p.dimensions==2 && scalarMesh && !m.triangles.empty();
+                const auto color=overlay?Color{.09,.14,.18}:
+                    scalarMesh?meshColor(m.scalars[edge[0]]*.5+m.scalars[edge[1]]*.5):uniformColor;
+                line(m.points[edge[0]],m.points[edge[1]],color,p.style.lineWidth,"solid",!overlay);
             }
         }
     }
@@ -599,6 +656,7 @@ void panel(Image& image,const NativePanel& p,Bounds box){
         const Point vertical=project(leftCandidate)[0]<project(rightCandidate)[0]?leftCandidate:rightCandidate;
         const Point middle=project({static_cast<double>(center[0]),static_cast<double>(center[1]),static_cast<double>(center[2])});
         const int numericHeight=styledMovie?bodyHeight:7*font+textPadding;
+        std::vector<Bounds> placedCadLabels;
         for(int axis=0;axis<3;++axis){
             Point first=axis==2?vertical:base,last=first;
             first[axis]=boxLow[axis];
@@ -637,18 +695,28 @@ void panel(Image& image,const NativePanel& p,Bounds box){
                 const double clearance=std::abs(outward[0])*labelWidth*.5+std::abs(outward[1])*numericHeight*.5;
                 tickClearance=std::max(tickClearance,6+2*clearance);
                 const auto [x,y]=placeLabel(towardsMargin(at,6+clearance),labelWidth,numericHeight);
+                if(cad) {
+                    const auto overlaps=[&](const Bounds& other) {
+                        return x<other.right+4 && x+labelWidth+4>other.left &&
+                               y<other.bottom+3 && y+numericHeight+3>other.top;
+                    };
+                    if(std::any_of(placedCadLabels.begin(),placedCadLabels.end(),overlaps)) continue;
+                    placedCadLabels.push_back({x,y,x+labelWidth,y+numericHeight});
+                }
                 if(styledMovie) movieText(image,box,x,y,label,labelWidth,numericHeight,bodyPoints,false,true);
                 else text(image,x,y,label,font,labelWidth,{.12,.12,.12},false,true);
                 previousLabel=at;
             }
-            const int labelWidth=std::clamp(tileWidth/5,26,125);
+            const int labelWidth=cad && !styledMovie
+                ? std::min(125,static_cast<int>(axisLabel(axis).size())*6*font+textPadding)
+                : std::clamp(tileWidth/5,26,125);
             const int labelHeight=styledMovie?axisHeight:7*font+textPadding;
             const auto label=axisLabel(axis);
             const bool vertical=styledMovie&&axis==2;
             const double textWidth=std::min<double>(labelWidth,std::max(8.,label.size()*axisPoints*.7));
             const double outwardExtent=(std::abs(outward[0])*(vertical?labelHeight:textWidth)
                 +std::abs(outward[1])*(vertical?textWidth:labelHeight))*.5;
-            const auto labelCenter=towardsMargin(midpoint,styledMovie?tickClearance+4+outwardExtent:
+            const auto labelCenter=towardsMargin(midpoint,(styledMovie||cad)?tickClearance+(cad?6:4)+outwardExtent:
                 10+numericHeight+labelHeight*.5);
             if(vertical) {
                 const auto [x,y]=placeLabel(labelCenter,labelHeight,labelWidth);
@@ -1058,7 +1126,7 @@ void NativeFigureScene::ingest(const runtime::FigureAction& action){
         p.algebraId = action.algebraId;
         p.gamma = action.gamma;
     }
-    p.dimensions=action.dimensions;p.axes=action.axes;p.basisLabels=action.basisLabels;p.curves.insert(p.curves.end(),action.curves.begin(),action.curves.end());p.vectors.insert(p.vectors.end(),action.vectors.begin(),action.vectors.end());if(action.mesh)p.mesh=action.mesh;
+    p.dimensions=action.dimensions;p.axes=action.axes;p.basisLabels=action.basisLabels;p.curves.insert(p.curves.end(),action.curves.begin(),action.curves.end());p.vectors.insert(p.vectors.end(),action.vectors.begin(),action.vectors.end());if(action.mesh){p.mesh=action.mesh;if(action.mesh->elementEdges)p.style.equalUnits=true;}
     if(p.curves.size()+p.vectors.size()>256)throw ExportError("Held plots exceed 256 series.");
     if (p.algebraId.empty())
         p.context = p.dimensions == 2 ? "Coordinates (x, y)" : "Coordinates (x, y, z)";

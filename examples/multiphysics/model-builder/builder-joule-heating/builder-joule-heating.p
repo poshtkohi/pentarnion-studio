@@ -1,0 +1,34 @@
+% Pentarnion Model Builder 1
+% Homogeneous strip, two volts applied over two metres.
+real voltage=2;
+record strip=cadrectangle(0,0,2,1);
+record grid=cadmesh(strip,0.08);
+record m=mpmodel("Electrothermal strip");
+m=mpcomponent(m,"strip",grid);
+m=mpselect(m,"metal","region");
+m=mpselect(m,"left","boundary",options(box=[0,0,0,0,1,0]));
+m=mpselect(m,"right","boundary",options(box=[2,0,0,2,1,0]));
+m=mpmaterial(m,"film","metal");
+m=mpproperty(m,"film","electrical_conductivity",1,"S/m");
+m=mpproperty(m,"film","thermal_conductivity",1,"W/(m*K)");
+m=mpfield(m,"V","electric");
+m=mpfield(m,"T","heat",options(initial=300));
+m=mpboundary(m,"V","left","fixed",options(value=voltage,unit="V"));
+m=mpboundary(m,"V","right","fixed",options(value=0,unit="V"));
+m=mpboundary(m,"T","left","fixed",options(value=300,unit="K"));
+m=mpboundary(m,"T","right","fixed",options(value=300,unit="K"));
+m=mpcouple(m,"joule_heating","V","T");
+record study=mpstudy(m,"V,T",options(coupling="one_way",tolerance=1e-10));
+record sol=mpsolve(study);
+record temp=mpresult(sol,"T");
+matrix center=mpprobe(temp,[1,0.5]);
+assert(abs(center(1)-300-voltage^2/8)<0.01);
+display("Midpoint temperature (K)",center);
+figure(1);
+clf();
+subplot(1,2,1);
+mpplot(sol);
+title("Potential (V)");
+subplot(1,2,2);
+mpplot(temp);
+title("Temperature (K)");

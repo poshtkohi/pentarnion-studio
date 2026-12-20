@@ -4,7 +4,7 @@ Compare two coupled Brownian drivers, evaluate path-event probabilities, and pro
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`couple-vector-drivers-and-algebra-paths.p`](couple-vector-drivers-and-algebra-paths.p) and choose **Run File** (F5).
 
 For the worksheet, open [`couple-vector-drivers-and-algebra-paths.pw`](couple-vector-drivers-and-algebra-paths.pw) and choose **Run All**.

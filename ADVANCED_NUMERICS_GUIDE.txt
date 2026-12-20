@@ -5,7 +5,7 @@ RUN THE EXAMPLES
 Open a project.pprj through File > Open Project, select its .p file, then Run
 File/F5 or right-click the file and Run. Scripts are saved before execution.
 Projects live under:
-  examples/
+  .\examples
 
   parallel-vectors: per_call_threads.p demonstrates the revised threading contract.
   parallel-matrices: main.p demonstrates parallel products, batches and ordered algebra.

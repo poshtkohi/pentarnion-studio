@@ -6,6 +6,8 @@ The repository's confirmed first-party licence is Apache-2.0; see `LICENSE` and 
 
 | Component / inspected version | Role and retained terms |
 | --- | --- |
+| Open CASCADE Technology 7.9.3 (MSYS2 UCRT64 7.9.3-1) | Solid modelling in the CAD worker. LGPL-2.1-or-later with the Open CASCADE exception. |
+| Gmsh 5.0.0 | Separate mesh generator. GPL-2.0-or-later with the Gmsh exception. See [package information](packaging/LICENSE-NOTICES.txt) and the [CAD dependency lock](third-party/cad.lock.json). |
 | Qt Base and SVG 6.12.0 | GUI, networking, printing and SVG. Used under applicable LGPLv3 terms; Qt contains additional separately licensed material. Dynamic replacement must remain possible. Consult the actual module notices, not a blanket “all Qt is LGPL” claim. |
 | JKQTCommon / JKQTMathText 5.0.0, commit `9e9f0af8b140192e3de7ff866a0013e7da5e1e93` | Math typography, LGPL-2.1-or-later; bundled XITS fonts retain OFL-1.1. |
 | VTK 9.6.2 | Scientific views, BSD-3-Clause and retained upstream notices; its transitive image/data dependencies have their own terms. |

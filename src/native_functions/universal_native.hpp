@@ -1,5 +1,6 @@
 #pragma once
 #include "language/frontend.hpp"
+#include "algebra/special_functions.hpp"
 #include "ode/native_ode.hpp"
 #include <algorithm>
 
@@ -54,7 +55,12 @@ inline bool usesUniversalCoordinates(const language::FunctionDefinition& functio
         const bool integerArithmetic = e->type == language::Type::Integer && e->kind == language::ExprKind::Binary &&
             (e->text == "+" || e->text == "-" || e->text == "*");
         const bool nativeHelper = e->kind == language::ExprKind::Call && e->function && e->function->native;
-        return generic(e->type) || e->type == language::Type::Boolean || integerArithmetic || nativeHelper ||
+        const bool special=e->kind==language::ExprKind::Call && !e->function &&
+            algebra::special_math::hasFunction(e->text) &&
+            !((e->text=="erf"||e->text=="erfc") && !e->children.empty() &&
+                (e->children[0]->type==language::Type::Real||e->children[0]->type==language::Type::Integer||
+                 e->children[0]->type==language::Type::RealMatrix));
+        return generic(e->type) || e->type == language::Type::Boolean || integerArithmetic || nativeHelper || special ||
             std::any_of(e->children.begin(), e->children.end(), expression);
     };
     std::function<bool(const std::vector<language::Statement>&)> statements=[&](const auto& body){
@@ -73,7 +79,7 @@ inline bool usesUniversalCoordinates(const language::OdeDefinition& model){
     const auto generic=[](language::Type type){return type==language::Type::Element||type==language::Type::Complex||type==language::Type::RealMatrix||type==language::Type::PentarnionMatrix||type==language::Type::ElementMatrix||type==language::Type::Tensor;};
     for(const auto& variable:model.states)if(generic(variable.type))return true;
     for(const auto& variable:model.parameters)if(generic(variable.type))return true;
-    std::function<bool(const language::ExprPtr&)> expression=[&](const auto& e){if(!e)return false;if(generic(e->type))return true;for(const auto& child:e->children)if(expression(child))return true;return false;};
+    std::function<bool(const language::ExprPtr&)> expression=[&](const auto& e){if(!e)return false;if(generic(e->type)||(e->kind==language::ExprKind::Call&&algebra::special_math::hasFunction(e->text)&&e->text!="erf"&&e->text!="erfc"))return true;for(const auto& child:e->children)if(expression(child))return true;return false;};
     for(const auto& derivative:model.derivatives)if(expression(derivative))return true;
     return false;
 }

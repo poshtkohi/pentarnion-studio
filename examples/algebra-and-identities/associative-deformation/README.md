@@ -4,7 +4,7 @@ Compare a liftable direction for dual numbers with a genuine second-order obstru
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`associative-deformation.p`](associative-deformation.p) and choose **Run File** (F5).
 
 For the worksheet, open [`associative-deformation.pw`](associative-deformation.pw) and choose **Run All**.

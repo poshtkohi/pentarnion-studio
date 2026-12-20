@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Flow and electric drift in a microchannel",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "microfluidic-transport.p"
+  ]
+}

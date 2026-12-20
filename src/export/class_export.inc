@@ -273,3 +273,4 @@
             emit(python()?"raise":"rethrow("+activeCatches_.back().exception+")",statement.span);
         }
     }
+

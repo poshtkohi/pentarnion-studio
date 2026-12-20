@@ -11,7 +11,7 @@
         "revision": "1",
         "session": "8fd5ff24-e339-4646-a1e2-5709280212d7/2",
         "source_hash": "93e2323b94c54ff4a7b632daea69263a7be717ea0fb03da569c9be2f083f54f1",
-        "source_identity": "typed-job-result.pw#cell=launch",
+        "source_identity": "./examples/parallel-computing/parallel-programming/typed-job-result.pw#cell=launch",
         "state": "completed",
         "telemetry": {
           "operations": 16,

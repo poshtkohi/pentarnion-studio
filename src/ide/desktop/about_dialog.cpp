@@ -4,6 +4,7 @@
 #include "ide/desktop/pane_hover.hpp"
 #include "ide/desktop/studio_icons.hpp"
 #include "ide/feature_browser.hpp"
+#include "ide/scan_about_inventory.hpp"
 #include "ide/studio_branding.hpp"
 
 #include <QApplication>
@@ -30,6 +31,7 @@
 #include <QPlainTextEdit>
 #include <QScrollArea>
 #include <QScreen>
+#include <QSet>
 #include <QResizeEvent>
 #include <QSplitter>
 #include <QSysInfo>
@@ -126,7 +128,7 @@ public:
         auto* details=new QVBoxLayout;details->setSpacing(3);details->addStretch();
         auto* name=new QLabel(QStringLiteral("Pentarnion Studio"),this);name->setObjectName(QStringLiteral("aboutStudioName"));
         auto font=name->font();font.setPointSize(25);font.setBold(true);name->setFont(font);name->setWordWrap(true);name->setStyleSheet(QStringLiteral("color:white;"));details->addWidget(name);
-        auto* tagline=new QLabel(tr("Algebra, scientific computing and visualization"),this);
+        auto* tagline=new QLabel(tr("Algebra, scientific computing, visualisation and multiphysics modelling"),this);
         tagline->setObjectName(QStringLiteral("aboutTagline"));tagline->setWordWrap(true);tagline->setStyleSheet(QStringLiteral("color:#dbeef2;"));details->addWidget(tagline);
         auto* number=new QLabel(tr("Version %1").arg(version),this);number->setObjectName(QStringLiteral("aboutVersion"));
         number->setStyleSheet(QStringLiteral("color:#dbeef2;"));number->setTextInteractionFlags(Qt::TextSelectableByMouse);details->addWidget(number);
@@ -179,45 +181,99 @@ QWidget* authors(QWidget* parent) {
 }
 QStringList defaultLicenseRoots() {
     const QDir binary(QCoreApplication::applicationDirPath());
+    return {
+#if defined(PENTA_BUILD_CAD) && PENTA_BUILD_CAD
+            binary.filePath(QStringLiteral("licenses/opencascade")),
+            binary.filePath(QStringLiteral("tools/gmsh")),
+            binary.filePath(QStringLiteral("licenses/cad-runtime")),
+#endif
 #ifdef PENTA_DISTRIBUTION_BUILD
-    return {binary.filePath(QStringLiteral("../licenses")),binary.filePath(QStringLiteral("licenses")),
+            binary.filePath(QStringLiteral("../licenses")),binary.filePath(QStringLiteral("licenses")),
             binary.filePath(QStringLiteral("../THIRD_PARTY_NOTICES"))};
 #else
-    return {binary.filePath(QStringLiteral("../THIRD_PARTY_NOTICES")),binary.filePath(QStringLiteral("../share/pentarnion/licenses")),binary.filePath(QStringLiteral("../share/pentarnion/third-party/licenses")),
+            binary.filePath(QStringLiteral("../THIRD_PARTY_NOTICES")),binary.filePath(QStringLiteral("../share/pentarnion/licenses")),binary.filePath(QStringLiteral("../share/pentarnion/third-party/licenses")),
             binary.filePath(QStringLiteral("../share/pentarnion/third-party/runtime-licenses")),binary.filePath(QStringLiteral("../share/licenses")),
             binary.filePath(QStringLiteral("../../../third-party/licenses"))};
 #endif
 }
-QWidget* notices(QWidget* parent,const QStringList& roots) {
-    auto* page=new QWidget(parent);auto* outer=new QVBoxLayout(page);outer->setContentsMargins(10,10,10,8);outer->setSpacing(7);
+using NoticeFiles = QList<QPair<QString, QString>>;
+
+NoticeFiles findNotices(const QStringList& roots, const QPromise<NoticeFiles>& scan) {
+    NoticeFiles notices;
+    QSet<QString> found;
+    int visited = 0;
+    for (const auto& location : roots) {
+        if (scan.isCanceled() || notices.size() >= 512 || visited >= 8192)
+            break;
+        const auto canonical = QDir(location).canonicalPath();
+        if (canonical.isEmpty())
+            continue;
+        const QDir root(canonical);
+        QDirIterator iterator(canonical, QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
+        while (!scan.isCanceled() && notices.size() < 512 && visited < 8192 && iterator.hasNext()) {
+            ++visited;
+            const auto path = iterator.next();
+            const QFileInfo info(path);
+            const auto name = info.fileName().toLower();
+            if (!name.contains(QStringLiteral("license")) && !name.contains(QStringLiteral("licence")) &&
+                !name.contains(QStringLiteral("copying")) && !name.contains(QStringLiteral("notice")) &&
+                info.suffix().compare(QStringLiteral("txt"), Qt::CaseInsensitive) != 0)
+                continue;
+            const auto resolved = info.canonicalFilePath();
+            if (!resolved.startsWith(canonical + QLatin1Char('/'), Qt::CaseInsensitive) ||
+                info.isSymLink() || info.size() > 2 * 1024 * 1024 || found.contains(resolved))
+                continue;
+            found.insert(resolved);
+            auto title = root.relativeFilePath(path);
+            if (root.dirName().compare(QStringLiteral("opencascade"), Qt::CaseInsensitive) == 0)
+                title.prepend(QStringLiteral("OpenCASCADE / "));
+            else if (root.dirName().compare(QStringLiteral("gmsh"), Qt::CaseInsensitive) == 0)
+                title.prepend(QStringLiteral("Gmsh / "));
+            else if (root.dirName().compare(QStringLiteral("cad-runtime"), Qt::CaseInsensitive) == 0)
+                title.prepend(QStringLiteral("CAD runtime / "));
+            notices.append({title, resolved});
+        }
+    }
+    return notices;
+}
+
+QWidget* notices(QTabWidget* tabs, const QStringList& roots) {
+    auto* page=new QWidget(tabs);auto* outer=new QVBoxLayout(page);outer->setContentsMargins(10,10,10,8);outer->setSpacing(7);
     outer->addWidget(label(page,QStringLiteral("aboutLicensesScope"),tr("Third-party notices supplied with this installation")));
     outer->addWidget(label(page,QStringLiteral("aboutQtNotice"),tr("Built with Qt 6. Qt and the other open-source libraries retain their respective licences.")));
     auto* splitter=new QSplitter(Qt::Horizontal,page);outer->addWidget(splitter,1);
     auto* list=tree(splitter,QStringLiteral("aboutLicenseFiles"),{tr("Notice")});
     auto* text=new QPlainTextEdit(splitter);text->setObjectName(QStringLiteral("aboutLicenseText"));text->setReadOnly(true);
     text->setLineWrapMode(QPlainTextEdit::WidgetWidth);splitter->setStretchFactor(1,1);splitter->setSizes({210,400});
-    QStringList found;int visited=0;
-    for(const auto& location:roots){
-        const QDir root(location);const auto canonical=root.canonicalPath();if(canonical.isEmpty())continue;
-        QDirIterator iterator(canonical,QDir::Files|QDir::Readable,QDirIterator::Subdirectories);
-        while(iterator.hasNext()&&found.size()<512&&visited++<8192){
-            const auto path=iterator.next();const QFileInfo info(path);const auto resolved=info.canonicalFilePath();
-            if(!resolved.startsWith(canonical+QLatin1Char('/'),Qt::CaseInsensitive)||info.isSymLink()||info.size()>2*1024*1024)continue;
-            const auto name=info.fileName().toLower();
-            if(!name.contains(QStringLiteral("license"))&&!name.contains(QStringLiteral("licence"))&&!name.contains(QStringLiteral("copying"))&&!name.contains(QStringLiteral("notice"))&&info.suffix().compare(QStringLiteral("txt"),Qt::CaseInsensitive)!=0)continue;
-            if(found.contains(resolved))continue;
-            found.push_back(resolved);
-            auto* item=new QTreeWidgetItem(list,{root.relativeFilePath(path)});item->setData(0,Qt::UserRole,resolved);item->setToolTip(0,resolved);
-        }
-    }
     QObject::connect(list,&QTreeWidget::currentItemChanged,page,[text](QTreeWidgetItem* item){
         if(!item)return;
         QFile file(item->data(0,Qt::UserRole).toString());
         if(!file.open(QIODevice::ReadOnly)||file.size()>2*1024*1024){text->setPlainText(tr("This notice could not be read."));return;}
         text->setPlainText(QString::fromUtf8(file.readAll()));
     });
-    if(list->topLevelItemCount())list->setCurrentItem(list->topLevelItem(0));
-    else text->setPlainText(tr("No notice files were found in the supplied installation paths."));
+    QObject::connect(tabs, &QTabWidget::currentChanged, page,
+                     [tabs, page, roots, list, text, requested = false](int index) mutable {
+        if (requested || tabs->widget(index) != page)
+            return;
+        requested = true;
+        text->setPlainText(tr("Loading licence notices…"));
+        scanAboutInventory<NoticeFiles>(page,
+            [roots](const auto& scan) { return findNotices(roots, scan); },
+            [list, text](const NoticeFiles& entries) {
+                QList<QTreeWidgetItem*> items;
+                for (const auto& [name, path] : entries) {
+                    auto* item = new QTreeWidgetItem({name});
+                    item->setData(0, Qt::UserRole, path);
+                    item->setToolTip(0, path);
+                    items.append(item);
+                }
+                list->addTopLevelItems(items);
+                if (items.isEmpty())
+                    text->setPlainText(tr("No notice files were found in the supplied installation paths."));
+                else
+                    list->setCurrentItem(items.front());
+            });
+    });
     return page;
 }
 }
@@ -246,24 +302,58 @@ AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options)
     registerStudioPaneHover(tabs,tabs->tabBar());
     tabs->addTab(authors(tabs),studioCommandIcon(QStringLiteral("Project")),tr("Authors"));
     auto* overview=tree(tabs,QStringLiteral("aboutOverview"),{tr("Area"),tr("Tools")});
-    detail(overview,tr("Algebra"),tr("Pentarnions · native algebra families · multiplication tables"));
-    detail(overview,tr("Language"),tr("Editor · interpreter · cached native callbacks"));
-    detail(overview,tr("Scientific computing"),tr("ODEs · PDEs · matrices · optimization · chaos"));
+    overview->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    overview->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    overview->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    detail(overview,tr("Algebra"),tr("Quaternions · pentarnions · octonions · Clifford and custom algebras"));
+    detail(overview,tr("Language"),tr("Editor · interpreter · native functions · Python and MATLAB export"));
+    detail(overview,tr("Object-Oriented Programming"),tr("Classes · objects · methods · operator overloading"));
+    detail(overview,tr("Data and Files"),tr("Collections · strings · exceptions · files · JSON and binary data"));
+    detail(overview,tr("Symbolic Computing"),tr("Exact arithmetic · ordered products · calculus · Jacobians"));
+    detail(overview,tr("Ordered Mathematical Expressions"),tr("Grouped products · user-defined multiplication tables"));
+    detail(overview,tr("Parallel Computing"),tr("Parallel loops · worker pools · background jobs"));
+    detail(overview,tr("Linear Algebra"),tr("Dense matrices · tensors · decompositions · linear systems"));
+    detail(overview,tr("Differential Equations"),tr("ODEs · DAEs · PDEs · finite elements · dynamical systems"));
+    detail(overview,tr("Special Functions"),tr("Scalar and algebra-valued functions"));
+    detail(overview,tr("Interpolation and Approximation"),tr("Splines · approximation · algebra-valued data"));
+    detail(overview,tr("Statistics"),tr("Descriptive statistics · distributions · inference"));
+    detail(overview,tr("Signal Processing"),tr("Fourier transforms · spectra · digital filters"));
+    detail(overview,tr("Optimisation"),tr("Fitting · parameter estimation · optimisation"));
+    detail(overview,tr("Machine Learning"),tr("Tensors · training · prediction"));
+    detail(overview,tr("Differentiable Algebra Models"),tr("Algebra-valued layers · differentiation · training"));
+    detail(overview,tr("Lean Proof Checking"),tr("Proof scripts · optional Lean toolchain"));
+#if defined(PENTA_BUILD_CAD) && PENTA_BUILD_CAD
+    detail(overview,tr("Geometry and Meshing"),tr("OpenCASCADE modelling and Gmsh mesh generation"));
+#endif
+    detail(overview,tr("Multiphysics Modelling"),tr("Model Builder · coupled fields · stationary and transient studies"));
     detail(overview,tr("Figures"),tr("2D/3D · layouts · LaTeX · image/vector export"));
+    detail(overview,tr("Interactive Controls and Animation"),tr("Controls · callbacks · playback · movie export"));
     detail(overview,tr("Desktop"),tr("Classic/Ribbon · Command Window · Help · Copilot · workbooks"));
     tabs->addTab(overview,studioCommandIcon(QStringLiteral("About")),tr("Overview"));
-    tabs->addTab(new FeatureRulesPage(options.referenceRoot, tabs),
-                 studioCommandIcon(QStringLiteral("Help")), tr("Feature Rules"));
+    auto* rules = new FeatureRulesPage(options.referenceRoot, tabs);
+    tabs->addTab(rules, studioCommandIcon(QStringLiteral("Help")), tr("Feature Rules"));
     auto* modules = new NativeModulesPage(options.calculationPending, tabs);
     tabs->addTab(modules, studioCommandIcon(QStringLiteral("Build")), tr("Native Modules"));
-    connect(tabs, &QTabWidget::currentChanged, modules, [tabs, modules](int index) {
-        if (tabs->widget(index) == modules) modules->refreshModules();
+    connect(tabs, &QTabWidget::currentChanged, this, [tabs, rules, modules](int index) {
+        const auto* selected = tabs->widget(index);
+        if (selected == rules)
+            rules->ensureRulesLoaded();
+        else if (selected == modules)
+            modules->refreshModules();
     });
     auto* libraries=tree(tabs,QStringLiteral("aboutLibraries"),{tr("Component"),tr("Role")});
     for(const auto& row:QList<QPair<QString,QString>>{
         {QStringLiteral("Qt %1").arg(QString::fromLatin1(qVersion())),tr("Desktop interface")},{QStringLiteral("VTK"),tr("Scientific scenes")},
         {QStringLiteral("SUNDIALS"),tr("ODE / DAE integration")},{QStringLiteral("OpenBLAS / Eigen"),tr("Linear algebra")},
         {QStringLiteral("Ceres / NLopt / pagmo"),tr("Fitting and optimization")},{QStringLiteral("MFEM / PETSc"),tr("Finite elements and numerical solvers")},
+#if defined(PENTA_BUILD_CAD) && PENTA_BUILD_CAD
+        {QStringLiteral("OpenCASCADE (OCCT)"),tr("2D and 3D geometry and solid modelling")},
+        {QStringLiteral("Gmsh"),tr("Mesh generation and STEP / IGES exchange")},
+#ifdef __MINGW32__
+        {QStringLiteral("oneTBB"),tr("Task scheduling for the OpenCASCADE worker")},
+        {QStringLiteral("MinGW-w64 / GCC"),tr("C++ runtime and Windows threading support")},
+#endif
+#endif
         {QStringLiteral("XLSXIO / Expat / minizip / zlib"),tr("Native workbook data")},{QStringLiteral("JKQTMathText"),tr("Mathematical labels")}})
         detail(libraries,row.first,row.second);
     tabs->addTab(libraries,studioCommandIcon(QStringLiteral("Build")),tr("Libraries"));
@@ -293,7 +383,8 @@ AboutDialog::AboutDialog(QWidget* parent,const AboutOptions& options)
     website->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Preferred);footer->addSpacing(10);footer->addWidget(website);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,this);buttons->setObjectName(QStringLiteral("aboutButtons"));
     connect(buttons,&QDialogButtonBox::rejected,this,&QDialog::reject);footer->addWidget(buttons);outer->addLayout(footer);applyStudioButtonIcons(this);
-    QSize dialogSize(720, 555);
+    // The original client height is independent of the number of feature rows.
+    QSize dialogSize(780, 555);
     if (const auto* target = screen()) {
         const QSize availableSize = target->availableGeometry().size() - QSize(40, 60);
         if (!availableSize.isEmpty()) dialogSize = dialogSize.boundedTo(availableSize);

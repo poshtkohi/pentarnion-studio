@@ -4,7 +4,7 @@ Recover a quadratic Casimir potential from a three-dimensional field and find a 
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`nonconstant-hamiltonian-tensors.p`](nonconstant-hamiltonian-tensors.p) and choose **Run File** (F5).
 
 For the worksheet, open [`nonconstant-hamiltonian-tensors.pw`](nonconstant-hamiltonian-tensors.pw) and choose **Run All**.

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "An involute spur gear with a drilled web",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "mechanical-gear.p"
+  ]
+}

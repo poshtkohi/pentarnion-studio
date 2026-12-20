@@ -84,7 +84,7 @@
                             error("Native sequence elements must be real, integer, boolean, complex or pentarnion values.",prototype.span);
                     }
                 }
-                if (!calls.contains(value->text) && !extraElementary) {
+                if (!calls.contains(value->text) && !extraElementary && !(algebra::special_math::hasFunction(value->text) && !m_bindings.contains(value->text))) {
                     const auto helper=m_bindings.find(value->text);
                     if(helper!=m_bindings.end()&&helper->second.function&&helper->second.function.get()!=&function&&
                        helper->second.function->native&&
@@ -338,7 +338,6 @@
         else if(name=="meshgrid"||name=="ndgrid"){require(count==1||count==2,"Grid constructors currently accept one or two real axes.");for(std::size_t n=0;n<count;++n)matrixArgument(n,false);result=name=="ndgrid"&&count==1?Type::RealMatrix:tuple(Type::RealMatrix);}
         else if(name=="find"||name=="logical"){require(count==1,"Use find(A) or logical(A).");if(!(name=="logical"&&count&&scalarType(value->children[0]->type)))matrixArgument(0);result=name=="logical"?Type::LogicalMatrix:Type::RealMatrix;}
         else if(name=="dot"||name=="norm"){require(name=="dot"?count==2:count==1||count==2,"Use dot(a,b) or norm(a[,p]).");matrixArgument(0,false);if(name=="dot")matrixArgument(1,false);}
-        else if(name=="interp1"){require(count>=3&&count<=5,"Use interp1(x,y,xq[,method[,extrapolation]]).");matrixArgument(0,false);matrixArgument(1);result=count>2&&scalarType(value->children[2]->type)?(arrayType(1)==Type::PentarnionMatrix?Type::Pentarnion:Type::Real):arrayType(1);}
         else if(name=="deval"){require(count==2||count==3,"Use deval(solution,tq[,stateName]).");if(count&&value->children[0]->type!=Type::Solution){add("E1204","deval requires an ODE solution.",value->span);valid=false;}Type state=Type::Real;
             if(count&&value->children[0]->ode){const auto& states=value->children[0]->ode->states;if(count==2){if(states.size()!=1){add("E1205","Select a state name for a multi-state solution.",value->span);valid=false;}else{state=states[0].type;value->schema=states[0].schema;}}else if(value->children[2]->kind==ExprKind::StringLiteral){bool found=false;for(const auto& field:states)if(field.name==value->children[2]->text){state=field.type;value->schema=field.schema;found=true;}if(!found){add("E1204","Unknown solution state.",value->span);valid=false;}}else{add("E1204","deval state name must be a literal string.",value->span);valid=false;}}
             result=count>1&&scalarType(value->children[1]->type)?state:(state==Type::Pentarnion?Type::PentarnionMatrix:Type::RealMatrix);if(result!=state)value->schema={};}

@@ -42,7 +42,7 @@ function Read-PackageDescriptions([string]$Archive) {
 
 function Save-Package($Packages,$Fields) {
     foreach($required in @('FILENAME','NAME','VERSION','SHA256SUM','CSIZE','ISIZE')){
-        if(!$Fields.ContainsKey($required) -or $Fields[$required].Count -ne 1){throw "Missing or invalid package metadata: $required"}
+        if(!$Fields.ContainsKey($required)||$Fields[$required].Count -ne 1){throw "Missing or invalid package metadata: $required"}
     }
     $name=$Fields['NAME'][0]
     if($Packages.ContainsKey($name)){throw "Duplicate package name: $name"}
@@ -50,7 +50,7 @@ function Save-Package($Packages,$Fields) {
 }
 
 function Get-FirstField($Fields,[string]$Key) {
-    if(!$Fields.ContainsKey($Key) -or $Fields[$Key].Count -ne 1){throw "Missing package metadata: $Key"}
+    if(!$Fields.ContainsKey($Key)||$Fields[$Key].Count -ne 1){throw "Missing package metadata: $Key"}
     return $Fields[$Key][0]
 }
 

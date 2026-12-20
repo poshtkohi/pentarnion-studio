@@ -1,6 +1,7 @@
 #pragma once
 #include "universal_native.hpp"
 #include "universal_support.hpp"
+#include "special_callback_support.hpp"
 #ifdef PENTA_DISTRIBUTION_BUILD
 #include "distribution_support.hpp"
 #endif
@@ -35,7 +36,7 @@ class UniversalGenerator {
     std::size_t serial_=0,nodes_=0,work_=0,localCoordinates_=0,tensorExpressionCoordinates_=0;
     unsigned nestedHelpers_=0;
     std::set<const language::FunctionDefinition*> collectedHelpers_;
-    bool third_=false,ode_=false,tensor_=false,extended_=false,loops_=false,sequences_=false;
+    bool third_=false,ode_=false,tensor_=false,extended_=false,loops_=false,sequences_=false,special_=false;
     std::vector<Type> outputs_;std::vector<Schema> outputSchemas_;
     [[noreturn]]void invalid(const std::string& message,language::SourceSpan span={})const{throw ode::OdeError("N2401",message,span.length?span:function_.span);}
     static bool scalar(Type type){return type==Type::Real||type==Type::Integer||type==Type::Boolean;}
@@ -179,6 +180,7 @@ class UniversalGenerator {
         }
         charge(nativeCoordinateWidth(input.type,schema));const auto mappedCode="array_map_as<"+std::to_string(outputTag)+">("+a+",[&](const auto& v){return "+mapped+";})";const auto expectedTag=arrayTag(e.type,e.schema);if(expectedTag!=outputTag){if(outputTag!=-1)invalid("Native array intrinsic cannot discard or change its checked entry algebra.",e.span);return "array_cast<"+std::to_string(expectedTag)+">("+mappedCode+")";}return mappedCode;
     }
+#include "special_callback_codegen.inc"
     ode::detail::NativeSupportHelpers odeOperators_;
 
     void requireOdeOperator(Type type, std::string_view operation) {
@@ -327,6 +329,7 @@ class UniversalGenerator {
             break;}
         case language::ExprKind::PentConstructor:case language::ExprKind::Call:{const std::string name=e.kind==language::ExprKind::PentConstructor?"pent":e.text;
             if(e.function&&e.function->native){code=kernelHelper(e,depth);break;}
+            if(isSpecialCall(e)){code=specialCall(e,depth);break;}
             if(name=="options"||name=="sequence"||name.starts_with("seq_")){code=kernelRecordCall(e,depth);break;}
             if(name=="tensor"){code=tensorConstruct(e,depth);break;}
             if(!e.children.empty()&&e.children[0]->type==Type::Tensor){code=tensorCall(e,depth);break;}
@@ -462,6 +465,7 @@ inline void host_charge(const CallbackHost*h,std::size_t n){char e[1024]{};if(!h
 #define CB_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 )CB";
+        if (special_) result.source+=specialCallbackSupport;
         result.source+="template<class S>std::array<S,"+std::to_string(result.coordinates)+"> callback_body(double gamma,const S*parameters,const CallbackHost*host){\n(void)gamma;\nhost_charge(host,"+std::to_string(work_+nodes_)+");\n"+(loops_?"std::size_t native_loop_budget=1000000;\n":"")+(sequences_?"KernelSequenceMemory sequence_memory;\n":"")+setup+body+"throw std::logic_error(\"Compiled callback reached its end without returning.\");}\n";
         if(ode_){
             const auto inputs=result.parameters,outputs=result.coordinates;

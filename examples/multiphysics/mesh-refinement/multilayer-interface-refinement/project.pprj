@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Two temperatures at a thermal interface",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "multilayer-interface-refinement.p"
+  ]
+}

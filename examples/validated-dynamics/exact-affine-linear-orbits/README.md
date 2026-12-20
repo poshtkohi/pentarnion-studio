@@ -4,7 +4,7 @@ Classify harmonically related modes, separate incommensurate oscillators, and ch
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`classify-resonant-affine-periodic-motion.p`](classify-resonant-affine-periodic-motion.p) and choose **Run File** (F5).
 
 For the worksheet, open [`classify-resonant-affine-periodic-motion.pw`](classify-resonant-affine-periodic-motion.pw) and choose **Run All**.

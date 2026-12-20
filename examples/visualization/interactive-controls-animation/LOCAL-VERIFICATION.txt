@@ -25,9 +25,7 @@ $env:QT_QPA_PLATFORM='offscreen'
 ctest --test-dir build/windows-release --output-on-failure `
   -R 'interactive_(toolbox|controls)|field_animation|help_desktop|assistant_ui|symbolic_worksheet_gui'
 
-Use a separate directory for an OFF test tree. This verification used the
-windows-toolbox-off directory under the Codex staging workspace. Set $off to
-that build directory or choose a fresh absolute path to repeat the build.
+Use a separate build directory for the configuration with the toolbox disabled.
 
 $off = Join-Path $PWD 'build/windows-toolbox-off'
 cmake --preset windows-release -B $off -DPENTA_BUILD_IDE=OFF `

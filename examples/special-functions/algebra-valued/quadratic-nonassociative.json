@@ -1,0 +1,110 @@
+{
+  "format": "StudioAlgebraDefinition",
+  "version": 1,
+  "name": "Quadratic nonassociative rational algebra",
+  "dimension": 3,
+  "basis": [
+    "one",
+    "i",
+    "j"
+  ],
+  "coefficient_domain": "rational",
+  "unit": [
+    "1",
+    "0",
+    "0"
+  ],
+  "omitted_products": "zero",
+  "products": [
+    {
+      "left": 0,
+      "right": 0,
+      "terms": [
+        [
+          0,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 0,
+      "right": 1,
+      "terms": [
+        [
+          1,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 0,
+      "right": 2,
+      "terms": [
+        [
+          2,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 0,
+      "terms": [
+        [
+          1,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 2,
+      "right": 0,
+      "terms": [
+        [
+          2,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 1,
+      "terms": [
+        [
+          0,
+          "-1"
+        ]
+      ]
+    },
+    {
+      "left": 2,
+      "right": 2,
+      "terms": [
+        [
+          0,
+          "-1"
+        ]
+      ]
+    },
+    {
+      "left": 1,
+      "right": 2,
+      "terms": [
+        [
+          1,
+          "1"
+        ]
+      ]
+    },
+    {
+      "left": 2,
+      "right": 1,
+      "terms": [
+        [
+          1,
+          "-1"
+        ]
+      ]
+    }
+  ]
+}

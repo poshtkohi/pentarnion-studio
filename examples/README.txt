@@ -8,20 +8,25 @@ Read the project README for its inputs, expected results and limitations.
 CATEGORIES
 
 core-programming/ - Core Programming
-native-extension/ - Studio Native Extension example
 algebra-and-identities/ - Algebra and Identities
 symbolic-polynomials-and-ideals/ - Symbolic Polynomials and Ideals
 symbolic-calculus-and-series/ - Symbolic Calculus and Series
+special-functions/ - Special Functions
 linear-algebra-and-tensors/ - Linear Algebra and Tensors
 precision-arithmetic/ - Precision Arithmetic
 ordinary-differential-equations/ - Ordinary Differential Equations
 differential-algebraic-equations/ - Differential-Algebraic Equations
 delay-and-fractional-equations/ - Delay and Fractional Equations
 pdes-and-finite-elements/ - PDEs and Finite Elements
+geometry-and-meshing/ - Geometry and Meshing
+multiphysics/ - Multiphysics Modelling
 geometry-and-physical-models/ - Geometry and Physical Models
 dynamics-and-bifurcations/ - Dynamics and Bifurcations
 validated-dynamics/ - Validated Dynamics
 stochastic-equations/ - Stochastic Equations
+statistics/ - Statistics
+interpolation/ - Interpolation and Approximation
+signal-processing/ - Signal Processing
 statistics-and-signal-processing/ - Statistics and Signal Processing
 inference-and-experiment-design/ - Inference and Experiment Design
 optimization-and-control/ - Optimization and Control
@@ -31,31 +36,28 @@ machine-learning/ - Machine Learning
 visualization/ - Visualization
 research-tools-and-studio/ - Research Tools and Studio
 published-studies/ - Paper Examples
+native-extension/ - Native Extension
 
-483 topic projects and 1137 script and worksheet files.
+655 projects and 1321 script and worksheet files.
 
 Core Programming
 ----------------
   core-programming/array-shapes/project.pprj - Arrays, masks and grids
   core-programming/calculations/project.pprj - Pentarnion Calculations
   core-programming/command-window-input/project.pprj - Command Window input
+  core-programming/data-structures/project.pprj - Data structures
+  core-programming/exception-handling/project.pprj - Exception handling
+  core-programming/file-and-folder-operations/project.pprj - File and folder operations
   core-programming/first-project/project.pprj - First Pentarnion Project
   core-programming/language-foundations/project.pprj - Reusable scientific language
   core-programming/language-tools/project.pprj - Language tools and native data files
   core-programming/matrix-random/project.pprj - Vectors, matrices and reproducible random numbers
-  core-programming/standalone-scripts/basics.p
-  core-programming/standalone-scripts/ranges.p
-  core-programming/data-structures/project.pprj - Data structures
-  core-programming/exception-handling/project.pprj - Exception handling
-  core-programming/file-and-folder-operations/project.pprj - File and folder operations
   core-programming/native-kernels/project.pprj - Serial native kernels
   core-programming/object-oriented-programming/project.pprj - Object-oriented programming
   core-programming/serialization/project.pprj - Serialization
   core-programming/string-processing/project.pprj - String and regular expression processing
-
-Studio Native Extensions
-------------------------
-  native-extension/project.pprj - Pentarnion dynamics via a native extension
+  core-programming/standalone-scripts/basics.p
+  core-programming/standalone-scripts/ranges.p
 
 Algebra and Identities
 ----------------------
@@ -208,6 +210,12 @@ Symbolic Calculus and Series
   symbolic-calculus-and-series/validated-definite-integrals/project.pprj - Validated definite integrals
   symbolic-calculus-and-series/validated-symbolic-ranges/project.pprj - Certified ranges of symbolic expressions
 
+Special Functions
+-----------------
+  special-functions/algebra-valued/project.pprj - Algebra-valued special functions
+  special-functions/certified-evaluation/project.pprj - Certified special functions
+  special-functions/scalar-and-complex/project.pprj - Real and complex special functions
+
 Linear Algebra and Tensors
 --------------------------
   linear-algebra-and-tensors/balanced-linear-system-reduction/project.pprj - Balanced linear system reduction
@@ -336,8 +344,6 @@ Delay and Fractional Equations
   delay-and-fractional-equations/fractional-ordered-models/project.pprj - Six ordered Caputo words
   delay-and-fractional-equations/fractional-relaxation/project.pprj - Caputo relaxation and continuation
   delay-and-fractional-equations/multiple-state-dependent-delays/project.pprj - Multiple state-dependent feedback delays
-  delay-and-fractional-equations/multiprecision-caputo/analytical-forcing-and-continuation.p
-  delay-and-fractional-equations/multiprecision-caputo/analytical-forcing-and-continuation.pw
   delay-and-fractional-equations/neutral-delay-history/project.pprj - Neutral equation with derivative history
   delay-and-fractional-equations/neutral-delay-invariant-grazing/project.pprj - Neutral delay grazing through a preserved invariant
   delay-and-fractional-equations/neutral-differentiated-history/project.pprj - Nonlinear neutral delay with automatic history derivatives
@@ -347,6 +353,8 @@ Delay and Fractional Equations
   delay-and-fractional-equations/state-dependent-delay-feedback/project.pprj - State-dependent delay feedback
   delay-and-fractional-equations/unbracketed-delay-events/project.pprj - Unbracketed delay events
   delay-and-fractional-equations/variable-delay-feedback/project.pprj - Time-varying delay feedback
+  delay-and-fractional-equations/multiprecision-caputo/analytical-forcing-and-continuation.p
+  delay-and-fractional-equations/multiprecision-caputo/analytical-forcing-and-continuation.pw
 
 PDEs and Finite Elements
 ------------------------
@@ -379,6 +387,168 @@ PDEs and Finite Elements
   pdes-and-finite-elements/surface-diffusion/project.pprj - Consistent-mass surface heat and Pentarnion reactions
   pdes-and-finite-elements/three-dimensional-poisson-convergence/project.pprj - Three-dimensional Poisson convergence
   pdes-and-finite-elements/unstructured-volume-fem/project.pprj - Elliptic FEM on unstructured tetrahedra
+
+Geometry and Meshing
+--------------------
+  geometry-and-meshing/branched-cell/project.pprj - Branched cell with a nucleus
+  geometry-and-meshing/cad-exchange/project.pprj - Exchange CAD geometry and export a VTK mesh
+  geometry-and-meshing/cell-with-organelles/project.pprj - A cell with seven internal compartments
+  geometry-and-meshing/electromagnetic-cavity/project.pprj - Coaxial electromagnetic cavity
+  geometry-and-meshing/heat-sink/project.pprj - Conduction through a tapered heat sink
+  geometry-and-meshing/helical-coil/project.pprj - Electrical conduction in a helical coil
+  geometry-and-meshing/mechanical-gear/project.pprj - An involute spur gear with a drilled web
+  geometry-and-meshing/microfluidic-mixer/project.pprj - Serpentine microfluidic mixer
+  geometry-and-meshing/multilayer-spherical-domain/project.pprj - Concentric spherical layers
+  geometry-and-meshing/neuron-with-dendrites/project.pprj - A pyramidal neuron with branching dendrites
+  geometry-and-meshing/partitioned-domains/project.pprj - Shared interfaces and material groups
+  geometry-and-meshing/perforated-plate/project.pprj - Planar heat flow around a circular hole
+  geometry-and-meshing/porous-material/project.pprj - Heat flow through a porous hexagon
+  geometry-and-meshing/profile-modelling/project.pprj - From planar profiles to solids
+  geometry-and-meshing/solid-operations/project.pprj - Boolean operations on a drilled solid
+  geometry-and-meshing/turbine-blade/project.pprj - A twisted turbine blade with a cooling bore
+  geometry-and-meshing/vascular-bifurcation/project.pprj - A vascular bifurcation with labelled end faces
+  geometry-and-meshing/volume-fem/project.pprj - An elliptic solve on an extruded domain
+
+Multiphysics Modelling
+----------------------
+  multiphysics/algebra-valued-fields/adaptive-quaternion-diffusion/project.pprj - Quaternion diffusion with left multiplication
+  multiphysics/algebra-valued-fields/algebra-valued-moving-domain/project.pprj - Quaternion transport in a stretching domain
+  multiphysics/algebra-valued-fields/quadratic-quaternion-diffusion/project.pprj - Quadratic diffusion and quaternion rotation
+  multiphysics/algebra-valued-fields/quaternion-subdomains/project.pprj - Quaternion rotation across two coupled regions
+  multiphysics/algebra-valued-fields/quaternion-weak-reaction/project.pprj - Ordered quaternion reaction on a sheet
+  multiphysics/cell-modelling/adaptive-branched-cell/project.pprj - Tracer redistribution in a branched cell
+  multiphysics/cell-modelling/adaptive-nuclear-transport/project.pprj - Gated transfer into a nucleus
+  multiphysics/cell-modelling/branched-cell-organelles/project.pprj - Transport in a branched cell with organelles
+  multiphysics/cell-modelling/cell-branched-kinetics/project.pprj - Branched cell kinetics
+  multiphysics/cell-modelling/cell-electrodiffusion/project.pprj - Intracellular and extracellular transport
+  multiphysics/cell-modelling/cell-nuclear-calcium/project.pprj - Nuclear calcium exchange
+  multiphysics/cell-modelling/cell-osmotic-swelling/project.pprj - Osmotic swelling
+  multiphysics/cell-modelling/cell-with-nucleus/project.pprj - Transport across a nuclear envelope
+  multiphysics/cell-modelling/curved-branched-cell/project.pprj - Diffusion and loss in a curved branched cell
+  multiphysics/cell-modelling/curved-nuclear-transport/project.pprj - Transport across a curved nuclear envelope
+  multiphysics/cell-modelling/deformable-cell-with-nucleus/project.pprj - Deformation of a branched cell with a nucleus
+  multiphysics/cell-modelling/deforming-cell-transport/project.pprj - Transport between a deforming cell and its membrane
+  multiphysics/cell-modelling/multiscale-cell/project.pprj - Fast gates and slow transport in a three-dimensional cell
+  multiphysics/cell-modelling/perfusion-around-branched-cell/project.pprj - Perfusion around a branched cell
+  multiphysics/electricity/conducting-block/project.pprj - Steady current through a conducting block
+  multiphysics/electricity/electrothermal-feedback/project.pprj - Electrothermal feedback in a conducting block
+  multiphysics/electricity/joule-busbar/project.pprj - Joule heating in a bent busbar
+  multiphysics/electricity/joule-heating/project.pprj - Joule heating in a uniform strip
+  multiphysics/electricity/multilayer-conductor/project.pprj - Current across three conducting layers
+  multiphysics/electricity/nonuniform-joule/project.pprj - Nonuniform Joule heating in a two-layer strip
+  multiphysics/electricity/plate-capacitor/project.pprj - Charge and capacitance of a parallel-plate capacitor
+  multiphysics/electricity/pulsed-joule-heating/project.pprj - Heating a conductor with voltage pulses
+  multiphysics/electricity/resistive-contact-heating/project.pprj - Bulk and contact heating in a three-layer conductor
+  multiphysics/electricity/temperature-dependent-resistor/project.pprj - A resistor warming under fixed voltage
+  multiphysics/electrochemistry/ion-double-layer/project.pprj - Equilibrium and charging of a double layer
+  multiphysics/electrochemistry/ion-electroosmosis/project.pprj - Electroosmotic flow in a charged slit
+  multiphysics/electrochemistry/ion-equilibrium/project.pprj - Nernst equilibrium across a channel
+  multiphysics/electrochemistry/ion-membrane-diffusion/project.pprj - Salt diffusion through a selective membrane
+  multiphysics/equations-and-solvers/general-and-coefficient-pde/project.pprj - One balance law in general and coefficient form
+  multiphysics/equations-and-solvers/global-mean-constraint/project.pprj - A Neumann problem with a prescribed mean
+  multiphysics/equations-and-solvers/manufactured-convergence/project.pprj - Manufactured solution and parameter sensitivity
+  multiphysics/equations-and-solvers/matrix-free-diffusion/project.pprj - Matrix-free nonlinear diffusion
+  multiphysics/equations-and-solvers/nonlocal-feedback/project.pprj - Nonlocal feedback between separated regions
+  multiphysics/equations-and-solvers/nonmatching-heat-exchange/project.pprj - Heat exchange between nonmatching meshes
+  multiphysics/equations-and-solvers/weak-poisson/project.pprj - Poisson equation in weak form
+  multiphysics/fluid-flow/circular-pipe-flow/project.pprj - Poiseuille flow through a circular pipe
+  multiphysics/fluid-flow/couette-flow/project.pprj - Shear between moving and fixed plates
+  multiphysics/fluid-flow/flow-around-cylinder/project.pprj - Drag and lift on a cylinder at Reynolds number 20
+  multiphysics/fluid-flow/flow-around-sphere/project.pprj - Drag on a sphere inside a spherical boundary
+  multiphysics/fluid-flow/heated-microchannel/project.pprj - Fluid heating in a microchannel
+  multiphysics/fluid-flow/lid-driven-cavity/project.pprj - Recirculation beneath a moving lid
+  multiphysics/fluid-flow/microfluidic-mixer/project.pprj - Diffusive mixing in a microchannel
+  multiphysics/fluid-flow/microfluidic-transport/project.pprj - Flow and electric drift in a microchannel
+  multiphysics/fluid-flow/natural-convection-cavity/project.pprj - Buoyancy in a side-heated cavity
+  multiphysics/fluid-flow/plane-poiseuille-flow/project.pprj - Plane Poiseuille flow between fixed walls
+  multiphysics/fluid-flow/transient-vortex-shedding/project.pprj - Vortex shedding behind a cylinder
+  multiphysics/fluid-structure-interaction/compliant-microchannel/project.pprj - Flow over a compliant microchannel floor
+  multiphysics/fluid-structure-interaction/flow-induced-cell-deformation/project.pprj - Deformation of an elastic cell layer under flow
+  multiphysics/fluid-structure-interaction/pulsatile-elastic-tube/project.pprj - A pressure pulse in a tube with an elastic roof
+  multiphysics/fluid-structure-interaction/turek-hron-fsi1/project.pprj - Turek–Hron FSI1 steady beam
+  multiphysics/fluid-structure-interaction/turek-hron-fsi2/project.pprj - Turek–Hron FSI2 startup
+  multiphysics/heat-transfer/adaptive-heat-transfer/project.pprj - Adaptive heat transfer in a cooling strip
+  multiphysics/heat-transfer/anisotropic-conduction/project.pprj - Anisotropic heat conduction in a plate
+  multiphysics/heat-transfer/composite-heat-transfer/project.pprj - Heat through a composite wall with convective cooling
+  multiphysics/heat-transfer/composite-thermal-sphere/project.pprj - Temperature in a composite sphere
+  multiphysics/heat-transfer/multilayer-slab/project.pprj - Heat flow through a two-layer slab
+  multiphysics/heat-transfer/tabulated-conductivity/project.pprj - Heating with tabulated thermal conductivity
+  multiphysics/heat-transfer/thermal-contact/project.pprj - Temperature jump across a thermal contact
+  multiphysics/heat-transfer/transient-heat/project.pprj - Transient heat diffusion in an insulated plate
+  multiphysics/membrane-dynamics/membrane-action-potential/project.pprj - Hodgkin-Huxley action potential
+  multiphysics/membrane-dynamics/membrane-dae/project.pprj - Charging a membrane with algebraic bulk potentials
+  multiphysics/membrane-dynamics/membrane-markov/project.pprj - Three-state membrane channel
+  multiphysics/membrane-dynamics/membrane-passive/project.pprj - Passive membrane charging
+  multiphysics/membrane-dynamics/membrane-voltage-clamp/project.pprj - Voltage clamp and ionic currents
+  multiphysics/membrane-dynamics/voltage-clamp-membrane/project.pprj - Opening and closing a gate under voltage clamp
+  multiphysics/membrane-dynamics/voltage-gated-membrane/project.pprj - Current through a voltage-gated membrane
+  multiphysics/mesh-refinement/adaptive-capacitor/project.pprj - Space charge between capacitor plates
+  multiphysics/mesh-refinement/adaptive-joule-heating/project.pprj - Joule heating in a graded sheet
+  multiphysics/mesh-refinement/adaptive-perforated-plate/project.pprj - Heat loss from a perforated plate
+  multiphysics/mesh-refinement/adaptive-reaction-diffusion/project.pprj - Diffusion and conversion in a sealed chamber
+  multiphysics/mesh-refinement/adaptive-spherical-shell/project.pprj - Radial conduction in a spherical shell
+  multiphysics/mesh-refinement/curved-cylinder/project.pprj - Axial conduction in a curved cylinder
+  multiphysics/mesh-refinement/curved-spherical-shell/project.pprj - Radial heat flow through a curved spherical shell
+  multiphysics/mesh-refinement/l-shaped-domain/project.pprj - Refinement near a re-entrant corner
+  multiphysics/mesh-refinement/mixed-order-reaction-diffusion/project.pprj - Mixed-order transport with refinement during conversion
+  multiphysics/mesh-refinement/multilayer-interface-refinement/project.pprj - Two temperatures at a thermal interface
+  multiphysics/mesh-refinement/quadratic-capacitor/project.pprj - Quadratic potential between charged plates
+  multiphysics/mesh-refinement/quadratic-convergence/project.pprj - Linear and quadratic convergence for a smooth source
+  multiphysics/mesh-refinement/quadratic-heat-transfer/project.pprj - Quadratic temperature in a heated plate
+  multiphysics/mesh-refinement/quadratic-joule-heating/project.pprj - Electrothermal feedback in a quadratic sheet
+  multiphysics/model-builder/builder-assembly/project.pprj - Thermal contact in a two-part assembly
+  multiphysics/model-builder/builder-channel-flow/project.pprj - Streamlines in a straight channel
+  multiphysics/model-builder/builder-conducting-block/project.pprj - Voltage drop in a 3D conductor
+  multiphysics/model-builder/builder-heated-plate/project.pprj - Heat across a plate
+  multiphysics/model-builder/builder-joule-heating/project.pprj - Voltage and temperature in a strip
+  multiphysics/model-builder/builder-layered-wall/project.pprj - Conduction through two materials
+  multiphysics/model-builder/builder-load-sweep/project.pprj - Heat source sweep
+  multiphysics/model-builder/builder-move/project.pprj - Move and snap
+  multiphysics/model-builder/builder-perforated-plate/project.pprj - Local refinement around a cooling hole
+  multiphysics/model-builder/builder-pulse/project.pprj - Particle paths during channel startup
+  multiphysics/model-builder/builder-rotate/project.pprj - Rotate a solid
+  multiphysics/model-builder/builder-scale/project.pprj - Scale a solid
+  multiphysics/model-builder/builder-slice/project.pprj - Cross-sections through a heated block
+  multiphysics/model-builder/builder-solid-beam/project.pprj - Deflection of a clamped beam
+  multiphysics/model-builder/builder-sphere/project.pprj - Heat loss through a spherical cap
+  multiphysics/model-builder/builder-transient-heat/project.pprj - Decay of a thermal mode
+  multiphysics/model-builder/builder-weak-equation/project.pprj - Edit a weak equation on a square
+  multiphysics/model-builder/builder-window/project.pprj - Current through a frame with a variable opening
+  multiphysics/moving-meshes/deforming-mesh/project.pprj - A flexible wall and local mesh refinement
+  multiphysics/moving-meshes/moving-piston/project.pprj - Mesh motion in a piston chamber
+  multiphysics/moving-meshes/oscillating-cylinder/project.pprj - Oscillating cylinder in a viscous fluid
+  multiphysics/solid-mechanics/bimetallic-strip/project.pprj - Bending of a heated bimetallic strip
+  multiphysics/solid-mechanics/cantilever-beam/project.pprj - Bending of a clamped cantilever
+  multiphysics/solid-mechanics/chemical-swelling/project.pprj - Chemical swelling in a concentration gradient
+  multiphysics/solid-mechanics/composite-elastic-block/project.pprj - Load sharing in a composite elastic block
+  multiphysics/solid-mechanics/elastic-membrane/project.pprj - Natural frequencies and forced vibration of a square membrane
+  multiphysics/solid-mechanics/electrothermal-actuator/project.pprj - Joule heating in an electrothermal actuator
+  multiphysics/solid-mechanics/hyperelastic-compression/project.pprj - Compression of a hyperelastic specimen
+  multiphysics/solid-mechanics/nearly-incompressible-solid/project.pprj - Locking in a nearly incompressible solid
+  multiphysics/solid-mechanics/perforated-plate-stress/project.pprj - Stress concentration at a circular hole
+  multiphysics/solid-mechanics/pressurised-cylinder/project.pprj - Plane strain in a pressurised cylinder
+  multiphysics/solid-mechanics/pressurised-spherical-shell/project.pprj - Internal pressure in a spherical shell
+  multiphysics/solid-mechanics/thermal-expansion/project.pprj - Free and restrained thermal expansion
+  multiphysics/solid-mechanics/vibrating-cantilever/project.pprj - Free vibration of a cantilever
+  multiphysics/solid-mechanics/viscoelastic-relaxation/project.pprj - Stress relaxation at fixed extension
+  multiphysics/study-controls/conductivity-sweep/project.pprj - Thermal conductivity sweep with continuation
+  multiphysics/study-controls/consistent-electrothermal-start/project.pprj - Consistent initial values for coupled current and heat
+  multiphysics/study-controls/nonlinear-continuation/project.pprj - Nonlinear load continuation
+  multiphysics/study-controls/simulation-restart/project.pprj - Saving and resuming a reacting mixture
+  multiphysics/study-controls/stationary-to-transient/project.pprj - Starting a transient from a stationary temperature field
+  multiphysics/study-controls/threshold-controlled-heater/project.pprj - A heater with a temperature cutoff
+  multiphysics/transport/bulk-surface-diffusion/project.pprj - Diffusion and reversible binding on a surface
+  multiphysics/transport/catalytic-interface/project.pprj - Reaction on an internal catalyst
+  multiphysics/transport/core-shell-particle/project.pprj - Uptake in a core-shell particle
+  multiphysics/transport/coupled-reaction-diffusion/project.pprj - Coupled reaction and diffusion
+  multiphysics/transport/membrane-exchange/project.pprj - Reversible exchange with a membrane
+  multiphysics/transport/nonlinear-diffusion/project.pprj - Nonlinear diffusion with a known profile
+  multiphysics/transport/reactive-chamber/project.pprj - Exothermic conversion in a sealed chamber
+  multiphysics/transport/selective-membrane/project.pprj - Selective transport through a gated membrane
+  multiphysics/transport/stiff-reaction-diffusion/project.pprj - Fast conversion and slow diffusion
+  multiphysics/transport/surface-diffusion/project.pprj - Diffusion along a coating
+  multiphysics/transport/transient-reaction/project.pprj - Time-dependent reaction and step refinement
+  multiphysics/transport/two-compartment-diffusion/project.pprj - Diffusion between two compartments
 
 Geometry and Physical Models
 ----------------------------
@@ -487,6 +657,28 @@ Stochastic Equations
   stochastic-equations/sampled-sde-threshold-passage/project.pprj - Sampled SDE threshold-passage probability
   stochastic-equations/stratonovich-drift-conversion/project.pprj - Stratonovich to Ito drift conversion
 
+Statistics
+----------
+  statistics/descriptive-and-probability/project.pprj - Descriptive statistics and probability
+  statistics/fitting-and-inference/project.pprj - Statistical fitting and inference
+  statistics/resampling/project.pprj - Statistical resampling and uncertainty
+
+Interpolation and Approximation
+-------------------------------
+  interpolation/algebra-valued/project.pprj - Interpolation of algebra-valued samples
+  interpolation/one-dimensional/project.pprj - One-dimensional interpolation
+  interpolation/regular-grids/project.pprj - Regular grid interpolation
+  interpolation/scattered-data/project.pprj - Scattered-data interpolation and approximation
+
+Signal Processing
+-----------------
+  signal-processing/algebra-valued/project.pprj - Algebra-valued signal processing
+  signal-processing/digital-filtering/project.pprj - Digital filter design and streaming
+  signal-processing/fourier-and-spectra/project.pprj - Fourier transforms and spectral estimation
+  signal-processing/multidimensional-fft/project.pprj - Multidimensional Fourier transforms
+  signal-processing/sample-rate-conversion/project.pprj - Anti-aliased rational sample rate conversion
+  signal-processing/wavelets/project.pprj - Multilevel wavelet analysis and reconstruction
+
 Statistics and Signal Processing
 --------------------------------
   statistics-and-signal-processing/correlated-gaussian-shapley-effects/project.pprj - Correlated Gaussian Shapley effects
@@ -558,7 +750,7 @@ Parallel Computing
   parallel-computing/parallel-matrices/project.pprj - Parallel matrix operations
   parallel-computing/parallel-pentarnion-coefficient-search/project.pprj - Parallel Pentarnion coefficient search
   parallel-computing/parallel-programming/project.pprj - Parallel programming and background jobs
-  parallel-computing/parallel-six-word-ode-search/project.pprj - Parallel Pentarnion ODE search, validation and model replay
+  parallel-computing/parallel-six-word-ode-search/project.pprj - Parallel search over six Pentarnion ODE words
   parallel-computing/parallel-vectors/project.pprj - Parallel vector operations
   parallel-computing/structured-parallel-research/project.pprj - Structured parallel research
 
@@ -594,3 +786,7 @@ Paper Examples
   published-studies/paper1-bracketing/project.pprj - First paper: associator-controlled Pentarnion ODE
   published-studies/paper2-spin-geometry/project.pprj - Paper spin geometry, alternating form and native dynamics
   published-studies/PentarnionGravity500/project.pprj - Pentarnion Gravity - Continuous Trails
+
+Native Extension
+----------------
+  native-extension/project.pprj - Pentarnion dynamics via a native extension

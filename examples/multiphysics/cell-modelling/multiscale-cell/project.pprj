@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Fast gates and slow transport in a three-dimensional cell",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "multiscale-cell.p"
+  ]
+}

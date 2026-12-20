@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Diffusion and loss in a curved branched cell",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "curved-branched-cell.p"
+  ]
+}

@@ -9,6 +9,42 @@ namespace penta::runtime::help {
 struct Entry {std::string_view names,summary,usage,details;};
 inline const std::vector<Entry>& entries() {
     static const std::vector<Entry> data{
+        {"gamma|rgamma|loggamma|digamma","Evaluate Gamma functions and the digamma function.",
+            R"(real g=gamma(5); real d=digamma(1); display(g,d);)",
+            "Evaluate on supported real, complex or algebra-valued inputs, retaining the original numeric representation. Nonrepresentable values, poles, unsupported branches and unavailable providers produce diagnostics. See the Special Functions toolbox."},
+        {"zeta|hurwitzzeta|hurwitz_zeta","Evaluate Riemann and Hurwitz zeta.",
+            R"(display(zeta(2),hurwitzzeta(1,2));)",
+            "In hurwitzzeta(a,x), a is a positive real shift. Values at singularities are rejected. For supported high-precision complex rectangles use symadvanced special_function_enclosure."},
+        {"erf|erfc|erfi|erfcx","Evaluate error and scaled error functions.",
+            R"(display(erf(0.5),erfc(0.5),erfi(0.5),erfcx(0.5));)",
+            "The functions have real coefficients and can be extended to supported algebra elements. Complex and provider support varies by family. erfcx is exp(x*x)*erfc(x), evaluated in scaled form where supported."},
+        {"sinpi|cospi|sincpi","Evaluate scaled trigonometric functions.",
+            R"(display(sinpi(0.5),cospi(1),sincpi(0));)",
+            "These are sin(pi*x), cos(pi*x) and sin(pi*x)/(pi*x), with sincpi(0)=1."},
+        {"fresnels|fresnelc|fresnel_s|fresnel_c","Evaluate the normalized Fresnel integrals.",
+            R"(display(fresnels(0.5),fresnelc(0.5));)",
+            "Integrate sin(pi*t*t/2) or cos(pi*t*t/2) from zero to the argument. Additional complex evaluations may require the optional FLINT provider."},
+        {"airyai|airybi|airy_ai|airy_bi","Evaluate the two standard Airy functions.",
+            R"(display(airyai(0),airybi(0));)",
+            "Accept the documented real or complex argument domains and supported algebra functional calculus."},
+        {"besselj|bessely|besseli|besselk|bessel_j|bessel_y|bessel_i|bessel_k","Evaluate Bessel and modified Bessel functions.",
+            R"(display(besselj(0,1),bessely(0,1),besseli(0,1),besselk(0,1));)",
+            "The first argument is the real order nu. The value argument comes last. Branch cuts or poles restrict some complex inputs. Arrays apply the function entry by entry with the same scalar order."},
+        {"hypergeometric0f1|hypergeometric1f1|hypergeometric2f1|tricomi|dilog|hypergeometric_0f1|hypergeometric_1f1|hypergeometric_2f1|tricomi_u","Evaluate hypergeometric and related functions.",
+            R"(display(hypergeometric2f1(1,1,2,0.5),tricomi(1,2,1),dilog(0));)",
+            "Use hypergeometric0f1(b,x), hypergeometric1f1(a,b,x), hypergeometric2f1(a,b,c,x), tricomi(a,b,x) and dilog(x). Parameters are real scalars. Respect singular lower parameters and the documented principal branches."},
+        {"beta|gammainc|gammaincc|betainc","Evaluate beta and normalized incomplete gamma and beta functions.",
+            R"(display(beta(2,3),gammainc(2,1),gammaincc(2,1),betainc(2,3,0.5));)",
+            "Use positive real shape parameters first. gammainc(a,x) and gammaincc(a,x) return the normalized lower P and upper Q. betainc(a,b,x) returns the normalized lower I; real x is in [0,1]."},
+        {"ellipk|ellipe|ellipf|ellipeinc","Evaluate complete and incomplete elliptic integrals.",
+            R"(display(ellipk(0),ellipe(0),ellipf(0,0.5),ellipeinc(0,0.5));)",
+            "Use elliptic parameter m, not its square root. The incomplete calls take real m in [0,1] followed by angular amplitude phi in radians. The complete first-kind integral is singular at m=1."},
+        {"jacobisn|jacobicn|jacobidn","Evaluate the three Jacobi elliptic functions.",
+            R"(display(jacobisn(0.5,0.25),jacobicn(0.5,0.25),jacobidn(0.5,0.25));)",
+            "The legacy signature is argument u then real parameter m, with m in [0,1]. Exact symbolic argument derivatives exist for fixed m. See the Special Functions toolbox for numerical algebra lifts."},
+        {"legendre|chebyshevt|chebyshevu|hermite|laguerre","Evaluate ordinary orthogonal polynomials.",
+            R"(display(legendre(2,0.5),chebyshevt(3,0.5),chebyshevu(2,0.5),hermite(2,0.5),laguerre(2,0.5));)",
+            "Supply integer degree n (0..10000) before the value. Hermite uses the physicists' convention; Laguerre uses the ordinary unassociated polynomial family. Supported algebra evaluation retains the multiplication law."},
         {"sequence|seq_size|seq_get|seq_set|seq_push|seq_push_front|seq_peek|seq_pop|seq_pop_back",
             "Create and update typed arrays, lists, stacks, queues, deques, priority queues and rings.",
             R"(record jobs=sequence("queue", ""); jobs=seq_push(jobs,"fit"); display(seq_peek(jobs)); jobs=seq_pop(jobs);)",
@@ -389,12 +425,484 @@ record result=pdeflux(flux,linspace(0,1,65),ones(1,64),options(times=[0,0.25],sp
         {"pdeimplicit|pdeimplicitcoeff|pdeimplicitslice|pdeconverge","Solve native implicit/adaptive full-coordinate PDEs.","record f=pdeimplicit(reaction,domain,initial,options(diffusion=.1,boundary=\"dirichlet\"));","FD1/FD2 and triangle P1 retain complete real/algebra coordinates, generated local Jacobians, ordered/spatiotemporal coefficients and explicit mixed boundary data. pdeconverge reports successive-grid numerical estimates, not rigorous bounds. See specs/implicit_pde_v0_2.txt."},
         {"femsystem|femsystemplot|femevaluate|femadapt|meshadapt|femtime|femtimecoeff|femtimeslice|femmixed|femmixedplot","Solve nonlinear, transient and mixed-order native H1 finite elements.","record f=femsystem(reaction,mesh,options(order=3,...));","Separate APIs provide uniform P1..P4 algebra/vector fields, native curved2..5D geometry, mixed/tagged Robin data, transient consistent-mass implicit integration, high-order reference sampling, conforming local adaptation, and real-R2 mixed H1 orders with native quasilinear flux Jacobians. Read each versioned layout; ragged mixed fields are not one shared nodal grid. See specs/fem_system_v0_2.txt, fem_time_v0_2.txt and fem_mixed_v0_2.txt."},
         {"petscsolve|petscroot","Use optional native PETSc sparse/nonlinear backends.","record r=petscsolve(A,b,options(method=\"gmres\"));","The lazy real PETSc module coordinates CPU grants and checks actual residuals. petscroot uses a cached compiled residual/Jacobian. Explicit unsupported/dependency errors replace silent solver substitution. See specs/petsc_v0_2.txt."},
+        {"cadrectangle","Create a rectangular face in the XY plane.",
+            R"HELP(record plate=cadrectangle(0,0,2,1); display(plate.area);)HELP",
+            "cadrectangle(x,y,width,height) uses the lower-left corner and positive side lengths. The result is an OpenCASCADE shape. Use cadmesh to generate triangles or cadextrude to make a solid."},
+        {"caddisk","Create a filled circle in the XY plane.",
+            R"HELP(record disk=caddisk(1,0.5,0.2); display(disk.area);)HELP",
+            "caddisk(x,y,radius) takes a centre and a positive radius. Subtract the disk from a larger face with caddifference to cut a hole."},
+        {"cadellipse","Create a filled ellipse in the XY plane.",
+            R"HELP(record oval=cadellipse(0,0,2,1); display(oval.area);)HELP",
+            "cadellipse(x,y,rx,ry) takes a centre and two positive semi-axis lengths. Rotate the face around the z axis with cadrotate to change its orientation."},
+        {"cadpolygon","Create a planar face from ordered XY vertices.",
+            R"HELP(record ramp=cadpolygon([0,0;2,0;0,1]); display(ramp.area);)HELP",
+            "Each row specifies one point along the boundary. Supply at least three distinct vertices in a simple loop. The final segment closes the profile."},
+        {"cadbox","Create a rectangular solid aligned with the axes.",
+            R"HELP(record block=cadbox(0,0,0,2,1,1); display(block.volume);)HELP",
+            "cadbox(x,y,z,dx,dy,dz) takes a corner and three positive extents. Inspect bounds for the minimum and maximum coordinates. Use cadmesh to generate tetrahedra."},
+        {"cadsphere","Create a spherical solid.",
+            R"HELP(record ball=cadsphere(0,0,0,1); display(ball.area,ball.volume);)HELP",
+            "cadsphere(x,y,z,radius) takes a centre and positive radius. For a triangular surface mesh use cadmesh(ball,h,options(mode=\"surface\"))."},
+        {"cadcylinder","Create a solid cylinder along the z axis.",
+            R"HELP(record rod=cadcylinder(0,0,0,0.2,2); display(rod.volume);)HELP",
+            "cadcylinder(x,y,z,radius,height) uses the base centre and positive radius and height. Rotate the result to orient the cylinder in another direction."},
+        {"cadcone","Create a cone or a truncated cone.",
+            R"HELP(record taper=cadcone(0,0,0,1,0.5,2); display(taper.volume);)HELP",
+            "cadcone(x,y,z,r1,r2,height) takes the base centre, radii at bottom and top, and a positive height along z. Use a zero top radius for a pointed cone."},
+        {"cadtorus","Create a solid ring around the z axis.",
+            R"HELP(record ring=cadtorus(0,0,0,2,0.5); display(ring.volume);)HELP",
+            "cadtorus(x,y,z,major,minor) uses the ring centre. The major radius is the distance to the tube centreline. The positive tube radius must be smaller."},
+        {"cadunion","Fuse regions or solids into a shape.",
+            R"HELP(record joined=cadunion(caddisk(0,0,1),caddisk(1,0,1)); display(joined.area);)HELP",
+            "Pass two shapes of the same dimension. Union counts the overlap once. To preserve internal interfaces between subdomains use cadfragment."},
+        {"cadintersect","Keep the common area or volume of two shapes.",
+            R"HELP(record overlap=cadintersect(cadrectangle(0,0,2,1),cadrectangle(1,0,2,1)); display(overlap.area);)HELP",
+            "Use two coplanar faces or two solids. An empty or lower-dimensional contact cannot form a domain of the original dimension."},
+        {"caddifference","Subtract one CAD shape from another.",
+            R"HELP(record plate=caddifference(cadrectangle(0,0,2,1),caddisk(1,0.5,0.2)); display(plate.area);)HELP",
+            "caddifference(base,tool) retains the part of base outside tool. In 3D extend the cutter beyond both ends of a through-hole to avoid coincident end faces."},
+        {"cadfragment","Partition a model into regions with shared interfaces.",
+            R"HELP(record split=cadfragment(cadbox(0,0,0,2,1,1),cadbox(1,0,0,2,1,1)); display(split.solids);)HELP",
+            "Split the two shapes along their intersections, preserving regions for a conforming mesh. Inspect regions and interfaces in the cadmesh result before mapping group IDs."},
+        {"cadtranslate","Move a CAD shape by a displacement vector.",
+            R"HELP(record raised=cadtranslate(caddisk(0,0,1),0,0,2); display(raised.bounds);)HELP",
+            "cadtranslate(shape,dx,dy,dz) adds signed offsets. Keep a reference to the original shape to build multiple instances or loft between sections."},
+        {"cadrotate","Rotate a CAD shape around an oriented axis.",
+            R"HELP(record arm=cadrotate(cadbox(0,0,0,2,1,1),0,0,0,0,0,1,acos(-1)/2); display(arm.bounds);)HELP",
+            "cadrotate(shape,ox,oy,oz,ax,ay,az,angle) takes a point on the axis, a nonzero direction and an angle in radians."},
+        {"cadscale","Scale a shape uniformly about the origin.",
+            R"HELP(record scaled=cadscale(cadbox(0,0,0,1,1,1),2); display(scaled.volume);)HELP",
+            "Use a positive factor. Length, area and volume scale by the first, second and third powers of the factor respectively. Translate first to centre the scaling at another point, then translate back."},
+        {"cadmirror","Reflect a CAD shape in a plane.",
+            R"HELP(record reflected=cadmirror(cadbox(1,0,0,1,1,1),0,0,0,1,0,0); display(reflected.bounds);)HELP",
+            "cadmirror(shape,ox,oy,oz,nx,ny,nz) uses a point in the plane and a nonzero normal. The example reflects in the YZ plane."},
+        {"cadextrude","Extrude a face into a solid.",
+            R"HELP(record slab=cadextrude(cadrectangle(0,0,2,1),0,0,0.5); display(slab.volume);)HELP",
+            "cadextrude(profile,dx,dy,dz) sweeps a face along a displacement vector. A vector lying in the plane of the face cannot create volume. Cut holes before extrusion to carry them through the solid."},
+        {"cadrevolve","Revolve a planar profile around an axis.",
+            R"HELP(record sleeve=cadrevolve(cadrectangle(1,0,1,1),0,0,0,0,1,0,acos(-1)); display(sleeve.volume);)HELP",
+            "cadrevolve(profile,ox,oy,oz,ax,ay,az,angle) uses a point, an axis direction and a sweep in radians. Keep the profile to one side of the axis to avoid overlap."},
+        {"cadloft","Join two section profiles into a solid.",
+            R"HELP(record taper=cadloft(caddisk(0,0,1),cadtranslate(caddisk(0,0,0.5),0,0,2)); display(taper.volume);)HELP",
+            "Supply two separated simple sections. Start with parallel profiles and check the resulting volume. Use cadextrude when both sections are identical and differ only by translation."},
+        {"cadsweep","Sweep a face along a path in space.",
+            R"HELP(record rod=cadsweep(caddisk(0,0,0.2),[0,0,0;0,0,2]); display(rod.volume);)HELP",
+            "Pass the profile and a matrix of XYZ path points in traversal order. Place the section at the start, perpendicular to the first segment. Avoid repeated points and self-intersections."},
+        {"cadsew","Sew imported faces into a closed solid.",
+            R"HELP(record shell=cadread("part.igs"); record solid=cadsew(shell,1e-6); display(solid.volume);)HELP",
+            "cadsew(shape,tolerance) joins edges within a positive tolerance. Use it for a collection of faces that encloses a volume. Compare the recovered solid count, dimensions and volume against the design before meshing."},
+        {"cadread","Read a STEP, IGES or BREP model.",
+            R"HELP(if (!fs.exists("sample.brep")) { cadwrite(cadbox(0,0,0,1,1,1),"sample.brep"); }
+record part=cadread("sample.brep"); display(part.bounds);)HELP",
+            "Use a .step, .stp, .iges, .igs or .brep file. Verify bounds and solid count after import. A set of faces alone does not enclose a meshable volume."},
+        {"cadwrite","Save a CAD shape for interchange.",
+            R"HELP(if (!fs.exists("sample.step")) { cadwrite(cadbox(0,0,0,1,1,1),"sample.step"); })HELP",
+            "Use cadwrite(shape,path) with .step, .stp, .iges, .igs or .brep. Choose a fresh path. To save mesh cells instead, use cadmeshwrite."},
+        {"cadmesh","Generate triangles or tetrahedra from CAD geometry.",
+            R"HELP(record grid=cadmesh(cadbox(0,0,0,1,1,1),0.3); display(grid.cell_count,grid.min_quality);)HELP",
+            "cadmesh(shape,h[,options(...)]) asks Gmsh for target element size h. The default generates XY triangles for planar domains and tetrahedra for solids. Select mode=\"planar\", \"volume\" or \"surface\" explicitly for planar, volumetric or embedded triangular meshes respectively. Choose geometry_order=2 for curved edges on the CAD boundary. Reduce h if the geometry folds. Use refine_box=[xmin,ymin,zmin,xmax,ymax,zmax,local_h] for local sizing. boundary_map and region_map take [old,new] rows. The result contains vertices, one-based cells, boundary, regions, interfaces, quality and measure."},
+        {"cadplot","Display a CAD shape or generated mesh in a Studio figure.",
+            R"HELP(record grid=cadmesh(caddisk(0,0,1),0.15); cadplot(grid);)HELP",
+            "Use cadplot(mesh) to inspect an existing discretisation or cadplot(shape,h) to choose a display mesh size. Displaying a tetrahedral volume shows its exterior."},
+        {"cadmeshwrite","Save a generated mesh as a VTK file.",
+            R"HELP(if (!fs.exists("sample.vtk")) { cadmeshwrite(cadmesh(caddisk(0,0,1),0.2),"sample.vtk"); })HELP",
+            "cadmeshwrite(mesh,path) accepts a cadmesh result. Use a fresh .vtk filename for a legacy unstructured grid and keep the CAD shape separately for remeshing."},
+        {"cadgroups","Inspect the position and size of each mesh group.",
+            R"HELP(record part=cadmesh(cadbox(0,0,0,1,1,1),0.25); display(cadgroups(part,"boundary"));)HELP",
+            "Choose \"boundary\", \"region\" or \"interface\". Each row gives [group,element_count,xmin,ymin,zmin,xmax,ymax,zmax]. For a planar mesh z is zero. Inspect these bounds before remapping tags with cadmesh."},
+        {"cadfillet","Round the edges of a solid.",
+            R"HELP(record rounded=cadfillet(cadbox(0,0,0,2,1,1),0.1); display(rounded.volume);)HELP",
+            "cadfillet(solid,radius) rounds eligible edges. Use a positive radius smaller than the spacing between adjacent features. Reduce it if the new faces overlap."},
+        {"cadchamfer","Bevel the edges of a solid.",
+            R"HELP(record bevelled=cadchamfer(cadbox(0,0,0,2,1,1),0.1); display(bevelled.volume);)HELP",
+            "cadchamfer(solid,distance) applies a straight bevel to eligible edges. Use a positive distance small enough to preserve neighbouring features. For a rounded edge use cadfillet."},
+        {"mpmodel","Create a named model in Multiphysics Modelling.",
+            R"HELP(record m=mpmodel("Plate");)HELP",
+            "Create a model record, add a mesh with mpcomponent and retain the updated model returned by each definition. A stationary or transient study selects one component and one or more fields. See docs/multiphysics-modelling.md."},
+        {"mpcomponent","Add a named planar or volume mesh to a model.",
+            R"HELP(record slab=cadfragment(cadrectangle(0,0,2,1),cadrectangle(0,0,1,1));
+record grid=cadmesh(slab,0.25);
+m=mpcomponent(m,"part",grid,
+    options(length_unit="mm",thickness=1,thickness_unit="mm"));)HELP",
+            "Pass a cadmesh record with XY triangles or volume tetrahedra. Lengths default to metres. For a planar mesh, thickness defaults to 1 m. Subsequent selections, materials, fields and conditions belong to the latest component. See docs/multiphysics-modelling.md."},
+        {"mpselect","Name cells, exterior boundaries, interfaces, vertices or edges.",
+            R"HELP(m=mpselect(m,"bulk","region");
+m=mpselect(m,"hot","boundary",options(box=[0,0,0,0,1,0]));
+m=mpselect(m,"cold","boundary",options(box=[2,0,0,2,1,0]));
+m=mpselect(m,"joint","interface");)HELP",
+            "Choose region, boundary, interface, vertex or edge. Omit options for all entities of that kind. Supply tags or a closed box [xmin,ymin,zmin,xmax,ymax,zmax] in mesh units. Every vertex must lie in the box. If both filters are given, both must match. See docs/multiphysics-modelling.md."},
+        {"mpindices","Inspect the one-based indices in a named selection.",
+            R"HELP(matrix ids=mpindices(m,"hot"); display(ids);)HELP",
+            "Use a selection from the latest component. Region, boundary and interface indices identify rows in the mesh tables. Vertex indices refer to mesh points. Edge indices refer to unique sorted vertex pairs in lexicographic order. See docs/multiphysics-modelling.md."},
+        {"mpmaterial","Assign a material and its properties to a region.",
+            R"HELP(m=mpmaterial(m,"film","bulk");)HELP",
+            "Cover each cell exactly once. For a fluid use density in kg/m^3 and dynamic_viscosity in Pa s. See examples/multiphysics/fluid-flow/couette-flow. For isotropic solids supply young_modulus and poisson_ratio or bulk_modulus and shear_modulus in SI. Add quantities with mpproperty or pass options(conductivity=2,conductivity_unit=\"W/(m*K)\") for a single heat study. Give source and source_unit for volumetric generation. A diffusion expression in mpequation can supply the transport coefficient. See docs/multiphysics-modelling.md."},
+        {"mpproperty","Add a material quantity or a field-dependent law.",
+            R"HELP(m=mpproperty(m,"film","thermal_conductivity",2,"W/(m*K)");
+m=mpproperty(m,"film","electrical_conductivity","10/(1+0.002*(T-300))","S/m");)HELP",
+            "Supply numeric data and its unit, or a conductivity or source expression evaluated in SI. A native real function with named real parameters and one scalar return can also supply a law. The active study prefers thermal_conductivity or electrical_conductivity to conductivity and heat_source or current_source to source. This law makes electrical conductivity depend on temperature. For a transient volume field u, use u_capacity for material-specific storage. See docs/multiphysics-modelling.md."},
+        {"mpphysics","Declare a physics interface with a field name and optional settings.",
+            R"HELP(record plate_model=mpmodel("Conducting plate");
+plate_model=mpcomponent(plate_model,"part",cadmesh(cadrectangle(0,0,1,1),0.25));
+plate_model=mpselect(plate_model,"solid","region");
+plate_model=mpmaterial(plate_model,"alloy","solid");
+plate_model=mpphysics(plate_model,"heat_transfer","T",
+    options(selection="solid",conductivity=2,initial=300));)HELP",
+            "Use mpphysics(model,kind,name[,options]). For fluids declare creeping_flow or laminar_flow before heat, species or algebra_transport. Other interfaces include solid_mechanics, heat_transfer, electric_currents, electrostatics, transport_diluted_species, chemical_reaction, membrane_transport, general_form_pde or coefficient_form_pde. Assign a material to each cell. Give coefficients in SI. Use the new field name in mpboundary, mpcouple, mpstudy and mpresult. A domain study solves all selected fields together. See docs/multiphysics-modelling.md."},
+        {"mpreaction","Apply one rate to several species with signed stoichiometric coefficients.",
+            R"HELP(record vessel=mpmodel("Closed chamber");
+vessel=mpcomponent(vessel,"part",cadmesh(cadrectangle(0,0,1,1),0.25));
+vessel=mpselect(vessel,"fluid","region");
+vessel=mpmaterial(vessel,"mixture","fluid");
+vessel=mpphysics(vessel,"chemical_reaction","A",options(initial=1));
+vessel=mpphysics(vessel,"chemical_reaction","B",options(initial=0));
+vessel=mpreaction(vessel,"A,B",[-1,1],"0.4*A","mol/(m^3*s)");
+record mixture=mpsolve(mpstudy(vessel,"A,B",options(type="transient",end_time=1,step=0.05)));
+display(mpintegrate(mixture)+mpintegrate(mpresult(mixture,"B")));)HELP",
+            "Use mpreaction(model,fields,coefficients,rate,unit). Match one coefficient to each field in the comma-separated list. Negative coefficients consume species and positive ones produce them. Give the fields the same spatial support. A rate can depend on a temperature field included in the same study. This one-to-one reaction preserves the sum of amounts in a sealed vessel. See examples/multiphysics/transport/reactive-chamber."},
+        {"mpfield","Declare a temperature, electrical potential or equation field.",
+            R"HELP(m=mpfield(m,"V","electric");
+m=mpfield(m,"T","heat",options(initial=300));)HELP",
+            "Choose heat (K), electric (V) or equation with unit and source_unit. The default is a real region field. Use named real scalar fields for coupling. Linear conduction also accepts complex, vector, tensor and algebra coordinates with a declared width and, for algebra fields, an identity. For transient heat or equation fields, supply capacity and capacity_unit or a volume material capacity. Set initial to a number or an expression in position and t. Electric potential defaults to zero capacity. Use selection to restrict a field to a region. In a domain study count each coordinate toward the limit of 16. For algebra fields write the equations in the chosen basis, with q_1, q_2 and so on for a field named q. Set location=\"boundary\" for an exterior surface or location=\"interface\" for an internal one. Name the matching selection. See docs/multiphysics-modelling.md."},
+        {"mpboundary","Apply a condition on a named exterior boundary.",
+            R"HELP(m=mpboundary(m,"V","hot","fixed",options(value=2,unit="V"));
+m=mpboundary(m,"V","cold","fixed",options(value=0,unit="V"));
+m=mpboundary(m,"T","hot","fixed",options(value=300,unit="K"));
+m=mpboundary(m,"T","cold","fixed",options(value=300,unit="K"));)HELP",
+            "The default fluid wall is no_slip. Use velocity, flow_rate, pressure, normal_pressure, slip, traction or periodic to drive flow or change the wall. Velocity, pressure and traction loads accept switch_times and factors in transient studies. Use fixed, roller, displacement, traction or inward pressure for solids. Give nonzero displacements in length units and distributed loads in pressure units. Choose fixed, flux, insulated, robin or periodic for standard studies. For a dynamic fixed value, use a domain study with an expression such as options(value=\"300+5*t\",unit=\"K\"). Flux and Robin loads can also depend on local fields. Positive flux enters the component in W/m^2 or A/m^2. Robin uses an ambient value and a coefficient with coefficient_unit. Periodic uses paired to name the matching boundary. Faces with no applied condition or exchange have zero normal flux. In stationary conduction anchor each connected domain with a fixed value or positive Robin conductance. See docs/multiphysics-modelling.md."},
+        {"mpinterface","Set continuity or finite contact between two regions.",
+            R"HELP(m=mpinterface(m,"T","joint","continuity");)HELP",
+            "Use an interface selection on a conforming mesh. Continuity is the default. For two different restricted fields use mptransfer. For contact use options(coefficient=4000,coefficient_unit=\"W/(m^2*K)\") for heat, or a conductance in S/m^2 for electricity. Zero conductance insulates the interface. See examples/multiphysics/heat-transfer/thermal-contact and docs/multiphysics-modelling.md."},
+        {"mpequation","Define a bulk or surface field equation using SI expressions.",
+            R"HELP(m=mpequation(m,"T",options(source="1000*(300-T)",material="film"));)HELP",
+            "For a real field, diffusion and source replace their material values. The terms flux_x, flux_y and in 3D flux_z add to the physical flux. Omit material to apply the law throughout the field support. In a domain study use SI constants or mpparameter for model parameters. Use coordinates in metres, field names, gradients such as T_x, arithmetic, powers or functions such as exp and log. A native scalar function binds its real parameters by name. Use t in seconds for transient laws. On a boundary or internal membrane, a constant diffusion term acts tangentially and defaults to zero. Expressions use numerical SI values without dimensional inference. See examples/multiphysics/transport/nonlinear-diffusion and docs/multiphysics-modelling.md."},
+        {"mpcouple","Transfer spatial Joule heating or check temperature feedback.",
+            R"HELP(m=mpcouple(m,"joule_heating","V","T");)HELP",
+            "Add minus the dot product of current density and the potential gradient to the heat source. For two electric fields joined by mptransfer, couple both to the heat field to include dissipation at the contact. The shared-field method with mpinterface computes volume losses only. A conductivity expression referencing T creates feedback automatically. The optional temperature_feedback relation from T to V checks this dependency. See examples/multiphysics/electricity/nonuniform-joule and docs/multiphysics-modelling.md."},
+        {"mpexchange","Transfer material between a volume field and a boundary field.",
+            R"HELP(record layer=mpmodel("Membrane");
+layer=mpcomponent(layer,"part",cadmesh(cadrectangle(0,0,1,1),0.2));
+layer=mpselect(layer,"bulk","region");
+layer=mpselect(layer,"wall","boundary");
+layer=mpmaterial(layer,"medium","bulk");
+layer=mpfield(layer,"u","equation",options(unit="mol/m^3",source_unit="mol/(m^3*s)",
+    initial=1,capacity=1,capacity_unit="1"));
+layer=mpequation(layer,"u",options(diffusion="0.1"));
+layer=mpfield(layer,"s","equation",options(location="boundary",selection="wall",
+    unit="mol/m^2",source_unit="mol/(m^2*s)",initial=0,capacity=1,capacity_unit="1"));
+layer=mpexchange(layer,"u","s","0.4*u-0.1*s","mol/(m^2*s)");
+record run_layer=mpstudy(layer,"u,s",options(type="transient",end_time=1,step=0.1));
+record layer_result=mpsolve(run_layer);
+mpplot(layer_result,options(field="s",frame=2));)HELP",
+            "Supply the model, bulk field, surface field, rate expression or native scalar function, and rate unit per area per second. Positive flux leaves the bulk and enters the surface at equal rates. Give each surface at most one exchange law. Check the stored and exchange histories with mpresult. See examples/multiphysics/transport/membrane-exchange and docs/multiphysics-modelling.md."},
+        {"mpstudy","Select one field or a comma-separated field list for a stationary or transient study.",
+            R"HELP(record study=mpstudy(m,"V,T",options(component="part",
+    coupling="fully_coupled",jacobian="automatic",tolerance=1e-9,
+    absolute_tolerance=1e-12,max_iterations=40,relaxation=1));)HELP",
+            "Flow uses quadratic velocity and linear pressure. For transient flow use type=\"transient\", times=[0,0.1,0.2], step=0.01 and scheme=\"bdf2\" or \"be\". See mpflowrate. Solids default to quadratic displacement. Use load_steps for incremental equilibrium and solver to select auto, direct, minres or gmres. For scalar fields choose order=2 for quadratic elements or orders=[2,1] for two fields of different degrees. Quadrature is automatic unless you specify a degree from 4 to 12. For transient studies adapt_times=[0.25,0.5] requests local refinement at two interior times in seconds. Stationary studies support one_way in forward order, segregated updates or a fully_coupled solve. For restricted fields, use options(type=\"domains\") in a stationary study or add domains=1 to transient options. These studies require fully_coupled. For time integration use options(type=\"transient\",end_time=1,step=0.05,method=\"bdf2\",save_every=2). Use seconds. Start time defaults to zero. For scalar fields the uniform step never exceeds step. Backward Euler is the default and starts BDF2. For adaptive domain studies use method=\"bdf\" with end_time, rtol, scalar or per-coordinate atol and increasing output_times. Omit step and save_every. Set max_iterations and max_ic_iterations to limit the Newton iterations in a step and at initialisation. Use initial_solution for a compatible stationary solution. Transient domain studies require fully_coupled Newton solves. List volume fields before surface fields. Recreate the study after editing the model. See examples/multiphysics/electricity/electrothermal-feedback and docs/multiphysics-modelling.md."},
+        {"mpconvergence","Compare solutions on successive meshes and polynomial spaces.",
+            R"HELP(record sample=mpcomponent(mpmodel("Mesh check"),"sheet",cadmesh(cadrectangle(0,0,1,1),0.35));
+sample=mpselect(sample,"solid","region");
+sample=mpselect(sample,"rim","boundary");
+sample=mpmaterial(sample,"plate","solid");
+sample=mpphysics(sample,"heat_transfer","Temp",options(conductivity=1,source=12));
+sample=mpboundary(sample,"Temp","rim","fixed",options(value=300,unit="K"));
+record thermal_study=mpstudy(sample,"Temp",options(order=2));
+record report=mpconvergence(thermal_study,options(levels=3,field="Temp",quantity="maximum"));
+display(report.spatial_status,report.spatial_history);
+mpplot(report,options(quantity="convergence"));)HELP",
+            "Set refinement to uniform, adaptive or hp. With hp, inspect hp_history for linear and quadratic counts, cell subdivisions and promotions. For a stationary mean or integral, indicator=\"goal\" uses an enriched adjoint to estimate the signed correction. Levels include the original grid. Compare changes in the monitored quantity and field values. Inspect spatial_status before accepting a result. The indicator plot highlights regions for refinement. It gives no certified error bound. See examples/multiphysics/mesh-refinement/l-shaped-domain."},
+        {"mpsolve","Solve a stationary or transient model.",
+            R"HELP(record sol=mpsolve(study);
+display(sol.converged,sol.iterations,sol.residual,sol.balance);)HELP",
+            "The first field supplies the default values, flux and reactions. On higher-order meshes points and values include edge nodes. Cells identify corners. Inspect field_orders, element_orders, dofs and geometry_order. The matrix adapt_history reports each mesh change and the old and new cell and DOF counts. For local mesh refinement use mpsolve(study,options(spatial_adaptive=true,max_refinements=2,spatial_rtol=0.001)). See mpconvergence. Inspect history and backtracks for nonlinear iterations. For transient studies, steps counts time steps, times lists saved times and values describes the final state. Compare the signed supply balance with the incoming power or current. For finite contact, keep both values at a shared position. See examples/multiphysics/heat-transfer/multilayer-slab and docs/multiphysics-modelling.md."},
+        {"mpresult","Read a named field from an existing study result.",
+            R"HELP(record temp=mpresult(sol,"T");
+display(temp.integral,temp.balance);)HELP",
+            "Use the field name from mpstudy. Read points in metres, one-based cells, nodal values, cell flux and reactions. The sources column holds cell averages. The integral gives the integrated cell source. In a domain heat result inspect joule_bulk, joule_contact and joule_power for the final volume, interface and combined electrical losses in watts. Transient samples group columns by saved frame. Read stored, exchange and balance_history by saved time and field coordinate. Exchange is positive inward. See examples/multiphysics/transport/coupled-reaction-diffusion and docs/multiphysics-modelling.md."},
+        {"mpplot","Plot a solved field in the current figure.",
+            R"HELP(mpplot(sol,options(field="T"));)HELP",
+            "Use mpplot(solution) for the first field, or choose a field by name. For a solid choose quantity=\"von_mises\", deformation_scale=1 and show_original=true. Use vectors=\"displacement\" or \"principal_stress_1\" to overlay arrows. The optional coordinate index starts at one. For fluid frames use mpplot(mpframe(running,2),options(quantity=\"speed\")) or select pressure or vorticity. Use seeds for streamlines. For other saved transient frames use mpplot(sol,options(field=\"s\",frame=2)). Frames start at one, include the initial and final states and default to the final state. Check sol.times for their times. Plot spatial studies with quantity=\"convergence\" for the monitored value against element count or \"spatial_error\" for the nodal indicator map. For adaptive diagnostics select quantity=\"timestep\", \"order\", \"error\" or \"iterations\". See examples/multiphysics/electricity/conducting-block and docs/multiphysics-modelling.md."},
+        {"mpparameter","Declare a named scalar constant for domain equations and boundary laws.",
+            R"HELP(m=mpparameter(m,"ramp",5,"K/s");)HELP",
+            "Give the model, name, number and physical unit. The domain solver converts the parameter to SI before evaluating expressions such as 300+ramp*t. Choose names distinct from fields and coordinate symbols. Formula arithmetic uses the numerical SI values. See docs/multiphysics-modelling.md."},
+        {"mptransfer","Transfer a conserved quantity across a selected interface.",
+            R"HELP(record joint_grid=cadmesh(cadfragment(cadrectangle(0,0,2,1),
+    cadrectangle(0,0,1,1)),0.25);
+record contact_model=mpmodel("Two layers");
+contact_model=mpcomponent(contact_model,"part",joint_grid);
+contact_model=mpselect(contact_model,"left","region",options(box=[0,0,0,1,1,0]));
+contact_model=mpselect(contact_model,"right","region",options(box=[1,0,0,2,1,0]));
+contact_model=mpselect(contact_model,"joint","interface");
+contact_model=mpselect(contact_model,"hot","boundary",options(box=[0,0,0,0,1,0]));
+contact_model=mpselect(contact_model,"cold","boundary",options(box=[2,0,0,2,1,0]));
+contact_model=mpmaterial(contact_model,"first","left",options(conductivity=2,conductivity_unit="W/(m*K)"));
+contact_model=mpmaterial(contact_model,"second","right",options(conductivity=2,conductivity_unit="W/(m*K)"));
+contact_model=mpfield(contact_model,"Ta","heat",options(selection="left",initial=320));
+contact_model=mpfield(contact_model,"Tb","heat",options(selection="right",initial=300));
+contact_model=mpboundary(contact_model,"Ta","hot","fixed",options(value=330,unit="K"));
+contact_model=mpboundary(contact_model,"Tb","cold","fixed",options(value=290,unit="K"));
+contact_model=mpparameter(contact_model,"hjoint",1,"W/(m^2*K)");
+contact_model=mptransfer(contact_model,"joint","Ta","Tb","hjoint*(Ta-Tb)","W/m^2");
+record a=mpsolve(mpstudy(contact_model,"Ta,Tb",options(type="domains")));
+record b=mpresult(a,"Tb");
+display("Outward heat rates",mpflux(a,"joint"),mpflux(b,"joint"));
+display("Temperature difference",mpjump(a,"Ta","Tb","joint"));
+assert(abs(mpflux(a,"joint")-20)<1e-6 && abs(mpflux(b,"joint")+20)<1e-6);)HELP",
+            "Pass the model, selection, donor, receiver, rate law and rate unit. The solver subtracts a positive rate from the donor and adds it to the receiver. The two traces can differ. For matching multi-coordinate fields append options(coordinate=1) to select the first basis coordinate. Define a separate transfer for each coordinate that crosses the interface. For storage on an internal membrane, define an interface field and use separate incoming and outgoing laws. See examples/multiphysics/transport/two-compartment-diffusion."},
+        {"mpkinetics","Declare a local differential equation or an algebraic constraint.",
+            R"HELP(record local_grid=cadmesh(cadrectangle(0,0,1,1),0.25);
+record local_model=mpmodel("Local kinetics");
+local_model=mpcomponent(local_model,"part",local_grid);
+local_model=mpselect(local_model,"body","region");
+local_model=mpmaterial(local_model,"sample","body");
+local_model=mpfield(local_model,"g","equation",options(selection="body",unit="1",source_unit="1/s",
+    initial=0,capacity=1,capacity_unit="1"));
+local_model=mpfield(local_model,"a","equation",options(selection="body",unit="1",source_unit="1",initial=0));
+local_model=mpkinetics(local_model,"g","0.3*(1-g)-0.2*g");
+local_model=mpkinetics(local_model,"a","a-g*g",options(algebraic=1));
+record r=mpsolve(mpstudy(local_model,"g,a",options(type="transient",end_time=1,step=0.05)));
+record aux=mpresult(r,"a");
+matrix defect=max(abs(aux.values-r.values.*r.values));
+display("Gate and its square",mpaverage(r),mpaverage(aux));
+assert(defect(1)<1e-7);)HELP",
+            "The local ODE uses the field capacity times its time derivative on the left and the rate expression on the right. With options(algebraic=1) the expression is a residual set to zero. Use zero or omitted capacity for that field, a consistent initial state and a nonsingular constraint. Include each dependent field in the study. See docs/multiphysics-modelling.md."},
+        {"mpintegrate","Integrate a scalar field over its geometric support.",
+            R"HELP(real total=mpintegrate(a);
+real start_value=mpintegrate(r,options(frame=1));)HELP",
+            "Use a domain solution or a field obtained with mpresult. Integrate the nodal field with element weights, including thickness on planar models. The result differs from the total source and, for nonunit capacity, from stored. Omit frame for the last state."},
+        {"mpaverage","Calculate the spatial mean of a scalar field.",
+            R"HELP(real mean_temp=mpaverage(b);)HELP",
+            "Divide the field integral by its support measure. The answer keeps the field unit. Use options(frame=1) for the first saved state of a domain study. A mean of mesh vertices alone would overrepresent refined regions."},
+        {"mpflux","Integrate the final outward flux through a named selection.",
+            R"HELP(real outgoing=mpflux(a,"joint");)HELP",
+            "Use a domain result for one volume field and a boundary or interface that bounds it. A positive result leaves this region. Higher-order studies integrate the outward constitutive trace at face quadrature points. The original linear path uses the recovered cell flux. For a conservation check also inspect balance and exchange, since flux recovered from point gradients can differ from the applied interface law."},
+        {"mptrace","Read a field on one side of a selected joint or boundary.",
+            R"HELP(matrix left_values=mptrace(a,"joint");)HELP",
+            "Pass a scalar volume result from a domain study and the selection name. The column contains values at selected nodes from that side. Use mpresult to select the opposite field or mpjump to compare them. Append options(frame=1) for the first saved state."},
+        {"mpjump","Subtract the second trace from the first on a shared joint.",
+            R"HELP(matrix delta=mpjump(a,"Ta","Tb","joint");)HELP",
+            "Supply the domain study result, two volume field names and an interface name. The column gives first minus second in matching node order. Swapping the fields reverses the sign. Use options(frame=1) to choose the initial state."},
+        {"mpprobe","Sample a field at one or more fixed positions through saved times.",
+            R"HELP(matrix history=mpprobe(a,[0.5,0.5]);)HELP",
+            "Pass a domain result and a matrix of points inside the field support. Put one position per row in metres, with two columns in the XY plane or three in space. Scalar results have one column per point and one row per saved time. For flow use options(quantity=\"pressure\") for pressure or omit options for the velocity vector. Solid results have one row per point and one column per displacement component. Both use the solution basis."},
+        {"mpenergy","Define a finite-strain energy per reference volume for a solid.",
+            R"HELP(record rod_model=mpcomponent(mpmodel("Expansion"),"rod",cadmesh(cadbox(0,0,0,1,1,1),0.5));
+rod_model=mpselect(rod_model,"body","region");
+rod_model=mpselect(rod_model,"anchor","boundary",options(box=[0,0,0,0,1,1]));
+rod_model=mpmaterial(rod_model,"polymer","body",options(bulk_modulus=2e6,shear_modulus=5e5));
+rod_model=mpphysics(rod_model,"solid_mechanics","u");
+rod_model=mpboundary(rod_model,"u","anchor","fixed");
+rod_model=mpenergy(rod_model,"u","mu/2*(I1bar-3)+K/2*(J-1)^2");)HELP",
+            "Pass a scalar energy formula in Pa. Use I1, I2, I1bar, I2bar, J, mu, K and lambda. Studio differentiates the energy twice for stress and Newton updates. Check the stress-free state and choose small enough load increments to keep positive Jacobians. See examples/multiphysics/solid-mechanics/hyperelastic-compression."},
+        {"mpcoupling","Connect fields for heat, species, flow or solid mechanics.",
+            R"HELP(rod_model=mpphysics(rod_model,"heat_transfer","T",options(conductivity=1,initial=300));
+rod_model=mpboundary(rod_model,"T","anchor","fixed",options(value=310,unit="K"));
+rod_model=mpcoupling(rod_model,"thermal_expansion","T","u",options(alpha=1e-5,reference_temperature=300));
+record expanded=mpsolve(mpstudy(rod_model,"T,u",options(order=2,load_steps=2)));)HELP",
+            "Fluid couplings include fluid_transport, buoyancy, electric_force and fluid_load. See examples/multiphysics/fluid-flow/natural-convection-cavity. For thermal expansion use alpha in inverse kelvin and reference_temperature in K. Chemical swelling uses chemical_swelling, beta in cubic metres per mole and reference_concentration in mol/m^3. Pass one coefficient or one per material. List the driving fields in the study or supply an existing solution on the same volume in options. The static mechanical response is one-way. See examples/multiphysics/solid-mechanics/electrothermal-actuator."},
+        {"mpforce","Sum solid reactions or integrate fluid forces on a boundary.",
+            R"HELP(matrix total_force=mpforce(expanded,"anchor"); display(total_force);)HELP",
+            "Returns one row in newtons, in coordinate order. For a flow result it integrates the force of the fluid on the selected wall. A shared support node contributes once within a selection. Inspect reaction_force and reaction_moment for the whole solid. See examples/multiphysics/solid-mechanics/cantilever-beam."},
+        {"mpslice","Cut a three-dimensional solved volume by a coordinate plane.",
+            R"HELP(mpslice(expanded,options(plane="xy",position=0.5,quantity="von_mises"));)HELP",
+            "Use xy, xz or yz and a position in reference metres. In a flow solution use planar=true for a face-on section. Choose displacement, stress_xx, strain_xy, principal_stress_1 or von_mises. Use mpplot with clip=\"below\" or \"above\" for a cutaway. A display deformation_scale changes coordinates only in the view. See examples/multiphysics/solid-mechanics/composite-elastic-block."},
+        {"mpunknown","Declare a weak field or a single global unknown.",
+            R"HELP(record vari_grid=cadmesh(cadrectangle(0,0,1,1),0.35);
+record vari_model=mpcomponent(mpmodel("Poisson"),"sheet",vari_grid);
+vari_model=mpselect(vari_model,"rim","boundary");
+vari_model=mpunknown(vari_model,"u",options(initial=0));)HELP",
+            "Use a distinct name for each real coordinate. Choose region, boundary, interface or global as location. Give the selection for a restricted field and use coherent SI units. Each global unknown has one equation."},
+        {"mpweak","Add one integrated term to a weak residual.",
+            R"HELP(vari_model=mpweak(vari_model,"u",options(value="-1",dx="u_x",dy="u_y"));)HELP",
+            "The test function multiplies value and its derivatives multiply dx, dy and dz. Terms add. Use u_t for time, u_x for a spatial derivative, and location and selection to integrate a boundary or interface term."},
+        {"mpessential","Prescribe values on selected nodes of a weak field.",
+            R"HELP(vari_model=mpessential(vari_model,"u","rim",0);)HELP",
+            "Supply a constant or an expression in coordinates, time and parameters. The default location is boundary. Prescribed rows replace the corresponding residual equations."},
+        {"mpweaksolve","Solve a coupled weak study and return its fields and diagnostics.",
+            R"HELP(record vari_sol=mpweaksolve(vari_model,options(check_tangent=true));
+display(vari_sol.integral,vari_sol.tangent_error);)HELP",
+            "Select newton, segregated, newton_krylov or petsc with the optional backend. Give increasing times for backward Euler and adaptive=true for step doubling. For stationary continuation set continuation and parameters. Select another field with mpresult."},
+        {"mplaw","Declare a scalar or tensor material property in a weak model.",
+            R"HELP(record vari_mat=mplaw(vari_model,"cond",options(unit="W/(m*K)",values=[2,0,0,1]));)HELP",
+            "Reference tensor entries as cond_11, cond_12 and so on. Choose values, formula or temperatures with samples. Set input to a temperature field in K. Use expected_unit to check dimensions and interpolation for linear or pchip tables."},
+        {"mplink","Connect two fields through a conservative exchange or a one-way load.",
+            R"HELP(record vari_pair=mpcomponent(vari_model,"other",cadmesh(cadrectangle(0,0,1,1),0.25));
+vari_pair=mpunknown(vari_pair,"v",options(initial=0));
+vari_pair=mpweak(vari_pair,"v",options(value="v"));
+vari_pair=mplink(vari_pair,"u","v",options(rate=2,mode="exchange"));
+record vari_heat=mpweaksolve(vari_pair);
+display(vari_heat.link_rates);)HELP",
+            "Exchange uses the transpose of the transfer map for the return load. Supply source_boundary and target_boundary for region traces. Use one_way to drive the target alone or mean to drive it from a source average on a separate domain."},
+        {"mpweakproduct","Add a multiplication table product to weak residual rows.",
+            R"HELP(algebra VariComplex=builtin_algebra("complex");
+record vari_z=mpcomponent(mpmodel("Complex field"),"sheet",vari_grid);
+vari_z=mpunknown(vari_z,"zr",options(initial=1));
+vari_z=mpunknown(vari_z,"zi",options(initial=0));
+vari_z=mpweakproduct(vari_z,"zr,zi","zr,zi","zr,zi",VariComplex,options(scale=1));)HELP",
+            "List output rows, left fields and right fields in basis order before the built-in or user-defined algebra. Scale multiplies the contribution. Use separate fields to preserve nested product grouping."},
+        {"mpverify","Compare a spatial P1 solution with a continuous reference.",
+            R"HELP(record vari_report=mpverify(vari_sol,"0");
+display(vari_report.report);)HELP",
+            "Provide an expression in x, y, z and t. Options field and time select the coordinate and reference time. The L2 norm uses element quadrature. max_error is the largest absolute nodal difference. The JSON report can be stored with the model."},
+        {"mporder","Estimate convergence order from positive sizes and errors.",
+            R"HELP(real vari_order=mporder([0.5,0.25,0.125],[0.25,0.0625,0.015625]);
+assert(abs(vari_order-2)<1e-10);)HELP",
+            "Pass equal-length vectors with at least two distinct sizes. The slope is fitted in log space to all supplied pairs. Inspect monotone error decay and repeat the refinement to check the observed regime."},
+        {"mpmotion","Move a triangular or tetrahedral mesh and test its geometric conservation.",
+            R"HELP(record move_grid=cadmesh(cadrectangle(0,0,1,1),0.32);
+record cavity_model=mpcomponent(mpmodel("Moving square"),"square",move_grid);
+record wall_motion=mpmotion(cavity_model,options(times=[0,0.1,0.2],x="t*x"));
+display(wall_motion.measure,wall_motion.gcl_error);)HELP",
+            "Supply total displacement in metres at reference x, y, z and time t. Omit boundary for the whole exterior. Choose laplace or elastic smoothing. Set remesh_quality to request conforming local refinement between frames. Check min_jacobian, min_quality, remeshes and quality_history."},
+        {"mpmovingtransport","Advance conserved bulk and surface fields on moving meshes.",
+            R"HELP(record moving_dye=mpmovingtransport(cavity_model,options(times=[0,0.1,0.2],x="t*x",
+    initial=1,surface_initial=0,diffusion=0.01,adsorption=0.05,desorption=0.02));
+display(moving_dye.bulk_inventory,moving_dye.surface_inventory);)HELP",
+            "Use the square in mpmotion. Supply initial or surface_initial, or both. Velocity is relative to the moving mesh. Surface and volume exchange equal and opposite amounts. Use algebra with equal-width coordinate rows for independent components."},
+        {"mpdynamics","Integrate an elastic body or compute modes and harmonic response.",
+            R"HELP(record strip_model=mpselect(cavity_model,"body","region");
+strip_model=mpselect(strip_model,"base","boundary",options(box=[0,0,0,1,0,0]));
+strip_model=mpmaterial(strip_model,"elastic","body",options(young_modulus=1000,poisson_ratio=0.25,density=2));
+strip_model=mpphysics(strip_model,"solid_mechanics","u",options(body_force=[1,0]));
+strip_model=mpboundary(strip_model,"u","base","fixed");
+record vibration=mpdynamics(strip_model,options(times=[0,0.01,0.02],mass_damping=0.1));
+display(vibration.energy_history);)HELP",
+            "Use the square from mpmotion with solid_mechanics. Transient studies use Newmark at spectral_radius=1 and generalised alpha below one. Choose type=modal with count, or type=harmonic with frequencies in Hz. Positive tension selects transverse membranes."},
+        {"mpale","Compute fluid flow on a prescribed moving mesh.",
+            R"HELP(record slosh_model=mpselect(cavity_model,"water","region");
+slosh_model=mpselect(slosh_model,"rim","boundary");
+slosh_model=mpmaterial(slosh_model,"liquid","water",options(density=1,dynamic_viscosity=0.1));
+slosh_model=mpphysics(slosh_model,"laminar_flow","v");
+slosh_model=mpboundary(slosh_model,"v","rim","moving_wall");
+record slosh=mpale(slosh_model,options(times=[0,0.05,0.1],x="0.1*t*t",scheme="bdf2"));
+display(slosh.max_speed,slosh.min_jacobian);)HELP",
+            "Use the square in mpmotion. Specify the mesh displacement and assign moving_wall where the liquid follows a wall. The scheme is be or bdf2 on fixed connectivity. Trace physical paths with mppathline."},
+        {"mpfsi","Couple an incompressible fluid to an elastic structure in both directions.",
+            R"HELP(record wet_model=mpselect(cavity_model,"water","region");
+wet_model=mpselect(wet_model,"seal","boundary",options(box=[0,1,0,1,1,0]));
+wet_model=mpselect(wet_model,"feed","boundary",options(box=[0,0,0,1,0,0]));
+wet_model=mpmaterial(wet_model,"liquid","water",options(density=1,dynamic_viscosity=1));
+wet_model=mpphysics(wet_model,"creeping_flow","v");
+wet_model=mpboundary(wet_model,"v","feed","pressure",options(value=1));
+record lid_model=mpcomponent(mpmodel("Elastic lid"),"lid",cadmesh(cadrectangle(0,1,1,0.2),0.2));
+lid_model=mpselect(lid_model,"layer","region");
+lid_model=mpselect(lid_model,"seal","boundary",options(box=[0,1,0,1,1,0]));
+lid_model=mpselect(lid_model,"back","boundary",options(box=[0,1.2,0,1,1.2,0]));
+lid_model=mpmaterial(lid_model,"pad","layer",options(young_modulus=1000,poisson_ratio=0,density=1));
+lid_model=mpphysics(lid_model,"solid_mechanics","w");
+lid_model=mpboundary(lid_model,"w","back","fixed");
+record pair_result=mpfsi(wet_model,lid_model,options(fluid_boundary="seal",solid_boundary="seal"));
+display(pair_result.force_error,pair_result.work_error);)HELP",
+            "Start with the square in mpmotion. The two boundaries must coincide with opposite normals. Leave the shared wall free of other conditions. Omit times for a steady solve. Choose aitken or condensed interface newton. Compare the transferred forces and work."},
+        {"mpfsibenchmark","Run a Turek–Hron elastic beam benchmark.",
+            R"HELP(record steady_beam=mpfsibenchmark("FSI1",options(level=0));
+display(steady_beam.tip,steady_beam.drag,steady_beam.lift);)HELP",
+            "FSI1 is stationary. FSI2 starts from rest with a smooth inlet ramp. Its default short time grid checks startup only. Choose level 0, 1 or 2. Tip is in metres. Drag and lift in N include the cylinder and beam."},
+        {"mpions","Solve a one-dimensional ion transport problem and display it on a planar mesh.",
+            R"HELP(record ion_view=cadmesh(cadrectangle(0,0,1,1),0.2);
+record ion_run=mpions(ion_view,"nernst",options(left=100,right=10));
+display("Equilibrium (mV)",1000*ion_run.metrics.equilibrium);)HELP",
+            "Use nernst, diffusion, electrode, double_layer, pnp or electroosmosis. Set length in metres and concentrations in mol/m^3. Refine intervals for profile accuracy. The mesh controls display. Read traces.distance and the corresponding profile, or call mpplot on a field."},
+        {"mpmembrane","Evolve independent capacitive membrane patches on a triangle mesh.",
+            R"HELP(record patch_grid=cadmesh(cadrectangle(0,0,1,1),0.2);
+record patch_run=mpmembrane(patch_grid,"passive",options(current=1,cm=1,duration=10));
+display("Probe voltage (mV)",patch_run.metrics.final_voltage);)HELP",
+            "Choose passive, voltage_clamp, hodgkin_huxley or markov. Use ms, mV, uA/cm^2 and uF/cm^2. traces.time_ms indexes the probe at minimum x. The saved field times are in seconds. A clamp jump contributes charge over one step."},
+        {"mpcell","Study ion transport, compartment exchange or swelling in a tetrahedral volume.",
+            R"HELP(record cell_grid=cadmesh(cadsphere(0,0,0,5),1.5);
+record cell_run=mpcell(cell_grid,"calcium",options(steps=40,frames=11));
+display("Relative mass error",cell_run.metrics.mass_error);)HELP",
+            "Use calcium, nucleus, branched, coupled, swelling or resolved. Use seconds. Geometry units default to micrometres except for resolved PNP, which defaults to nanometres. Supply two nested fragmented volumes for nucleus and coupled. Read metrics for balances and traces for compartment means."},
+        {"mpflowrate","Integrate outward volume flow through a selected boundary.",
+            R"HELP(record duct_mesh=cadmesh(cadrectangle(0,0,2,1),0.28);
+record duct=mpcomponent(mpmodel("Duct"),"channel",duct_mesh);
+duct=mpselect(duct,"all","region");
+duct=mpselect(duct,"left","boundary",options(box=[0,0,0,0,1,0]));
+duct=mpselect(duct,"right","boundary",options(box=[2,0,0,2,1,0]));
+duct=mpmaterial(duct,"liquid","all",options(density=1,dynamic_viscosity=1));
+duct=mpphysics(duct,"creeping_flow","flow");
+duct=mpboundary(duct,"flow","left","normal_pressure",options(value=16));
+duct=mpboundary(duct,"flow","right","normal_pressure",options(value=0));
+record running=mpsolve(mpstudy(duct,"flow",options(type="transient",times=[0,0.1,0.2],step=0.05)));
+display(mpflowrate(running,"right"));)HELP",
+            "Positive flow leaves the domain. The SI result in cubic metres per second includes planar thickness. Check balance and divergence separately. See examples/multiphysics/fluid-flow/plane-poiseuille-flow."},
+        {"mpframe","Select a saved fluid, motion or structural snapshot using a one-based index.",
+            R"HELP(record middle_frame=mpframe(running,2);
+display(middle_frame.time,middle_frame.max_speed);)HELP",
+            "Use the transient duct in mpflowrate. Frame 1 holds the initial values. Requested times select frames. Internal steps can be shorter. Use mpresult on a snapshot for the corresponding transported field."},
+        {"mpstreamline","Trace curves tangent to a saved velocity field.",
+            R"HELP(record paths_now=mpstreamline(running,[0.1,0.25;0.1,0.75],options(step=0.02));
+display(paths_now.offsets);)HELP",
+            "Use the duct in mpflowrate. Each seed is one row of reference coordinates in metres. The step is arc length in metres. Choose direction forward or backward. The offsets give one-based starts followed by the first unused row. Read points and speed. A path stops at a wall, stagnation point or max_steps."},
+        {"mppathline","Integrate particle trajectories through consecutive fluid snapshots.",
+            R"HELP(record particles=mppathline(running,[0.2,0.5],options(step=0.005));
+display(particles.points(end,:));)HELP",
+            "Use the transient duct in mpflowrate. The step is in seconds. Velocity is quadratic in position and linearly interpolated between saved frames. Compare more frequent output and smaller particle steps independently. Inspect points, times, speed and offsets."},
+        {"mpbalance","Read the signed final conservation defect of one field.",
+            R"HELP(real heat_defect=mpbalance(a);)HELP",
+            "The defect includes sources, net inward transfer, applied supplies and reactions, less the discrete storage rate for a transient study. Select other fields with mpresult. Compare with the physical transfer scale. Use balance_history for intermediate saved states."},
+        {"mpevent","Change a parameter at a time or a crossing of the field mean.",
+            R"HELP(record timing=mpcomponent(mpmodel("Pulse"),"sheet",cadmesh(cadrectangle(0,0,1,1),0.3));
+timing=mpselect(timing,"domain","region");
+timing=mpmaterial(timing,"solid","domain");
+timing=mpparameter(timing,"power",2,"W/m^3");
+timing=mpphysics(timing,"heat_transfer","T",options(initial=300,capacity=1,conductivity=1,source="power"));
+timing=mpevent(timing,"off",options(time=0.5,parameter="power",value=0));
+record clock_study=mpstudy(timing,"T",options(type="transient",method="bdf",
+    end_time=1,output_times=[0,0.5,1]));
+record timed=mpsolve(clock_study);)HELP",
+            "The pulse raises the insulated sheet temperature by 1 K before power switches off. Add period to repeat a timed event. For a rising threshold replace time by field, threshold and direction=1. The adaptive domain solver records post-event frames and reports event_times and event_indices. See examples/multiphysics/study-controls/threshold-controlled-heater."},
+        {"mpsweep","Solve a study for several values of one or more parameters.",
+            R"HELP(record powers=mpsweep(timing,"power",[1,2,4],clock_study);
+display(powers.parameters,powers.table);)HELP",
+            "Use the same model that created the study. Pass a comma-separated list and one matrix column per parameter for multiple axes. Use continuation=true for a stationary sweep with warm starts. See examples/multiphysics/study-controls/conductivity-sweep."},
+        {"mpsave","Save a transient domain state for a later restart.",
+            R"HELP(mpsave(timed,"pulse.mpstate");)HELP",
+            "Use a new path or explicitly request options(overwrite=true). The versioned file stores the model, final field values, parameters and study settings. Save the primary velocity field for a transient flow restart. It retains requested frames and resumes from the final state with a backward Euler step. See examples/multiphysics/study-controls/simulation-restart."},
+        {"mpload","Read and validate a saved multiphysics state.",
+            R"HELP(record restored=mpload("pulse.mpstate");)HELP",
+            "Supply a file created by mpsave. Check its version and integrity by loading it before resuming. Use trusted files only."},
+        {"mpresume","Continue a transient domain study from a saved state.",
+            R"HELP(record continued=mpresume(restored,options(end_time=2,output_times=[1,1.5,2]));
+display(continued.times);)HELP",
+            "Choose an end time after the saved time. Integration restarts with fresh step history. Compare against a continuous run within numerical tolerance. Events at the saved time have already been applied."},
+        {"mpconvert","Convert a real scalar between compatible physical units.",
+            R"HELP(real metres=mpconvert(1000,"mm","m"); display(metres);)HELP",
+            "Supply the value, source unit and target unit. Use * for products, / for division and ^ for integer powers. Incompatible dimensions are rejected. Use K for absolute temperatures. See docs/multiphysics-modelling.md."},
         {"meshclosest|meshprobe|meshslice|meshray|meshcontains|meshintersect","Query real meshes, full-coordinate fields and intersections.","record p=meshprobe(mesh,points); record cut=meshintersect(mesh1,mesh2);","Bounded BVH projection/ray/probe/slice queries retain face provenance and complete field coordinates. Closed real3D solid classification and triangle-mesh intersections report boundary/point/segment/coplanar overlap explicitly, with scaled tolerance semantics. No certified Boolean-solid claim is made. See specs/mesh_queries_v0_2.txt and mesh_intersections_v0_2.txt."},
         {"intrinsicgeometry|tensorcovariant|charttransition|chartatlas|atlasgeometry|atlastransition|codifferential|formlaplacian|formpullback","Compute native intrinsic tensors, atlas transitions and differential forms.","record a=intrinsicgeometry(metric,point,options(connection=connection,frame=frame));","Explicit dimensions/metric/connection/variance conventions retain curvature, torsion, covariant derivatives, moving frames and directed atlas transition paths. Variable metric form jets and native analytic map derivatives support Hodge/codifferential/Laplacian/pullback compositions. See specs/intrinsic_geometry_v0_2.txt, chart_atlas_v0_2.txt and form_pullback_v0_2.txt."},
         {"saveplottemplate|loadplottemplate|linkcamera|fieldprobe|fieldslice","Reuse styles, link3D cameras and inspect retained fields.","saveplottemplate(\"style.json\");loadplottemplate(\"style.json\");linkcamera([1,2]);","Data-only versioned styles retain all label/LaTeX flags without changing samples.3D camera links are separate from2D linkaxes. Field probes/slices interpolate only saved spatial data and retain1..64 coefficients. Native SVG/PDF use lazy mathematical vector typography with outlined SVG glyphs. See specs/plot_templates_and_queries_v0_2.txt."},
         {"bar|histplot","Draw filled native bars or histogram bins.","bar(x,y,options(width=.8,baseline=0));histplot(samples,edges);bar(histogram(samples,edges),options(density=1));","Unequal bin widths and signed bar endpoints remain exact. Density uses the histogram normalization; native2D meshes export through existing figure/PNG/SVG/PDF/subplot paths. Settings accept width in(0,1], baseline and density0/1. Bin/point/cancellation budgets apply."},
-        {"filter|filterstate|filtfilt|butter|spectrogram|istft|cpsd|mscohere|peakprops","Use native signal filtering, time/frequency analysis and peak properties.","record spectrum=spectrogram(samples,options(...));","DF2T filtering and Butterworth coefficients, forward/reverse filtering, arbitrary-length Fourier/Welch transforms, reconstructible STFT, cross spectra/coherence and topographic peak prominence/width/subsample positions use the additive lazy science module. Read normalization, boundary and sampling assumptions in specs/signal_statistics_extensions_v0_2.txt."},
-        {"distpdf|distcdf|distinv|distrand|bootstrap","Evaluate native distributions and dependence-aware bootstrap.","matrix p=distcdf(\"normal\",x);record b=bootstrap(samples,statistic,options(...));","Seventeen Boost distribution families have checked parameter/domains and explicit discrete quantile semantics. Random draws report explicit/session-derived seeds. Native fixed-shape statistic callbacks and moving/circular/stationary block resamples retain independent streams and shared CPU/work bounds. Legacy builtin-string bootstrap remains compatible. See specs/signal_statistics_extensions_v0_2.txt."},
+        {"filter","Apply a causal digital filter with real coefficients.",R"HELP(matrix result=filter([0.5,0.5],[1],[1,2,3]);)HELP","Use filter(b,a,x[,options(initial_state=...)]). Numerator and denominator are real vectors; a(1) must be nonzero. Direct-form-II-transposed filtering normalizes coefficients by a(1), starts at zero state by default and retains the sample type and vector order. Real coefficients act on each coordinate of an algebra-valued signal. See Signal Processing."},
+        {"filterstate","Filter samples and return the final streaming state.",R"HELP(record block=filterstate([0.5,0.5],[1],[1,2,3]);)HELP","Use filterstate(b,a,x[,options(initial_state=...)]). The result includes values, final_state and method. Reuse final_state as the next block's initial_state to obtain the causal response of a continuous signal. The state contains max(numel(a),numel(b))-1 sample-valued entries."},
+        {"filtfilt","Filter forwards and backwards with zero phase.",R"HELP(matrix y=filtfilt([0.5,0.5],[1],ones(1,20));)HELP","Forward/reverse filtering uses odd endpoint reflection and finite steady initial conditions. Optional padding is measured in samples; default is three times the filter order. The signal must be longer than padding. The effective squared magnitude response changes the gain; unresolved steady states and nonfinite results are errors. Supports real coefficients and algebra-valued samples."},
+        {"butter","Design a digital Butterworth IIR filter.",R"HELP(record d=butter(3,[10,25],options(fs=100,type="bandpass"));)HELP","Use butter(order,cutoff[,options(fs=2,type=\"low\")]). Select low, high, bandpass or bandstop. Supply one cutoff for low/high and two increasing cutoffs for band filters, strictly between zero and fs/2. Result contains b and a coefficients. Verify its response with freqz; band transformations increase the final polynomial degree."},
+        {"fir1","Design a windowed finite impulse response filter.",R"HELP(record d=fir1(32,8,options(fs=100,type="low",window="hamming"));)HELP","Use one cutoff for low/high or two increasing cutoffs for bandpass/bandstop, in sampling-frequency units (default fs=2). Windowed-sinc design produces coefficients b and a=[1]. The FIR order controls the number of taps (order+1). Verify gain and attenuation with freqz."},
+        {"cheby1","Design a Chebyshev type I digital IIR filter.",R"HELP(record d=cheby1(4,1,12,options(fs=100,type="low"));)HELP","Call cheby1(order,ripple,cutoff[,options(fs=2,type=\"low\")]). Ripple is the allowed passband ripple in decibels. Use low, high, bandpass or bandstop and supply the corresponding cutoff frequency or pair. Use the returned b and a with filter or freqz."},
+        {"cheby2","Design a Chebyshev type II digital IIR filter.",R"HELP(record d=cheby2(4,40,20,options(fs=100,type="low"));)HELP","Call cheby2(order,attenuation,cutoff[,options(fs=2,type=\"low\")]). Attenuation is the positive stopband attenuation in decibels. Use low, high, bandpass or bandstop with frequencies in the same units as fs. The returned record contains b and a."},
+        {"ellip","Design an elliptic digital IIR filter.",R"HELP(record d=ellip(4,1,40,12,options(fs=100,type="low"));)HELP","Call ellip(order,ripple,attenuation,cutoff[,options(fs=2,type=\"low\")]). Ripple (0,60] and stopband attenuation (0,200] use dB; attenuation must exceed ripple. Supports low/high/bandpass/bandstop from a bounded stable elliptic prototype with numerical validation of rounded coefficients."},
+        {"iirnotch","Design a narrow IIR band-rejection filter.",R"HELP(record d=iirnotch(25,10,options(fs=100));)HELP","Call iirnotch(frequency,quality[,options(fs=2)]). Frequency is strictly inside the Nyquist interval and quality is positive. The response has a zero at the selected frequency. Use freqz to inspect the resolved response."},
+        {"iirpeak","Design a narrow IIR band-pass peak filter.",R"HELP(record d=iirpeak(25,10,options(fs=100));)HELP","Call iirpeak(frequency,quality[,options(fs=2)]). Frequency is strictly inside the Nyquist interval; quality controls selectivity. Use freqz to inspect the peak and bandwidth."},
+        {"freqz","Evaluate a digital filter's complex frequency response.",R"HELP(record r=freqz([0.5,0.5],[1],[0,20,50],options(fs=100));)HELP","Use freqz(b,a[,count_or_frequency_vector[,options(fs=2)]]). The default count is 512 on the half-open interval from zero to Nyquist. An explicit frequency vector chooses the locations. Result fields are frequency, real, imag, magnitude and phase (radians)."},
+        {"impz","Evaluate a finite prefix of a digital filter's impulse response.",R"HELP(matrix h=impz([0.5,0.5],[1],8);)HELP","Use impz(b,a[,n]). The column-vector output is the causal response to a unit impulse followed by zeros, from zero filter state. A finite prefix does not establish stability of an arbitrary IIR denominator."},
+        {"resample","Change the sampling rate by a positive rational factor.",R"HELP(matrix y=resample([1,2,3,4],3,2,options(half_width=12));)HELP","Use resample(x,p,q[,options(half_width=12)]) for rate p/q times the input rate. Anti-alias filtering and fractional interpolation are combined, with the first output at the original time origin. Returns ceil(numel(x)*p/q) samples and preserves vector orientation and algebra type."},
+        {"decimate","Reduce the sampling rate using anti-alias filtering.",R"HELP(matrix y=decimate([1,2,3,4,5,6],2,options(half_width=12));)HELP","Use decimate(x,q[,options(half_width=12)]). Equivalent to resample(x,1,q). Anti-alias filtering attenuates frequencies above the reduced Nyquist limit. Returns ceil(numel(x)/q) values, retaining vector orientation and algebra type."},
+        {"spectrogram","Compute a short-time Fourier transform and spectrogram.",R"HELP(record S=spectrogram([1,0,1,0,1,0],options(segment=3,overlap=1,nfft=5));)HELP","Uses complete coverage with optional centred zero padding and padded final frame. Result stores real, imag, power, frequency, time and reconstruction metadata. Spectra are frequency rows by time columns. Use fs and explicit window, segment, overlap, nfft or detrend settings; see Signal Processing."},
+        {"istft","Reconstruct real samples from a checked STFT record.",R"HELP(record S=spectrogram([1,2,3,4,5,6],options(segment=5,overlap=3)); matrix x=istft(S);)HELP","Weighted overlap-add reconstructs the original sample support, subject to a nonzero covering window. Default STFT detrend=none permits round-trip reconstruction. Removed trends cannot be inferred from transformed data. Preserve the transform's record metadata."},
+        {"cpsd","Estimate the cross power spectral density.",R"HELP(record C=cpsd([1,2,1,0],[0,1,2,1],options(segment=4));)HELP","Uses complete Welch-style segments and a named window with cross convention conjugate(X)*Y. Returns frequency, real, imag, power_x, power_y and coherence. Supply matching sample vectors and explicit fs where needed."},
+        {"mscohere","Estimate magnitude-squared spectral coherence.",R"HELP(record C=mscohere([1,2,1,0],[0,1,2,1],options(segment=4));)HELP","Reports coherence by frequency, based on the averaged cross density and two auto spectra. Values are bounded by zero and one. Requires matching sampled real or supported split-complex signals, with the same Welch options as cpsd."},
+        {"peakprops","Calculate peak prominence, width and refined location.",R"HELP(record p=peakprops([0,1,0,2,0]);)HELP","Select peaks with options min_height, min_distance, min_prominence, min_width, max_width, relative_height and fs. Topographic prominence and interpolated crossings provide widths. Plateaus retain deterministic indices and midpoint metadata; see findpeaks."},
+        {"dwt","Compute a one-level discrete wavelet decomposition.",R"HELP(record w=dwt([1,2,3,4],"db2",options(boundary="periodic"));)HELP","Use dwt(x[,wavelet[,options(boundary=\"periodic\")]]). Haar (db1), db2 and db4 are supported. Choose periodic or zero boundary extension. Result retains coefficients, lengths and inverse metadata. Coefficients retain the sample algebra. Use idwt to reconstruct."},
+        {"idwt","Reconstruct samples from a one-level wavelet decomposition.",R"HELP(matrix x=idwt(dwt([1,2,3,4],"haar"));)HELP","Pass the complete dwt result. The inverse uses its wavelet, extension, packing and original sample metadata to return the original sample length, orientation and algebra type."},
+        {"wavedec","Compute a multilevel discrete wavelet decomposition.",R"HELP(record w=wavedec([1,2,3,4,5,6,7,8],2,"db2");)HELP","Call wavedec(x,levels[,wavelet[,options(boundary=\"periodic\")]]). Packed coefficients are ordered [A_L,D_L,...,D1], with lengths and metadata needed to reconstruct and recover the original count. Supported wavelets are Haar/db1, db2 and db4; boundary is periodic or zero."},
+        {"waverec","Reconstruct samples from a wavelet decomposition record.",R"HELP(matrix x=waverec(wavedec([1,2,3,4,5,6,7,8],2,"haar"));)HELP","Use the complete decomposition record, retaining lengths, levels, wavelet, boundary, original count and row-vector flag. Reconstructs coordinates independently for algebra-valued signals."},
+        {"distpdf","Evaluate a probability density or discrete mass.","matrix p=distpdf(\"normal\",x,options(location=0,scale=1));","Choose one of seventeen supported continuous/discrete distributions. Scalar or real matrix inputs retain their shape. Discrete mass is zero away from integer support. The family and named parameters must be valid, and results must remain finite. See the Statistics toolbox."},
+        {"distcdf","Evaluate a cumulative distribution probability.","matrix p=distcdf(\"student_t\",x,options(df=5));","The CDF evaluates probability at or below x, with floor semantics for discrete distributions. Use the same family and named shape, location and scale parameters as distpdf. See the Statistics toolbox and specs/signal_statistics_extensions_v0_2.txt."},
+        {"distinv","Evaluate inverse cumulative distribution quantiles.","matrix q=distinv(\"student_t\",[.025,.5,.975],options(df=5));","Use probabilities strictly inside (0,1). A discrete quantile is the smallest integer whose CDF reaches the given probability; its native bracket is bounded. Finite binary64 output is required."},
+        {"distrand","Draw reproducible random samples from a probability distribution.","record draws=distrand(\"normal\",1,1000,options(location=0,scale=1,seed=42));","Returns values,seed,distribution and method. Omitting the seed draws and reports a session-derived seed. Cross-platform bit-identical sampling is not promised."},
+        {"bootstrap","Resample real observations and compute bootstrap intervals.",R"HELP(record b=bootstrap(samples,options(statistic="mean",replicates=500,
+    method="iid",confidence=.95,seed=42));)HELP","Supports native built-in statistics mean, median, variance, stddev, min, max and rms; native fixed-shape custom callbacks and independent or moving/circular/stationary block methods retain reproducible streams and shared work bounds. The extended intervals are percentile or basic. Choose a sampling/dependence model and block length before interpreting bounds. See the Statistics toolbox."},
         {"basins|lyapunovscan|branchplot","Explore native attraction basins, Lyapunov grids and refined branches.","record b=basins(model,initial_rows,options(...));branchplot(branch);","Finite-horizon clusters, escape/unresolved/failure regions, Lyapunov curves/heatmaps and longer/tighter verification produce candidate evidence. Automatic fold/Hopf/flip refinements link accepted markers to their source branch. See specs/discovery_workflows_v0_2.txt and continuation_refinement_v0_2.txt."},
         {"odemultistartfit|odeprofilefit|odefitbootstrap|pdemultistartfit|pdeprofilefit|pdefitbootstrap","Run checkpointed native solver refit ensembles.","record r=odemultistartfit(model,guesses,...,options(checkpoint=\"fits.json\"));","Native Ceres/inference scheduling shares CPU grants and atomic completed-task ledgers. ODE sensitivities and explicitly labelled PDE finite differences have distinct contracts; bootstrap/profile settings and data remain runtime values for unchanged compiled models. See specs/solver_refits_v0_2.txt."},
         {"bvpsolve","Solve nonlinear ODE boundary problems by shooting or adaptive collocation.",R"HELP(record fit=bvpsolve(model,initial,options(knots=[0,.5,1],left=L,right=R,target=b,method="collocation",defect_tolerance=1e-5));
@@ -480,7 +988,7 @@ string label=input("Enter a label: ", "s");)HELP","input(prompt) reads one finit
         {"sum|mean|min|max","Reduce or compare real/Pentarnion arrays.","sum(A); mean(A,2); min(A,B); max(A,[],1);","Reductions use the first nonsingleton dimension unless selected. min/max require real orderable entries. Ordered Pentarnion sums retain the defined accumulation order. Per-call threads options may bound native work."},
         {"sin|cos|tan|cot|sec|csc|asin|acos|atan|acot|asec|acsc","Trigonometric functions and their principal inverses.",R"(real angle=atan(1); complex z=sin(complex(0,1)); pentarnion p=tan(0.2+i/2);)","Input angles are in radians. Accepts real, complex, Pentarnion and Hamilton quaternion values. For Pentarnions and Hamilton quaternions, one-element calculus uses the complex slice generated by the argument. Unsupported algebras, poles and invalid real domains produce diagnostics."},
         {"sinh|cosh|tanh|coth|sech|csch|asinh|acosh|atanh|acoth|asech|acsch","Hyperbolic functions and their principal inverses.","pentarnion p=tanh(0.2+i/2);","Accepts real, complex, Pentarnion and Hamilton quaternion values. A pure-real Pentarnion or quaternion cannot select a nonreal result direction. Poles and invalid real domains produce diagnostics."},
-        {"exp|expm1|log|ln|log10|log2|log1p|sqrt|cbrt|abs|sign|floor|ceil|round|fix|trunc|erf|erfc|atan2|hypot","Elementary numerical functions.",R"(real y=log1p(0.01); complex z=sqrt(complex(-4,0)); real d=hypot(3,4);)","Complex functions use principal branches. abs gives real magnitude. Rounding on complex inputs applies to each coordinate. atan2 and hypot take two real inputs. The legacy whole-algebra exponential is available where previously supported."},
+        {"exp|expm1|log|ln|log10|log2|log1p|sqrt|cbrt|abs|sign|floor|ceil|round|fix|trunc|atan2|hypot","Elementary numerical functions.",R"(real y=log1p(0.01); complex z=sqrt(complex(-4,0)); real d=hypot(3,4);)","Complex functions use principal branches. abs gives real magnitude. Rounding on complex inputs applies to each coordinate. atan2 and hypot take two real inputs. The legacy whole-algebra exponential is available where previously supported."},
         {"coeff|conj|norm2|abs|inv|associator|commutator","Inspect and operate on algebra values.","real a=coeff(p,0); pentarnion c=conj(p); display(associator(p,q,r));","coeff uses canonical component indices 0..4. Scalar inv retains the algebra reciprocal. Real matrix inv is a native linear-algebra operation; Pentarnion matrix inverses require an explicitly selected left/right real operator."},
         {"dot|norm|axpy","Vector contractions and norms.",R"(real n=norm(A,"fro"); vector z=axpy(2,x,y);)","Use the documented real-coordinate norm conventions. Algebra-valued products preserve order; numeric thread options are maxima, not promises of multiple workers for small arrays."},
         {"threads|parallel_info","Control the coordinated CPU budget.","threads(0); threads(4); display(parallel_info());","0 selects automatic; 1..64 sets a maximum. options(threads=n) controls one call without changing the session. Nested numerical workers receive one inner slot. Actual host workers and configured backend limits are reported separately."},
@@ -591,7 +1099,12 @@ display(reduced.retained_energy_fraction,reduced.discarded_frobenius);)HELP","Ro
         {"ode|odesolve|solution","Declare and solve an ODE with cached native RHS/Jacobian.",R"(ode decay(t,real y;real a){y'=-a*y;} solution s=odesolve(decay,y=1.0,a=2.0,t0=0,t1=5,method="bdf");)","Methods bdf/adams/erk/esdirk; jacobian analytic(default) or finite_difference. Access s.t and named states. Parameters, initials, tolerances and time bounds do not change the structural compilation cache. Advanced events/sensitivity controls are documented in advanced-odes."},
         {"odeevents|odesens|odestats|odewindow|odeadjoint","Advanced ODE events, sensitivity analysis and statistics.","record events=odeevents(s); matrix sens=odesens(s); record stats=odestats(s);","Native event callbacks support directed/terminal roots. CVODES integrates forward parameter/initial sensitivities and checkpointed terminal-objective adjoints. Dense evaluation uses retained integrator polynomials when available. Inspect method and combination restrictions. See examples/ordinary-differential-equations/advanced-odes."},
         {"mapiterate|mapdiagram|returnmap","Native discrete map orbits and sampled orbit diagrams.","record orbit=mapiterate(map,initial,options(iterations=100));","Compiled maps preserve bracketing and reuse structure across parameter changes. Options control transients, stride, escape/work limits. mapdiagram resets the initial state for each parameter value; it is a sampled orbit diagram, not branch continuation or proof of chaos. See examples/dynamics-and-bifurcations/discrete-maps."},
-        {"interp1|deval","Evaluate sampled or ODE solutions between output times.","vector y=interp1(x,values,queries); matrix p=deval(s,queries);","interp1 is piecewise linear. New ODE solutions retain native integrator dense polynomials when enabled; legacy sampled solutions use their documented sample/RHS Hermite path. Queries must lie inside the solved interval."},
+        {"interp1","One-dimensional interpolation of real or algebra-valued samples.",R"(matrix yq=interp1(x,y,xq,"pchip","clamp");)","Call interp1(x,values,queries[,method[,boundary]]). Use finite, strictly monotone knots (increasing or decreasing) and one observation per knot. The default is linear interpolation with an error outside the domain. Methods include nearest, spline (not-a-knot), natural, periodic, pchip, akima and makima. Boundary policies include error, clamp, extrap and periodic for a periodic spline. Periodic cubic needs matching endpoint values and wraps by default. Scalars and matrices of queries preserve their shape and the sample algebra. See docs/interpolation.md."},
+        {"interp2","Interpolate samples on a two-dimensional rectangular grid.",R"(matrix v=interp2([0,1],[0,2],[0,1;2,3],[0.25,0.75],1);)","Call interp2(x,y,values,xq,yq[,method[,boundary]]). Use a grid matrix of Ny rows and Nx columns or a flattened vector with x fastest. Axes may increase or decrease strictly. Query coordinates are paired with equal shapes or scalar broadcasting. Default interpolation is multilinear. Nearest and separable cubic methods are supported, preserving the algebra of the sample values. See interp1 for methods and boundary policies."},
+        {"interp3","Interpolate samples on a three-dimensional Cartesian grid.",R"(real v=interp3([0,1],[0,1],[0,1],[0,1,2,3,4,5,6,7],0.2,0.3,0.4);)","Call interp3(x,y,z,values,xq,yq,zq[,method[,boundary]]). Sample vectors use x fastest, then y and z. A (Ny*Nz) by Nx matrix or a typed tensor with axis-order dimensions can also supply samples. Queries are paired or scalar-broadcast. Methods and boundary policies follow interp1."},
+        {"interpnd","Interpolate a sampled field on a Cartesian product of coordinate axes.",R"(matrix q=interpnd((x,y,z),values,[0.2,0.3,0.4;0,0,0]);)","Call interpnd((axis1,axis2,...),values,queries[,method[,boundary]]). Use two to sixteen strictly monotone axes. The sample order has the first axis fastest. Accept a flattened vector or typed tensor and a real query matrix with one point per row. Return a column of sample values. Default interpolation is multilinear, and nearest and separable cubic are supported. Cubic Hermite methods with nonlinear slope selection can depend on the axis order."},
+        {"scatteredinterp","Interpolate or approximate irregularly spaced samples.",R"(matrix q=scatteredinterp(sites,values,queries,"idw",options(power=2));)","Call scatteredinterp(points,values,queries[,method[,boundary]][,options(...)]) with points and queries as real matrices, one site per row. Methods are nearest (default), Delaunay linear (2D/3D), idw with positive power, and Gaussian rbf with positive shape and nonnegative smoothing (up to 512 sites). Linear needs a full-dimensional sample cloud of up to 4096 sites and defaults to an error outside the convex hull; boundary nearest selects nearest-neighbour fallback. RBF with zero smoothing interpolates samples; positive smoothing regularizes. Results are a column, retaining the sample algebra."},
+        {"deval","Evaluate a stored ODE solution between output times.","matrix p=deval(s,queries);","New ODE solutions retain native integrator dense polynomials when enabled; legacy sampled solutions use their documented sample/RHS Hermite path. Queries must lie inside the solved interval."},
         {"trapz|cumtrapz|diff|divergence|laplacian|integral","Numerical calculus on samples or functions.","real area=trapz(x,y); real a=integral(f,0,1);","Sampled differences/gradients obey spacing and shape checks. A nonempty second derivative/laplacian requires at least three samples along every differentiated axis. Generic integral currently uses the existing supported callback contract. Native optimizer/ODE/map callbacks are separate compiled interfaces."},
         {"figure|close|clf|dock|undock|tilefigures","Create, name, arrange and clear figures.",R"(figure(1,"Name","Results","NumberTitle","off"); tilefigures("studio",1,2);)","Figures can be docked in Studio or undocked and tiled on the desktop. close(\"all\") closes figures. Save whole figures or individual subplots as PNG/JPEG/SVG through their controls."},
         {"subplot|plot|plot2|plot3","Plot real samples or projected Pentarnion vectors/trajectories.",R"(subplot(2,1,1); plot(t,y); plot3("i","j","k",p,q);)","plot handles component time series/real coordinates; plot2/plot3 select canonical component axes for Pentarnion vectors or trajectories. Arrows distinguish vectors. Each subplot supports zoom, pan, reset, sample markers, multiple removable data tips and export."},
@@ -604,8 +1117,20 @@ display(reduced.retained_energy_fraction,reduced.discarded_frobenius);)HELP","Ro
         ,{"ensemble","Evaluate independent cached native map experiments.",R"(record E=ensemble(map,initial_rows,options(iterations=100,threads=4));)","Rows are independent real-coordinate initial states. Shared workers, deterministic task identities and separate failed/escaped statuses preserve native body reuse. This is a bounded map ensemble, not general parfor or ODE ensembles. See examples/parallel-computing/parallel-map-ensembles."}
         ,{"pdesolve|pdecoeff","Solve one-dimensional real/Pentarnion reaction-diffusion equations.",R"(record u=pdesolve(reaction,x,u0,options(method="fd",boundary="periodic",diffusion=.1,t1=1,time_step=.001));)","Reaction signature (state,real time,real space[,fixed parameters]) is compiled/cached. fd uses uniform centered differences; fem uses P1 consistent mass and a nodal-interpolant reaction load. Periodic, constant Dirichlet and zero-flux Neumann boundaries; checked explicit RK4 limits. All five coefficients retained. pdecoeff(u,0..4) selects a real field. See examples/pdes-and-finite-elements/pdes-and-geometry and PDE_GEOMETRY_GUIDE.txt."}
         ,{"surf|imagesc|contour|isosurface|curvegeometry","Plot real scalar fields and inspect sampled real curves.",R"(imagesc(x,y,Z); surf(x,y,Z); contour(x,y,Z,[.5,1]); isosurface(x,y,z,V,level);)","Z rows follow y and columns x. Volume samples use x-fastest order, y rows per z slice. Geometry kernels retain physical vertices/scalars; native PNG/JPEG/SVG exports and mesh data tips are supported. curvegeometry returns sampled arc/tangent/normal/curvature estimates. Native chart metrics/geodesics and tagged surface geometry use separate explicit APIs: help chartgeometry; help meshplane."}
-        ,{"fft|ifft|pwelch|autocorr|findpeaks","Analyze real sampled signals.",R"(record F=fft(signal); record P=pwelch(signal,options(fs=100));)","FFT uses explicit split real/imaginary arrays, unscaled forward and1/N inverse. Supported lengths are2/3/5-smooth. Welch returns one-sided density with stated Hann window normalization. Correlations/peaks have documented finite-sample conventions. See examples/statistics-and-signal-processing/signal-analysis and specs/science_data_v0_2.txt."}
-        ,{"variance|stddev|covariance|quantile|histogram|bootstrap|normpdf|normcdf|norminv","Compute statistics and seeded uncertainty summaries.",R"(record B=bootstrap(data,options(statistic="mean",replicates=200,seed=7));)","Sample/population denominators, probability/domain checks, quantile conventions and numeric-data bootstrap assumptions are explicit. Bootstrap intervals require an appropriate sampling model. See examples/statistics-and-signal-processing/statistics and specs/science_data_v0_2.txt."}
+        ,{"fft","Compute a discrete Fourier transform.",R"HELP(record F=fft([1,0,0,0,0],5);)HELP","Call fft(x[,nfft_or_options[,axis]]). Arbitrary supported lengths (including primes) use a radix-2 or Bluestein path. The forward is unscaled. Results contain matching real and imag arrays, plus magnitude and phase for ordinary real/complex input. For algebra values the Fourier imaginary unit is external; real and imag retain the same algebra, coordinates and order. See Signal Processing."}
+        ,{"ifft","Compute an inverse discrete Fourier transform.",R"HELP(record x=ifft(fft([1,2,3,4]));)HELP","Pass a split real/imag spectrum record. Use optional output length or axis settings consistently. The inverse is normalized by the transformed length and retains both components. Algebra-valued parts are reconstructed coordinatewise."}
+        ,{"fft2","Transform both axes of a matrix.",R"HELP(record F=fft2([1,2;3,4]);)HELP","Call fft2(A[,rows,cols]). Each spatial axis is transformed, with optional zero padding or truncation. Returned real and imag matrices retain the input's algebra type and the requested extents. For ordinary real/complex input magnitude and phase are also available. The forward transform is unscaled."}
+        ,{"ifft2","Invert a two-dimensional split Fourier transform.",R"HELP(record x=ifft2(fft2([1,2;3,4]));)HELP","Use ifft2(F[,rows,cols]) with a compatible split spectrum record. The result is normalized by the product of transformed extents, with matching real and imaginary matrices."}
+        ,{"fftn","Compute a multidimensional Fourier transform.",R"HELP(record F=fftn(tensor([1,2,3,4,5,6,7,8],[2,2,2]));)HELP","Use fftn(A[,shape]) for real or algebra-valued matrices/tensors, or split-complex input. Every axis is transformed with explicit first-axis-fastest sample ordering. Optional shape resizes axes with padding or truncation. Output components preserve the rank and algebra. Forward normalization is unscaled."}
+        ,{"ifftn","Invert a multidimensional split Fourier transform.",R"HELP(record x=ifftn(fftn([1,2;3,4]));)HELP","Use ifftn(F[,shape]) with the split real/imag record. Returns both components with matched shape and normalized inverse axes. For algebra-valued arrays each real basis coefficient is transformed independently."}
+        ,{"pwelch","Estimate a Welch power spectral density.",R"HELP(record P=pwelch([1,0,1,0,1,0],options(fs=100,segment=4));)HELP","Uses complete overlapping segments, selected window and detrend. Real input defaults to a one-sided density with the appropriate DC/Nyquist normalization; explicit split-complex input uses two-sided density. Supports arbitrary checked FFT lengths. Defaults to Hann window, 50 percent overlap and constant detrending."}
+        ,{"autocorr","Calculate a finite-sample autocorrelation sequence.",R"HELP(record r=autocorr([1,2,1,0],options(max_lag=2));)HELP","Use autocorr(x[,options(max_lag=...,demean=1)]). Specify a lag range and mean-removal convention. Returns correlation and lag coordinates for real observations; see specs/science_data_v0_2.txt."}
+        ,{"findpeaks","Find local peaks and optional prominence and width properties.",R"HELP(record p=findpeaks([0,1,0,2,0],options(min_prominence=0.5));)HELP","Real sampled values support min_height, min_distance, min_prominence, min_width, max_width, relative_height and fs. Returns values, indices and count plus refined positions, widths and prominence in extended calls. Peak properties depend on finite observation support."}
+        ,{"variance|stddev","Compute real-vector variance and standard deviation.","real v=variance(x); real sigma=stddev(x,1);","The default flag 0 uses the sample divisor N-1 and requires at least two observations. Flag 1 uses population divisor N. The variance and the standard deviation must be representable, with separate overflow checks."}
+        ,{"covariance","Compute the covariance matrix of real observations.","matrix C=covariance(X); matrix P=covariance(X,1);","Rows are observations and columns are variables. The default sample denominator is N-1; flag 1 selects population normalization. The returned covariance matrix is symmetric."}
+        ,{"quantile","Compute real-data quantiles.","matrix q=quantile(x,[.25,.5,.75]);","Use scalar or vector probabilities between 0 and 1 inclusive. The type-7 linear interpolation uses the sorted data at index 1+(N-1)*q. A scalar probability returns a real, and multiple probabilities return a row vector."}
+        ,{"histogram","Compute histogram counts, centres and density.","record h=histogram(x,edges); display(h.counts,h.included,h.excluded);","Bins include the left edge and exclude the right edge, except the final bin which includes its upper endpoint. Density uses included observations divided by bin width. Use histplot for native filled bars."}
+        ,{"normpdf|normcdf|norminv","Evaluate the normal density, CDF and inverse CDF.","display(normpdf(x,0,1),normcdf(x,0,1),norminv(.95,0,1));","Optional mean and standard deviation default to 0 and 1. Standard deviation must be positive; inverse probabilities are strictly between 0 and 1. Scalar and real matrix inputs retain their shape."}
         ,{"syms|symexact|symelement|symcomponents|symeq|mathdisplay","Declare and display first-class symbolic values.",R"(use_algebra("A_gamma",gamma=1); pentarnion p; mathdisplay(symcomponents(p));)","Use a bare real or complex declaration for a scalar. Select an algebra explicitly for formal algebra elements and declare pentarnion p; or element<A> p;. Numeric literals are exact in symbolic expressions. See specs/symbolic_workflows_v0_2.txt and examples/algebra-and-identities/symbolic-algebra-and-odes."}
         ,{"symode|symjacobian|symcode|symsolve|symresidual","Derive, inspect and solve symbolic component ODEs.","real t; real x; M=symode(-2*x,[x],t); mathdisplay(M); mathdisplay(symjacobian(M));","symcode returns checked ODE source. symsolve(M,[1],options(t1=1)) uses cached native integration and can monitor lowerable domain restrictions with native events. See specs/symbolic_workflows_v0_2.txt."}
         ,{"vpa","Evaluate a real or complex expression at a selected working precision.",R"HELP(mathdisplay(vpa("sqrt(2)",100));)HELP","Set working precision to 2–1000 decimal digits. Pass decimal source as text and use options(x=\"1/3\") for exact input bindings. Use I in closed complex source, for example vpa(\"1+I\",80). Complex evaluation uses the optional GNU MPC backend. Supply nearest_even (default), toward_zero, down, or up as the final string argument. Closed ordinary operators use the highest point precision among their operands. Equally precise points with different rounding policies use nearest_even. Stored binary64 inputs contribute their actual values. Use evalf for explicit binary64 conversion."}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Turek–Hron FSI1 steady beam",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "turek-hron-fsi1.p"
+  ]
+}

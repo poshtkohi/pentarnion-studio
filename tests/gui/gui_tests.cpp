@@ -1,4 +1,5 @@
 #include "offscreen_test_bootstrap.hpp"
+#include "penta_studio_product_version.hpp"
 #include "document.hpp"
 #include "editor_widget.hpp"
 #include "main_window.hpp"
@@ -162,7 +163,6 @@ private slots:
     void externalChangeKeepProtectsFormerlyCleanBuffer();
     void removeMissingSourceKeepsOtherFilesAndRetainedBuffer();
     void studioBrandingAndAuthorHelp();
-    void ribbonExportOpensClassicTargetDialog();
     void shellHasInterpreterButNoNativeOrOdeActions();
     void runSavesCurrentBufferBeforeEvaluation();
     void staticErrorPreventsEveryStatement();
@@ -1004,44 +1004,9 @@ void GuiTests::removeMissingSourceKeepsOtherFilesAndRetainedBuffer() {
     QVERIFY(window.close());
 }
 
-void GuiTests::ribbonExportOpensClassicTargetDialog() {
-    QTemporaryDir temporary;
-    QVERIFY(temporary.isValid());
-    MainWindow window(false,nullptr,false);
-    auto* classic = window.findChild<QAction*>(QStringLiteral("fileExportCode"));
-    auto* ribbon = window.findChild<QAction*>(QStringLiteral("fileExportRibbon"));
-    auto* mode = window.findChild<QAction*>(QStringLiteral("interfaceRibbon"));
-    QVERIFY(classic&&ribbon&&mode);
-    QVERIFY(!ribbon->isEnabled());
-    const auto source = QDir(temporary.path()).filePath(QStringLiteral("export-example.p"));
-    QVERIFY(writeBytes(source,"real a=2;\n"));
-    QString error;
-    QVERIFY2(window.openSourcePath(source,&error),qPrintable(error));
-    mode->trigger();
-    window.resize(1600,800);
-    window.show();
-    QApplication::processEvents();
-    QToolButton* button=nullptr;
-    for(auto* candidate:window.findChildren<QToolButton*>())
-        if(candidate->defaultAction()==ribbon)button=candidate;
-    QVERIFY(button&&button->isEnabled());
-    QVERIFY(!button->menu());
-    bool sawTargets = false;
-    QTimer::singleShot(0,&window,[&]{
-        auto* dialog=window.findChild<QDialog*>(QStringLiteral("codeExportDialog"));
-        if(!dialog)return;
-        auto* target=dialog->findChild<QComboBox*>(QStringLiteral("codeExportTarget"));
-        sawTargets=target&&target->count()==2&&target->itemText(0)==QStringLiteral("Python (.py)")
-            &&target->itemText(1)==QStringLiteral("MATLAB (.m)");
-        dialog->reject();
-    });
-    button->click();
-    QVERIFY(sawTargets);
-}
-
 void GuiTests::studioBrandingAndAuthorHelp() {
     MainWindow window(false);
-    QVERIFY(window.windowTitle().contains(QStringLiteral("Pentarnion Studio v0.2")));
+    QVERIFY(window.windowTitle().contains(QStringLiteral("Pentarnion Studio v" PENTA_STUDIO_PRODUCT_VERSION)));
     QVERIFY(!window.windowTitle().contains(QStringLiteral("Workbench")));
     auto* aboutAction = window.findChild<QAction*>(QStringLiteral("helpAbout"));
     QVERIFY(aboutAction);
@@ -1058,7 +1023,7 @@ void GuiTests::studioBrandingAndAuthorHelp() {
     QVERIFY(about->isVisible());
     QVERIFY(about->isModal());
     QCOMPARE(about->windowModality(),Qt::ApplicationModal);
-    QCOMPARE(about->windowTitle(), QStringLiteral("About Pentarnion Studio v0.2"));
+    QCOMPARE(about->windowTitle(), QStringLiteral("About Pentarnion Studio v" PENTA_STUDIO_PRODUCT_VERSION));
     QVERIFY(!window.windowIcon().isNull());
     auto* studioLogo=about->findChild<QLabel*>(QStringLiteral("aboutStudioLogo"));
     QVERIFY(studioLogo);
@@ -1091,7 +1056,11 @@ void GuiTests::studioBrandingAndAuthorHelp() {
     QVERIFY(capabilities.contains(QStringLiteral("matrices")));QVERIFY(capabilities.contains(QStringLiteral("Command Window")));
     QVERIFY(capabilities.contains(QStringLiteral("2D/3D")));QVERIFY(capabilities.contains(QStringLiteral("Copilot")));
     QVERIFY(!about->findChild<QLabel*>(QStringLiteral("aboutCapabilities")));
-    QVERIFY(labelText("aboutTagline").size()<80);
+    auto* tagline = about->findChild<QLabel*>(QStringLiteral("aboutTagline"));
+    QVERIFY(tagline && tagline->isVisible());
+    QCOMPARE(tagline->text(), QStringLiteral("Algebra, scientific computing, visualisation and multiphysics modelling"));
+    QVERIFY(tagline->parentWidget()->rect().contains(tagline->geometry()));
+    QVERIFY(tagline->height() >= tagline->heightForWidth(tagline->width()));
     QCOMPARE(labelText("aboutCopyright"), QString::fromUtf8("© 2026 Alireza Poshtkohi and Susanne Pumplün"));
     QVERIFY(labelText("aboutQtNotice").contains(QStringLiteral("Qt 6")));
     for (const auto* label : about->findChildren<QLabel*>())

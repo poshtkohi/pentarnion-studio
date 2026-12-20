@@ -1,0 +1,27 @@
+add_executable(penta_cad_mesh_tests tests/cad_mesh_tests.cpp)
+target_link_libraries(penta_cad_mesh_tests PRIVATE penta_cad_backend penta_warnings)
+add_test(NAME cad_mesh_native COMMAND penta_cad_mesh_tests)
+add_dependencies(penta_tests penta_cad_mesh_tests)
+if(PENTA_BUILD_CAD)
+  add_dependencies(penta_cad_mesh_tests penta-cad)
+  target_compile_definitions(penta_cad_mesh_tests PRIVATE PENTA_TEST_CAD=1)
+  add_executable(penta_cad_shapes_tests tests/cad_shapes_tests.cpp)
+  target_link_libraries(penta_cad_shapes_tests PRIVATE penta_cad_shapes penta_warnings)
+  add_test(NAME cad_shapes_native COMMAND penta_cad_shapes_tests)
+  add_executable(penta_cad_language_tests tests/runtime/cad_language_tests.cpp)
+  target_link_libraries(penta_cad_language_tests PRIVATE penta_runtime penta_warnings)
+  add_test(NAME cad_geometry_language COMMAND penta_cad_language_tests)
+  set_tests_properties(cad_geometry_language PROPERTIES TIMEOUT 180)
+  add_dependencies(penta_tests penta_cad_shapes_tests penta_cad_language_tests)
+  foreach(project_name IN ITEMS cad-exchange partitioned-domains perforated-plate
+          profile-modelling solid-operations volume-fem
+          branched-cell cell-with-organelles neuron-with-dendrites vascular-bifurcation
+          heat-sink helical-coil turbine-blade mechanical-gear microfluidic-mixer
+          electromagnetic-cavity porous-material multilayer-spherical-domain)
+    set(_cad_example "${CMAKE_CURRENT_BINARY_DIR}/cad-examples/${project_name}/${project_name}.p")
+    configure_file("examples/geometry-and-meshing/${project_name}/${project_name}.p" "${_cad_example}" COPYONLY)
+    string(REPLACE "-" "_" _cad_name "${project_name}")
+    add_test(NAME cli_run_cad_${_cad_name} COMMAND penta-run --headless-figures "${_cad_example}")
+    set_tests_properties(cli_run_cad_${_cad_name} PROPERTIES TIMEOUT 240)
+  endforeach()
+endif()

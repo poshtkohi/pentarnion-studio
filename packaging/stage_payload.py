@@ -8,20 +8,15 @@ from pathlib import Path
 import argparse, hashlib, json, os, shutil, stat, zipfile
 from pe_imports import pe_imports
 
-PRODUCT_VERSION = '1.0'
-DOCUMENTS = (
-    'Pentarnion-Studio-Quick-Start.docx',
-    'Pentarnion-Studio-Quick-Start.pdf',
-    'Pentarnion Studio Programming Fundamentals.docx',
-    'Pentarnion Studio Programming Fundamentals.pdf',
-)
+PRODUCT_VERSION = '1.1'
+DOCUMENTS = ('Pentarnion Studio Geometry and Meshing.pdf', 'Pentarnion Studio Multiphysics Modelling.pdf', 'Pentarnion Studio Programming Fundamentals.pdf', 'Pentarnion Studio Quick Start.pdf')
 NATIVE_RUNTIME_DLLS = ('penta_native_bridge.dll', 'penta_native_controls.dll')
 NATIVE_EXTENSION_HEADERS = ('penta_native_extension.h', 'penta_native_extension.hpp')
 NATIVE_EXTENSION_EXAMPLES = {
     'examples/native-extension/ordered_fields.cpp',
     'examples/native-extension/ordered_fields.hpp',
 }
-EXAMPLE_SUFFIXES = {'.p','.pw','.pprj','.txt','.md','.csv','.tsv','.json','.xlsx','.pmesh','.dat'}
+EXAMPLE_SUFFIXES = {'.p','.pw','.pprj','.txt','.md','.csv','.tsv','.json','.xlsx','.pmesh','.dat','.png','.pmp'}
 
 def obsolete_embedded_python_path(path):
     relative = str(path).replace('\\', '/').lower()
@@ -33,7 +28,6 @@ def obsolete_embedded_python_path(path):
 
 def is_scientific_example(path):
     return (len(path.parts)>1 and path.parts[0]=='examples'
-            and path.parts[1] not in ('machine-learning','ml-tensors')
             and (path.suffix.lower() in EXAMPLE_SUFFIXES or path.as_posix() in NATIVE_EXTENSION_EXAMPLES)
             and not any(part.startswith('.') or part in ('build','generated','output','outputs','__pycache__')
                         for part in path.parts))

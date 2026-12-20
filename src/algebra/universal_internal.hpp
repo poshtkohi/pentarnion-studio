@@ -10,7 +10,7 @@ struct Definition::Data {
     std::size_t dimension=0;
     std::vector<std::string> basis;
     std::vector<Term> terms;
-    std::vector<double> table,unit,conjugation,metric;
+    std::vector<double> table,unit,conjugation,metric,quadraticTrace;
     std::vector<std::string> unitExact,conjugationExact,metricExact;
     Properties properties;
     std::string canonical;

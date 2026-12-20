@@ -55,3 +55,4 @@
                 vector(definition->conjugation()),vector(definition->metric())}));
         }
     }
+

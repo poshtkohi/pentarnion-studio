@@ -4,7 +4,7 @@ Find an exact rational change of basis between two presentations of the square r
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`mixed-bases-and-square-classes.p`](mixed-bases-and-square-classes.p) and choose **Run File** (F5).
 
 For the worksheet, open [`mixed-bases-and-square-classes.pw`](mixed-bases-and-square-classes.pw) and choose **Run All**.

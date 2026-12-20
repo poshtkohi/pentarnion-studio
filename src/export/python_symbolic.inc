@@ -213,3 +213,4 @@ def p_symbolic(name, *args):
         return map_entries(_p_symbolic_function(sp,name))
     raise ValueError('No portable symbolic adapter for ' + name)
 )PENTA_PY"
+

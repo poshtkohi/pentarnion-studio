@@ -62,8 +62,14 @@ display(label, amplitude * amplitude);
 QList<CopilotReference> basics(){return {
 #include "help_subjects.inc"
 #include "help_symbolic_lessons.inc"
+#include "help_special_functions.inc"
+#include "help_statistics.inc"
+#include "help_interpolation.inc"
+#include "help_signal_processing.inc"
 #include "help_parallel_lessons.inc"
 #include "help_pde_optimisation.inc"
+#include "help_geometry_meshing.inc"
+#include "help_multiphysics_modelling.inc"
 #include "help_ode_lessons.inc"
 #include "help_workflow_lessons.inc"
  {"PENTA-language","Language Reference","language.txt",QStringLiteral("Getting started\nThe typed .p language provides explicitly ordered algebra, arrays, functions and scientific commands. Choose a command below for its current syntax and description, or read the full language sections indexed from the installed specification.\n\nExample\n```p\nuse_algebra(\"A_gamma\", gamma=1);\npentarnion p = 1 + i + j;\npentarnion q = 1 - i + ell;\ndisplay(\"p + q =\", p + q);\ndisplay(\"p*q =\", p*q);\n```\n\nNotes\nStatements in scripts terminate with semicolons. Source executes only through explicit Run or a submitted Command Window command. Parentheses preserve the multiplication grouping. The displayed examples are text; viewing Help never executes them.")},
@@ -80,6 +86,7 @@ void installDocumentationReferences(QList<CopilotReference> references){std::loc
 QList<CopilotReference> HelpDialog::allReferences(){
     static const QList<CopilotReference> builtin=[](){
         auto result=basics();QSet<QString> aliases;
+        const auto modellingCommands=QString::fromLatin1(multiphysicsCommands).split(QLatin1Char('|'));
         for(const auto& entry:runtime::help::entries()){
             const auto names=QString::fromUtf8(entry.names.data(),static_cast<qsizetype>(entry.names.size())).split('|',Qt::SkipEmptyParts);
             const auto summary=QString::fromUtf8(entry.summary.data(),static_cast<qsizetype>(entry.summary.size()));
@@ -89,6 +96,109 @@ QList<CopilotReference> HelpDialog::allReferences(){
                 if(aliases.contains(name))continue;
                 aliases.insert(name);
                 auto text=summary+QStringLiteral("\n\nSyntax\n```p\n")+usage+QStringLiteral("\n```\n\nDescription\n")+details;
+                if(name==QStringLiteral("cadmesh"))
+                    text+=QStringLiteral("\n\nSee [curved geometry](penta-help://topic/PENTA-mp-curved) to compare geometric and field order.");
+                if(modellingCommands.contains(name)){
+                    text+=QStringLiteral("\n\nSee [Multiphysics Modelling](penta-help://topic/PENTA-multiphysics-modelling) for the study workflow. ");
+                    if(name==QStringLiteral("mpphysics"))
+                        text+=QStringLiteral("Choose a [physics interface](penta-help://topic/PENTA-mp-physics), try [electrostatics](penta-help://topic/PENTA-mp-capacitor) or compare the [two PDE forms](penta-help://topic/PENTA-mp-forms).");
+                    else if(name==QStringLiteral("mpforce"))
+                        text+=QStringLiteral("Resolve [loads and reactions](penta-help://topic/PENTA-mp-solid-loads) at a named support.");
+                    else if(name==QStringLiteral("mpenergy"))
+                        text+=QStringLiteral("Compare a [custom strain energy](penta-help://topic/PENTA-mp-energy) with [built-in laws](penta-help://topic/PENTA-mp-hyperelastic).");
+                    else if(name==QStringLiteral("mpcoupling"))
+                        text+=QStringLiteral("Drive displacement by [thermal expansion](penta-help://topic/PENTA-mp-solid-thermal) or [chemical swelling](penta-help://topic/PENTA-mp-solid-swelling).");
+                    else if(name==QStringLiteral("mpslice"))
+                        text+=QStringLiteral("Inspect [interior stress and strain](penta-help://topic/PENTA-mp-solid-results) in a 3D solid.");
+                    else if(name==QStringLiteral("mpevent"))
+                        text+=QStringLiteral("Run a [timed and threshold switch](penta-help://topic/PENTA-mp-events).");
+                    else if(name==QStringLiteral("mpsweep"))
+                        text+=QStringLiteral("Compare [paired and Cartesian sweeps](penta-help://topic/PENTA-mp-sweep).");
+                    else if(name==QStringLiteral("mpsave")||name==QStringLiteral("mpload")||name==QStringLiteral("mpresume"))
+                        text+=QStringLiteral("Try [saving and resuming a transient](penta-help://topic/PENTA-mp-restart).");
+                    else if(name==QStringLiteral("mpconvergence"))
+                        text+=QStringLiteral("Check [mesh convergence](penta-help://topic/PENTA-mp-spatial), [choose indicators](penta-help://topic/PENTA-mp-indicators) or [repeat a transient](penta-help://topic/PENTA-mp-replay). See [hp refinement](penta-help://topic/PENTA-mp-hp) and [goal estimates](penta-help://topic/PENTA-mp-goal).");
+                    else if(name==QStringLiteral("mpstudy")||name==QStringLiteral("mpsolve"))
+                        text+=QStringLiteral("Choose [adaptive steps](penta-help://topic/PENTA-mp-adaptive), [initialise algebraic fields](penta-help://topic/PENTA-mp-initialisation) or [start from equilibrium](penta-help://topic/PENTA-mp-sequence). To check spatial accuracy, [refine a mesh locally](penta-help://topic/PENTA-mp-refinement). See [quadratic elements](penta-help://topic/PENTA-mp-orders), [mixed orders](penta-help://topic/PENTA-mp-mixed), [quadrature](penta-help://topic/PENTA-mp-quadrature) and [refinement during a transient](penta-help://topic/PENTA-mp-remesh).");
+                    else if(name==QStringLiteral("mpplot"))
+                        text+=QStringLiteral("Plot [spatial results](penta-help://topic/PENTA-mp-results), [adaptive step diagnostics](penta-help://topic/PENTA-mp-diagnostics), [mesh convergence](penta-help://topic/PENTA-mp-spatial) or [cell indicators](penta-help://topic/PENTA-mp-refinement).");
+                    else if(name==QStringLiteral("mpreaction"))
+                        text+=QStringLiteral("Run a [shared reaction](penta-help://topic/PENTA-mp-chemistry) or add [species transport](penta-help://topic/PENTA-mp-species).");
+                    else if(name==QStringLiteral("mptransfer"))
+                        text+=QStringLiteral("Compare [two-sided transfer](penta-help://topic/PENTA-mp-transfers), [membrane storage](penta-help://topic/PENTA-mp-internal) and [algebra coordinates](penta-help://topic/PENTA-mp-algebra).");
+                    else if(name==QStringLiteral("mpkinetics"))
+                        text+=QStringLiteral("Run [local ODEs and algebraic constraints](penta-help://topic/PENTA-mp-kinetics) and try a [voltage-gated membrane](penta-help://topic/PENTA-mp-gating).");
+                    else if(name==QStringLiteral("mpparameter")||name==QStringLiteral("mpboundary"))
+                        text+=QStringLiteral("Use a [time-dependent boundary condition](penta-help://topic/PENTA-mp-loads) or check a [steady heat flux](penta-help://topic/PENTA-mp-heat).");
+                    else if(name==QStringLiteral("mpintegrate")||name==QStringLiteral("mpaverage")||
+                            name==QStringLiteral("mptrace")||name==QStringLiteral("mpjump")||
+                            name==QStringLiteral("mpflux")||name==QStringLiteral("mpbalance")||name==QStringLiteral("mpprobe"))
+                        text+=QStringLiteral("See [fields, traces and conservation](penta-help://topic/PENTA-mp-probes) for a complete study.");
+                    else if(name==QStringLiteral("mpexchange"))
+                        text+=QStringLiteral("Check [membrane exchange](penta-help://topic/PENTA-mp-exchange) and [surface diffusion](penta-help://topic/PENTA-mp-surface).");
+                    else if(name==QStringLiteral("mpequation"))
+                        text+=QStringLiteral("Try [nonlinear diffusion](penta-help://topic/PENTA-mp-equations) or [two reacting fields](penta-help://topic/PENTA-mp-reactions).");
+                    else if(name==QStringLiteral("mpcouple")||name==QStringLiteral("mpresult")||
+                            name==QStringLiteral("mpproperty"))
+                        text+=QStringLiteral("Run [spatial Joule heating](penta-help://topic/PENTA-mp-joule), then add [temperature feedback](penta-help://topic/PENTA-mp-feedback) or [contact losses](penta-help://topic/PENTA-mp-contact-power).");
+                    else
+                        text+=QStringLiteral("Run the [multilayer slab](penta-help://topic/PENTA-mp-slab) to check a complete solution.");
+                    if(name==QStringLiteral("mpphysics")||name==QStringLiteral("mpstudy")||name==QStringLiteral("mpsolve"))
+                        text+=QStringLiteral(" Try [solid mechanics](penta-help://topic/PENTA-mp-solid) with [mixed pressure](penta-help://topic/PENTA-mp-solid-mixed) or [finite strain](penta-help://topic/PENTA-mp-hyperelastic).");
+                    if(name==QStringLiteral("mpmaterial"))
+                        text+=QStringLiteral(" Assign [elastic constants](penta-help://topic/PENTA-mp-solid-materials) on bonded regions.");
+                    if(name==QStringLiteral("mpboundary"))
+                        text+=QStringLiteral(" For solids see [supports and loads](penta-help://topic/PENTA-mp-solid-loads).");
+                    if(name==QStringLiteral("mpplot")||name==QStringLiteral("mpprobe"))
+                        text+=QStringLiteral(" Inspect [stress and strain](penta-help://topic/PENTA-mp-solid-results) or [animate a deformation](penta-help://topic/PENTA-mp-solid-movie).");
+                    if(name==QStringLiteral("mpphysics")||name==QStringLiteral("mpstudy")||name==QStringLiteral("mpsolve"))
+                        text+=QStringLiteral(" Solve [creeping flow](penta-help://topic/PENTA-mp-flow) or [laminar flow](penta-help://topic/PENTA-mp-flow-laminar).");
+                    if(name==QStringLiteral("mpboundary")||name==QStringLiteral("mpmaterial"))
+                        text+=QStringLiteral(" Set [fluid boundaries](penta-help://topic/PENTA-mp-flow-bc) and choose [viscosity](penta-help://topic/PENTA-mp-flow-materials).");
+                    if(name==QStringLiteral("mpcoupling")||name==QStringLiteral("mpresult"))
+                        text+=QStringLiteral(" Try [species transport](penta-help://topic/PENTA-mp-flow-transport), [buoyancy](penta-help://topic/PENTA-mp-flow-heat) or [fluid loads](penta-help://topic/PENTA-mp-flow-solid).");
+                    if(name==QStringLiteral("mpunknown")||name==QStringLiteral("mpweak")||name==QStringLiteral("mpessential"))
+                        text+=QStringLiteral(" See [weak equations](penta-help://topic/PENTA-mp-weak), [global constraints](penta-help://topic/PENTA-mp-global), [surface fields](penta-help://topic/PENTA-mp-weak-surface) and [membrane DAEs](penta-help://topic/PENTA-mp-weak-dae).");
+                    if(name==QStringLiteral("mpions"))
+                        text+=QStringLiteral(" See [ionic flux and electrodes](penta-help://topic/PENTA-mp-ions) and [charged layers](penta-help://topic/PENTA-mp-pnp).");
+                    if(name==QStringLiteral("mpmembrane"))
+                        text+=QStringLiteral(" See [capacitive patches](penta-help://topic/PENTA-mp-patches) and [active channels](penta-help://topic/PENTA-mp-channels).");
+                    if(name==QStringLiteral("mpcell"))
+                        text+=QStringLiteral(" See [compartments](penta-help://topic/PENTA-mp-compartments), [electroneutral transport](penta-help://topic/PENTA-mp-cell-electric), [resolved ions](penta-help://topic/PENTA-mp-pnp), [swelling](penta-help://topic/PENTA-mp-cell-swelling) and [native channel kinetics](penta-help://topic/PENTA-mp-cell-host).");
+                    if(name==QStringLiteral("mpweaksolve"))
+                        text+=QStringLiteral(" See [solver choices](penta-help://topic/PENTA-mp-weak-solvers) and [load continuation](penta-help://topic/PENTA-mp-weak-continuation).");
+                    if(name==QStringLiteral("mplink")||name==QStringLiteral("mplaw")||name==QStringLiteral("mpweakproduct"))
+                        text+=QStringLiteral(" See [mesh transfer](penta-help://topic/PENTA-mp-weak-links), [material laws](penta-help://topic/PENTA-mp-weak-materials) and [ordered products](penta-help://topic/PENTA-mp-weak-product).");
+                    if(name==QStringLiteral("mpmodel"))
+                        text+=QStringLiteral(" Use [Model Builder](penta-help://topic/PENTA-mp-builder) to [edit a model in the tree or as source](penta-help://topic/PENTA-mp-builder-source).");
+                    if(name==QStringLiteral("mpselect"))
+                        text+=QStringLiteral(" See [mesh picking and selections](penta-help://topic/PENTA-mp-builder-mesh).");
+                    if(name==QStringLiteral("mpmaterial")||name==QStringLiteral("mpstudy"))
+                        text+=QStringLiteral(" See [assigning physics in Model Builder](penta-help://topic/PENTA-mp-builder-physics).");
+                    if(name==QStringLiteral("mpplot"))
+                        text+=QStringLiteral(" See [comparing and exporting results](penta-help://topic/PENTA-mp-builder-results).");
+                    if(name==QStringLiteral("mpverify")||name==QStringLiteral("mporder"))
+                        text+=QStringLiteral(" See [verification and sensitivity](penta-help://topic/PENTA-mp-weak-verify).");
+                    if(name==QStringLiteral("mpmotion")||name==QStringLiteral("mpmovingtransport"))
+                        text+=QStringLiteral(" See [mesh motion](penta-help://topic/PENTA-mp-moving-mesh) and [moving transport](penta-help://topic/PENTA-mp-moving-transport).");
+                    if(name==QStringLiteral("mpdynamics"))
+                        text+=QStringLiteral(" Explore [transient dynamics](penta-help://topic/PENTA-mp-dynamics) and [frequency response](penta-help://topic/PENTA-mp-vibration).");
+                    if(name==QStringLiteral("mpale")||name==QStringLiteral("mpfsi")||name==QStringLiteral("mpfsibenchmark"))
+                        text+=QStringLiteral(" See [moving fluid domains](penta-help://topic/PENTA-mp-ale), [two-way coupling](penta-help://topic/PENTA-mp-fsi) and [beam benchmarks](penta-help://topic/PENTA-mp-benchmark).");
+                    if(name==QStringLiteral("mpframe")||name==QStringLiteral("mpresume")||name==QStringLiteral("mpplot"))
+                        text+=QStringLiteral(" Review [motion frames and restart](penta-help://topic/PENTA-mp-motion-results).");
+                    if(name==QStringLiteral("mpflowrate")||name==QStringLiteral("mpforce"))
+                        text+=QStringLiteral(" Check [fluid rates and forces](penta-help://topic/PENTA-mp-flow-force).");
+                    if(name==QStringLiteral("mpframe")||name==QStringLiteral("mppathline"))
+                        text+=QStringLiteral(" Inspect [transient flow](penta-help://topic/PENTA-mp-flow-time).");
+                    if(name==QStringLiteral("mpstreamline")||name==QStringLiteral("mppathline")||name==QStringLiteral("mpplot"))
+                        text+=QStringLiteral(" Draw [streamlines and particle paths](penta-help://topic/PENTA-mp-flow-paths).");
+                    if(name==QStringLiteral("mpfield")||name==QStringLiteral("mpstudy")||name==QStringLiteral("mpinterface"))
+                        text+=QStringLiteral(" Compare [separate domains](penta-help://topic/PENTA-mp-domains) and [interface fields](penta-help://topic/PENTA-mp-internal).");
+                    if(name==QStringLiteral("mpfield")||name==QStringLiteral("mpstudy")||
+                       name==QStringLiteral("mpsolve")||name==QStringLiteral("mpresult")||name==QStringLiteral("mpplot"))
+                        text+=QStringLiteral(" See [transient heat](penta-help://topic/PENTA-mp-transient-heat) for capacity and [transient reaction](penta-help://topic/PENTA-mp-transient-reaction) for saved frames.");
+                }
                 if(name==QStringLiteral("odesolve"))
                     text+=QStringLiteral("\n\nThe example below starts the Pentarnion state at 1+i and lets both coefficients decay at rate 0.5. The figure shows the scalar component, which starts at 1 and ends near 0.367879 at t=2. Read [Solve A First Initial-Value Problem](penta-help://topic/PENTA-ode-first-solve) for the state and parameter declarations, or [Choose A Method and Tolerances](penta-help://topic/PENTA-ode-methods) to choose solver settings.");
                 const auto example=commandExample(name);if(!example.isEmpty())text+=QStringLiteral("\n\nExample\n```p\n")+example+QStringLiteral("```\n");
@@ -103,11 +213,33 @@ QList<HelpSearchResult> HelpDialog::searchReferences(const QString& raw,int maxi
     auto query=normalized(raw.left(256));
     if(query==QStringLiteral("ode toolbox"))query=QStringLiteral("ordinary differential equations");
     else if(query==QStringLiteral("pde toolbox"))query=QStringLiteral("partial differential equations");
+    else if(query==QStringLiteral("special functions toolbox"))query=QStringLiteral("special functions");
+    else if(query==QStringLiteral("statistics toolbox")||query==QStringLiteral("statistical toolbox")||
+            query==QStringLiteral("statistics and probability"))query=QStringLiteral("statistics");
+    else if(query==QStringLiteral("interpolation toolbox")||query==QStringLiteral("approximation toolbox")||
+            query==QStringLiteral("interpolation"))query=QStringLiteral("interpolation and approximation");
+    else if(query==QStringLiteral("geometry and meshing toolbox")||query==QStringLiteral("geometry toolbox")||
+            query==QStringLiteral("meshing toolbox")||query==QStringLiteral("cad")||
+            query==QStringLiteral("opencascade")||query==QStringLiteral("gmsh")||
+            query==QStringLiteral("geometry examples")||query==QStringLiteral("cad examples")||
+            query==QStringLiteral("geometry and meshing examples")||query==QStringLiteral("cad gallery"))
+        query=QStringLiteral("geometry and meshing");
+    else if(query==QStringLiteral("multiphysics")||query==QStringLiteral("multiphysics toolbox")||
+            query==QStringLiteral("multiphysics modelling toolbox")||query==QStringLiteral("multiphysics modeling toolbox")||
+            query==QStringLiteral("multiphysics modeling")||query==QStringLiteral("multiphysics examples"))
+        query=QStringLiteral("multiphysics modelling");
+    else if(query==QStringLiteral("signal processing toolbox")||query==QStringLiteral("signal toolbox")||
+            query==QStringLiteral("digital signal processing")||query==QStringLiteral("dsp"))
+        query=QStringLiteral("signal processing");
     else if(query==QStringLiteral("optimisation toolbox")||query==QStringLiteral("optimization toolbox"))
         query=QStringLiteral("optimisation");
     auto tokens=query.split(QLatin1Char(' '),Qt::SkipEmptyParts);
     const QSet<QString> stop={QStringLiteral("a"),QStringLiteral("an"),QStringLiteral("the"),QStringLiteral("and"),QStringLiteral("or"),QStringLiteral("of"),QStringLiteral("for"),QStringLiteral("to"),QStringLiteral("in"),QStringLiteral("is"),QStringLiteral("are"),QStringLiteral("can"),QStringLiteral("how"),QStringLiteral("what"),QStringLiteral("does"),QStringLiteral("do"),QStringLiteral("with"),QStringLiteral("please"),QStringLiteral("me"),QStringLiteral("about")};
     for(int index=tokens.size()-1;index>=0;--index)if(stop.contains(tokens[index]))tokens.removeAt(index);
+    // Distinguish an exact project folder from words in a related study.
+    // A search for branched-cell also matches "cellular" and "branched".
+    const auto folder=QString(query).replace(QLatin1Char(' '),QLatin1Char('-'));
+    const auto projectPath=QStringLiteral("/%1/%1.p)").arg(folder);
     QList<HelpSearchResult> result;
     for(const auto& ref:allReferences()){
         const auto title=normalized(ref.title),body=normalized(ref.text),location=normalized(ref.location);int score=0;bool matched=true;
@@ -115,6 +247,10 @@ QList<HelpSearchResult> HelpDialog::searchReferences(const QString& raw,int maxi
         if(!matched)continue;
         if(!query.isEmpty()&&title==query)score+=10000;
         else if(!query.isEmpty()&&title.contains(query))score+=50;
+        // Prefer the phrase "heat sink" over an article that mentions
+        // heat and a distributed sink in separate parts of the text.
+        else if(tokens.size()>1&&body.contains(query))score+=5;
+        if(tokens.size()>1 && ref.text.contains(projectPath,Qt::CaseInsensitive))score+=250;
         int position=0;if(!tokens.isEmpty()){const int at=ref.text.indexOf(tokens.front(),0,Qt::CaseInsensitive);if(at>40)position=at-40;}
         auto snippet=ref.text.mid(position,220).simplified();if(position)snippet.prepend(QStringLiteral("…"));result.append({ref,snippet,score});
     }

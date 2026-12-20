@@ -1,5 +1,189 @@
-PENTARNION STUDIO DEVELOPMENT PLAN
+PENTARNION STUDIO 0.2 â€” CURRENT PRODUCT CONTRACT
 
-See ROADMAP.md for public development priorities. Current language and
-mathematical contracts are in language.txt and specs/. Each extension should
-include examples, regression tests and explicit mathematical bounds.
+This revision supersedes the original editor-only v0.1 scope at the user's
+explicit request. Studio is now an editor, static checker and bounded interpreter
+for basic scalar/Pentarnion calculations, with a MATLAB-style in-app console.
+The previous source version is preserved in backups/before-interpreter-v0_1.zip.
+
+C++20, Qt6 Widgets, CMake/Ninja; Windows and Linux source targets. Code::Blocks
+projects invoke the shared CMake build. Numerical/language/runtime libraries
+remain Qt-free. UI widgets stay on the GUI thread; one worker handles immutable
+analysis/execution snapshots. It has one pending job and cancellable bounded work.
+
+One Studio window contains the project tree, editor, Command Window and Problems.
+Execution is explicit: F5/Run File, project-tree right-click Run, console commands
+or console run("file.p"). The external penta-run tool also executes source files.
+No automatic execution on open/save/edit/check, and no separate execution console.
+The console provides history, scrolling, display, clc, clear and shared variables.
+
+language.txt is the syntax/semantic authority; A_gamma_v1 remains the unchanged
+mathematical authority. specs/interpreter_v0_2.txt and feature F21 define execution.
+Preserve Group nodes, operand order and finite/context checks. Do not replace
+equation division with reciprocal multiplication or invent norm composition.
+
+New projects use language0.2; old0.1 projects stay readable/checkable and require
+an explicit metadata-only upgrade for script execution. File scopes stay
+independent. Run File starts fresh after validation and leaves its workspace for
+console inspection. Console commands are stateful; clear preserves algebra,
+while the explicit Reset Workspace action restores current project defaults.
+
+Tests must cover the independent75 basis products, paper counterexamples,
+reciprocal/division distinction, numerical failure statuses, existing language
+fixtures, parser/grouping/type/resource behavior, interpreter errors/output,
+persistent console state, script launch, clear/clc, scrolling, cancellation,
+stale results and source safety. Record native Windows tests separately from
+headless checks. Do not claim Linux verification without a Linux build/run.
+
+Dedicated native ODE compilation, CVODE, automatic Jacobians and curve subplots
+are now included (F28-F31). General native .p compilation, PDEs, parallel work,
+loops/user functions and research search remain future work. The application itself
+and the numerical operations are compiled C++; the user's .p AST is interpreted.
+
+DELIVERED EXTENSION: unified console, mouse-leave/periodic safe autosave, numbered
+VTK vector figures and image export, five one-element functions and additional
+real-only builtins. F22-F24 and language.txt are normative. Dedicated native ODEs and
+subplot curves are now covered by F28-F31; PDE/maps/search and parallel work
+remain separate future milestones. Current output is Release.
+
+NATIVE ODE / SUBPLOT EXTENSION (26 October 2026): ODE_GUIDE.txt and language.txt
+L23-L26 are current; F28-F31 supersede earlier ODE/native/curve exclusions.
+First-paper demo: examples/published-studies/paper1-bracketing/project.pprj. General native scripts,
+PDEs, parameter sensitivities and parallel scientific execution remain deferred.
+
+PLOT TOOL EXTENSION: language.txt L28 and F33-F34 define anti-aliased native
+curves, per-subplot navigation/data inspection/sample markers, and current About
+capabilities with © 2026 author attribution. See PLOT_TOOLS_GUIDE.txt. Existing
+ODE/example numerical parameters and user source are preserved.
+
+ARKODE / SVG EXTENSION (26 October 2026)
+method="erk" selects adaptive Dormand-Prince 5(4); method="esdirk" selects
+adaptive ESDIRK4(3)6L[2]SA. Both use native ARKODE with the existing compiled
+equation cache. BDF remains the default; Adams remains available. See F35.
+Whole figures and individual subplot Save buttons export PNG, JPEG or SVG;
+see F36, language.txt L29 and PLOT_TOOLS_GUIDE.txt. The first-paper source,
+parameters and sampling remain unchanged. See HANDOFF.txt for verified results.
+
+DENSE ARRAY EXTENSION (26 October 2026)
+Real/Pentarnion matrices, row/column vectors, ordered products, elementwise math,
+indexing/transposes, constructors and seeded random values are authorized in
+F37-F38 / language.txt L30-L31. See MATRIX_GUIDE.txt. Core runtime remains Qt-free.
+Determinants, matrix inverses/solves, slicing, arrays in native ODEs and parallel
+scientific execution remain deferred. Preserve old 0.1 identifiers and scalar inv.
+
+SOURCE PRINTING / WINDOW STABILITY (26 October 2026)
+File Print/Ctrl+P, Preview and Page Setup preserve source syntax colors.
+First plotting keeps the original native Studio window and branded icon.
+See PRINTING_GUIDE.txt and F41-F42; no .p grammar is added.
+
+LANGUAGE TOOLS / NATIVE DATA / GUI EXTENSION (26 October 2026)
+Current authorized scope includes ranges/slicing/reductions, conditions/loops,
+typed user functions and diagnostics/help/introspection (F43-F45), native
+workspace/CSV/XLSX persistence (F46), integrated print preview and collapsed
+project subfolders (F47), and multiple removable data tips per subplot (F48).
+LANGUAGE_TOOLS_GUIDE.txt and language.txt L34-L37 supersede earlier exclusions
+for these features. Native ODE bodies retain their existing restricted subset;
+PDEs, determinants, matrix inverses/solves and parallel execution remain deferred.
+
+NATIVE ALGEBRA EXTENSION - 27 OCTOBER2026
+The latest user request authorizes immutable native algebra families, including
+sedenions and data-only user multiplication tables, before the remaining roadmap
+extensions. LanguageL100/F112 and specs/native_algebras_v0_2.txt supersede earlier
+single-algebra restrictions for this stage. Preserve all legacy Pentarnion
+normalization/grouping/context and explicit Complex behavior. Native descriptors
+retain full coefficient widths in cached callbacks/ODEs, generated Jacobians,
+workspace data and source/table dependency snapshots. Mathematical capability
+evidence, ordered unique solves versus verified reciprocals, scalar embedding via
+actual units, and bounded proof/work/import resources remain authoritative.
+
+SPECIAL FUNCTIONS EXTENSION
+The Special Functions toolbox adds numerical calls for standard special functions,
+explicit algebra-valued one-element semantics, corresponding native callback
+support, FLINT-certified complex enclosures, examples and Help/Copilot guidance.
+Language L178 and specs/special_functions_v0_2.txt define the mathematical
+and native derivative limits.
+
+INTERPOLATION AND APPROXIMATION EXTENSION
+The Interpolation and Approximation toolbox provides one-dimensional spline
+and shape-preserving methods, regular-grid and scattered-data interpolation,
+radial basis approximation and coefficientwise numerical interpolation of
+algebra values. Public shapes, boundary policies and mathematical semantics
+are defined by language L179 and specs/interpolation_v0_2.txt.
+
+SIGNAL PROCESSING EXTENSION
+The Signal Processing toolbox includes digital filter design, analysis,
+coefficientwise streaming and zero-phase filtering, sample-rate conversion,
+multidimensional native FFT and reconstructible Haar/Daubechies wavelets.
+Language L180 and specs/signal_processing_v0_2.txt define the supported
+types, numerical conventions and boundaries.
+
+GEOMETRY AND MESHING EXTENSION
+L181 covers script-driven construction and CAD exchange, separate geometry
+and mesh records, Boolean partitions with shared interfaces, first-order
+triangles and tetrahedra, labelled regions, quality and visualisation.
+A native OpenCASCADE worker handles shape operations and standalone Gmsh
+generates meshes. The existing planar and volume finite element interfaces
+consume the resulting data. See specs/geometry_and_meshing_v0_2.txt for
+the language contract and docs/cad-build.md for the optional build.
+
+GEOMETRY AND MESHING APPLICATIONS
+The 18 projects in examples/geometry-and-meshing include 12 advanced
+models. The gallery, Help and Copilot distinguish the computational
+geometry from cutaways and analytical estimates. Figure 1 is cleared
+locally before each example draws. About reports the optional CAD
+programs and their notices. See docs/cad-build.md for validation and
+the Windows package revision required by the nested-solid tests.
+
+MULTIPHYSICS MODELLING (PHASES 4, 5A, 5B, 5C, 6A, 6B, 6C, 7A, 7B, 7C, 7D AND 7E)
+Portable C++20 libraries implement stationary conduction, spatial materials,
+custom flux and source laws, local Joule heating and temperature feedback.
+Transient studies use fixed or adaptive steps between mesh changes. Exterior
+surface equations support diffusion, reactions and conservative transfer.
+Independent fields on selected volumes and internal faces use fully
+coupled transfer, local differential and algebraic states and varying
+loads. Integrals, probes, traces, jumps, fluxes and balances test the
+result on the solved geometry. Eight physics interfaces share volume
+fluxes, gradient derivatives, conservative reactions, Joule heating and
+contact power assembly. Explicit coordinate equations support vector
+and algebra states. Adaptive IDAS studies support consistent starts,
+parameter events, requested frames and error diagnostics. Parameter sweeps
+can continue a stationary branch. Saved states allow numerical restart.
+Spatial studies compare a quantity and all final fields on nested P1
+meshes. Local indicators guide conforming triangle and tetrahedron
+refinement. The solver repeats the full time interval on each mesh.
+Field transfer preserves separate traces and integrals on each parent.
+Quadratic elements and curved geometry extend the domain solver to
+mixed P1/P2 fields, consistent mass matrices and selectable quadrature.
+Transient studies can instead pause at user-selected interior times
+and refine locally, transferring the stored history to the final grid.
+Stationary means and integrals can drive refinement through an enriched
+adjoint estimate. Local hp choices use first and second order only.
+Solid mechanics adds P1 and P2 displacements, Taylor-Hood pressure,
+small and finite strains, bonded materials and one-way thermal or
+chemical loading. Hosts can also assemble constrained tangent blocks
+and expansion derivatives. Fixed-mesh incompressible flow adds P2/P1 Stokes and laminar
+Navier-Stokes equations, time-dependent loads, conservative scalar
+transport, thermal buoyancy and one-way loads on solids. Moving domains
+add mesh smoothing and conservative transfer, structural dynamics,
+two-way fluid and solid coupling, moving bulk and surface transport,
+particle paths, restart and deformed views. Weak studies add straight P1
+residuals, global constraints, ordered algebra products, surface and
+volume links, nonmatching transfer, nonlinear material laws, continuation,
+adaptive implicit stepping, verification and sensitivities. Hosts may link
+these C++20 libraries separately. Matrix-free Newton-Krylov is available
+for weak equations and for larger fluid-structure interfaces. The 138
+projects cover conduction, electrostatics, species, membranes,
+mechanics, fluids, adaptive studies and both general and coefficient
+PDEs. Model Builder (L194) adds an editable tree, CAD picking and
+refinement, physics forms, declarative script exchange, paired results
+and export. Live geometry (L195) previews edits before meshing. Mesh and
+Results have separate views. Transform handles and step deletion use
+the same history (L196). Model files (.pmp) preserve the editable
+model and optional numerical snapshots (L197). The compact geometry
+tree edits body dimensions and placement. Show Transformation History
+exposes individual operations (L198). Ionic profiles, membrane patches,
+resolved charge transport, conducting compartments and uniform osmotic
+motion use the standalone cellular API (L199). A native host can supply
+its own kinetic states at each membrane face. Studio owns the Qt
+controls, scripting and drawing adapters. The native libraries have
+standalone host examples. Integration into other applications remains separate.
+See src/multiphysics/README.md and docs/multiphysics-modelling.md.

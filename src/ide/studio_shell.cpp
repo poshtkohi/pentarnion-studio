@@ -1,4 +1,6 @@
 #include "main_window.hpp"
+#include "model_builder.hpp"
+#include <QMenuBar>
 #include "worksheet_editor.hpp"
 #include "document.hpp"
 #include "command_window.hpp"
@@ -90,10 +92,45 @@ void MainWindow::initializeDesktop(){
     connect(symbolics,&QAction::triggered,this,[this]{m_assistant->showHelp(QStringLiteral("PENTA-symbolic"));});
     auto* findHelp=action(QStringLiteral("helpSearch"),tr("Search Help…"),QKeySequence(QStringLiteral("Ctrl+Shift+Space")));
     connect(findHelp,&QAction::triggered,this,[this]{for(auto* box:findChildren<assistant::HelpSearchBox*>())if(box->isVisible()){box->setFocus(Qt::ShortcutFocusReason);box->selectAll();return;}m_assistant->showHelp();});
+    auto* modelling=new QMenu(tr("&Modelling"),menuBar());
+    modelling->setObjectName(QStringLiteral("studioModellingMenu"));
+    menuBar()->insertMenu(view?view->menuAction():nullptr,modelling);
+    auto openBuilder=[this](bool fromEditor){
+        if(m_workPending || m_cppCompiler){
+            statusBar()->showMessage(tr("Let the current calculation finish before opening Model Builder."),7000);
+            return;
+        }
+        const auto* doc=fromEditor?currentDocument():nullptr;
+        if(fromEditor && (!doc || !currentEditor() || currentEditor()->isCppMode())){
+            statusBar()->showMessage(tr("Select a Studio source tab to open its model."),7000);
+            return;
+        }
+        ide::ModelBuilder builder(*m_execution,doc && !doc->path().isEmpty()
+            ?QFileInfo(doc->path()).absolutePath():currentFolder(),this);
+        if(doc) builder.readDocument(snapshotForDocument(m_tabs->currentIndex()));
+        if(builder.exec()!=QDialog::Accepted)return;
+        auto* draft=new Document;
+        draft->setProperty("modelDraft",true);
+        draft->initializeNew(builder.script());
+        attachDocument(draft);
+    };
+    auto* create=action(QStringLiteral("modelBuilder"),tr("Model Builder"));
+    auto* open=action(QStringLiteral("modelOpen"),tr("Open Model…"));
+    connect(open,&QAction::triggered,this,[this]{
+        const QString file=QFileDialog::getOpenFileName(this,tr("Open model"),currentFolder(),tr("Pentarnion multiphysics model (*.pmp)"));
+        QString problem;
+        if(!file.isEmpty() && !openSourcePath(file,&problem))showError(tr("Open model"),problem);
+    });
+    auto* editModel=action(QStringLiteral("modelFromEditor"),tr("Open from Editor"));
+    auto* modelHelp=action(QStringLiteral("modelHelp"),tr("Modelling Guide"));
+    connect(create,&QAction::triggered,this,[openBuilder]{openBuilder(false);});
+    connect(editModel,&QAction::triggered,this,[openBuilder]{openBuilder(true);});
+    connect(modelHelp,&QAction::triggered,this,[this]{m_assistant->showHelp(QStringLiteral("PENTA-mp-builder"));});
+    modelling->addActions({create,open,editModel,modelHelp});
     for(auto it=m_actions.begin();it!=m_actions.end();++it)if(it.value()->icon().isNull())it.value()->setIcon(desktop::studioCommandIcon(it.value()->text().remove('&'),it.key()));
     m_desktop=new desktop::DesktopShell(this,m_settings);m_desktop->attachViewMenu(view);
     // Command registration must not determine the visible tab order.
-    for(const auto& page:{tr("Home"),tr("Compute"),tr("Figures"),tr("View"),tr("Help")})
+    for(const auto& page:{tr("Home"),tr("Compute"),tr("Modelling"),tr("Figures"),tr("View"),tr("Help")})
         m_desktop->addPage(page);
     if(auto* toolbar=findChild<QToolBar*>(QStringLiteral("calculationToolbar")))m_desktop->registerClassicToolbar(toolbar);
 
@@ -133,6 +170,10 @@ void MainWindow::initializeDesktop(){
     m_desktop->addCommand(tr("View"),tr("Bars"),showLocation);
     m_desktop->addCommand(tr("View"),tr("Bars"),editLocation);
     const auto add=[this](const QString& page,const QString& group,const char* name,bool prominent=false){if(auto* item=m_actions.value(QString::fromLatin1(name)))m_desktop->addCommand(page,group,item,prominent);};
+    add(tr("Modelling"),tr("Models"),"modelBuilder",true);
+    add(tr("Modelling"),tr("Models"),"modelOpen",true);
+    add(tr("Modelling"),tr("Models"),"modelFromEditor",true);
+    add(tr("Modelling"),tr("Documentation"),"modelHelp");
     for(const char* name:{"fileNewProject","fileOpenProject","fileNewSource","fileOpenSource"})add(tr("Home"),tr("Project"),name,true);
     for (const char* name : {"dataNewWorkbook", "dataOpenWorkbook"}) add(tr("Home"), tr("Data"), name, true);
     add(tr("Home"),tr("Documents"),"fileNewWorksheet");

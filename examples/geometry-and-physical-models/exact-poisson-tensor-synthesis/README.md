@@ -4,7 +4,7 @@ Recover a skew tensor from the prescribed vector field, then check Hamiltonian m
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`recover-poisson-tensor.p`](recover-poisson-tensor.p) and choose **Run File** (F5).
 
 For the worksheet, open [`recover-poisson-tensor.pw`](recover-poisson-tensor.pw) and choose **Run All**.

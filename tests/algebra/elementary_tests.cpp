@@ -53,9 +53,15 @@ void sliceTrigonometry() {
         Check{"asec", [](const Complex& z) { return std::acos(1.0 / z); }},
         Check{"acsc", [](const Complex& z) { return std::asin(1.0 / z); }},
         Check{"asech", [](const Complex& z) {
-            // Evaluate the cut analytically since some libraries lose its signed zero.
-            if (z.imag() == 0.0 && std::abs(z.real()) >= 1.0)
-                return Complex{0.0, std::copysign(std::acos(1.0 / z.real()), -z.imag())};
+            // The reciprocal reverses the side of the real-axis branch cut.
+            // Evaluate this boundary analytically: some standard libraries
+            // discard the signed zero in complex acosh on the cut.
+            if (z.imag() == 0.0) {
+                const double x=1.0/z.real(), side=-z.imag();
+                if (x>=1.0) return Complex{std::acosh(x),std::copysign(0.0,side)};
+                if (x>=-1.0) return Complex{0.0,std::copysign(std::acos(x),side)};
+                return Complex{std::acosh(-x),std::copysign(std::acos(-1.0),side)};
+            }
             return std::acosh(1.0 / z);
         }},
         Check{"acsch", [](const Complex& z) { return std::asinh(1.0 / z); }},
@@ -63,11 +69,26 @@ void sliceTrigonometry() {
     };
     static_assert(referenceCases.size() == 24);
     for (const auto& check : referenceCases) {
-        for (const auto z : {Complex{0.4, 0.9}, Complex{-0.8, -0.6}, Complex{2.0, 0.0}, Complex{2.0, -0.0}}) {
+        for (const auto z : {Complex{0.4, 0.9}, Complex{-0.8, -0.6}, Complex{2.0, 0.0}}) {
             const auto expected = check.reference(z);
             const auto actual = scalar_math::evaluateComplex(check.name, z);
             require(std::abs(actual - expected) <= 2e-12 * (1 + std::abs(expected)), check.name);
         }
+    }
+    // Both signed sides of the reciprocal-acosh cut are mathematical limits.
+    // Check the sign as well as magnitude independently of std::acosh(complex).
+    for (const double x : {2.0,-2.0,-0.5}) {
+        const double inverse=1.0/x;
+        const double referenceAngle=inverse>=-1.0?std::acos(inverse):std::acos(-1.0);
+        const double referenceReal=inverse>=-1.0?0.0:std::acosh(-inverse);
+        const auto upper=scalar_math::evaluateComplex("asech",Complex{x,0.0});
+        const auto lower=scalar_math::evaluateComplex("asech",Complex{x,-0.0});
+        require(std::abs(upper.real()-referenceReal)<=2e-12 &&
+                std::abs(upper.imag()+referenceAngle)<=2e-12 && std::signbit(upper.imag()),
+                "Inverse hyperbolic secant lost the upper-side signed reciprocal branch");
+        require(std::abs(lower.real()-referenceReal)<=2e-12 &&
+                std::abs(lower.imag()-referenceAngle)<=2e-12 && !std::signbit(lower.imag()),
+                "Inverse hyperbolic secant lost the lower-side signed reciprocal branch");
     }
 
     namespace u = penta::algebra::universal;

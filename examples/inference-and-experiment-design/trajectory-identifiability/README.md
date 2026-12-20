@@ -4,7 +4,7 @@ Verify global parameter uniqueness for a varying known input, exhibit an exact c
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`identify-parameters-under-input-laws.p`](identify-parameters-under-input-laws.p) and choose **Run File** (F5).
 
 For the worksheet, open [`identify-parameters-under-input-laws.pw`](identify-parameters-under-input-laws.pw) and choose **Run All**.

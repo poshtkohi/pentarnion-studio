@@ -49,7 +49,7 @@ struct Limits {
 struct Vertex { double x = 0, y = 0, z = 0; };
 struct Prepared {
     std::array<Vertex, 3> p;
-    QRgb color = 0;
+    QRgb color = 0, edgeInk = 0;
     std::uint32_t order = 0;
     double radius = .5;
     int kind = 0, left = 0, top = 0, right = -1, bottom = -1;
@@ -143,7 +143,7 @@ std::vector<Prepared> prepare(const std::vector<RasterPrimitive>& input, QRectF 
         const auto n=static_cast<std::size_t>(primitive.points.size());
         if (!n || primitive.color.alpha()==0) continue;
         const auto at=[&](std::size_t i){const auto p=primitive.points[static_cast<qsizetype>(i)];return Vertex{p.x(),p.y(),std::clamp(primitive.vertexDepths.empty()?primitive.depth:primitive.vertexDepths[i],0.,1.)};};
-        Prepared value;value.color=qPremultiply(primitive.color.rgba());value.kind=primitive.kind;value.radius=primitive.width*.5;
+        Prepared value;value.edgeInk=primitive.edgeInk;value.color=qPremultiply(primitive.color.rgba());value.kind=primitive.kind;value.radius=primitive.width*.5;
         if (primitive.kind==2 || (primitive.kind==0 && n==1)) {
             value.kind=2;for (std::size_t i=0;i<n;++i) {value.p[0]=at(i);append(value);}continue;
         }
@@ -278,17 +278,29 @@ QImage rasterizePlotGeometry(QSize physical,const std::vector<RasterPrimitive>& 
                 const int left=std::max(tileX,value.left),right=std::min(tileX+tileSide-1,value.right);
                 const int top=std::max(tileY,value.top),bottom=std::min(tileY+tileSide-1,value.bottom);
                 const double area=value.kind==1?cross(value.p[0],value.p[1],value.p[2]):0;
+                // At each sample the signed cross product is distance to the
+                // edge times edge length. This keeps strokes at the exact depth
+                // of their face, including on steep and partly hidden elements.
+                std::array<double,3> edgeThreshold{};
+                if (value.edgeInk) for (int i=0;i<3;++i) {
+                    const auto& a=value.p[(i+1)%3];
+                    const auto& b=value.p[(i+2)%3];
+                    edgeThreshold[i]=value.radius*std::hypot(b.x-a.x,b.y-a.y);
+                }
                 const double dx=value.p[1].x-value.p[0].x,dy=value.p[1].y-value.p[0].y;
                 const double square=dx*dx+dy*dy;
                 for (int y=top;y<=bottom;++y) for (int x=left;x<=right;++x) for (int sample=0;sample<sampleCount;++sample) {
                     limits.step();const double px=x+offsetX[sample],py=y+offsetY[sample];
                     if (px<clip.left() || px>=clip.right() || py<clip.top() || py>=clip.bottom()) continue;
                     double depth=value.p[0].z;
+                    QRgb color=value.color;
                     if (value.kind==1) {
                         const Vertex point{px,py,0};
                         const double a=cross(value.p[1],value.p[2],point),b=cross(value.p[2],value.p[0],point),c=cross(value.p[0],value.p[1],point);
                         if (!insideEdge(a,value.p[1],value.p[2]) || !insideEdge(b,value.p[2],value.p[0]) || !insideEdge(c,value.p[0],value.p[1])) continue;
                         depth=(a*value.p[0].z+b*value.p[1].z+c*value.p[2].z)/area;
+                        if(value.edgeInk && (a<=edgeThreshold[0] || b<=edgeThreshold[1] || c<=edgeThreshold[2]))
+                            color=value.edgeInk;
                     } else {
                         const double t=value.kind==0 && square>0?std::clamp(((px-value.p[0].x)*dx+(py-value.p[0].y)*dy)/square,0.,1.):0;
                         const double rx=px-value.p[0].x-t*dx,ry=py-value.p[0].y-t*dy;
@@ -299,8 +311,8 @@ QImage rasterizePlotGeometry(QSize physical,const std::vector<RasterPrimitive>& 
                     const auto slot=static_cast<std::uint32_t>(((y-tileY)*tileSide+x-tileX)*sampleCount+sample);
                     auto& destination=samples[slot];
                     if (depth>destination.depth || (depth==destination.depth && value.order<destination.order)) continue;
-                    if (qAlpha(value.color)==255) destination={depth,value.color,value.order};
-                    else fragment({depth,value.color,slot,value.order});
+                    if (qAlpha(color)==255) destination={depth,color,value.order};
+                    else fragment({depth,color,slot,value.order});
                 }
             }
             if (!fragments.empty()) {

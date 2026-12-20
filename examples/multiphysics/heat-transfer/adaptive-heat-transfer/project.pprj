@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Adaptive heat transfer in a cooling strip",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "adaptive-heat-transfer.p"
+  ]
+}

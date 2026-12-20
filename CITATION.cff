@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, cite the exact source revision and report the numerical settings and dependencies used."
 type: software
 title: "Pentarnion Studio"
-version: "1.0.0"
-date-released: 2026-12-12
+version: "1.1.0"
+date-released: 2026-12-20
 repository-code: "https://github.com/poshtkohi/pentarnion-studio"
 license: Apache-2.0
 authors:
@@ -14,7 +14,7 @@ authors:
     given-names: "Susanne"
     affiliation: "University of Nottingham"
 url: "https://pentarnion.com"
-abstract: "A scientific language and desktop environment for algebra experiments, native differential equations and numerical visualization. Consult the versioned contracts for supported mathematical cases and limitations."
+abstract: "A unified environment for scientific computing with native algebras, symbolic mathematics, numerical solvers, visualisation, geometry, meshing and multiphysics modelling."
 references:
   - type: unpublished
     title: "A Five-Dimensional Nonassociative Algebra: elliptic integrability and bracketing-dependent dynamics"

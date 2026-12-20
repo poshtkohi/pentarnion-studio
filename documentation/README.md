@@ -1,12 +1,15 @@
-# Documentation
+# Studio 1.1 handbooks
+
+Read the [four PDF guides](../docs/guides/) or [download individual copies](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
+
+## Earlier guide sources
 
 The editable Quick Start and Theory and Programming Language Fundamentals sources
 are in `source/`. They describe the Studio 0.2 source profile. This public authoring
 copy omits references to unpublished private manuscripts; the mathematical
 conventions remain documented by `language.txt`, `specs/` and the implementation.
 
-Previously rendered DOCX/PDF files are deliberately omitted until regenerated from
-this public text and reviewed page by page. No unpublished paper or personal dataset
+These earlier sources do not generate the four 1.1 handbooks. No unpublished paper or personal dataset
 is included here. This source curation is not a numerical validation of every example.
 
 To create editable DOCX files, install Python, `python-docx` and `lxml`, then run

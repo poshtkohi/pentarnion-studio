@@ -25,6 +25,50 @@ int main(){
     values("display(dot([1,2,3],[4;5;6]));display(norm([3,4]));display(norm([3,4],1));display(norm([3,4],\"inf\"));display(norm([1,2;3,4],\"fro\"));",{32,5,7,4,std::sqrt(30.)});
     values("matrix x=0:0.25:1;matrix y=2*x+1;display(trapz(x,y));matrix c=cumtrapz(x,y);display(c(1));display(c(end));matrix a=trapz([0,0.5,1],[1,1;2,2;3,3],1);display(a(1));display(a(2));matrix p=1+2*x*i;pentarnion z=trapz(x,p);display(scalar(z));display(coeff(z,1));display(trapz([]));",{2,0,2,2,2,1,1,0});
     values("matrix x=[0,1,2];matrix y=1+2*x;display(interp1(x,y,0.5));matrix q=interp1(x,y,[0.25,1.75]);display(q(1));display(q(2));display(interp1(x,y,3,\"linear\",\"extrap\"));matrix p=1+x*i;pentarnion a=interp1(x,p,0.5);display(scalar(a));display(coeff(a,1));",{2,1.5,4.5,7,1,.5});
+    // The established linear module supports descending coordinates for real and Pentarnion data.
+    values("display(interp1([2,1,0],[5,3,1],0.25));pentarnion p=interp1([1,0],[j,i],0.25);display(coeff(p,1));display(coeff(p,2));",{1.5,.75,.25});
+    // Interpolation methods and output types through the checked language.
+    values(R"PENTA(
+matrix q=interp1([0,1,2,3],[0,1,8,27],[0.5,1.5;2.5,3],"spline");
+display(size(q,1)); display(size(q,2)); display(q(1,1)); display(q(1,2)); display(q(2,1)); display(q(2,2));
+display(interp1([0,1,2],[0,1,4],0.75,"nearest"));
+display(interp1([0,1],[0,2],2,"linear","clamp"));
+display(interp1([0,1],[0,2],0.75,options(threads=1)));
+display(interp1([0,1,2,3,4],[0,1,0,-1,0],5,"periodic"));
+)PENTA",{2,2,.125,3.375,15.625,27,1,2,1.5,1});
+    values(R"PENTA(
+matrix q=interp2([0,1],[0,2],[0,1;4,5],[0,0.5;1,0],1);
+display(size(q,1)); display(size(q,2)); display(q(1,2)); display(q(2,1));
+display(interp3([0,1],[0,2],[0,3],[0,1;4,5;9,10;13,14],0.25,1,1.5));
+tensor V=tensor([0,1,4,5,9,10,13,14],[2,2,2]);
+matrix n=interpnd(([0,1],[0,2],[0,3]),V,[0.25,1,1.5;1,2,3]);
+display(size(n,1)); display(size(n,2)); display(n(1)); display(n(2));
+matrix s=scatteredinterp([0,0;1,0;0,1;1,1],[0,1,2,3],[0,1;0.5,0.5],"idw",options(power=3));
+display(size(s,1)); display(size(s,2)); display(s(1)); display(s(2));
+)PENTA",{2,2,2.5,3,6.75,2,1,6.75,14,2,1,2,1.5});
+    values(R"PENTA(
+algebra L=builtin_algebra("lie_so3");
+element<L> a=interp1([0,1],[L.x,L.y],0.25);
+display(coeff(a,0)); display(coeff(a,1)); display(coeff(a,2));
+matrix<L,2,2> q=interp1([0,1],[L.x,L.y],[0,0.25;0.5,1],"linear");
+display(coeff(q(1,2),1)); display(coeff(q(2,1),0)); display(coeff(q(2,2),1));
+algebra H=builtin_algebra("quaternion");
+element<H> h=interp2([0,1],[0,1],[H.i,H.j;H.k,H.one],0.5,0.5);
+display(coeff(h,0)); display(coeff(h,1)); display(coeff(h,2)); display(coeff(h,3));
+pentarnion p=interp1([0,1,2,3],[0*i,i,8*i,27*i],1.5,"spline");
+display(coeff(p,1));
+tensor<complex,2> c=tensor([1,2;3,4],[2],"complex");
+complex z=interp1([0,1],c,0.5);
+display(realpart(z)); display(imagpart(z));
+)PENTA",{.75,.25,0,.25,.5,1,.25,.25,.25,.25,3.375,2,3});
+    rejects("matrix q=interp2([0,1],[0,1],[1,2;3,4],[0,0.5],[0;0.5]);");
+    rejects("real q=interp2([0,1],[0,1,2],[1,2;3,4],0.5,0.5);");
+    rejects("matrix q=interpnd(([0,1],[0,1]),[1,2,3,4],[0.5,0.5,0.5]);");
+    rejects("matrix q=interpnd(([0,1],[0,1,2]),tensor([1,2,3,4,5,6],[3,2]),[0.5,0.5]);");
+    rejects("matrix q=scatteredinterp([0,0;1,1],[1,2],[0.5,0.5],options(unknown=2));");
+    rejects("real q=interp1([0,1],[0,1],0.5,2);");
+    rejects("real q=interp1([0,1,2,3],[0,1,2,3],4,\"spline\");");
+    rejects("real q=interp1([0,1,2],[0,1,2],2.5,\"periodic\");");
     values("matrix d=diff([1,4,9,16]);display(d(1));display(d(3));matrix e=diff([1,4,9,16],2);display(e(1));display(e(2));[matrix X,matrix Y]=meshgrid([-1,0,2],[0,0.5,2,3]);matrix F=X.^2+3*Y.^2;[matrix gx,matrix gy]=gradient(F,[-1,0,2],[0,0.5,2,3]);display(gx(1,1));display(gx(4,3));display(gy(1,1));display(gy(4,3));matrix L=laplacian(F,[-1,0,2],[0,0.5,2,3]);display(L(1,1));display(L(3,2));matrix div=divergence(2*X,3*Y,[-1,0,2],[0,0.5,2,3]);display(div(2,2));",{3,7,2,2,-2,4,0,18,8,8,5});
     values("[matrix X,matrix Y]=meshgrid(0:0.5:1);matrix D=divergence(2*X,3*Y,0.5);display(D(2,2));",{5});
     values("function real cubic(real x){return x*x*x;}display(integral(cubic,0,1));display(integral(cubic,1,0));function real wave(real x){return sin(x);}display(integral(wave,0,3.141592653589793));function pentarnion poly(real x){return 1+x*i+x*x*j;}pentarnion q=integral(poly,0,1);display(scalar(q));display(coeff(q,1));display(coeff(q,2));",{.25,-.25,2,1,.5,1./3},1e-8);
@@ -45,6 +89,17 @@ int main(){
     expect(dense.ok(),"cubic Hermite solution evaluation");
     if(dense.output.size()==4){const auto e1=std::abs(std::stod(dense.output[0])-std::exp(-.125)),e2=std::abs(std::stod(dense.output[1])-std::exp(-.0625));expect(e1>e2*8&&e1<e2*30,"Hermite midpoint error shows fourth-order refinement");expect(std::abs(std::stod(dense.output[2])-1)<1e-12,"dense left endpoint exact");expect(std::abs(std::stod(dense.output[3])-std::exp(-1))<1e-9,"dense right endpoint matches solve");}else expect(false,"dense output count");
     const auto sourceRoot=std::filesystem::path(__FILE__).parent_path().parent_path().parent_path();
+    penta::language::AnalysisOptions algebraAnalysis;
+    algebraAnalysis.sourceDirectory=sourceRoot/"examples"/"special-functions"/"algebra-valued";
+    const auto custom=penta::runtime::execute(R"PENTA(
+algebra D=import_algebra("dual-numbers.json");
+element<D> d=interp1([0,1],[D.one,D.eps],0.25);
+assert(d==0.75*D.one+0.25*D.eps);
+matrix<D,2,1> q=scatteredinterp([0,0;1,0;0,1],[D.one,D.eps,D.one+D.eps],[0,0;0,1]);
+assert(q(1)==D.one); assert(q(2)==D.one+D.eps);
+)PENTA",algebraAnalysis,ode);
+    if(!custom.ok())diagnostics(custom);
+    expect(custom.ok(),"interpolation preserves the identity of an imported user-defined algebra");
     for(const auto& category:std::vector<std::pair<std::string,std::size_t>>{{"core-programming/array-shapes",12},{"symbolic-calculus-and-series/numerical-calculus",504}}){
         const auto exampleFile=sourceRoot/"examples"/category.first/"main.p";
         std::ifstream stream(exampleFile);const std::string source((std::istreambuf_iterator<char>(stream)),{});

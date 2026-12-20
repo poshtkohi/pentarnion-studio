@@ -5,6 +5,10 @@ Code::Blocks projects delegate to the same graph. Configure and build commands
 use existing dependencies; they do not download packages or install system tools.
 Use an output directory outside the source files.
 
+## Geometry and meshing in 1.1
+
+See [CAD prerequisites](cad-build.md) before configuring a build that includes the Open CASCADE worker and Gmsh. For the tested Windows binary and handbooks, use the [1.1.0 release](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0). The [platform notes](TESTED_PLATFORMS.md) distinguish the current Windows checks from historical Linux results.
+
 ## A small source check
 
 The algebra-only project compiles the existing eight algebra implementation files

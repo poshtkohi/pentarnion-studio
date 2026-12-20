@@ -50,7 +50,10 @@ private slots:
         const auto initial=mlInfo();
         NativeModulesPage browser;
         auto* modules=browser.findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));
-        QVERIFY(modules && modules->topLevelItemCount() >= 20);
+        QVERIFY(modules);
+        QCOMPARE(modules->topLevelItemCount(), 0);
+        browser.refreshModules();
+        QTRY_VERIFY(modules->topLevelItemCount() >= 20);
         const auto matches=modules->findItems(QStringLiteral("ml"),Qt::MatchExactly,0);
         QCOMPARE(matches.size(),1);
         QCOMPARE(matches.front()->text(1),QString::fromStdString(initial.status));
@@ -63,7 +66,16 @@ private slots:
 
     void rulesAreReadableAndVersioned(){
 #ifdef PENTA_SOURCE_DIR
-        FeatureRulesPage browser(QString::fromUtf8(PENTA_SOURCE_DIR));QVERIFY(browser.ruleCount()>30);auto* info=browser.findChild<QLabel*>(QStringLiteral("loadedSpecificationInfo"));QVERIFY(info);QVERIFY(info->text().contains(QStringLiteral("SHA256")));QVERIFY(info->text().contains(QStringLiteral("0.2")));auto* text=browser.findChild<QPlainTextEdit*>(QStringLiteral("featureRuleText"));QVERIFY(text&&text->isReadOnly());
+        FeatureRulesPage browser(QString::fromUtf8(PENTA_SOURCE_DIR));
+        QCOMPARE(browser.ruleCount(), 0);
+        browser.ensureRulesLoaded();
+        QTRY_VERIFY(browser.ruleCount() > 30);
+        auto* info = browser.findChild<QLabel*>(QStringLiteral("loadedSpecificationInfo"));
+        QVERIFY(info);
+        QVERIFY(info->text().contains(QStringLiteral("SHA256")));
+        QVERIFY(info->text().contains(QStringLiteral("0.2")));
+        auto* text = browser.findChild<QPlainTextEdit*>(QStringLiteral("featureRuleText"));
+        QVERIFY(text && text->isReadOnly());
 #endif
     }
 };

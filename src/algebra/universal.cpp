@@ -53,13 +53,14 @@ const std::vector<double>& Definition::unit()const noexcept{return data_->unit;}
 const std::vector<double>& Definition::conjugation()const noexcept{return data_->conjugation;}
 const std::vector<double>& Definition::metric()const noexcept{return data_->metric;}
 const Properties& Definition::properties()const noexcept{return data_->properties;}
+const std::vector<double>& Definition::quadraticTrace()const noexcept{return data_->quadraticTrace;}
 std::size_t Definition::retainedBytes()const noexcept{
     const auto& d=*data_;std::size_t bytes=sizeof(Definition)+sizeof(Data);
     for(const auto* text:{&d.name,&d.id,&d.hash,&d.sourceHash,&d.sourceJson,&d.builtinKind,&d.convention,&d.coefficientDomain,&d.canonical})bytes+=text->capacity()+1;
     for(const auto* list:{&d.basis,&d.unitExact,&d.conjugationExact,&d.metricExact}){bytes+=list->capacity()*sizeof(std::string);for(const auto& text:*list)bytes+=text.capacity()+1;}
     if(d.quadraticField)bytes+=d.quadraticField->embedding.capacity()+1;
     bytes+=d.terms.capacity()*sizeof(Term);for(const auto& term:d.terms)bytes+=term.exact.capacity()+1;
-    for(const auto* list:{&d.table,&d.unit,&d.conjugation,&d.metric})bytes+=list->capacity()*sizeof(double);
+    for(const auto* list:{&d.table,&d.unit,&d.conjugation,&d.metric,&d.quadraticTrace})bytes+=list->capacity()*sizeof(double);
     for(const auto* property:{&d.properties.unital,&d.properties.commutative,&d.properties.associative,&d.properties.alternative,&d.properties.powerAssociative,&d.properties.conjugation,&d.properties.positiveMetric,&d.properties.division})bytes+=property->detail.capacity()+1;
     return bytes;
 }

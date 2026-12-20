@@ -4,7 +4,7 @@ An exact algebra may look different after a basis change.
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`signed-basis-isomorphism-search.p`](signed-basis-isomorphism-search.p) and choose **Run File** (F5).
 
 For the worksheet, open [`signed-basis-isomorphism-search.pw`](signed-basis-isomorphism-search.pw) and choose **Run All**.

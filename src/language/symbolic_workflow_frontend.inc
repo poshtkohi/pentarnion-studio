@@ -2220,7 +2220,7 @@
                 return complex&&!realResult?Type::MpComplex:Type::MpReal;
             }
         }
-        if(symbolic::jacobiName(n)) {
+        if(symbolic::jacobiName(n) && (scalarType(a) || a == Type::Symbolic || b == Type::Symbolic || count != 2)) {
             const auto realArgument=[](Type type){return scalarType(type)||type==Type::Symbolic;};
             const bool valid=count==2&&realArgument(a)&&realArgument(b)&&
                 std::none_of(value->children.begin(),value->children.end(),[](const auto& child){

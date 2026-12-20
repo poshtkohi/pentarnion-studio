@@ -1,0 +1,81 @@
+% The lower-conductivity half heats twice as strongly under the same current.
+record strip=cadfragment(cadrectangle(0,0,2,1),cadrectangle(0,0,1,1));
+record grid=cadmesh(strip,0.05);
+assert(grid.interface_count>0);
+record m=mpmodel("Local Joule heating");
+m=mpcomponent(m,"strip",grid,options(length_unit="m",thickness=1,thickness_unit="m"));
+m=mpselect(m,"first","region",options(box=[0,0,0,1,1,0]));
+m=mpselect(m,"second","region",options(box=[1,0,0,2,1,0]));
+m=mpselect(m,"left","boundary",options(box=[0,0,0,0,1,0]));
+m=mpselect(m,"right","boundary",options(box=[2,0,0,2,1,0]));
+m=mpmaterial(m,"layer_a","first");
+m=mpproperty(m,"layer_a","electrical_conductivity",1,"S/m");
+m=mpproperty(m,"layer_a","thermal_conductivity",1,"W/(m*K)");
+m=mpmaterial(m,"layer_b","second");
+m=mpproperty(m,"layer_b","electrical_conductivity",2,"S/m");
+m=mpproperty(m,"layer_b","thermal_conductivity",1,"W/(m*K)");
+m=mpfield(m,"V","electric");
+m=mpfield(m,"T","heat",options(initial=300));
+m=mpboundary(m,"V","left","fixed",options(value=3,unit="V"));
+m=mpboundary(m,"V","right","fixed",options(value=0,unit="V"));
+m=mpboundary(m,"T","left","fixed",options(value=300,unit="K"));
+m=mpboundary(m,"T","right","fixed",options(value=300,unit="K"));
+m=mpcouple(m,"joule_heating","V","T");
+record study=mpstudy(m,"V,T",options(coupling="one_way",tolerance=1e-10,absolute_tolerance=1e-12));
+record sol=mpsolve(study);
+record temp=mpresult(sol,"T");
+assert(sol.converged==1 && abs(temp.measure-2)<1e-9);
+
+% J=2 A/m^2 in both layers. Local power density is J^2/sigma.
+matrix density=sol.flux;
+matrix axial_error=max(abs(density(:,1)-2));
+matrix transverse_error=max(abs(density(:,2)));
+assert(axial_error(1)<1e-6 && transverse_error(1)<1e-6);
+matrix heating=temp.sources;
+matrix first_error=max(abs(heating(mpindices(m,"first"),1)-4));
+matrix second_error=max(abs(heating(mpindices(m,"second"),1)-2));
+assert(first_error(1)<1e-6 && second_error(1)<1e-6);
+
+% Check both profiles. The two quadratic temperature pieces share a slope.
+matrix points=sol.points;
+matrix voltage=sol.values;
+matrix kelvin=temp.values;
+matrix supply=sol.reactions;
+matrix heat_supply=temp.reactions;
+% The correction on the right uses the positive part of x-1.
+matrix x_m=points(:,1);
+matrix beyond=(x_m-1+abs(x_m-1))/2;
+matrix potential=3-2*x_m+beyond;
+matrix rise=3.5*x_m-2*x_m.*x_m+beyond.*beyond;
+matrix voltage_error=max(abs(voltage-potential));
+matrix deviation=max(abs(kelvin-300-rise));
+assert(voltage_error(1)<1e-7);
+real temperature_error=deviation(1);
+% The linear weight is 1 on the supply and 0 on the grounded end.
+matrix incoming=sum((1-x_m/2).*supply);
+matrix total_heat=sum(heat_supply);
+real current=incoming(1);
+real removed=-total_heat(1);
+real terminal_power=3*current;
+assert(temperature_error<0.03 && abs(terminal_power-6)<1e-7);
+assert(abs(temp.integral-terminal_power)<1e-7 && abs(removed-temp.integral)<1e-7);
+assert(abs(sol.balance)<1e-7 && abs(temp.balance)<1e-7);
+display("Layer power densities (W/m^3)",max(heating),min(heating));
+display("Terminal power, Joule heating and heat removed (W)",terminal_power,temp.integral,removed);
+display("Largest nodal temperature error (K)",temperature_error);
+figure(1);
+clf();
+subplot(1,2,1);
+mpplot(sol,options(field="V"));
+axis([0,2,0,1]);
+plotstyle(options(context_visible=false,legend_visible=false));
+xlabel("x (m)");
+ylabel("y (m)");
+title("Electric potential (V)");
+subplot(1,2,2);
+mpplot(sol,options(field="T"));
+axis([0,2,0,1]);
+plotstyle(options(context_visible=false,legend_visible=false));
+xlabel("x (m)");
+ylabel("y (m)");
+title("Temperature from local heating (K)");

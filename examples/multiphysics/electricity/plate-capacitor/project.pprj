@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Charge and capacitance of a parallel-plate capacitor",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "plate-capacitor.p"
+  ]
+}

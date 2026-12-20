@@ -62,6 +62,11 @@ QStringList documentationFiles(const QDir& root, const std::atomic_bool* cancel)
             QStringLiteral("docs/ml-expression-tree-ranker.md"),
             QStringLiteral("docs/lean-ordered-evidence.md"),
             QStringLiteral("docs/exact-quadratic-algebra.md"),
+            QStringLiteral("docs/special-functions.md"),
+            QStringLiteral("docs/statistics.md"),
+            QStringLiteral("docs/interpolation.md"),
+            QStringLiteral("docs/geometry-and-meshing.md"),
+            QStringLiteral("docs/multiphysics-modelling.md"),
             QStringLiteral("docs/interactive-controls-animation.md"),
             QStringLiteral("docs/parallel-programming.md"),
             QStringLiteral("docs/pre-ml-catalogue-implementation.md"),
@@ -85,6 +90,11 @@ QStringList documentationFiles(const QDir& root, const std::atomic_bool* cancel)
     find(QStringLiteral("examples/machine-learning/ml-expression-tree-ranker"), exampleFilters, 16);
     find(QStringLiteral("examples/algebra-and-identities/lean-ordered-evidence"), exampleFilters, 16);
     find(QStringLiteral("examples/algebra-and-identities/exact-quadratic-algebra"), exampleFilters, 16);
+    find(QStringLiteral("examples/special-functions"), exampleFilters, 24);
+    find(QStringLiteral("examples/statistics"), exampleFilters, 24);
+    find(QStringLiteral("examples/interpolation"), exampleFilters, 24);
+    find(QStringLiteral("examples/geometry-and-meshing"), exampleFilters, 24);
+    find(QStringLiteral("examples/multiphysics"), exampleFilters, 160);
     find(QStringLiteral("examples/visualization/interactive-controls-animation"), exampleFilters, 8);
     find(QStringLiteral("examples/parallel-computing/parallel-programming"), exampleFilters, 16);
 

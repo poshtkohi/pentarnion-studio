@@ -113,7 +113,7 @@ Official sources are recorded in references/sources.txt.
 
 CURRENT FIGURE/LABEL/SAVE-RUN EXTENSION: see FIGURE_GUIDE.txt, language.txt L20-L22
 and F25-F27. Only the latest Release build is retained; actual validation and
-limits are in docs/VALIDATION.md. The GUI now permits explicitly undocked figure windows.
+limits are in HANDOFF.txt. The GUI now permits explicitly undocked figure windows.
 
 NATIVE ODE / SUBPLOT EXTENSION (26 October 2026): ODE_GUIDE.txt and language.txt
 L23-L26 are current; F28-F31 supersede earlier ODE/native/curve exclusions.
@@ -126,7 +126,7 @@ adaptive ESDIRK4(3)6L[2]SA. Both use native ARKODE with the existing compiled
 equation cache. BDF remains the default; Adams remains available. See F35.
 Whole figures and individual subplot Save buttons export PNG, JPEG or SVG;
 see F36, language.txt L29 and PLOT_TOOLS_GUIDE.txt. The first-paper source,
-parameters and sampling remain unchanged. See docs/VALIDATION.md for verified results.
+parameters and sampling remain unchanged. See HANDOFF.txt for verified results.
 
 SUNDIALS dependencies are installed explicitly by tools/bootstrap-sundials.ps1
 on Windows or tools/bootstrap-linux-sundials.sh on Linux. Both build pinned

@@ -4,7 +4,7 @@ Reduce columns of an exact tensor, compare the result at a large offset, and ret
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`measure-exact-quartiles-and-ranges.p`](measure-exact-quartiles-and-ranges.p) and choose **Run File** (F5).
 
 For the worksheet, open [`measure-exact-quartiles-and-ranges.pw`](measure-exact-quartiles-and-ranges.pw) and choose **Run All**.

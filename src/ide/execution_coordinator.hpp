@@ -22,7 +22,9 @@
 
 namespace penta {
 
-enum class WorkKind { CheckFile, CheckProject, RunFile, RunCommand, ResetWorkspace,
+namespace runtime { struct ModelWorkspace; }
+
+enum class WorkKind { RunModel, CheckFile, CheckProject, RunFile, RunCommand, ResetWorkspace,
                       RunWorksheetAll, RunWorksheetCell, RestoreWorksheetJobResult };
 
 struct ImportedSourceSnapshot {
@@ -55,6 +57,7 @@ struct SourceSnapshot {
     QStringList worksheetCodeCells; // All code groups, including groups outside a partial run.
     QString worksheetDirectory; // Relative paths in an untitled worksheet follow the location bar.
     QByteArray worksheetInputHash; // Stable across edits after the executing group's source prefix.
+    std::function<void(const runtime::ModelWorkspace&)> inspectModel{}; // Worker only, never capture UI objects.
     QString odeProjectManifestPath; // Explicit membership or Command Window project.
 };
 
@@ -116,6 +119,9 @@ public:
     explicit ExecutionCoordinator(QObject* parent = nullptr);
     ~ExecutionCoordinator() override;
     quint64 submit(WorkKind kind, QVector<SourceSnapshot> sources);
+    // Serial, replaceable CAD work. Capture immutable values only, never widgets.
+    using GeometryTask = std::function<void(const std::atomic_bool&)>;
+    quint64 previewGeometry(GeometryTask build);
     quint64 restoreArchivedJob(SourceSnapshot destination, std::shared_ptr<const std::string> archive, QString binding);
     quint64 resetWorkspace();
     bool submitInteractive(const SourceSnapshot&, const runtime::UiInput&);
@@ -148,6 +154,7 @@ private:
         quint64 generation = 0;
         WorkKind kind = WorkKind::CheckFile;
         QVector<SourceSnapshot> sources;
+        GeometryTask geometry;
         std::shared_ptr<const std::string> archivedJobResult;
         QString archiveBinding;
         std::optional<runtime::UiInput> interactive;

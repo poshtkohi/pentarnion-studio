@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PentarnionStudio VERSION 1.0.0 LANGUAGES CXX)
+project(PentarnionStudio VERSION 1.1.0 LANGUAGES CXX)
 set(PENTA_STUDIO_PRODUCT_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 set(PENTA_GITHUB_RELEASE_REPOSITORY "poshtkohi/pentarnion-studio" CACHE STRING
     "Official GitHub owner/repository for the manual Studio update check, or empty to disable it")
@@ -9,7 +9,7 @@ if(PENTA_GITHUB_RELEASE_REPOSITORY AND NOT PENTA_GITHUB_RELEASE_REPOSITORY MATCH
 endif()
 configure_file(cmake/studio_product_version.hpp.in generated/penta_studio_product_version.hpp @ONLY)
 set_property(SOURCE apps/benchmark/main.cpp apps/check/main.cpp apps/run/main.cpp
-  apps/workbench/main.cpp src/ide/main_window.cpp src/ide/desktop/about_dialog.cpp
+  apps/workbench/main.cpp src/ide/main_window.cpp src/ide/desktop/about_dialog.cpp tests/gui/gui_tests.cpp
   APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -47,6 +47,7 @@ endif()
 # stay independent of Qt/VTK; only the desktop targets link visualization.
 find_package(Eigen3 CONFIG REQUIRED)
 add_library(penta_algebra STATIC src/algebra/algebra_context.cpp src/algebra/pentarnion.cpp src/algebra/elementary.cpp)
+target_sources(penta_algebra PRIVATE src/algebra/special_functions.cpp src/algebra/special_algebras.cpp)
 target_include_directories(penta_algebra PUBLIC src)
 target_link_libraries(penta_algebra PRIVATE penta_warnings Eigen3::Eigen)
 set_target_properties(penta_algebra PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -74,7 +75,19 @@ if(WIN32 AND PENTA_PCRE2_8_LIBRARY MATCHES "\\.a$" AND NOT PENTA_PCRE2_8_LIBRARY
   target_compile_definitions(penta_runtime PRIVATE PCRE2_STATIC)
 endif()
 target_include_directories(penta_runtime PUBLIC src)
+add_library(penta_interpolation STATIC src/science/interpolation.cpp)
+target_include_directories(penta_interpolation PUBLIC src)
+target_link_libraries(penta_interpolation PRIVATE penta_warnings)
+set_target_properties(penta_interpolation PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(penta_runtime PRIVATE penta_interpolation)
+add_library(penta_signal_algorithms STATIC src/science/signal_filters.cpp src/science/signal_transforms.cpp)
+target_include_directories(penta_signal_algorithms PUBLIC src)
+target_link_libraries(penta_signal_algorithms PRIVATE penta_warnings)
+set_target_properties(penta_signal_algorithms PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(penta_runtime PRIVATE penta_signal_algorithms)
 find_package(nlohmann_json CONFIG REQUIRED)
+include(cmake/GeometryAndMeshing.cmake)
+
 target_sources(penta_language PRIVATE src/language/extension_manifest.cpp)
 target_sources(penta_runtime PRIVATE src/native_extensions/extension_client.cpp src/native_extensions/extension_protocol.cpp)
 add_executable(penta-extension-host src/native_extensions/extension_host.cpp src/native_extensions/extension_protocol.cpp)
@@ -186,6 +199,14 @@ else()
 endif()
 find_package(OpenMP REQUIRED COMPONENTS CXX)
 find_path(PENTA_BOOST_INCLUDE_DIR NAMES boost/math/tools/toms748_solve.hpp REQUIRED)
+target_include_directories(penta_algebra SYSTEM PRIVATE "${PENTA_BOOST_INCLUDE_DIR}")
+if(PENTA_FLINT_ROOT)
+  find_path(PENTA_FLINT_INCLUDE flint/flint.h PATHS "${PENTA_FLINT_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+  find_library(PENTA_FLINT_LIBRARY NAMES flint PATHS "${PENTA_FLINT_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+  target_include_directories(penta_algebra SYSTEM PRIVATE "${PENTA_FLINT_INCLUDE}")
+  target_link_libraries(penta_algebra PRIVATE "${PENTA_FLINT_LIBRARY}")
+  target_compile_definitions(penta_algebra PRIVATE PENTA_SPECIAL_HAVE_FLINT=1)
+endif()
 add_library(penta_blas SHARED src/modules/blas_coordinator.cpp)
 target_include_directories(penta_blas PRIVATE src "${PENTA_OPENBLAS_INCLUDE_DIR}")
 target_compile_definitions(penta_blas PRIVATE PENTA_BLAS_COORDINATOR_BUILD)
@@ -657,7 +678,48 @@ if(PENTA_BUILD_TESTS)
     endforeach()
   endif()
 endif()
-target_link_libraries(penta_runtime PRIVATE Eigen3::Eigen)
+set(PENTA_MP_WITH_IDAS ON)
+add_subdirectory(src/multiphysics)
+add_library(penta_cad_preview STATIC src/science/model_preview.cpp)
+target_include_directories(penta_cad_preview PUBLIC src)
+target_link_libraries(penta_cad_preview PUBLIC penta::mp_preview PRIVATE penta_cad_backend penta_warnings)
+set(PENTA_BUILDER_PROJECTS
+    builder-heated-plate builder-perforated-plate builder-conducting-block builder-layered-wall
+    builder-transient-heat builder-load-sweep builder-channel-flow builder-solid-beam
+    builder-joule-heating builder-slice builder-weak-equation builder-pulse
+    builder-sphere builder-window builder-assembly builder-move builder-rotate builder-scale
+    ion-equilibrium ion-membrane-diffusion ion-double-layer ion-electroosmosis
+    membrane-passive membrane-voltage-clamp membrane-action-potential membrane-markov
+    cell-nuclear-calcium cell-branched-kinetics cell-electrodiffusion cell-osmotic-swelling)
+# A topic groups examples for browsing. Template IDs and test names use the
+# project name so that moving an example between topics preserves its identity.
+file(GLOB _mp_manifests CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+     "examples/multiphysics/*/*/project.pprj")
+set(PENTA_MP_EXAMPLES)
+foreach(_manifest IN LISTS _mp_manifests)
+  get_filename_component(_folder "${_manifest}" DIRECTORY)
+  get_filename_component(_project "${_folder}" NAME)
+  if(_project IN_LIST PENTA_MP_EXAMPLES)
+    message(FATAL_ERROR "Duplicate multiphysics example: ${_project}")
+  endif()
+  list(APPEND PENTA_MP_EXAMPLES "${_project}")
+  set(PENTA_MP_SCRIPT_${_project} "${_folder}/${_project}.p")
+endforeach()
+
+set(PENTA_BUILDER_SCRIPTS)
+foreach(_project IN LISTS PENTA_BUILDER_PROJECTS)
+  if(NOT _project IN_LIST PENTA_MP_EXAMPLES)
+    message(FATAL_ERROR "Missing Model Builder template: ${_project}")
+  endif()
+  set(_script "${PENTA_MP_SCRIPT_${_project}}")
+  set_source_files_properties("${_script}" PROPERTIES
+    QT_RESOURCE_ALIAS "examples/multiphysics/${_project}/${_project}.p")
+  list(APPEND PENTA_BUILDER_SCRIPTS "${_script}")
+endforeach()
+target_sources(penta_runtime PRIVATE src/runtime/motion_runtime.cpp src/runtime/weak_runtime.cpp)
+target_link_libraries(penta_runtime PRIVATE penta::mp_cellular penta::mp_motion_view penta::mp_fsi penta::mp_moving_transport
+    penta::mp_weak_study penta::mp_material_laws)
+target_link_libraries(penta_runtime PRIVATE Eigen3::Eigen penta::mp_flow_time penta::mp_fluid_structure penta::mp_streamlines penta::mp_elasticity penta::mp_field_sampling penta::mp_adaptation penta::mp_studies penta::mp_checkpoint)
 target_sources(penta_runtime PRIVATE src/inference/uncertainty.cpp)
 if(PENTA_BUILD_TESTS)
   add_executable(penta_universal_core_tests tests/algebra/universal_tests.cpp)
@@ -1176,6 +1238,9 @@ if(PENTA_BUILD_TESTS)
   add_executable(penta_science_extended_language_tests tests/runtime/science_extended_language_tests.cpp)
   target_link_libraries(penta_science_extended_language_tests PRIVATE penta_runtime penta_warnings)
   add_test(NAME extended_science_language COMMAND penta_science_extended_language_tests "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/modules")
+  add_executable(penta_signal_processing_language_tests tests/runtime/signal_processing_language_tests.cpp)
+  target_link_libraries(penta_signal_processing_language_tests PRIVATE penta_runtime penta_warnings)
+  add_test(NAME signal_processing_language COMMAND penta_signal_processing_language_tests "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/modules")
   add_executable(penta_callback_snapshot_tests tests/runtime/callback_snapshot_tests.cpp)
   target_link_libraries(penta_callback_snapshot_tests PRIVATE penta_runtime nlohmann_json::nlohmann_json penta_warnings)
   add_test(NAME source_callback_snapshots COMMAND penta_callback_snapshot_tests)
@@ -1494,6 +1559,88 @@ if(PENTA_BUILD_TESTS)
   add_executable(penta_elementary_tests tests/algebra/elementary_tests.cpp)
   target_link_libraries(penta_elementary_tests PRIVATE penta_algebra penta_warnings)
   add_test(NAME elementary_functions COMMAND penta_elementary_tests)
+  add_executable(penta_special_functions_tests tests/algebra/special_functions_tests.cpp)
+  target_link_libraries(penta_special_functions_tests PRIVATE penta_algebra penta_warnings)
+  add_test(NAME special_functions COMMAND penta_special_functions_tests)
+  if(PENTA_FLINT_ROOT)
+    target_compile_definitions(penta_special_functions_tests PRIVATE PENTA_TEST_HAVE_FLINT=1)
+    add_test(NAME cli_run_special_functions_real_complex
+      COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/scalar-and-complex/real-and-complex.p")
+    add_test(NAME cli_run_special_functions_elliptic_polynomial
+      COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/scalar-and-complex/elliptic-and-polynomial.p")
+    add_test(NAME cli_run_special_functions_slices
+      COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/algebra-valued/slices.p")
+    add_test(NAME cli_run_special_functions_imported_algebras
+      COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/algebra-valued/imported-algebras.p")
+    add_test(NAME cli_run_special_functions_native_derivatives
+      COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/scalar-and-complex/native-derivatives.p")
+    if(PENTA_BUILD_SYMBOLIC_WORKFLOW)
+      add_test(NAME cli_run_special_functions_enclosures
+        COMMAND penta-run "${CMAKE_CURRENT_SOURCE_DIR}/examples/special-functions/certified-evaluation/special-function-enclosures.p")
+    endif()
+  endif()
+  set(_penta_statistics_test_sources
+    descriptive-and-probability/sample-summary.p
+    descriptive-and-probability/distributions-and-sampling.p
+    resampling/iid-bootstrap.p
+    resampling/dependent-block-bootstrap.p
+    fitting-and-inference/curve-fitting.p
+    fitting-and-inference/gaussian-inference-and-sensitivity.p)
+  foreach(statistics_example IN LISTS _penta_statistics_test_sources)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/examples/statistics/${statistics_example}"
+      "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/${statistics_example}" COPYONLY)
+  endforeach()
+  unset(_penta_statistics_test_sources)
+  add_test(NAME cli_run_statistics_sample_summary
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/descriptive-and-probability/sample-summary.p")
+  add_test(NAME cli_run_statistics_distributions
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/descriptive-and-probability/distributions-and-sampling.p")
+  add_test(NAME cli_run_statistics_iid_bootstrap
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/resampling/iid-bootstrap.p")
+  add_test(NAME cli_run_statistics_dependent_bootstrap
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/resampling/dependent-block-bootstrap.p")
+  add_test(NAME cli_run_statistics_curve_fitting
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/fitting-and-inference/curve-fitting.p")
+  add_test(NAME cli_run_statistics_gaussian_inference
+    COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/statistics-examples/fitting-and-inference/gaussian-inference-and-sensitivity.p")
+  set(_penta_interpolation_test_sources
+    one-dimensional/spline-and-periodic.p
+    one-dimensional/shape-preserving.p
+    regular-grids/rectangular-and-volume.p
+    regular-grids/multidimensional.p
+    scattered-data/scattered-linear.p
+    scattered-data/scattered-approximation.p
+    algebra-valued/algebra-samples.p)
+  foreach(interpolation_example IN LISTS _penta_interpolation_test_sources)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/examples/interpolation/${interpolation_example}"
+      "${CMAKE_CURRENT_BINARY_DIR}/interpolation-examples/${interpolation_example}" COPYONLY)
+    get_filename_component(interpolation_case "${interpolation_example}" NAME_WE)
+    string(REPLACE "-" "_" interpolation_case "${interpolation_case}")
+    add_test(NAME cli_run_interpolation_${interpolation_case}
+      COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/interpolation-examples/${interpolation_example}")
+  endforeach()
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/examples/interpolation/algebra-valued/dual-numbers.json"
+    "${CMAKE_CURRENT_BINARY_DIR}/interpolation-examples/algebra-valued/dual-numbers.json" COPYONLY)
+  unset(_penta_interpolation_test_sources)
+  set(_penta_signal_test_sources
+    fourier-and-spectra/fourier-and-spectra.p
+    digital-filtering/filter-design.p
+    digital-filtering/streaming-and-zero-phase.p
+    sample-rate-conversion/resampling.p
+    multidimensional-fft/multidimensional-fft.p
+    wavelets/wavelet-reconstruction.p
+    algebra-valued/algebra-signals.p)
+  foreach(signal_example IN LISTS _penta_signal_test_sources)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/examples/signal-processing/${signal_example}"
+      "${CMAKE_CURRENT_BINARY_DIR}/signal-processing-examples/${signal_example}" COPYONLY)
+    get_filename_component(signal_case "${signal_example}" NAME_WE)
+    string(REPLACE "-" "_" signal_case "${signal_case}")
+    add_test(NAME cli_run_signal_processing_${signal_case}
+      COMMAND penta-run "${CMAKE_CURRENT_BINARY_DIR}/signal-processing-examples/${signal_example}")
+  endforeach()
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/examples/signal-processing/algebra-valued/dual-numbers.json"
+    "${CMAKE_CURRENT_BINARY_DIR}/signal-processing-examples/algebra-valued/dual-numbers.json" COPYONLY)
+  unset(_penta_signal_test_sources)
   foreach(feature iteration iteration_kernel)
     add_executable(penta_${feature}_tests tests/runtime/${feature}_tests.cpp)
     target_link_libraries(penta_${feature}_tests PRIVATE penta_runtime penta_warnings)
@@ -1656,6 +1803,14 @@ if(PENTA_BUILD_TESTS)
   target_include_directories(penta_calculus_kernel_tests PRIVATE src)
   target_link_libraries(penta_calculus_kernel_tests PRIVATE penta_warnings)
   add_test(NAME calculus_kernels COMMAND penta_calculus_kernel_tests)
+  add_executable(penta_interpolation_tests tests/runtime/interpolation_tests.cpp)
+  target_link_libraries(penta_interpolation_tests PRIVATE penta_interpolation penta_warnings)
+  add_test(NAME interpolation_kernels COMMAND penta_interpolation_tests)
+  foreach(signal_part filters transforms)
+    add_executable(penta_signal_${signal_part}_tests tests/runtime/signal_${signal_part}_tests.cpp)
+    target_link_libraries(penta_signal_${signal_part}_tests PRIVATE penta_signal_algorithms penta_warnings)
+    add_test(NAME signal_${signal_part}_kernels COMMAND penta_signal_${signal_part}_tests)
+  endforeach()
   foreach(feature array_tools language_tools data_io persistence)
     add_executable(penta_${feature}_tests tests/runtime/${feature}_tests.cpp)
     target_link_libraries(penta_${feature}_tests PRIVATE penta_runtime penta_warnings)
@@ -2134,8 +2289,9 @@ if(PENTA_BUILD_TESTS)
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime/expanded_native_kernels.cmake")
   set_tests_properties(native_extension_manifest_checks native_extension_examples expanded_native_kernels PROPERTIES TIMEOUT 180)
   add_custom_target(penta_tests DEPENDS penta_linux_package_tests penta_core_tests penta_language_tests penta_frontend_tests
-    penta_algebra_tests penta_elementary_tests penta_runtime_tests penta_runtime_review_tests penta_matrix_tests penta_ode_paper_tests penta_ode_tests penta-check penta-run)
+    penta_algebra_tests penta_elementary_tests penta_special_functions_tests penta_runtime_tests penta_runtime_review_tests penta_matrix_tests penta_ode_paper_tests penta_ode_tests penta-check penta-run)
   add_dependencies(penta_tests penta_interactive_toolbox_tests penta_interactive_controls_tests)
+  add_dependencies(penta_tests penta_interpolation_tests penta_signal_filters_tests penta_signal_transforms_tests)
   add_dependencies(penta_tests penta_ordered_fields_extension penta_native_extension_fixture)
   if(TARGET penta_mp4_video_tests)
     add_dependencies(penta_tests penta_mp4_video_tests)
@@ -2172,8 +2328,10 @@ if(PENTA_BUILD_TESTS)
   add_dependencies(penta_tests penta_fem_adaptive_language_tests)
   add_dependencies(penta_tests penta_callback_snapshot_tests)
   add_dependencies(penta_tests penta_histogram_plot_tests)
+  include(cmake/GeometryAndMeshingTests.cmake)
+  include(cmake/MultiphysicsTests.cmake)
   add_dependencies(penta_tests penta_science_extended_kernel_tests)
-  add_dependencies(penta_tests penta_science_extended_language_tests)
+  add_dependencies(penta_tests penta_science_extended_language_tests penta_signal_processing_language_tests)
   add_dependencies(penta_tests penta_research_archive_tests penta_research_archive_language_tests)
   add_dependencies(penta_tests penta_evolution_session_tests penta_evolution_workflow_tests)
   add_dependencies(penta_tests penta_plot_template_tests penta_inference_uncertainty_tests penta_cas_kernel_tests penta_cas_language_tests penta_mesh_query_kernel_tests penta_mesh_query_language_tests)
@@ -2300,6 +2458,9 @@ if(PENTA_BUILD_IDE)
   endif()
   target_sources(penta_ide PRIVATE src/ide/code_export_dialog.cpp src/ide/code_export_dialog.hpp)
   target_sources(penta_ide PRIVATE src/ide/research_spatial_controls.cpp src/ide/research_spatial_controls.hpp)
+  target_sources(penta_ide PRIVATE src/ide/model_builder.cpp src/ide/model_scene.cpp src/ide/model_gizmo.cpp src/ide/model_settings.cpp)
+  target_link_libraries(penta_ide PUBLIC penta::mp_builder_study penta::mp_transform_edit penta::mp_model_file penta_cad_preview)
+  qt_add_resources(penta_ide "model_templates" PREFIX "/" FILES ${PENTA_BUILDER_SCRIPTS})
   target_link_libraries(penta_ide PRIVATE penta_export)
   target_sources(penta_ide PRIVATE src/ide/research_explorer.cpp src/ide/research_explorer.hpp)
   target_link_libraries(penta_ide PRIVATE penta_research)
@@ -2325,6 +2486,10 @@ if(PENTA_BUILD_IDE)
   endif()
   if(PENTA_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(penta_studio_release_update_tests tests/gui/studio_release_update_tests.cpp)
+    target_link_libraries(penta_studio_release_update_tests PRIVATE penta_ide penta_warnings)
+    add_test(NAME studio_release_update COMMAND penta_studio_release_update_tests)
+    add_dependencies(penta_tests penta_studio_release_update_tests)
     if(PENTA_BUILD_WORKSHEETS)
       add_executable(penta_worksheet_tests tests/ide/worksheet_tests.cpp)
       target_link_libraries(penta_worksheet_tests PRIVATE penta_ide Qt6::Test penta_warnings)
@@ -2332,7 +2497,7 @@ if(PENTA_BUILD_IDE)
       set_tests_properties(symbolic_worksheet_gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 SKIP_RETURN_CODE 77)
       add_dependencies(penta_tests penta_worksheet_tests)
     endif()
-    foreach(component desktop_shell assistant_ui workbook_editor raster_presentation raster_depth project_data_navigation studio_workspace_layout desktop_refinement figure_docking_workflow help_desktop worker_activity background_jobs_panel)
+    foreach(component model_builder desktop_shell assistant_ui workbook_editor raster_presentation raster_depth project_data_navigation studio_workspace_layout desktop_refinement figure_docking_workflow help_desktop worker_activity background_jobs_panel)
       add_executable(penta_${component}_tests tests/gui/${component}_tests.cpp)
       target_link_libraries(penta_${component}_tests PRIVATE penta_ide Qt6::Test penta_warnings)
       target_compile_definitions(penta_${component}_tests PRIVATE PENTA_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -2342,6 +2507,11 @@ if(PENTA_BUILD_IDE)
     endforeach()
     target_link_libraries(penta_workbook_editor_tests PRIVATE Qt6::Xml)
     target_link_libraries(penta_raster_presentation_tests PRIVATE Qt6::OpenGLWidgets)
+    if(PENTA_BUILD_CAD)
+      target_compile_definitions(penta_raster_presentation_tests PRIVATE PENTA_TEST_CAD=1)
+      target_compile_definitions(penta_model_builder_tests PRIVATE PENTA_TEST_CAD=1)
+      set_tests_properties(raster_presentation_gui PROPERTIES TIMEOUT 240)
+    endif()
     add_executable(penta_source_assistance_tests tests/gui/source_assistance_tests.cpp)
     target_link_libraries(penta_source_assistance_tests PRIVATE penta_ide Qt6::Test penta_warnings)
     target_compile_definitions(penta_source_assistance_tests PRIVATE PENTA_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

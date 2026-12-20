@@ -4,7 +4,7 @@ Recover a Weyl right factor, distinguish reversed composition, and check both op
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`factor-and-close-operators.p`](factor-and-close-operators.p) and choose **Run File** (F5).
 
 For the worksheet, open [`factor-and-close-operators.pw`](factor-and-close-operators.pw) and choose **Run All**.

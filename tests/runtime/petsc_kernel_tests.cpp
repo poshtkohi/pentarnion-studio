@@ -20,7 +20,17 @@ struct Host {
 struct Problem {
     uint64_t n=2048;std::vector<uint64_t> offsets,columns;std::vector<double> matrix,rhs,initial,solution,residual;penta_petsc_request_v1 request{};penta_petsc_result_v1 result{};
     Problem(){offsets.push_back(0);rhs.resize(n);initial.resize(n);solution.resize(n);residual.resize(n);for(uint64_t row=0;row<n;++row){if(row){columns.push_back(row-1);matrix.push_back(-1);}columns.push_back(row);matrix.push_back(4);if(row+1<n){columns.push_back(row+1);matrix.push_back(-1);}offsets.push_back(columns.size());rhs[row]=4*std::sin(.17*(row+1))-(row?std::sin(.17*row):0)-(row+1<n?std::sin(.17*(row+2)):0);}request.struct_size=sizeof(request);request.operation=PENTA_PETSC_LINEAR;request.method=PENTA_PETSC_GMRES;request.preconditioner=PENTA_PETSC_JACOBI;request.dimension=n;request.nonzeros=columns.size();request.max_iterations=1000;request.max_evaluations=1000;request.max_work=100000000;request.max_bytes=128*1024*1024;request.row_offsets=offsets.data();request.columns=columns.data();request.values=matrix.data();request.rhs=rhs.data();request.initial=initial.data();request.rtol=1e-11;request.atol=1e-12;request.step_tolerance=1e-12;request.max_seconds=20;result.struct_size=sizeof(result);result.capacity=n;result.solution=solution.data();result.residual=residual.data();}
-    int run(Host& owner,char* error){auto host=owner.api();int status=-1;penta::runtime::ThreadBudget::instance().withReservation([&]{status=penta_petsc_query_v1(PENTA_PETSC_ABI_V1)->solve(&host,&request,&result,error,1024);});return status;}
+    int run(Host& owner,char* error) {
+        auto host=owner.api();
+        int status=-1;
+        // The no-argument reservation gives the whole callback one slot.
+        // Exercise the parallel product with the same grant as the driver.
+        penta::runtime::ThreadBudget::instance().withReservation(owner.settings.threads,{},[&](std::size_t granted) {
+            host.threads_granted=granted;
+            status=penta_petsc_query_v1(PENTA_PETSC_ABI_V1)->solve(&host,&request,&result,error,1024);
+        });
+        return status;
+    }
 };
 int native(void* raw,const double* x,uint64_t n,double* f,double* jac,char*,uint64_t){if(n!=2)return 1;const double target=raw?*static_cast<double*>(raw):3;f[0]=x[0]*x[0]+x[1]-target;f[1]=x[0]+x[1]*x[1]-target;if(jac){jac[0]=2*x[0];jac[1]=1;jac[2]=1;jac[3]=2*x[1];}return 0;}
 }

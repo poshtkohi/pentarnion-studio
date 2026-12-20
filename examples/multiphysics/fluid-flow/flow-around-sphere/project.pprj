@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Drag on a sphere inside a spherical boundary",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "flow-around-sphere.p"
+  ]
+}

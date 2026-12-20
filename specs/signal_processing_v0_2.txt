@@ -1,0 +1,108 @@
+SIGNAL PROCESSING TOOLBOX (L180)
+
+The toolbox extends the existing native signal contract in
+specs/signal_statistics_extensions_v0_2.txt. Existing real/split-complex FFT,
+Welch, spectrogram, inverse STFT, cross-spectrum, coherence, autocorrelation,
+peak analysis and ordinary filtering keep their established semantics.
+
+Digital design
+
+  record f=fir1(order,cutoff[,options(fs=2,type="low",window="hamming")]);
+  record f=butter(order,cutoff[,options(fs=2,type="low")]);
+  record f=cheby1(order,passband_ripple_db,cutoff[,options(...)]);
+  record f=cheby2(order,stopband_attenuation_db,cutoff[,options(...)]);
+  record f=ellip(order,passband_ripple_db,stopband_attenuation_db,cutoff[,options(...)]);
+  record f=iirnotch(frequency,quality[,options(fs=2)]);
+  record f=iirpeak(frequency,quality[,options(fs=2)]);
+
+Use one cutoff for lowpass or highpass; a two-frequency vector for bandpass or
+bandstop. Cutoffs are strictly within (0,fs/2). The digital IIR designs use
+analog prototypes, prewarping and a bilinear transformation. Direct-form
+coefficient designs have a bounded prototype order 1..12; band transformations
+double the order. Unresolved or unstable coefficient representations reject.
+FIR designs use windowed ideal impulse responses, order 1..1024, with an even
+order for highpass/bandstop. See docs/signal-processing.md for windows and
+method-specific cutoff definitions. Design records expose b,a,order,fs,cutoff,
+type and family. The established scalar Butterworth overload preserves its
+legacy record schema and behavior.
+
+  record response=freqz(b,a[,count_or_frequency_vector[,options(fs=2)]]);
+  matrix impulse=impz(b,a[,count]);
+
+Response records contain column vectors frequency, real, imag, magnitude and
+phase (radians). The default 512-point response grid covers [0,fs/2). A real frequency vector
+specifies the exact query points. The integer third argument is a sample count. Impulse response defaults
+to 64 samples. Filter coefficients are finite real vectors with a(1) nonzero.
+The expanded coefficient path supports at most 1025 taps.
+
+Filtering and rate conversion
+
+  filtered=filter(b,a,x[,options(initial_state=...)]);
+  record r=filterstate(b,a,x[,options(initial_state=...)]);
+  filtered=filtfilt(b,a,x[,options(padding=...)]);
+  resampled=resample(x,up,down[,options(half_width=12)]);
+  decimated=decimate(x,down[,options(half_width=12)]);
+
+Real coefficient filters process each real basis coordinate independently.
+Causal filter state stores one value of the signal's algebra per delay
+(max(length(a),length(b))-1), in a column. filterstate returns values,
+final_state and method. Use the final state as initial_state for the next
+block. filtfilt uses reflected padding and steady initial states. Long real
+filters and algebra-valued filters use the expanded implementation.
+Real filters in the original size/domain continue to use the established
+science module. Samples preserve vector orientation and immutable algebra
+identity. The rational converter uses a normalized anti-aliasing windowed
+sinc with reflection; output count is ceil(input_count*up/down), output
+spacing is input_spacing*down/up. Factors 1..4096 and half_width 2..64
+are supported subject to native numerical work and storage budgets.
+decimate is resample with up=1.
+
+Fourier transforms
+
+  record F=fft2(A[,rows,columns]);
+  record A=ifft2(F[,rows,columns]);
+  record F=fftn(A[,dimensions]);
+  record A=ifftn(F[,dimensions]);
+
+fft2 transforms both axes of a 2D array. fftn transforms every axis of a
+matrix or typed tensor (rank at most eight). Optional dimensions truncate
+or zero-pad along each axis. Tensor dimensions follow the declared order.
+Forward transforms are unscaled and inverse transforms divide by the
+transform size. The samples record field is the selected length for fft/ifft
+and the total transform point count for fft2/ifft2/fftn/ifftn. Each axis is bounded by 262144, and total sample and
+coordinate storage remains bounded. Existing fft/ifft additionally accept
+algebra-valued arrays and typed tensors, with optional length/axis;
+FFT spectral records retain real and imag arrays, samples and normalization.
+Ordinary real or conventional complex data also give real magnitude and
+phase. Algebra-valued spectra have real and imaginary arrays of the original
+algebra type. This is complexification of the real coefficient space using
+an external Fourier imaginary unit; it requires neither multiplication of
+different samples nor a unit of the sample algebra. No intrinsic algebra
+magnitude or phase is inferred. Ordinary complex tensors are transformed as
+conventional complex numerical signals. The inverse reconstructs both split
+parts in the same type and shape.
+
+Wavelet transforms
+
+  record W=dwt(x[,wavelet[,options(boundary="periodic")]]);
+  record W=wavedec(x,levels[,wavelet[,options(boundary="periodic")]]);
+  restored=idwt(W);
+  restored=waverec(W);
+
+Haar/db1, Daubechies db2 and db4 are supported. DWT performs one level;
+wavedec recursively decomposes the approximation. Layout is
+[A_L,D_L,...,D_1] with lengths [len(A_L),len(D_L),...,len(D_1),original_count].
+The complete record includes coefficients, lengths, wavelet, boundary,
+levels, original_count and row_vector. Periodic mode uses circular convolution
+and repeats the first sample to make odd levels even. Zero extension includes
+the complete finite-support translated filter bank and crops on inversion.
+Inverse validates metadata and restores the original length and orientation.
+Each real coordinate of an algebra-valued signal has the same orthogonal
+filter bank. A bounded maximum of 32 levels and actual sample lengths apply.
+
+The expanded native kernels are Qt-independent. The normal workspace matrix
+dimension and coordinate limits and shared operation budget remain applicable.
+Work and storage limits,
+finite input checks and explicit errors apply throughout. See Help,
+docs/signal-processing.md and examples/signal-processing for runnable
+workflows and the numerical conventions.

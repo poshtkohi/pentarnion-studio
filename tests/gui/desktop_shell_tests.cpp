@@ -6,6 +6,8 @@
 #include "ide/desktop/pane_hover.hpp"
 #include "ide/desktop/project_file_icons.hpp"
 #include "ide/desktop/about_dialog.hpp"
+#include "runtime/module_inventory.hpp"
+#include "runtime/interpreter.hpp"
 #include "ide/desktop/figure_group_host.hpp"
 #include "ide/desktop/figure_docking.hpp"
 #include "ide/figure_manager.hpp"
@@ -39,6 +41,7 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QScrollBar>
+#include <QScreen>
 #include <QSet>
 #include <QSettings>
 #include <QStackedWidget>
@@ -70,6 +73,7 @@ private slots:
     void defaultLayoutRetainsDocumentsAndInterface();
     void paneStylingPreservesContentPalette();
     void compactAboutPreservesAttributionAndLocalNotices();
+    void aboutInspectsCadToolsWithoutLoadingThem();
     void featureInventoryIsAvailableFromAbout();
     void semanticFileIconsUsePentarnionTypes();
     void figureGroupsRetainViewsAcrossSplitsTabsAndFloats();
@@ -342,7 +346,7 @@ void DesktopShellTests::ribbonViewExposesClassicAndLocation() {
     shell->setRibbonMode(true);
     auto* ribbon=shell->toolstrip();
     auto* tabs=ribbon->tabBar();
-    const QStringList expectedTabs{QStringLiteral("Home"),QStringLiteral("Compute"),
+    const QStringList expectedTabs{QStringLiteral("Home"),QStringLiteral("Compute"),QStringLiteral("Modelling"),
                                    QStringLiteral("Figures"),QStringLiteral("View"),QStringLiteral("Help")};
     QStringList actualTabs;
     for(int i=0;i<tabs->count();++i)actualTabs.append(tabs->tabText(i));
@@ -582,6 +586,93 @@ void DesktopShellTests::paneStylingPreservesContentPalette() {
     QCOMPARE(output->toPlainText(),QStringLiteral(">> display(p);"));
 }
 
+void DesktopShellTests::aboutInspectsCadToolsWithoutLoadingThem() {
+    AboutDialog dialog;
+    auto* tabs = dialog.findChild<QTabWidget*>(QStringLiteral("aboutTabs"));
+    auto* overview = dialog.findChild<QTreeWidget*>(QStringLiteral("aboutOverview"));
+    auto* libraries = dialog.findChild<QTreeWidget*>(QStringLiteral("aboutLibraries"));
+    auto* notices = dialog.findChild<QTreeWidget*>(QStringLiteral("aboutLicenseFiles"));
+    auto* page = dialog.findChild<QWidget*>(QStringLiteral("aboutNativeModules"));
+    auto* modules = dialog.findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));
+    auto* load = dialog.findChild<QPushButton*>(QStringLiteral("loadSelectedModule"));
+    QVERIFY(tabs && overview && libraries && notices && page && modules && load);
+    for (auto feature:{"Object-Oriented Programming","Parallel Computing","Symbolic Computing","Multiphysics Modelling",
+                       "Special Functions","Machine Learning","Signal Processing","Statistics","Interpolation and Approximation"})
+        QVERIFY2(!overview->findItems(QString::fromLatin1(feature),Qt::MatchExactly).isEmpty(),feature);
+    QCOMPARE(notices->topLevelItemCount(), 0);
+    QCOMPARE(modules->topLevelItemCount(), 0);
+#if defined(PENTA_BUILD_CAD) && PENTA_BUILD_CAD
+    constexpr bool enabled = true;
+#else
+    constexpr bool enabled = false;
+#endif
+    QCOMPARE(!overview->findItems(QStringLiteral("Geometry and Meshing"), Qt::MatchExactly).isEmpty(), enabled);
+    tabs->setCurrentWidget(overview);
+    dialog.show();
+    QCoreApplication::processEvents();
+    const int height=std::min(555,dialog.screen()->availableGeometry().height()-60);
+    QCOMPARE(dialog.height(),height);
+    QCOMPARE(dialog.minimumHeight(),dialog.maximumHeight());
+    auto* scroll=overview->verticalScrollBar();
+    QTRY_VERIFY(scroll->isVisible() && scroll->maximum()>0);
+    QCOMPARE(overview->verticalScrollMode(),QAbstractItemView::ScrollPerPixel);
+    const auto screenshots=qEnvironmentVariable("PENTA_BUILDER_SCREENSHOTS");
+    if (!screenshots.isEmpty())
+        QVERIFY(dialog.grab().save(QDir(screenshots).filePath("studio-overview.png")));
+    auto* last=new QTreeWidgetItem(overview,{QStringLiteral("Future area"),QStringLiteral("Additional feature")});
+    overview->scrollToItem(last,QAbstractItemView::PositionAtBottom);
+    QTRY_VERIFY(scroll->value()>0 && overview->viewport()->rect().contains(overview->visualItemRect(last).center()));
+    QCOMPARE(dialog.height(),height);
+    delete last;
+    overview->scrollToBottom();
+    auto* end=overview->topLevelItem(overview->topLevelItemCount()-1);
+    QTRY_VERIFY(overview->viewport()->rect().contains(overview->visualItemRect(end).center()));
+    QCOMPARE(dialog.height(),height);
+    if (!screenshots.isEmpty())
+        QVERIFY(dialog.grab().save(QDir(screenshots).filePath("studio-overview-bottom.png")));
+    for (const auto& label : {QStringLiteral("OpenCASCADE"), QStringLiteral("Gmsh")})
+        QCOMPARE(!libraries->findItems(label, Qt::MatchStartsWith).isEmpty(), enabled);
+
+    tabs->setCurrentWidget(page);
+    QTRY_VERIFY(modules->topLevelItemCount() > 0);
+    for (const auto& name : {QStringLiteral("opencascade"), QStringLiteral("gmsh")}) {
+        const auto rows = modules->findItems(name, Qt::MatchExactly);
+        QCOMPARE(rows.size(), 1);
+        modules->setCurrentItem(rows.first());
+        QVERIFY(!load->isEnabled());
+        const auto info = penta::runtime::loadModule(name.toStdString());
+        QCOMPARE(info.available, enabled);
+        QVERIFY(!info.loaded && info.abi == 0);
+        QCOMPARE(rows.first()->text(1), enabled ? QStringLiteral("available") : QStringLiteral("disabled"));
+    }
+    modules->setCurrentItem(modules->topLevelItem(0));
+    QVERIFY(load->isEnabled());
+    QVERIFY(penta::runtime::execute("record all=module_info();assert(all.opencascade.loaded==0);"
+                                    "assert(all.gmsh.loaded==0);").ok());
+    QCOMPARE(notices->topLevelItemCount(), 0);
+#if defined(Q_OS_WIN) && defined(PENTA_BUILD_CAD) && PENTA_BUILD_CAD
+#ifdef __MINGW32__
+    QVERIFY(!libraries->findItems(QStringLiteral("oneTBB"), Qt::MatchExactly).isEmpty());
+    QVERIFY(!libraries->findItems(QStringLiteral("MinGW-w64 / GCC"), Qt::MatchExactly).isEmpty());
+#endif
+    for (int i = 0; i < tabs->count(); ++i)
+        if (tabs->widget(i)->isAncestorOf(notices))
+            tabs->setCurrentIndex(i);
+    QTRY_VERIFY(notices->topLevelItemCount() > 0);
+    for (const auto& label : {QStringLiteral("OpenCASCADE / LICENSE_LGPL_21.txt"),
+                              QStringLiteral("OpenCASCADE / OCCT_LGPL_EXCEPTION.txt"),
+                              QStringLiteral("Gmsh / LICENSE.txt"),
+                              QStringLiteral("Gmsh / licenses/hxt_LICENSE.txt")})
+        QCOMPARE(notices->findItems(label, Qt::MatchExactly).size(), 1);
+    const QDir staged(QCoreApplication::applicationDirPath()+"/licenses/cad-runtime");
+    for (const auto& file : {QStringLiteral("oneTBB/LICENSE"), QStringLiteral("libwinpthread/COPYING"),
+                             QStringLiteral("libgcc/COPYING.RUNTIME"), QStringLiteral("libstdc++/COPYING3")}) {
+        if (staged.exists(file))
+            QCOMPARE(notices->findItems("CAD runtime / "+file, Qt::MatchExactly).size(), 1);
+    }
+#endif
+}
+
 void DesktopShellTests::compactAboutPreservesAttributionAndLocalNotices() {
     QTemporaryDir directory;QVERIFY(directory.isValid());QFile notice(directory.filePath(QStringLiteral("LICENSE.txt")));
     QVERIFY(notice.open(QIODevice::WriteOnly));notice.write("Retained licence fixture.\n");notice.close();
@@ -593,15 +684,23 @@ void DesktopShellTests::compactAboutPreservesAttributionAndLocalNotices() {
     QTextDocument firstEmail;firstEmail.setHtml(dialog.findChild<QLabel*>(QStringLiteral("aboutAuthor1Email"))->text());QCOMPARE(firstEmail.toPlainText(),QStringLiteral("a.poshtkohi@herts.ac.uk"));
     QCOMPARE(dialog.findChild<QLabel*>(QStringLiteral("aboutAuthor2Name"))->text(),QString::fromUtf8("Dr Susanne Pumplün"));
     QTextDocument secondEmail;secondEmail.setHtml(dialog.findChild<QLabel*>(QStringLiteral("aboutAuthor2Email"))->text());QCOMPARE(secondEmail.toPlainText(),QStringLiteral("Susanne.Pumpluen@nottingham.ac.uk"));
-    QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("aboutTagline"))->text().size()<80);
+    auto* tagline = dialog.findChild<QLabel*>(QStringLiteral("aboutTagline"));
+    QVERIFY(tagline);
+    QCOMPARE(tagline->text(), QStringLiteral("Algebra, scientific computing, visualisation and multiphysics modelling"));
     auto* overview=dialog.findChild<QTreeWidget*>(QStringLiteral("aboutOverview"));QVERIFY(overview);
     for(int i=0;i<overview->topLevelItemCount();++i)QVERIFY(overview->topLevelItem(i)->text(1).size()<100);
     auto* text=dialog.findChild<QPlainTextEdit*>(QStringLiteral("aboutLicenseText"));QVERIFY(text);QVERIFY(text->isReadOnly());
-    QCOMPARE(text->toPlainText(),QStringLiteral("Retained licence fixture.\n"));
+    QVERIFY(text->toPlainText().isEmpty());
     QCOMPARE(studioCopyrightText(2026),QString::fromUtf8("© 2026 Alireza Poshtkohi and Susanne Pumplün"));
     auto* qtNotice=dialog.findChild<QLabel*>(QStringLiteral("aboutQtNotice"));QVERIFY(qtNotice);
-    bool inLicences=false;for(int index=0;index<tabs->count();++index)if(tabs->tabText(index)==QStringLiteral("Licences"))inLicences=tabs->widget(index)->isAncestorOf(qtNotice);
-    QVERIFY(inLicences);
+    int licencesIndex = -1;
+    for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->widget(index)->isAncestorOf(qtNotice))
+            licencesIndex = index;
+    QVERIFY(licencesIndex >= 0);
+    QCOMPARE(tabs->tabText(licencesIndex), QStringLiteral("Licences"));
+    tabs->setCurrentIndex(licencesIndex);
+    QTRY_COMPARE(text->toPlainText(),QStringLiteral("Retained licence fixture.\n"));
     QVERIFY(studioCopyrightText(2028).contains(QString::fromUtf8("2026–2028")));
     auto* website=dialog.findChild<QLabel*>(QStringLiteral("aboutWebsite"));QVERIFY(website);
     QTextDocument websiteText;websiteText.setHtml(website->text());QCOMPARE(websiteText.toPlainText(),QStringLiteral("pentarnion.com"));
@@ -737,6 +836,11 @@ void DesktopShellTests::featureInventoryIsAvailableFromAbout() {
     QVERIFY(tabs && rulesPage && modulesPage);
     QCOMPARE(tabs->tabText(tabs->indexOf(rulesPage)), QStringLiteral("Feature Rules"));
     QCOMPARE(tabs->tabText(tabs->indexOf(modulesPage)), QStringLiteral("Native Modules"));
+    auto* rules = rulesPage->findChild<QTreeWidget*>(QStringLiteral("featureRulesTree"));
+    auto* modules = modulesPage->findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));
+    QVERIFY(rules && modules);
+    QCOMPARE(rules->topLevelItemCount(), 0);
+    QCOMPARE(modules->topLevelItemCount(), 0);
     for(int index=0;index<tabs->count();++index) {
         const auto before=dialog->pos();
         tabs->setCurrentIndex(index);
@@ -758,11 +862,8 @@ void DesktopShellTests::featureInventoryIsAvailableFromAbout() {
     QVERIFY(dialog->rect().contains(tabs->geometry()));
     QCOMPARE(dialog->size(), initialSize);
 
-    auto* rules = rulesPage->findChild<QTreeWidget*>(QStringLiteral("featureRulesTree"));
-    auto* modules = modulesPage->findChild<QTreeWidget*>(QStringLiteral("nativeModulesTree"));
-    QVERIFY(rules && modules);
-    QVERIFY(rules->topLevelItemCount() > 0);
-    QVERIFY(!modules->findItems(QStringLiteral("ml"), Qt::MatchExactly).isEmpty());
+    QTRY_VERIFY(rules->topLevelItemCount() > 0);
+    QTRY_VERIFY(!modules->findItems(QStringLiteral("ml"), Qt::MatchExactly).isEmpty());
     QVERIFY(!modules->findItems(QStringLiteral("lean"), Qt::MatchExactly).isEmpty());
     const QPointer<QDialog> lifetime(dialog);
     auto* buttons=dialog->findChild<QDialogButtonBox*>(QStringLiteral("aboutButtons"));

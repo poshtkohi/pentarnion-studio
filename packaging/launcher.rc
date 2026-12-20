@@ -1,7 +1,7 @@
 1 ICON "assets/pentarnion-studio.ico"
 1 VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004L
@@ -13,9 +13,9 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Pentarnion Team"
    VALUE "FileDescription", "Pentarnion Studio"
-   VALUE "FileVersion", "1.0.0.0"
+   VALUE "FileVersion", "1.1.0.0"
    VALUE "ProductName", "Pentarnion Studio"
-   VALUE "ProductVersion", "1.0"
+   VALUE "ProductVersion", "1.1"
    VALUE "LegalCopyright", "Copyright 2026 Pentarnion Team"
   END
  END

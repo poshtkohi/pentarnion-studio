@@ -4,7 +4,7 @@ Compute a verified radical and classify the distinct roots of a finite polynomia
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`exact-finite-polynomial-radical.p`](exact-finite-polynomial-radical.p) and choose **Run File** (F5).
 
 For the worksheet, open [`exact-finite-polynomial-radical.pw`](exact-finite-polynomial-radical.pw) and choose **Run All**.

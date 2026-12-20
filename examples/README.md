@@ -5,7 +5,7 @@ Start with a short calculation, or browse by topic to find an example close to y
 ## Run an example
 
 1. Download or clone the repository and keep each project folder together so its data and styles are available.
-2. In [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0), choose **Open Project** and select the example’s `.pprj` file. You can also open a standalone `.p` script or `.pw` worksheet directly.
+2. In [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0), choose **Open Project** and select the example’s `.pprj` file. You can also open a standalone `.p` script or `.pw` worksheet directly.
 3. Open the script and choose **Run File**. Check the project README, when supplied, for inputs, expected results and any extra requirements.
 
 ## Start here
@@ -18,6 +18,17 @@ Start with a short calculation, or browse by topic to find an example close to y
 | [Pentarnion ODE quick start](ordinary-differential-equations/ode-decay/) | Run `main.p` to solve a decay equation with `odesolve` and inspect the sampled solution. |
 | [Heat-equation check](pdes-and-finite-elements/pde-patterns/) | Run `heat_equation_check.p` to compare a numerical solution with an analytic reference. |
 | [Figures and mathematical labels](visualization/figure-layout/) | Run `main.p` to create and arrange 2D and 3D plots with mathematical labels. |
+
+## New in Studio 1.1
+
+| Toolbox | First experiment |
+| --- | --- |
+| [Geometry and Meshing](geometry-and-meshing/) | [Build and mesh a branched cell](geometry-and-meshing/branched-cell/) |
+| [Multiphysics Modelling](multiphysics/) | [Change the voltage in an electrothermal strip](multiphysics/model-builder/builder-joule-heating/) |
+| [Special Functions](special-functions/) | [Compare functions across algebra bases](special-functions/algebra-valued/) |
+| [Interpolation and Approximation](interpolation/) | [Interpolate sampled data](interpolation/one-dimensional/) |
+| [Statistics](statistics/) | [Fit a model and inspect the estimates](statistics/fitting-and-inference/) |
+| [Signal Processing](signal-processing/) | [Examine a frequency spectrum](signal-processing/fourier-and-spectra/) |
 
 ## Browse by topic
 
@@ -67,6 +78,6 @@ Start with a short calculation, or browse by topic to find an example close to y
 ## Paper examples
 
 - [Published studies](published-studies/) includes examples on bracketing-dependent dynamics, spin geometry and Pentarnion gravity.
-- [Studio methods paper](../publications/studio/) provides the reproduction projects, reference data, figures and movies for the paper in preparation.
+- [Studio methods paper](../publications/studio/) provides the reproduction projects, reference data, figures and movies for the [Studio methods preprint](https://arxiv.org/abs/2612.23481).
 
 For individual project filenames, see the [plain-text project inventory](README.txt).

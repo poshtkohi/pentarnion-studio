@@ -1,4 +1,6 @@
 #include "native_callback.hpp"
+#include "algebra/special_functions.hpp"
+#include "algebra/special_algebras.hpp"
 #include "callback_support.hpp"
 #include "resident_cache.hpp"
 #include "callback_generator.hpp"
@@ -13,6 +15,7 @@
 #include <cstring>
 #include <exception>
 #include <iomanip>
+#include <functional>
 #include <limits>
 #include <locale>
 #include <map>
@@ -34,15 +37,22 @@ namespace {
 using language::Type;using language::Expr;using language::ExprKind;using language::Statement;using language::StatementKind;
 bool scalar(Type t){return t==Type::Real||t==Type::Integer;}
 std::size_t width(Type t){if(t==Type::Real)return 1;if(t==Type::Pentarnion)return 5;throw ode::OdeError("N2001","Compiled callback parameters/results require real or Pentarnion scalars.");}
+#include "special_callback_definitions.inc"
 struct CallbackHost{std::uint32_t abi=1;void* context=nullptr;int(*charge)(void*,std::size_t,char*,std::size_t)=nullptr;};
+struct ExtendedSpecialCallbackHost{
+    CallbackHost common;
+    int(*special)(void*,const char*,std::uint32_t,const char*,const double*,std::size_t,
+        const double*,std::size_t,const double*,double*,double*,char*,std::size_t)=nullptr;
+};
 using CallbackEntry=int(*)(double,const double*,const double*,const double*,const unsigned char*,double*,double*,double*,const CallbackHost*,char*,std::size_t);
-struct Invocation{const Options* options;std::exception_ptr failure;};
+struct Invocation{const Options* options;std::exception_ptr failure;double gamma=0;const SpecialAlgebraMap* specialAlgebras=nullptr;};
 int callbackCharge(void* context,std::size_t count,char* error,std::size_t capacity){
     auto& call=*static_cast<Invocation*>(context);
     try{if(call.options->build.cancellation&&call.options->build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.");if(call.options->chargeOperations)call.options->chargeOperations(count);return 0;}
     catch(const std::exception& e){call.failure=std::current_exception();if(error&&capacity){std::strncpy(error,e.what(),capacity-1);error[capacity-1]=0;}return -1;}
     catch(...){call.failure=std::current_exception();if(error&&capacity){std::strncpy(error,"Native callback interrupted.",capacity-1);error[capacity-1]=0;}return -1;}
 }
+#include "special_callback_evaluate.inc"
 struct Binding {Type type;std::string code;};
 class CallbackGenerator {
     const language::FunctionDefinition& definition;std::map<std::string,Binding> bindings;std::size_t serial=0,nodes=0,declarations=0;bool thirdOrder=false;std::vector<Type> outputs;
@@ -229,7 +239,7 @@ std::pair<std::shared_ptr<ode::detail::Model>, bool> loadDocumentKernel(
     return {std::move(model), hit};
 }
 }
-struct Callback::State{std::shared_ptr<CachedCallback> compiled;Options options;std::vector<Type> outputs;std::vector<std::size_t> inputWidths,outputWidths;std::size_t inputs=0,outputCount=0;bool hit=false;language::SourceSpan span;std::string function;std::shared_ptr<const language::SourceOrigin> origin;ode::OdeError failure(const std::string& code,const std::string& message,ode::FailureOrigin originKind)const{ode::OdeError error(code,message,span,originKind);if(origin&&origin->source)error.frames.push_back({function,origin->identity,ode::detail::sha256(*origin->source),span,origin->source});return error;}};
+struct Callback::State{SpecialAlgebraMap specialAlgebras;std::shared_ptr<CachedCallback> compiled;Options options;std::vector<Type> outputs;std::vector<std::size_t> inputWidths,outputWidths;std::size_t inputs=0,outputCount=0;bool hit=false;language::SourceSpan span;std::string function;std::shared_ptr<const language::SourceOrigin> origin;ode::OdeError failure(const std::string& code,const std::string& message,ode::FailureOrigin originKind)const{ode::OdeError error(code,message,span,originKind);if(origin&&origin->source)error.frames.push_back({function,origin->identity,ode::detail::sha256(*origin->source),span,origin->source});return error;}};
 void validateCallback(const language::FunctionDefinition& function){(void)CallbackGenerator(function).run();}
 std::string callbackFingerprint(const language::FunctionDefinition& function){
     if(function.body.empty())throw ode::OdeError("N2001","A callable prototype has no native body to prepare.",function.span);
@@ -280,6 +290,7 @@ Callback::Callback(const language::FunctionDefinition& function,const Options& o
     }
     state_=std::make_shared<State>();state_->compiled=std::move(compiled);state_->options=options;state_->inputs=generated.parameters;state_->outputCount=generated.coordinates;state_->outputs=function.result==Type::Tuple?function.results:std::vector<Type>{function.result};state_->hit=hit;state_->span=function.span;state_->function=function.name;state_->origin=function.origin;
     state_->inputWidths=callbackInputWidths(function);state_->outputWidths=callbackOutputWidths(function);
+    state_->specialAlgebras=specialAlgebraDefinitions(function);
     if(options.build.cacheStatus)state_->hit=options.build.cacheStatus(state_->compiled->model->key,state_->hit);
 }
 std::size_t Callback::inputCount()const{return state_?state_->inputs:0;}std::size_t Callback::outputCount()const{return state_?state_->outputCount:0;}
@@ -295,8 +306,8 @@ void Callback::evaluateValues(double gamma,const std::vector<double>& input,std:
     // Generated callbacks have at most128 output coordinates. Use bounded stack
     // storage so even a late domain/host failure cannot partly overwrite output.
     std::array<double,128> candidate{};
-    Invocation invocation{&state_->options,{}};CallbackHost host{1,&invocation,callbackCharge};char error[2048]{};
-    const auto status=state_->compiled->entry(gamma,input.data(),nullptr,nullptr,nullptr,candidate.data(),nullptr,nullptr,&host,error,sizeof(error));
+    Invocation invocation{&state_->options,{},gamma,&state_->specialAlgebras};ExtendedSpecialCallbackHost host{{1,&invocation,callbackCharge},callbackSpecial};char error[2048]{};
+    const auto status=state_->compiled->entry(gamma,input.data(),nullptr,nullptr,nullptr,candidate.data(),nullptr,nullptr,&host.common,error,sizeof(error));
     if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.",status==ode::nativeMathDomainStatus?ode::FailureOrigin::MathematicalDomain:ode::FailureOrigin::Other);}
     std::copy_n(candidate.data(),output.size(),output.data());
 }
@@ -314,8 +325,8 @@ DerivativeResult Callback::evaluate(double gamma,const std::vector<double>& inpu
     DerivativeResult result;result.cacheHit=state_->hit;result.key=key();result.columns=request.order==1&&directional?1:n;
     auto invoke=[&](const std::vector<double>& point,const std::vector<double>* sx,const std::vector<double>* sy,const std::vector<unsigned char>* dependent,std::vector<double>* first,std::vector<double>* mixed){
         std::vector<double> values(m);if(first)first->resize(m);if(mixed)mixed->resize(m);
-        Invocation invocation{&state_->options,{}};CallbackHost host{1,&invocation,callbackCharge};char error[2048]{};
-        const auto status=state_->compiled->entry(gamma,point.data(),sx?sx->data():nullptr,sy?sy->data():nullptr,dependent?dependent->data():nullptr,values.data(),first?first->data():nullptr,mixed?mixed->data():nullptr,&host,error,sizeof(error));
+        Invocation invocation{&state_->options,{},gamma,&state_->specialAlgebras};ExtendedSpecialCallbackHost host{{1,&invocation,callbackCharge},callbackSpecial};char error[2048]{};
+        const auto status=state_->compiled->entry(gamma,point.data(),sx?sx->data():nullptr,sy?sy->data():nullptr,dependent?dependent->data():nullptr,values.data(),first?first->data():nullptr,mixed?mixed->data():nullptr,&host.common,error,sizeof(error));
         ++result.nativeEvaluations;
         if(status){if(invocation.failure)std::rethrow_exception(invocation.failure);if(state_->options.build.cancellation&&state_->options.build.cancellation->load())throw ode::OdeError("N2006","Native callback cancelled.",state_->span);throw state_->failure("N2005",error[0]?error:"Compiled callback evaluation failed.",status==ode::nativeMathDomainStatus?ode::FailureOrigin::MathematicalDomain:ode::FailureOrigin::Other);}
         return values;

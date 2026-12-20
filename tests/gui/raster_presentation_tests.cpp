@@ -1,6 +1,9 @@
 #include "offscreen_test_bootstrap.hpp"
 #include <QtTest>
 #include "ide/raster_plot_canvas.hpp"
+#ifdef PENTA_TEST_CAD
+#include "runtime/interpreter.hpp"
+#endif
 #include "ide/main_window.hpp"
 #include "ide/document.hpp"
 #include "ide/figure_manager.hpp"
@@ -11,6 +14,7 @@
 #include <QContextMenuEvent>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QDir>
 #include <QDockWidget>
 #include <QOpenGLWidget>
@@ -34,6 +38,11 @@ private slots:
     void resizeKeepsCachedGeometryAtNativeSize();
     void sustainedResizeRendersWhileDragging();
     void scriptPlotHasRasterPixelsAndRetainedData();
+#ifdef PENTA_TEST_CAD
+    void cadMeshesHaveVisibleEdges();
+    void geometryProjectsReuseFigure();
+    void multiphysicsProjectsDrawSolutions();
+#endif
     void legendCanMoveWithoutCoveringTitleOrCaption();
     void captionsMoveOnlyAfterContextMenu();
     void plotContextVisibilityKeepsExplicitCaption();
@@ -178,6 +187,299 @@ void RasterPresentationTests::scriptPlotHasRasterPixelsAndRetainedData(){
     if(!artifacts.isEmpty())QVERIFY(QImage(output.filePath(QStringLiteral("hidden-figure.png"))).save(QDir(artifacts).filePath(QStringLiteral("vector-export-offscreen.png"))));
     QVERIFY2(window.submitCommand(QStringLiteral("close(\"all\");"),&error),qPrintable(error));QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),3000);QCOMPARE(window.figureManager()->figureCount(),0);
 }
+#ifdef PENTA_TEST_CAD
+void RasterPresentationTests::multiphysicsProjectsDrawSolutions() {
+    FigureManager figures(nullptr,true);
+    figures.resize(1120,700);
+    figures.show();
+    QSignalSpy errors(&figures,&FigureManager::error);
+    const QDir source(QStringLiteral(PENTA_SOURCE_DIR "/examples/multiphysics"));
+    QTemporaryDir scratch;
+    QVERIFY(scratch.isValid());
+    const QString output=qEnvironmentVariable("PENTA_MP_GALLERY_OUTPUT",scratch.path());
+    QVERIFY(QDir().mkpath(output));
+    const QStringList interfaceProjects{"composite-thermal-sphere","two-compartment-diffusion",
+        "selective-membrane","catalytic-interface","multilayer-conductor","core-shell-particle",
+        "cell-with-nucleus","branched-cell-organelles"};
+    const QStringList physicsProjects{"composite-heat-transfer","joule-busbar","temperature-dependent-resistor",
+        "resistive-contact-heating","plate-capacitor","reactive-chamber","microfluidic-transport",
+        "voltage-gated-membrane","general-and-coefficient-pde","quaternion-subdomains"};
+    const QStringList studyProjects{"adaptive-heat-transfer","pulsed-joule-heating","stiff-reaction-diffusion",
+        "consistent-electrothermal-start","voltage-clamp-membrane","threshold-controlled-heater",
+        "stationary-to-transient","conductivity-sweep","simulation-restart","multiscale-cell"};
+    const QStringList spatialProjects{"adaptive-perforated-plate","l-shaped-domain","adaptive-joule-heating",
+        "adaptive-capacitor","multilayer-interface-refinement","adaptive-reaction-diffusion",
+        "adaptive-spherical-shell","adaptive-quaternion-diffusion","adaptive-nuclear-transport","adaptive-branched-cell"};
+    const QStringList higherOrderProjects{"quadratic-heat-transfer","quadratic-capacitor",
+        "quadratic-convergence","curved-spherical-shell","curved-cylinder","quadratic-joule-heating",
+        "mixed-order-reaction-diffusion","quadratic-quaternion-diffusion","curved-nuclear-transport",
+        "curved-branched-cell"};
+    const QStringList motionProjects{"moving-piston","oscillating-cylinder","deforming-mesh",
+        "vibrating-cantilever","elastic-membrane","viscoelastic-relaxation",
+        "turek-hron-fsi1","turek-hron-fsi2","compliant-microchannel",
+        "pulsatile-elastic-tube","deforming-cell-transport","algebra-valued-moving-domain"};
+    const QStringList builderProjects{"builder-heated-plate","builder-perforated-plate","builder-conducting-block","builder-layered-wall","builder-transient-heat","builder-load-sweep","builder-channel-flow","builder-solid-beam","builder-joule-heating","builder-slice","builder-weak-equation","builder-pulse",
+        "builder-sphere","builder-window","builder-assembly","builder-move","builder-rotate","builder-scale",
+        "ion-equilibrium","ion-membrane-diffusion","ion-double-layer","ion-electroosmosis",
+        "membrane-passive","membrane-voltage-clamp","membrane-action-potential","membrane-markov",
+        "cell-nuclear-calcium","cell-branched-kinetics","cell-electrodiffusion","cell-osmotic-swelling"};
+    const QStringList weakProjects{"weak-poisson","global-mean-constraint","bulk-surface-diffusion","membrane-dae","nonmatching-heat-exchange","nonlocal-feedback","anisotropic-conduction","tabulated-conductivity","quaternion-weak-reaction","nonlinear-continuation","matrix-free-diffusion","manufactured-convergence"};
+    const QStringList flowProjects{"plane-poiseuille-flow","couette-flow","circular-pipe-flow",
+        "lid-driven-cavity","flow-around-cylinder","transient-vortex-shedding",
+        "microfluidic-mixer","heated-microchannel","natural-convection-cavity",
+        "flow-around-sphere","perfusion-around-branched-cell","flow-induced-cell-deformation"};
+    const QStringList mechanicsProjects{"cantilever-beam","perforated-plate-stress","pressurised-cylinder",
+        "pressurised-spherical-shell","composite-elastic-block","nearly-incompressible-solid",
+        "thermal-expansion","bimetallic-strip","electrothermal-actuator",
+        "chemical-swelling","hyperelastic-compression","deformable-cell-with-nucleus"};
+    const auto projects=QStringList{"multilayer-slab","thermal-contact","joule-heating","conducting-block",
+        "nonlinear-diffusion","coupled-reaction-diffusion","nonuniform-joule","electrothermal-feedback",
+        "transient-heat","transient-reaction","membrane-exchange","surface-diffusion"}+interfaceProjects+physicsProjects+studyProjects+spatialProjects+higherOrderProjects+mechanicsProjects+flowProjects+motionProjects+weakProjects+builderProjects;
+    QCOMPARE(projects.size(),138);
+    QHash<QString,QString> scripts;
+    const auto folders=QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks;
+    for (const auto& topic:source.entryList(folders)) {
+        const QDir group(source.filePath(topic));
+        for (const auto& name:group.entryList(folders)) {
+            QVERIFY2(!scripts.contains(name),qPrintable(name));
+            scripts.insert(name,group.filePath(name+"/"+name+".p"));
+        }
+    }
+    QCOMPARE(scripts.size(),projects.size());
+    for (const auto& name:projects) {
+        QFile file(scripts.value(name));
+        QVERIFY2(file.open(QIODevice::ReadOnly),qPrintable(file.fileName()));
+        runtime::ExecutionOptions opts;
+        opts.dataDirectory=QDir(scratch.path()).filesystemPath();
+        const auto run=runtime::execute(file.readAll().toStdString(),{},opts);
+        std::string problem=name.toStdString();
+        for(const auto& d:run.analysis.diagnostics) problem+=" "+d.message;
+        for(const auto& d:run.runtimeDiagnostics) problem+=" "+d.message;
+        QVERIFY2(run.ok(),problem.c_str());
+        if (name=="simulation-restart")
+            QVERIFY(!QFileInfo::exists(QDir(scratch.path()).filePath("interrupted-reaction.mpstate")));
+        figures.apply(run.figureActions);
+        QVERIFY2(errors.isEmpty(),qPrintable(name+" "+errors.value(0).value(0).toString()));
+        const auto state=figures.figureState(1);
+        QVERIFY(state);
+        const bool interfaceStudy=interfaceProjects.contains(name) || physicsProjects.contains(name) ||
+                                  studyProjects.contains(name) || spatialProjects.contains(name) ||
+                                  higherOrderProjects.contains(name) || mechanicsProjects.contains(name) || flowProjects.contains(name) || motionProjects.contains(name) || weakProjects.contains(name);
+        const bool cellular=builderProjects.contains(name) && !name.startsWith("builder-");
+        const bool pair=cellular || interfaceStudy || (builderProjects.contains(name) && (builderProjects.indexOf(name)<6 || name=="builder-joule-heating")) || name=="joule-heating" || name=="coupled-reaction-diffusion" ||
+                        name=="nonuniform-joule" || name=="electrothermal-feedback" ||
+                        name=="transient-heat" || name=="transient-reaction" ||
+                        name=="membrane-exchange" || name=="surface-diffusion";
+        QCOMPARE(state->rows,1);
+        QCOMPARE(state->columns,pair?2:1);
+        if (builderProjects.contains(name)) {
+            QCOMPARE(state->subplots.size(),std::size_t(pair?2:1));
+            for (const auto& panel:state->subplots) {
+                QVERIFY2(!panel.title.isEmpty(),qPrintable(name));
+                QVERIFY2((panel.mesh && !panel.mesh->points.empty()) || !panel.curves.empty(),qPrintable(name));
+            }
+        }
+        if (interfaceStudy) {
+            QCOMPARE(state->subplots.size(),std::size_t(2));
+            const auto& left=state->subplots[0];
+            const auto& right=state->subplots[1];
+            QVERIFY2(!left.title.isEmpty() && !right.title.isEmpty(),qPrintable(name));
+            QVERIFY2(left.mesh && !left.mesh->points.empty() && !left.mesh->triangles.empty(),qPrintable(name));
+            if (name!="composite-thermal-sphere")
+                QCOMPARE(left.mesh->scalars.size(),left.mesh->points.size());
+            if (name=="deforming-mesh") {
+                QVERIFY(right.mesh && right.mesh->triangles.size()>left.mesh->triangles.size());
+            } else if (name=="compliant-microchannel") {
+                QVERIFY(right.mesh && !right.mesh->triangles.empty());
+            } else QVERIFY2(!right.curves.empty(),qPrintable(name));
+            if (name=="oscillating-cylinder")
+                QVERIFY(!QFileInfo::exists(QDir(scratch.path()).filePath("oscillating-cylinder.mp4")));
+            for (const auto& curve:right.curves) QVERIFY2(curve.points.size()>=2,qPrintable(name));
+            if (name=="transient-vortex-shedding") {
+                QCOMPARE(right.curves.front().points.size(),std::size_t(21));
+                QVERIFY(!QFileInfo::exists(QDir(scratch.path()).filePath("cylinder-wake.mp4")));
+            }
+            if (name=="perfusion-around-branched-cell" || name=="circular-pipe-flow")
+                for (const auto& point:left.mesh->points) QCOMPARE(point[2],0.0);
+            if (mechanicsProjects.contains(name)) {
+                QCOMPARE(right.curves.size(),std::size_t(name=="nearly-incompressible-solid"?3:2));
+                for (const auto& curve:right.curves)
+                    QCOMPARE(curve.points.size(),right.curves.front().points.size());
+                // The optional movie must never run during a standard example.
+                if (name=="bimetallic-strip")
+                    QVERIFY(!QFileInfo::exists(QDir(scratch.path()).filePath("bimetallic-strip.mp4")));
+            }
+            // Every convergence abscissa represents a new global mesh.
+            if (name=="adaptive-perforated-plate" || name=="l-shaped-domain" || name=="adaptive-capacitor") {
+                const auto& trend=right.curves.front().points;
+                for (std::size_t i=1;i<trend.size();++i)
+                    QVERIFY2(trend[i][0]>trend[i-1][0],qPrintable(name));
+            }
+            // The step diagnostic includes internal steps between the five snapshots.
+            if (name=="adaptive-heat-transfer")
+                QVERIFY(right.curves.front().points.size()>4);
+            if (name=="quadratic-convergence") {
+                QCOMPARE(right.curves.size(),std::size_t(2));
+                for (const auto& c:right.curves) QCOMPARE(c.points.size(),std::size_t(3));
+            }
+            if (name=="mixed-order-reaction-diffusion") {
+                QCOMPARE(right.curves.size(),std::size_t(3));
+                for (const auto& c:right.curves) QCOMPARE(c.points.size(),std::size_t(21));
+            }
+            if (name=="quadratic-quaternion-diffusion")
+                QCOMPARE(right.curves.size(),std::size_t(4));
+            if (name=="conductivity-sweep") {
+                QCOMPARE(right.curves.size(),std::size_t(2));
+                for (const auto& curve:right.curves) QCOMPARE(curve.points.size(),std::size_t(29));
+            }
+        }
+        runtime::FigureExportOptions style;
+        style.overwrite=true;
+        style.widthCm=pair?26:16;
+        style.heightCm=pair?9:12;
+        style.dpi=110;
+        style.compactLayout=true;
+        QString error;
+        const auto path=QDir(output).filePath(name+".png");
+        QVERIFY2(figures.exportFigure(1,path,style,&error),qPrintable(error));
+        const QImage image(path);
+        QVERIFY(!image.isNull());
+        // Also require rendered pixels in each expected panel.
+        int count[2]{};
+        for (int y=0;y<image.height();y+=2) for (int x=0;x<image.width();x+=2) {
+            const auto pixel=image.pixelColor(x,y);
+            if (pixel.saturation()>85 && pixel.value()>60) ++count[pair && x>=image.width()/2];
+        }
+        // Line charts occupy fewer pixels than coloured finite element faces.
+        const int leftMin=(name=="transient-reaction" || (cellular && !state->subplots.front().curves.empty()))?100:900;
+        const int rightMin=(interfaceStudy || (builderProjects.contains(name) && pair && !state->subplots[1].curves.empty()) || name=="transient-reaction" || name=="membrane-exchange")?100:900;
+        QVERIFY2(count[0]>leftMin && (!pair || count[1]>rightMin),qPrintable(name));
+    }
+}
+
+void RasterPresentationTests::geometryProjectsReuseFigure() {
+    // Retain the desktop figure manager between independent Run File invocations.
+    FigureManager figures(nullptr,true);
+    figures.resize(1150,800);
+    figures.show();
+    QSignalSpy errors(&figures,&FigureManager::error);
+    const auto other=runtime::execute("figure(2); title(\"Keep me\");");
+    QVERIFY(other.ok());
+    figures.apply(other.figureActions);
+    const QDir source(QStringLiteral(PENTA_SOURCE_DIR "/examples/geometry-and-meshing"));
+    QStringList projects{"profile-modelling","perforated-plate","partitioned-domains","perforated-plate"};
+    // A maintainer can regenerate the gallery from the same rendering path.
+    const auto gallery=qEnvironmentVariable("PENTA_CAD_GALLERY_OUTPUT");
+    if(!gallery.isEmpty()) {
+        QVERIFY(QDir().mkpath(gallery));
+        for(const auto& name:source.entryList(QDir::Dirs|QDir::NoDotAndDotDot,QDir::Name))
+            if(!projects.contains(name) && source.exists(name+"/project.pprj")) projects.append(name);
+    }
+    QTemporaryDir scratch;
+    QVERIFY(scratch.isValid());
+    for(const auto& name:projects) {
+        const QString filename=name+".p";
+        QFile script(source.filePath(name+"/"+filename));
+        QVERIFY2(script.open(QIODevice::ReadOnly),qPrintable(script.fileName()));
+        const auto body=script.readAll();
+        const auto folder=scratch.filePath(name);
+        QVERIFY(QDir().mkpath(folder));
+        const auto path=QDir(folder).filePath(filename);
+        if(!QFile::exists(path)) QVERIFY(script.copy(path));
+        language::AnalysisOptions analysis;
+        analysis.sourceDirectory=QDir(folder).filesystemPath();
+        const auto identity=QFileInfo(path).filesystemFilePath();
+        const auto utf8=identity.generic_u8string();
+        analysis.sourceIdentity.assign(utf8.begin(),utf8.end());
+        runtime::ExecutionOptions opts;
+        opts.dataDirectory=analysis.sourceDirectory;
+        opts.odeCacheDirectory=opts.dataDirectory/".penta-cache"/"odes";
+        opts.odeProjectLibrary=runtime::documentNativeLibraryForSource(identity);
+        const auto run=runtime::execute(body.toStdString(),analysis,opts);
+        std::string problem=name.toStdString();
+        for(const auto& d:run.analysis.diagnostics) problem+=" "+d.message;
+        for(const auto& d:run.runtimeDiagnostics) problem+=" "+d.message;
+        QVERIFY2(run.ok(),problem.c_str());
+        figures.apply(run.figureActions);
+        QVERIFY2(errors.isEmpty(),qPrintable(name+" "+errors.value(0).value(0).toString()));
+        const auto state=figures.figureState(1);
+        QVERIFY(state);
+        const bool profiles=name=="profile-modelling", plate=name=="perforated-plate";
+        QCOMPARE(state->rows,profiles?2:1);
+        QCOMPARE(state->columns,(profiles || plate)?2:1);
+        if(plate) {
+            QCOMPARE(state->subplots.size(),std::size_t(2));
+            QCOMPARE(state->subplots[0].title,QStringLiteral("Refined triangular mesh"));
+            QCOMPARE(state->subplots[1].title,QStringLiteral("Steady temperature"));
+        }
+        const auto retained=figures.figureState(2);
+        QVERIFY(retained);
+        QCOMPARE(retained->title,QStringLiteral("Keep me"));
+        if(gallery.isEmpty()) continue;
+        runtime::FigureExportOptions style;
+        style.overwrite=true;
+        style.widthCm=plate?26:18;
+        style.heightCm=plate?10:14;
+        style.dpi=135;
+        style.compactLayout=true;
+        QString error;
+        const auto file=QDir(gallery).filePath(name+".png");
+        QVERIFY2(figures.exportFigure(1,file,style,&error),qPrintable(error));
+        QVERIFY(!QImage(file).isNull());
+    }
+}
+
+void RasterPresentationTests::cadMeshesHaveVisibleEdges() {
+    MainWindow window(false);
+    window.resize(1250,760);
+    window.show();
+    QString error;
+    const auto command=QStringLiteral(R"p(
+record cut=caddifference(cadrectangle(0,0,2,1.8),caddisk(1,0.9,0.38));
+record part=cadextrude(cut,0,0,0.45);
+record planar=cadmesh(cut,0.18,options(refine_box=[0.45,0.35,-0.1,1.55,1.45,0.1,0.08]));
+record filled=cadmesh(part,0.19);
+figure(1);
+subplot(1,2,1);
+cadplot(planar);
+plotstyle(options(context_visible=false,legend_visible=false,line_width=1.4));
+title("Local refinement around a hole");
+subplot(1,2,2);
+cadplot(filled);
+plotstyle(options(context_visible=false,legend_visible=false,line_width=1.4));
+title("Boundary of the tetrahedral mesh");
+figcamera(1,2,options(azimuth=-36,elevation=50));
+)p");
+    QVERIFY2(window.submitCommand(command,&error),qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!window.isWorking(),20000);
+    QCOMPARE(window.problemCount(),0);
+    QCOMPARE(window.figureManager()->figureCount(),1);
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    runtime::FigureExportOptions options;
+    options.widthCm=24;
+    options.heightCm=10;
+    options.dpi=150;
+    options.compactLayout=true;
+    const auto file=output.filePath(QStringLiteral("cad-mesh.png"));
+    QVERIFY2(window.figureManager()->exportFigure(1,file,options,&error),qPrintable(error));
+    QImage preview(file);
+    QVERIFY(!preview.isNull());
+    const auto artifacts=qEnvironmentVariable("PENTA_CAD_TEST_ARTIFACTS");
+    if(!artifacts.isEmpty()) QVERIFY(preview.save(QDir(artifacts).filePath(QStringLiteral("cad-mesh.png"))));
+    // Visible element edges must survive the detached raster scene on both panels.
+    int edges[2]{};
+    for(int y=0;y<preview.height();++y) for(int x=0;x<preview.width();++x) {
+        const auto c=preview.pixelColor(x,y);
+        if(c.red()<50 && c.green()>40 && c.green()<90 && c.blue()>c.red()+42)
+            ++edges[x>=preview.width()/2];
+    }
+    QVERIFY(edges[0]>400);
+    QVERIFY(edges[1]>400);
+    QVERIFY2(window.figureManager()->exportFigure(1,output.filePath(QStringLiteral("cad-mesh.svg")),&error),qPrintable(error));
+}
+#endif
+
 void RasterPresentationTests::legendCanMoveWithoutCoveringTitleOrCaption() {
     using namespace penta::runtime;
     FigureManager figures(nullptr,true);

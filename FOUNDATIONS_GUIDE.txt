@@ -18,7 +18,7 @@ their figures; penta-run intentionally disables figures. Example 1 imports
 helpers.p, so keep that file beside main.p when copying the project.
 
 These paths are relative to the code directory:
-  the repository root
+  .
 The updated runnable executable is build/windows-release/bin/pentarnion-studio.exe.
 The existing Desktop/windows-release runtime copy is updated too.
 The CLI can run language-foundations/main.p and both parallel-vectors scripts. Relative imports

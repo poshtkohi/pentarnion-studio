@@ -90,6 +90,6 @@ not signatures. Loading source-bearing data does not execute it. Source scope,
 context compatibility and artifact policies follow each persistence contract.
 CMake defines the build; Code::Blocks delegates to the same targets. Existing
 C:/msys64 and pinned project-local dependencies are reused. Configure/build never
-silently downloads packages. docs/VALIDATION.md and WORK_TO_DO_2.txt record actual test
+silently downloads packages. HANDOFF.txt and WORK_TO_DO_2.txt record actual test
 counts, platform evidence, measured benchmarks, deployment and remaining scope.
 Historical handoff entries do not override current specifications.

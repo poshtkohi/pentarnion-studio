@@ -1100,7 +1100,12 @@ struct FigurePanel {
             if(paintCancelled&&paintCancelled->load())return false;
             if(points.isEmpty())return true;
             if(++primitiveCount>2000000)return false;
-            geometry.push_back({std::move(points),color,width,depth,kind,std::move(vertexDepths)});return true;
+            geometry.push_back({std::move(points),color,width,depth,kind,std::move(vertexDepths)});
+            if (kind==1 && state.mesh && state.mesh->elementEdges) {
+                geometry.back().edgeInk=qRgb(22,57,79);
+                geometry.back().width=std::max(1.,state.style.lineWidth*.65);
+            }
+            return true;
         };
         std::size_t visitedCells=0;
         const auto cancelled=[&]{return paintCancelled&&paintCancelled->load();};
@@ -1119,8 +1124,12 @@ struct FigurePanel {
                 const bool plainMesh=state.mesh&&state.mesh->scalars.empty();
                 if(ids.empty()||(!scalarColor&&!plainMesh))return color;
                 double rgb[]{color.redF(),color.greenF(),color.blueF()};
+                if(plainMesh && state.mesh->elementEdges && ids.size()>=3)
+                    for(auto& c:rgb)c=.65+.35*c;
                 if(scalarColor){double value=0;for(const auto id:ids)value+=scalarArray->GetComponent(id,0)/ids.size();lookup->GetColor(value,rgb);}
-                if(actor->GetProperty()->GetLighting()&&ids.size()>=3){auto* normals=data->GetPointData()->GetNormals();if(normals){double normal[3]{},center[3]{};for(const auto id:ids){double n[3],p[3];normals->GetTuple(id,n);data->GetPoint(id,p);for(int d=0;d<3;++d){normal[d]+=n[d];center[d]+=p[d]/ids.size();}}double camera[3];renderer->GetActiveCamera()->GetPosition(camera);double dot=0,norm=0,distance=0;for(int d=0;d<3;++d){const double v=camera[d]-center[d];dot+=normal[d]*v;norm+=normal[d]*normal[d];distance+=v*v;}const double brightness=norm>0&&distance>0?.25+.75*std::abs(dot)/std::sqrt(norm*distance):1;for(auto& c:rgb)c*=std::clamp(brightness,0.0,1.0);}}
+                if(actor->GetProperty()->GetLighting()&&ids.size()>=3){auto* normals=data->GetPointData()->GetNormals();if(normals){double normal[3]{},center[3]{};for(const auto id:ids){double n[3],p[3];normals->GetTuple(id,n);data->GetPoint(id,p);for(int d=0;d<3;++d){normal[d]+=n[d];center[d]+=p[d]/ids.size();}}double camera[3];renderer->GetActiveCamera()->GetPosition(camera);double dot=0,norm=0,distance=0;for(int d=0;d<3;++d){const double v=camera[d]-center[d];dot+=normal[d]*v;norm+=normal[d]*normal[d];distance+=v*v;}const double brightness=norm>0&&distance>0?.25+.75*std::abs(dot)/std::sqrt(norm*distance):1;const double shade=std::clamp(brightness,0.0,1.0);
+                    // Keep edges legible even on faces nearly parallel to the view.
+                    for(auto& c:rgb)c*=(plainMesh && state.mesh->elementEdges)?.48+.52*shade:shade;}}
                 return QColor::fromRgbF(rgb[0],rgb[1],rgb[2],actor->GetProperty()->GetOpacity());
             };
             auto project=[&](vtkIdType index){
@@ -1226,7 +1235,14 @@ struct FigurePanel {
                 }
             }else{
                 QPainterPath path;if(item.kind==1)path.addPolygon(item.points);else path.addEllipse(item.points.front(),item.width*0.5,item.width*0.5);
+                if (item.edgeInk) path.closeSubpath();
                 const auto visible=clipRect.contains(path.controlPointRect())?path:path.intersected(clip);
+                if (item.edgeInk) {
+                    painter.setPen(QPen(QColor::fromRgb(item.edgeInk),item.width,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                    painter.setBrush(item.color);
+                    painter.drawPath(visible);
+                    continue;
+                }
                 if(!visible.isEmpty()){painter.setPen(Qt::NoPen);painter.setBrush(item.color);painter.drawPath(visible);}
             }
         }
@@ -1563,7 +1579,25 @@ struct FigurePanel {
             for(const auto& point:mesh.points){double p[3];for(int d=0;d<3;++d)p[d]=d<state.dimensions?static_cast<double>((static_cast<long double>(point[d])-center[d])/units[d]):0;points->InsertNextPoint(p);}
             vtkNew<vtkCellArray> faces;for(const auto& f:mesh.triangles){vtkIdType ids[]{static_cast<vtkIdType>(f[0]),static_cast<vtkIdType>(f[1]),static_cast<vtkIdType>(f[2])};faces->InsertNextCell(3,ids);}
             vtkNew<vtkCellArray> edges;for(const auto& e:mesh.segments){vtkIdType ids[]{static_cast<vtkIdType>(e[0]),static_cast<vtkIdType>(e[1])};edges->InsertNextCell(2,ids);}
-            vtkNew<vtkPolyData> data;data->SetPoints(points);data->SetPolys(faces);data->SetLines(edges);
+            vtkNew<vtkPolyData> data;data->SetPoints(points);data->SetPolys(faces);
+            if (state.dimensions==2 && !mesh.scalars.empty() && !mesh.triangles.empty() && !mesh.segments.empty()) {
+                // Reference outlines and arrows sit on top of the planar field.
+                // Separate ink avoids both scalar colouring and coincident depths.
+                vtkNew<vtkPolyData> outlines;
+                outlines->SetPoints(points);
+                outlines->SetLines(edges);
+                vtkNew<vtkPolyDataMapper> pen;
+                pen->SetInputData(outlines);
+                pen->ScalarVisibilityOff();
+                clipMapper(pen);
+                vtkNew<vtkActor> overlay;
+                overlay->SetMapper(pen);
+                overlay->SetPosition(0,0,1e-4);
+                overlay->GetProperty()->LightingOff();
+                overlay->GetProperty()->SetColor(.09,.14,.18);
+                overlay->GetProperty()->SetLineWidth(static_cast<float>(state.style.lineWidth));
+                renderer->AddActor(overlay);
+            } else data->SetLines(edges);
             vtkNew<vtkPolyDataMapper> mapper;mapper->SetInputData(data);
             vtkNew<vtkActor> actor;actor->SetMapper(mapper);
             if(mesh.scalars.empty()){
@@ -1576,7 +1610,14 @@ struct FigurePanel {
                 configureScalarColorTable(*colors,state.style,low,high,constant);
                 mapper->SetLookupTable(colors);mapper->SetScalarRange(low,high);
             }
-            if(state.dimensions==3&&!mesh.triangles.empty()){vtkNew<vtkCleanPolyData> clean;clean->SetInputData(data);clean->SetTolerance(1e-10);vtkNew<vtkPolyDataNormals> normals;normals->SetInputConnection(clean->GetOutputPort());normals->SplittingOff();normals->ConsistencyOn();normals->AutoOrientNormalsOn();mapper->SetInputConnection(normals->GetOutputPort());actor->GetProperty()->LightingOn();actor->GetProperty()->SetInterpolationToPhong();actor->GetProperty()->SetAmbient(.25);actor->GetProperty()->SetDiffuse(.75);actor->GetProperty()->SetSpecular(.1);}else actor->GetProperty()->LightingOff();
+            if(state.dimensions==3&&!mesh.triangles.empty()){
+                vtkNew<vtkCleanPolyData> clean;
+                clean->SetInputData(data);
+                clean->SetTolerance(1e-10);
+                // Neighbouring cells can carry different stresses at a shared
+                // coordinate. Merging by position drops one of those values.
+                if (!mesh.scalars.empty()) clean->PointMergingOff();
+                vtkNew<vtkPolyDataNormals> normals;normals->SetInputConnection(clean->GetOutputPort());normals->SplittingOff();normals->ConsistencyOn();normals->AutoOrientNormalsOn();mapper->SetInputConnection(normals->GetOutputPort());actor->GetProperty()->LightingOn();actor->GetProperty()->SetInterpolationToPhong();actor->GetProperty()->SetAmbient(.25);actor->GetProperty()->SetDiffuse(.75);actor->GetProperty()->SetSpecular(.1);}else actor->GetProperty()->LightingOff();
             actor->GetProperty()->SetLineWidth(static_cast<float>(state.style.lineWidth));clipMapper(mapper);renderer->AddActor(actor);canvas->descriptions.emplace(actor.GetPointer(),QString::fromStdString(mesh.label));
             const double marker[]{.15,.15,.15};addPoints(points,marker);
         }
@@ -2920,7 +2961,10 @@ bool FigureManager::applyOne(const runtime::FigureAction& action,QString* error)
     if(!panel->state.style.hold){panel->legendPosition.reset();panel->state.vectors.clear();panel->state.curves.clear();panel->state.mesh.reset();}
     panel->state.vectors.insert(panel->state.vectors.end(),action.vectors.begin(),action.vectors.end());
     panel->state.curves.insert(panel->state.curves.end(),action.curves.begin(),action.curves.end());
-    if(action.mesh)panel->state.mesh=action.mesh;
+    if(action.mesh) {
+        panel->state.mesh=action.mesh;
+        if(action.mesh->elementEdges) panel->state.style.equalUnits=true;
+    }
     if(action.graph){panel->state.graph=action.graph;panel->state.style.equalUnits=true;panel->state.style.legendVisible=false;panel->setTool(action.graph->interactive?PlotTool::GraphSelect:PlotTool::Navigate);}
     else if(panel->tool==PlotTool::GraphSelect||panel->tool==PlotTool::GraphDrag)panel->setTool(PlotTool::Navigate);
     if (!hasHeldPlot || !action.algebraId.empty()) {

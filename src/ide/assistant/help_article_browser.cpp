@@ -249,6 +249,10 @@ void HelpArticleBrowser::alignInlineMath() {
 QString HelpArticleBrowser::inlineHtml(const QString& text){
     static const QRegularExpression internalLink(
         QStringLiteral(R"(\[([^\]\r\n]{1,256})\]\(penta-help://topic/([A-Za-z0-9_-]{1,128})\))"));
+    // Resolve a documented guide or example only against the local, pre-indexed
+    // catalogue. Links use topic IDs and cannot open files, run code or fetch URLs.
+    static const QRegularExpression localLink(
+        QStringLiteral(R"(\[([^\]\r\n]{1,256})\]\(((?:examples|docs|specs)/[A-Za-z0-9_./-]{1,384})\))"));
     QString html;for(qsizetype at=0;at<text.size();){
         if (text[at] == '[') {
             const auto link = internalLink.match(text, at, QRegularExpression::NormalMatch,
@@ -258,6 +262,20 @@ QString HelpArticleBrowser::inlineHtml(const QString& text){
                 html += findTopic(m_catalogue, id)
                     ? topicLink(id, link.captured(1)) : link.captured().toHtmlEscaped();
                 at = link.capturedEnd();
+                continue;
+            }
+            const auto local = localLink.match(text, at, QRegularExpression::NormalMatch,
+                QRegularExpression::AnchorAtOffsetMatchOption);
+            if (local.hasMatch()) {
+                const auto file = local.captured(2);
+                const auto path = file + QLatin1Char(':');
+                const auto entry = std::find_if(m_catalogue.cbegin(), m_catalogue.cend(), [&](const auto& ref) {
+                    return ref.id.startsWith(QStringLiteral("PENTA-doc-")) &&
+                        (ref.location == file || ref.location.startsWith(path));
+                });
+                html += entry == m_catalogue.cend() ? local.captured(1).toHtmlEscaped()
+                    : topicLink(entry->id, local.captured(1));
+                at = local.capturedEnd();
                 continue;
             }
         }

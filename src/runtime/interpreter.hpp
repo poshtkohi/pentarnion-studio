@@ -66,6 +66,7 @@ struct PlotMesh {
     std::vector<std::array<std::uint32_t,2>> segments;
     std::vector<double> scalars;
     std::string label;
+    bool elementEdges=false; // Draw the edges of each visible triangle at face depth.
 };
 struct FigureAction {
     FigureActionKind kind = FigureActionKind::SelectNew;

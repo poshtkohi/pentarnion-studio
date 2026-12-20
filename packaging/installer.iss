@@ -1,4 +1,4 @@
-#define AppVersion "1.0"
+#define AppVersion "1.1"
 #define AppName "Pentarnion Studio"
 #ifndef Payload
   #define Payload AddBackslash(SourcePath) + "payload"
@@ -45,12 +45,12 @@ AppMutex=PentarnionStudioManagedInstaller-v1
 SetupLogging=yes
 WizardImageFile=assets\wizard-wallpaper.bmp
 WizardSmallImageFile=assets\wizard-small.bmp
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.1.0.0
 VersionInfoDescription=Pentarnion Studio standalone Windows installer
 
 [Messages]
 WelcomeLabel1=Welcome to Pentarnion Studio
-WelcomeLabel2=Explore algebras, numerical models and scientific visualisation.%n%nThis offline package installs for the current user without administrator rights. It includes Studio, the native GCC compiler, scientific libraries, graphics and documentation.%n%nYour writable examples and research files remain separate from the application.
+WelcomeLabel2=Explore algebras, numerical models and scientific visualisation, geometry, meshing and multiphysics modelling.%n%nThis offline package installs for the current user without administrator rights. It includes Studio, the native GCC compiler, scientific libraries, graphics and four PDF guides.%n%nYour writable examples and research files remain separate from the application.
 InfoBeforeLabel=Component notices and preservation of your work
 FinishedHeadingLabel=Pentarnion Studio is ready
 FinishedLabel=Studio and its private native toolchain are installed.%n%nWritable examples are in Documents\Pentarnion Studio\Examples. Existing files were preserved.%n%nOpen the Quick Start for your first calculation.
@@ -72,14 +72,16 @@ Source: "incoming-ml-owned-files.txt"; Flags: dontcopy
 Name: "{code:MenuDir}\Pentarnion Studio"; Filename: "{app}\pentarnion-studio.exe"; WorkingDir: "{code:WorkspaceDir}"
 Name: "{code:MenuDir}\Examples"; Filename: "{code:WorkspaceDir}\Examples"
 Name: "{code:MenuDir}\Documentation"; Filename: "{app}\documentation"
-Name: "{code:MenuDir}\Quick Start"; Filename: "{app}\documentation\Pentarnion-Studio-Quick-Start.pdf"
+Name: "{code:MenuDir}\Quick Start"; Filename: "{app}\documentation\Pentarnion Studio Quick Start.pdf"
 Name: "{code:MenuDir}\Programming Fundamentals"; Filename: "{app}\documentation\Pentarnion Studio Programming Fundamentals.pdf"
+Name: "{code:MenuDir}\Geometry and Meshing"; Filename: "{app}\documentation\Pentarnion Studio Geometry and Meshing.pdf"
+Name: "{code:MenuDir}\Multiphysics Modelling"; Filename: "{app}\documentation\Pentarnion Studio Multiphysics Modelling.pdf"
 Name: "{code:MenuDir}\Uninstall Pentarnion Studio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Pentarnion Studio"; Filename: "{app}\pentarnion-studio.exe"; WorkingDir: "{code:WorkspaceDir}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\pentarnion-studio.exe"; WorkingDir: "{code:WorkspaceDir}"; Description: "Launch Pentarnion Studio"; Flags: nowait postinstall skipifsilent unchecked
-Filename: "{app}\documentation\Pentarnion-Studio-Quick-Start.pdf"; Description: "Open the Quick Start"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\documentation\Pentarnion Studio Quick Start.pdf"; Description: "Open the Quick Start"; Flags: shellexec postinstall skipifsilent unchecked
 
 [Registry]
 Root: HKCU; Subkey: "{code:StudioSettingsKey}"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletekey
@@ -193,7 +195,8 @@ begin
     if Paths[0]<>'PentarnionShortcutPaths-v1' then RaiseException('Invalid earlier shortcut ownership record.');
     Names.Add(AddBackslash(MenuDir(''))+'Pentarnion Studio.lnk');
     Names.Add(AddBackslash(MenuDir(''))+'Examples.lnk');Names.Add(AddBackslash(MenuDir(''))+'Documentation.lnk');
-    Names.Add(AddBackslash(MenuDir(''))+'Quick Start.lnk');Names.Add(AddBackslash(MenuDir(''))+'Theory and Programming Language.lnk');
+    Names.Add(AddBackslash(MenuDir(''))+'Quick Start.lnk');Names.Add(AddBackslash(MenuDir(''))+'Programming Fundamentals.lnk');
+    Names.Add(AddBackslash(MenuDir(''))+'Geometry and Meshing.lnk');Names.Add(AddBackslash(MenuDir(''))+'Multiphysics Modelling.lnk');
     Names.Add(AddBackslash(MenuDir(''))+'Uninstall Pentarnion Studio.lnk');
     if WizardIsTaskSelected('desktopicon') then Names.Add(ExpandConstant('{autodesktop}\Pentarnion Studio.lnk'));
     // Keep EVERY earlier owned path. Inno retains logged shortcut removals even

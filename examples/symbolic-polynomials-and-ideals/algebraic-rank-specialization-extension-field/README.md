@@ -4,7 +4,7 @@ Verify that a rank-loss point in a containing real number field gives exact unsc
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`specialize-at-a-fourth-root-in-the-containing-field.p`](specialize-at-a-fourth-root-in-the-containing-field.p) and choose **Run File** (F5).
 
 For the worksheet, open [`specialize-at-a-fourth-root-in-the-containing-field.pw`](specialize-at-a-fourth-root-in-the-containing-field.pw) and choose **Run All**.

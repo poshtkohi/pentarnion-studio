@@ -4,7 +4,7 @@ Remove repeated factors and verify two different analytic continuations through 
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`verify-singular-rate-branches.p`](verify-singular-rate-branches.p) and choose **Run File** (F5).
 
 For the worksheet, open [`verify-singular-rate-branches.pw`](verify-singular-rate-branches.pw) and choose **Run All**.

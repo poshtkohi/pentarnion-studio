@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Transient heat diffusion in an insulated plate",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "transient-heat.p"
+  ]
+}

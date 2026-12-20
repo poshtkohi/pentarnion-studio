@@ -1,9 +1,12 @@
 #pragma once
+#include "cad_names.hpp"
+#include "multiphysics_names.hpp"
 #include <algorithm>
 #include <array>
 #include <string_view>
 namespace penta::language {
 inline bool extensionBuiltin(std::string_view name){
+    if(cadCommand(name) || multiphysicsCommand(name))return true;
     constexpr std::array names{
         std::string_view("module_info"),std::string_view("module_load"),std::string_view("algebra_check_gamma1"),
         std::string_view("identity_fixture"),std::string_view("identity_verify"),std::string_view("identity_load"),std::string_view("identity_save"),

@@ -4,7 +4,7 @@ Create tensors and work with a machine-learning device with `mltensor`.
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`tensor-devices.p`](tensor-devices.p) and choose **Run File** (F5).
 
 ## Project notes

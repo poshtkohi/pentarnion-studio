@@ -1,11 +1,14 @@
 #!/usr/bin/env sh
-# Compatibility entry used by the checked-in Code::Blocks project.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-if [ "${1:-}" = --help ] || [ "${1:-}" = -h ];then exec bash "$root/tools/build-linux.sh" --help;fi
-configuration=${1:-Release};action=${2:-Build}
-case "$configuration" in
-  Headless) exec bash "$root/tools/build-linux.sh" --configuration Release --headless --action "$action";;
-  Debug|Release) exec bash "$root/tools/build-linux.sh" --configuration "$configuration" --action "$action";;
-  *) printf '%s\n' 'Expected Debug, Release or Headless' >&2;exit 2;;
-esac
+configuration=${1:-Release}
+action=${2:-Build}
+case "$configuration" in Debug) preset=linux-debug;; Release) preset=linux-release;; Headless) preset=linux-headless;; *) echo 'Expected Debug, Release or Headless' >&2; exit 2;; esac
+cd "$root"
+cmake --preset "$preset"
+if [ "$action" = Clean ] || [ "$action" = Rebuild ]; then
+  cmake --build --preset "$preset" --target clean
+  [ "$action" != Clean ] || exit 0
+fi
+cmake --build --preset "$preset" --parallel "${PENTA_BUILD_JOBS:-4}"
+if [ "$action" = Check ]; then ctest --preset "$preset"; fi

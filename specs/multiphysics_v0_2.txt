@@ -1,0 +1,1348 @@
+MULTIPHYSICS MODELLING (L182, L183, L184, L185, L186, L187, L188, L189, L190)
+
+The 39 language 0.2 commands in src/language/multiphysics_names.hpp are
+positional. E2297 diagnoses incorrect signatures. R2297 reports model or
+solver errors. The normal numeric, CAD, cancellation and budget checks
+still apply. Run these commands on the owning interpreter, outside tasks.
+
+mpmodel(name) returns an immutable model value. Every declaration returns
+a new model. The last component is active. A study snapshots its model.
+No script handles or mutable object registries cross the native boundary.
+Names are case sensitive. A script model accepts up to 128 declarations.
+Arguments in square brackets below are optional.
+
+mpcomponent(m,name,cadmesh_record[,options])
+    Conforming XY triangles or volume tetrahedra. length_unit defaults to
+    m. Planar thickness defaults to 1 m. Supply thickness_unit whenever
+    specifying thickness. Units on physical quantities are mandatory.
+mpselect(m,name,entity[,options])
+    Entity is region, boundary, interface, vertex or edge. Combine positive
+    tags with an inclusive six-coordinate box in input mesh units. All
+    vertices must be inside. A selection must match at least one entity.
+mpindices(m,name)
+    Return a one-based column of selected rows. Vertex and sorted unique
+    edge labels count from 1. Other labels identify tagged mesh groups.
+mpmaterial(m,name,selection[,options])
+    Assign a region. Supply conductivity, conductivity_unit and optionally
+    source, source_unit here or use mpproperty. Every cell requires exactly
+    one material. Conductivity is scalar or symmetric positive definite.
+mpproperty(m,material,key,data,unit)
+    Unique properties. thermal_conductivity, electrical_conductivity,
+    heat_source and current_source override the generic entries per study.
+    A scalar conductivity or source can be a formula or a single-return
+    native real function. Inputs are SI, output uses the property unit.
+mpconvert(x,from,to)
+    Finite real conversion of dimensionally compatible SI units. Explicit
+    products, divisions, parentheses and signed integer powers up to 16.
+    No affine conversions. Base dimensions are m, kg, s, A, K, mol and cd.
+mpfield(m,name,physics[,options])
+    heat (K), electric (V) or equation (unit defaults to 1, source_unit
+    required). The real region field is the default.
+    Options include unit, type, width, algebra, location, selection and
+    initial, capacity and capacity_unit. See L184 for transient fields.
+    Width 1..64. Real 1, complex 2, vector, square tensor or
+    named algebra with explicit width. A stationary initial guess applies to free
+    nodes only. The linear path solves each real coordinate independently.
+mpboundary(m,field,selection,type[,options])
+    fixed, flux, insulated, robin or periodic. Positive flux enters the
+    component. Robin uses ambient value and nonnegative coefficient.
+    Periodic uses paired for translated matching facets of opposite normals.
+mpinterface(m,field,selection,type[,options])
+    continuity or contact with nonnegative coefficient. Boundary and
+    interface quantities use value with unit and coefficient with
+    coefficient_unit. Default exterior insulation and interior continuity.
+    Each face has at most one condition per field.
+mpequation(m,field,options)
+    div F = source with F = -D grad u + extra flux. Use diffusion, source,
+    flux_x, flux_y and (3D only) flux_z, all in SI. Supply at least one.
+    Optional material and one-based coordinate restrict the law. Reject
+    duplicate assignments to the same term. Diffusion is a positive scalar
+    expression or a constant scalar or SPD tensor property. General fields
+    look for <field>_diffusion and <field>_source before conductivity and
+    source. Explicit equation terms override the matching properties.
+    Expressions bind position x,y[,z], selected fields in study order,
+    gradients u_x,u_y[,u_z] and numeric scalar material properties in SI.
+    A multi-coordinate field uses q_1,q_2,... and q_1_x etc. No implicit
+    algebra products. The field unit and source_unit must be coherent SI.
+    Flux has source units times m. Diffusion has flux units times m divided
+    by field units. Formula arithmetic is numeric without unit inference.
+    Use explicit + - * / ^, parentheses, pi and supported scalar functions.
+    Identifiers are case sensitive ASCII, maximum 64 bytes, with no name
+    collisions or reserved names. Maximum 128 symbols and 4096 formula bytes.
+    A native real function uses real parameters bound by name, no captures,
+    one return with arithmetic, sin, cos, sinh, cosh, tanh, exp, log or sqrt.
+    The compiler lowers this restricted expression into the stored model.
+mpcouple(m,kind,from,to)
+    joule_heating adds -J dot grad V to the heat source at quadrature points.
+    temperature_feedback checks dependence of electrical conductivity on
+    the heat field. Use scalar electric and heat fields in the proper order.
+    Each selected receiver requires its donor in the same study.
+mpstudy(m,field[,options])
+    Use type="transient" and time options as described in L184 below.
+    For one ordinary linear field use component, tolerance (default 1e-10) and max_iterations (default 5000,
+    maximum 100000). Shared-field studies use full region support. See L185 for subdomains.
+    A comma-separated field list, equation, expression property, coupling,
+    type="nonlinear" or nonlinear options select the system solver. Limit
+    16 real coordinates in total, including algebra basis coordinates.
+    coupling selects one_way, segregated or fully_coupled (default).
+    one_way rejects dependence on later equations. Segregated sweeps update
+    a scalar coordinate at a time. Fully coupled solves all blocks together.
+    jacobian="automatic" uses forward differentiation of point laws.
+    Default system tolerance 1e-9, absolute_tolerance 1e-12, max_iterations
+    40 (1..1000 steps, sweeps or steps per one-way equation), relaxation
+    1 in (0,1], max_backtracks 16 (0..64). Optional scales supply one
+    positive residual scale per equation. Default is the first residual
+    norm exceeding absolute_tolerance for that equation. Free residual norm
+    must be at most absolute_tolerance + tolerance * scale.
+mpsolve(study)
+    Linear P1 sparse real SPD assembly, diagonal preconditioning and
+    conjugate gradients. Each linear component needs an anchor. A finite contact splits
+    traces. Convergence uses the recomputed free residual relative to the
+    RHS after prescribed elimination. Default bounds include 100000 cells,
+    100000 DOFs across coordinates and a 512 MiB working memory estimate.
+    Points in metres, one-based cells, region IDs, field values, prescribed
+    reactions and cell flux are dense real matrices. Flux stores d columns
+    per coordinate. balances has one entry per coordinate. balance is the
+    signed largest-magnitude entry. iterations and residual are maxima.
+    measure is volume, including thickness in 2D. See the guide for units.
+    Systems use damped Newton updates with degree-two simplex quadrature,
+    scaled sparse LU when eligible and restarted GMRES otherwise. All modes
+    check the final full residual. Results include sources (cell means),
+    source_unit, integrals (per coordinate), integral (first coordinate),
+    fields (study text), coupling, history (scaled residuals, initial first)
+    and backtracks. Linear history contains a single unscaled residual.
+    The primary solution displays the first named field.
+mpresult(solution,field)
+    Select any study field without solving again. Use its own points, cells
+    and reactions because contact traces may differ between fields.
+mpplot(solution[,options])
+    Choose a field with options(field=name). Plot one coordinate (default 1) using planar triangles or exterior
+    faces. Preserve the current figure and subplot selection.
+
+L184. Transient studies and surface-volume exchange
+
+mpfield and mpproperty
+    For C du/dt + div F = source, the numeric capacity C has units of
+    source_unit times s divided by field unit. Supply capacity and
+    capacity_unit on the field, or set <field>_capacity per material.
+    A material override is constant and takes precedence. Accept one value
+    or one per volume coordinate. Electric capacity defaults to zero.
+    Volume capacity is nonnegative. At least one field needs storage.
+    initial may be numeric or a formula in x,y[,z],t evaluated at the
+    starting time in SI. Fixed values override initial data. The initial
+    frame is not a separate equilibrium solve for zero-capacity fields.
+    The symbol t in a transient point law is time in seconds. Transient
+    diffusion expressions may vanish. For varying boundary data see L185.
+    For a surface use physics "equation", location="boundary", selection
+    naming exterior edges or faces, a scalar real field, a source_unit per
+    area and positive constant capacity. Exterior edges use the component
+    thickness. Surface rims have zero tangential flux. Surface mpequation
+    admits constant nonnegative diffusion and a local source, both zero
+    by default. Its symbols are x,y[,z],t, the selected volume coordinate
+    traces and its own surface value. Use no gradient or other surface.
+mpexchange(m,volume,surface,rate,unit)
+    From one scalar real region field to one scalar real surface equation.
+    Require compatible donor flux and receiver source units. Accept one
+    rate per surface as a formula or restricted native real function with
+    surface-law symbols. Positive transfer leaves the region and enters
+    the surface. On each selected exterior facet, use the owning cell's
+    trace at each vertex, weighted by an equal share of the facet area.
+    Apply the rate and its derivatives with opposite signs, separately
+    from local sources. Include both endpoints of each active exchange.
+mpstudy(m,fields,options(type="transient",end_time=...,step=...))
+    Use fully_coupled with at least one region field followed by zero or
+    more surface fields on the same fixed component, at most 16 real
+    coordinates in total. Time is in seconds. Default start_time=0.
+    Require end_time > start_time and step > 0. Use equal steps with count
+    ceil((end_time-start_time)/step), rounding near-integer ratios to
+    remove floating point noise. method="backward_euler" (default) or
+    "bdf2" with backward Euler startup. Capacity is lumped at nodes.
+    max_steps=10000 and save_every=1 by default, each in 1..100000.
+    Save the initial state, every save_every steps and the final state
+    exactly once. At most 10000 frames, subject to solver memory and
+    script matrix limits. Newton limits apply to each step independently.
+mpsolve, mpresult and mpplot
+    Return final field arrays, time, method, location, steps, total
+    iterations and backtracks and final step residual history. times,
+    step_iterations and step_backtracks have one row per saved frame.
+    samples has one point per row and width consecutive columns per frame.
+    stored, exchange and balance_history have one row per saved frame and
+    one column per coordinate. They give the capacity integral, signed
+    inward transfer rate and discrete balance defect respectively.
+    Defect = sources + exchange + boundary supplies + fixed reactions
+    minus the discrete storage rate. The initial defect is zero by
+    convention. Use mpplot options field, coordinate and one-based frame
+    (last saved by default). Surface fields have their own points and
+    connectivity. Use mpresult to retrieve them.
+
+L185. Subdomains, internal interfaces and local states
+
+mpstudy(m,fields,options(type="domains"))
+mpstudy(m,fields,options(type="transient",domains=1,end_time=...,step=...))
+    Use independent scalar P1 unknowns on a fixed conforming component.
+    The solver is selected automatically for restricted volumes, interface
+    fields, active transfer, local kinetics, model parameters or varying
+    boundary data. A named full region alone retains the shared solver.
+    Define 1..16 real coordinates with their own supports, in study
+    order. Cover the mesh with disjoint materials. A region field uses
+    selection or the full mesh. A surface equation uses location="boundary"
+    or "interface" and a matching named facet selection. A surface sees
+    the traces of adjacent volume fields and other fields on those faces.
+    Volume sources can only read states on their cells. Use mptransfer
+    to represent a net supply through an interface.
+
+mpparameter(m,name,value,unit)
+    Give a finite scalar a name in this component. Up to 96 parameters.
+    Convert constants to SI once. Model parameters and state names must
+    be distinct from each other and reserved symbols. Local formulas read
+    x,y[,z] in metres, t in seconds (zero for stationary studies), named
+    parameters and accessible fields. Coefficients remain passive in
+    differentiation. The declared unit of a load or transfer converts
+    the result to SI. Formula arithmetic has no dimensional inference.
+
+mpequation and mpboundary in domain studies
+    Use scalar diffusion and a local source in SI. On a surface use
+    tangential gradients and source density per area. Use fixed, flux,
+    insulated or robin exterior conditions. The fixed value may depend
+    on position, time and parameters. A flux or Robin value or coefficient
+    can also depend on local fields. Require a nonnegative Robin coefficient.
+    Use numbers, formulas or restricted native real functions. Use the
+    shared-field solver for periodic data and split mpinterface contact.
+    L186 adds volume flux vectors, gradients, algebra and Joule heating.
+
+mptransfer(m,selection,from,to,rate,unit[,options])
+    Use a named interface between opposite volumes, or a matching
+    surface and volume, or two fields on the selected surface. Name both
+    endpoints in the study. A positive rate per area leaves the first
+    and enters the second. Require compatible volume flux or surface
+    source units on both sides. The solver evaluates each signed amount
+    and its derivatives once and assembles opposite contributions.
+    Reversing facet winding leaves the direction unchanged.
+
+mpkinetics(m,field,law[,options])
+    Use a scalar equation with no transport terms. For time evolution
+    give a positive capacity. The equation is capacity times time
+    derivative equals local source, plus any incoming transfer. With
+    algebraic=1, supply a residual equal to zero and omit capacity.
+    Require consistent initial residuals and an invertible Jacobian with
+    respect to the local algebraic states. Algebraic fields can control
+    a transfer but cannot be endpoints. No higher-index DAE reduction.
+
+Domain discretisation
+    Fully coupled damped Newton with exact local derivatives. Average
+    nodal diffusivities on each simplex. Integrate reactions, storage,
+    exterior loads and transfers with lumped nodal measures. Use L184
+    time settings and limits. If an equation starts at equilibrium and
+    scales are automatic, use the magnitudes of the first Newton load
+    contributions as a residual reference. Explicit scales take priority.
+    Each field result has its own points and local cell indices.
+
+mpintegrate(result[,options]) and mpaverage(result[,options])
+    Integrate the scalar P1 field over its support, or divide that
+    integral by its measure. Include 2D thickness. For a capacity-weighted
+    amount read stored instead.
+mptrace(result,selection[,options]) and mpjump(result,from,to,selection[,options])
+    Use the selected side nodes in first-use order. Return a column of
+    volume trace values or the first trace minus the second across an
+    internal interface. Integrals, averages, traces and jumps default to
+    the final state. Option frame selects a one-based saved frame.
+mpprobe(result,points)
+    One SI position per row, dimension 2 or 3. A single column vector
+    is also accepted. Return a matrix with one column per probe and one
+    row per saved time, one row for stationary studies. Use P1 interpolation
+    and reject points outside the field support. Batch work is bounded.
+mpflux(result,selection)
+    Integrate the outward normal component of the final recovered cell
+    flux. Each face needs a unique owner on this side. This gradient
+    estimate may differ from a prescribed or assembled exchange rate.
+mpbalance(result)
+    Return the final signed balance defect. For multiple coordinates use
+    the largest absolute defect with its sign. The other measurement
+    operations require a scalar field without split contact nodes.
+
+L186. Physics interfaces and domain assembly
+
+mpphysics(m,kind,field[,options])
+    Add one scalar field and its governing terms to the active component.
+    Study it by field name. Use the L185 domain solver and L184 time
+    options. Identify each material and region before solving. The default
+    selection is the volume, except for membrane_transport. Set initial
+    to a number or position/time formula. For storage, use numeric capacity
+    and optionally capacity_unit. Other constitutive terms take SI numbers,
+    formulas or restricted native real functions as in mpequation.
+    Use coherent SI units in formulas. No automatic dimensional inference.
+
+    heat_transfer uses temperature in K, conductivity in W/(m*K), source
+    in W/m^3 and volumetric capacity in J/(m^3*K). For prescribed velocity
+    in m/s set velocity_x, velocity_y and optionally velocity_z in 3D.
+    This adds capacity times velocity dot grad T on the left and requires
+    explicit positive capacity. electric_currents uses potential in V,
+    conductivity in S/m and source in A/m^3. Both take positive scalar
+    conductivity from options or the corresponding material law.
+
+    electrostatics uses V, positive permittivity in F/m and charge_density
+    in C/m^3, default zero. The flux is electric displacement in C/m^2.
+    This equation is quasistatic, with zero capacity.
+
+    transport_diluted_species and chemical_reaction use concentration in
+    mol/m^3, capacity one by default and source in mol/(m^3*s). Supply
+    nonnegative diffusivity D in m^2/s for transport. Chemical reaction
+    defaults to zero diffusion. The flux for species u is
+        -D grad u + velocity u - mobility u grad V.
+    Velocity components and migration default to zero. Give both signed
+    mobility in m^2/(V*s) and potential naming an earlier volume voltage
+    field in the study to include migration.
+
+    membrane_transport requires a facet selection. Set location to
+    interface (default) or boundary. Defaults are unit="mol/m^2",
+    source_unit="mol/(m^2*s)" and capacity one. Set diffusivity for
+    tangential transport. For a local gate, set unit="1" and use a
+    source or a separate mpkinetics law with consistent rate units.
+
+    general_form_pde and coefficient_form_pde take unit (default "1")
+    and required source_unit. With field u and capacity C, the forms are
+        C u_t + div(-diffusion grad u + flux) = source
+        C u_t + div(-c grad u - alpha u + gamma) + beta dot grad u + a u = f.
+    Give components as flux_x, alpha_x, beta_x, gamma_x and corresponding
+    y and optional z entries. Diffusion and c are nonnegative scalars.
+    Use u_x, u_y and (in 3D) u_z for volume gradients. Gradient symbols
+    count towards the 128-symbol expression limit. Surface and transfer
+    laws read values and traces, without volume derivative symbols.
+
+mpreaction(m,fields,stoichiometry,rate,unit)
+    Supply 2..16 distinct scalar equation fields on the same support,
+    a row or column of nonzero signed coefficients in field order, and a
+    rate formula or restricted native function. Include every participant
+    in the study. Convert the rate to compatible SI source units once and
+    add each coefficient times that rate to its field source. A negative
+    coefficient denotes consumption. Use mptransfer for distinct supports.
+
+mpcouple in domain studies
+    Use "joule_heating" from electric potential V to temperature T to
+    deposit -J dot grad V in the heat equation. T must cover the current
+    field. Use "temperature_feedback" from T to V with a conductivity law
+    that depends on T. For electrical contacts couple both sides to heat.
+    Deposit current density times the signed voltage jump once per face,
+    equally divided if there are two thermal receivers. On the receiving
+    result joule_bulk, joule_contact and joule_power are the final bulk,
+    contact and total power in W. The volume source integral includes bulk
+    generation and excludes contact power. Never add the bulk power twice.
+
+Coordinate equations
+    Up to 16 real coordinates in total, including local states. Use mpfield
+    and mpequation with one-based coordinate for blocks. Refer to q_1,
+    q_2, ... in explicit basis order. Supply ordered product expressions.
+    For transfers use blocks with matching width, type and algebra.
+    Specify options(coordinate=...) for each participating pair.
+    mpkinetics and mpreaction use scalars.
+    Volume terms and their local derivatives use the same element states.
+    The solver uses a fixed conforming triangular or tetrahedral P1 mesh.
+    Fixed steps are the default. No automatic advection stabilisation is applied.
+
+L187. Adaptive studies, events, sweeps and checkpoints
+
+mpstudy(m,fields,options(type="transient",method="bdf",end_time=...))
+    Use method="bdf" or adaptive=true for SUNDIALS IDAS variable-order BDF.
+    The fully coupled domain solver treats unconstrained positive capacity
+    rows as differential and zero capacity or fixed rows as algebraic.
+    It corrects algebraic values and differential rates before sampling and
+    after switches. Supply an index-one system with consistent constraints.
+    A stationary or previous domain solution can seed initial_solution.
+    The ordered fields, units, coordinate layouts, nodes and cells must match.
+    The grid is fixed. Legacy periodic/contact constraint models must first
+    be expressed using supported domain equations and interface laws.
+
+    Set 0 < rtol < 1 (default 1e-5), and a positive atol (default 1e-8)
+    per coordinate or one for the system. IDAS controls local error using
+    absolute and relative weights. Its nonlinear solver is independent of
+    fixed-step Newton settings. max_iterations limits Newton iterations
+    per step (default 8), max_ic_iterations at initialisation (default 15).
+    Both limits are in 1..1000. Omit tolerance, absolute_tolerance, scales,
+    relaxation and max_backtracks. initial_step, min_step and max_step are
+    nonnegative in seconds. Zero selects the backend default. Omit step
+    and save_every. Specify strictly increasing output_times inside the
+    study interval. Both endpoints appear once even if omitted. These are
+    strict integration stops, up to 10000 saved times including endpoints.
+    max_steps and max_events each default to 10000 and cannot exceed 100000.
+
+mpevent(m,name,options(parameter="power",value=0,time=0.5))
+    Give the new value in the declared parameter unit. A positive period
+    repeats the event. For a state event replace time and period by field,
+    threshold in SI and direction (1 rising, -1 falling or 0 either way).
+    The root uses the P1 integral mean of the selected scalar field.
+    Use different event names. Concurrent actions follow declaration order.
+    Samples at a switch show the state after the switch. Results report
+    event_times and one-based event_indices in application order.
+
+    Inspect accepted intervals with step_times, timesteps, orders, errors
+    and iterations_per_step. errors estimates local weighted RMS error
+    for the IDAS step containing each interval. rejected_steps combines
+    error_failures and convergence_failures. Use mpplot on an adaptive
+    solution with quantity="error", "iterations", "order" or "timestep".
+
+mpsweep(m,names,matrix,study[,options(...)])
+    Create the study from this same model snapshot. For one name give
+    a row or column vector. For comma-separated parameter names give
+    one column per axis. mode="cartesian" varies the last axis fastest.
+    mode="paired" solves one row at a time. max_points defaults to 1000.
+    continuation=true uses stationary warm starts and up to max_bisections
+    intermediate points per failed target (default 8). The result carries
+    the last solution, attempts and bisections. parameters contains the
+    requested points. table gives mean, minimum, maximum and integrated
+    source of the selected scalar field (first field by default).
+
+mpsave(solution,filename[,options(overwrite=true)])
+mpload(filename)
+mpresume(solution,options(end_time=...))
+    Save a transient domain result under a new name unless overwrite is
+    explicit. Loading checks format, lengths, checksum and model data.
+    Resume the loaded or original result at its last time, with a later
+    end_time and optional new output_times. A restart keeps parameter
+    values and skips scheduled switches already applied at the join.
+    It reconstructs the solver with fresh history. Compare trajectories
+    within tolerance. Only the new segment is returned. Checkpoints are
+    bounded, versioned data records. Use trusted input files.
+
+L188. Spatial convergence and local mesh refinement
+
+mpconvergence(study[,options(...)])
+mpsolve(study,options(spatial_adaptive=true,...))
+    A mesh study runs the fully coupled domain solver on a conforming
+    P1 mesh. Level 1 is the original grid. mpconvergence defaults to
+    uniform refinement. A nonempty spatial options record on mpsolve
+    defaults to adaptive refinement. Ordinary mpsolve(study), empty
+    options or spatial_adaptive=false by itself preserve the existing
+    single study. Set refinement="uniform" or "adaptive" explicitly
+    when combining settings. Reject contradictory modes and unknown
+    keys. Use separate region fields and mptransfer for contact.
+    Legacy periodic pairs and shared-field mpinterface are unsupported.
+
+    levels (default 3) includes the initial solve. Alternatively use
+    max_refinements=levels-1. Require 2 <= min_levels (default 2)
+    <= levels <= 12. Each stationary level may start from the preceding
+    solution. Transient studies replay the entire interval on each
+    mesh with original parameters and events, evaluating initial laws
+    afresh or prolonging a supplied initial_solution. Only the final
+    mesh trajectory is returned. Check the time tolerance separately.
+
+    field defaults to the first study field. coordinate is one based
+    and defaults to 1. quantity accepts maximum (default), minimum,
+    mean, integral, source, joule_power (heat only) or flux. Only flux
+    requires boundary, a named boundary or interface of a region field.
+    The metric is evaluated at the final time in SI units. Flux uses
+    the signed outward integral of the computed constitutive flux.
+
+    For scalars compare the absolute difference with spatial_atol +
+    spatial_rtol times the larger absolute value. For each field use
+    the P1 integral RMS of the fine solution minus the prolongation
+    of the previous solution. Sum squares over all real coordinates
+    before dividing by support measure and taking the square root.
+    Use field_atol + field_rtol times the larger RMS of the two fields.
+    All checks and min_levels must pass. Relative changes use these
+    scales and are zero for two zero states. Absolute tolerances
+    default to 0, spatial_rtol to 0.001 and field_rtol to spatial_rtol.
+    Supply only finite nonnegative values. For mixed units favour
+    relative tolerances over one common nonzero field_atol.
+
+    indicator is residual, jump, recovery or combined (default).
+    The source term is h_K sqrt(measure(K)) abs(cellSource). The
+    squared flux jump contribution on each interior facet is half
+    h_F measure(F) times the squared sum of the outward normal fluxes.
+    Use co-normals on surface supports. Recovery measures the L2
+    difference from a continuous P1 gradient interpolant with nodal
+    averages weighted by element measure separately per tag. These
+    guide marking. They omit time storage and boundary loads and do
+    not give a certified error bound. Each nonzero family contributes
+    its normalised squared indicators with equal weight. Average over
+    coordinates and sum over the fields in indicator_fields (distinct
+    comma-separated names, default all). Split shared facet scores
+    equally across the two volume owners. The selection controls
+    marking only. All solved fields must still meet their tolerances.
+
+    In adaptive mode mark the smallest prefix of cells in descending
+    score order with at least mark_fraction (default 0.5, in (0,1])
+    of the total. Ties retain input order. Zero total triggers uniform
+    refinement. Split marked triangles into four and tetrahedra into
+    eight, subdividing neighbours as necessary for conformity and
+    grading. Retain parent regions, exterior and interface tags and
+    box selections on these entities. Preserve the initial polyhedral
+    geometry and independent traces. Midpoint transfer is linear on
+    each parent. Its integral is checked on each parent separately.
+
+    max_elements and max_dofs default to 100000 each (also the maxima).
+    The latter bounds vertices and total real field DOFs separately.
+    max_work counts cumulative real DOFs over completed solves (default
+    1000000, maximum 1200000). max_bytes bounds estimated working
+    storage (default and maximum 536870912), not process memory.
+    Limits are positive integers. Invalid input or a failed initial
+    solve raises R2297. A later budget stop returns the last complete
+    solution. Cancellation and numerical failures remain errors.
+
+    spatial_converged is 1 only for spatial_status="tolerance_reached".
+    Other statuses are level_limit, element_limit, dof_limit, work_limit
+    and memory_limit. converged describes the underlying solver.
+    mesh is the final CAD mesh in original length units. points and
+    values in the solution still use SI units. spatial_field and
+    spatial_quantity name the monitor. spatial_history has spatial_levels
+    rows and nine columns in order of level, volume cells, DOFs, metric,
+    absolute change, relative change, worst relative field change,
+    observed rate and marked cells before conformity closure. rate_valid
+    identifies usable log2 ratios of successive absolute changes on
+    uniform meshes. Missing rates and first-row changes have zero
+    placeholders. field_rms and field_changes are absolute and relative
+    RMS changes with one column per declared field. residual_indicators,
+    jump_indicators, recovery_indicators and the dimensionless indicators
+    are in final monitored field element order. marking_scores uses
+    full mesh cell order. mpplot with quantity="convergence" uses cell
+    count versus metric. "spatial_error" averages adjacent indicators
+    at each node for display. Checkpoint restart uses the final grid
+    without resuming the spatial loop.
+
+L189. Quadratic elements, curved geometry and adaptive studies
+
+    These extensions use the fully coupled domain solver. Existing
+    stationary and transient scripts without the new options keep their
+    previous defaults. A curved component selects this path automatically.
+
+    cadmesh(shape,h,options(geometry_order=2)) requests quadratic
+    geometry. Default 1 gives straight cells. Corner connectivity is
+    unchanged. midpoints contains edge endpoints (one based) followed
+    by the spatial coordinates of their control point in mesh units.
+    Folds or degenerate mappings are rejected. Reduce h and check the
+    geometry. Local subdivision restricts the parent map to each child.
+    It makes no further calls to CAD.
+
+    mpstudy accepts order=1 or 2, or orders with one such value per
+    declared field, in study order. The two options exclude each other.
+    All coordinates of a field share its order. P2 adds edge DOFs on
+    segments, triangles and tetrahedra. A shared P1/P2 edge retains a
+    linear trace. Geometry order is independent of approximation order.
+    The domain assembler integrates capacity, flux, source, transfer
+    and their derivatives by quadrature. The default rule has degree
+    5 on affine maps and 7 on quadratic maps. quadrature=4 through 12
+    selects a reference integration degree. The mass matrix is consistent
+    on this path. Check sensitivity to quadrature for nonlinear data.
+
+    For these studies, field_orders contains maximum field degrees,
+    element_orders follows the field support, order is the maximum for
+    that field and dofs counts its independent real unknowns including
+    prescribed nodes. geometry_order describes the mesh. cells refers to
+    corners. points and values also contain independent edge nodes.
+    orders remains the accepted time order history. mpintegrate,
+    mpaverage, mpprobe, mptrace, mpjump and mpplot use the field space.
+    For scalar volume fields face_flux stores outward constitutive
+    integrals in local opposite-vertex order. mpflux adds the selected
+    one-sided traces. Extremum monitors use nodal values.
+
+    A transient mpstudy may give adapt_times, a strictly increasing
+    vector of at most 12 times inside the interval. adapt_fraction in
+    (0,1] selects a share of indicator energy, default 0.5. At each
+    stop, refine marked cells conformingly and transfer the state and
+    saved fields onto the new nested space. Continue with current
+    parameters and a fresh integrator. Events at the stop act once.
+    Saved times include the adaptation stops. adapt_history has one
+    row per stop with time, old and new volume cell counts, old and new
+    real DOF counts, and marked cells. No coarsening or mesh motion.
+    Use scalar or per-coordinate adaptive time tolerances. Checkpoints
+    retain the final spatial layout. The old stop list is consumed.
+    Use a separate study for whole-interval spatial comparisons.
+
+    With refinement="hp", mpconvergence can choose local subdivision
+    or P1 to P2 elevation. A marked cell with a linear field and jump
+    share at most 0.75 is eligible for elevation on its vertex patch.
+    The share uses jump divided by jump plus source indicator. An
+    already quadratic or jump-dominated cell is subdivided. Mixed edges
+    enforce continuity. Field RMS uses reference-space quadrature.
+
+    indicator="goal" requires a stationary quantity="mean" or "integral"
+    without indicator_fields. Linear fields are lifted to P2. If P2
+    already occurs, use a uniformly subdivided quadratic test space.
+    A transpose tangent solve estimates a signed first-order output
+    correction including the change to prescribed traces. Absolute
+    nodal contributions are shared by incident cells for marking.
+    goal_indicators uses volume cell order. Success also requires the
+    absolute correction to meet the output tolerance. The estimate is
+    not a guaranteed bound. Each hp_history row lists level, linear and
+    quadratic element counts of the monitored field, cells requested for
+    subdivision, cells selected for promotion and signed correction
+    (zero when no goal evaluation was requested). Check spatial_status
+    for a budget stop before interpreting the last row.
+
+L190. Stationary solid mechanics, field coupling and section views
+
+mpphysics(m,"solid_mechanics",u[,options])
+    Declare one real displacement vector u on the whole component. Give
+    the field name as text. Its width is the mesh dimension. In 2D set
+    mode="plane_strain" (default) or "plane_stress". In 3D use mode="3d".
+    Plane strain constrains the transverse displacement. Plane stress
+    eliminates the transverse response locally at zero transverse traction,
+    including shear coupling for a linear anisotropic material. The tangent
+    is condensed by the same elimination.
+
+    formulation="displacement" is the default. formulation="mixed" adds a
+    continuous linear pressure field and requires quadratic displacement,
+    plane strain or 3D, and the isotropic linear, neo_hookean, mooney_rivlin,
+    yeoh or ogden model. body_force is a vector in N/m^3. gravity is a
+    vector in m/s^2, multiplied by the density in each material. Both
+    default to zero. Set material_model for the default law.
+
+mpmaterial(m,name,selection,options)
+    A solid requires exactly one material per cell. Adjacent regions are
+    perfectly bonded. Each region may override material_model, but the
+    strain convention must agree across regions. Enter nonnegative density
+    in kg/m^3 (positive for nonzero gravity), and optional free_strain as a
+    uniform dimensionless stress-free linear extension.
+
+    Use SI moduli. Supply young_modulus E and poisson_ratio nu (default 0)
+    or shear_modulus mu and bulk_modulus K. Require E>0, -1<nu<=0.5,
+    mu>0, K>0. The conversions are mu=E/(2*(1+nu)), K=E/(3*(1-2*nu)).
+    Exactly nu=0.5 means zero bulk compliance and requires mixed pressure.
+    The first Lame parameter is lambda=K-2*mu/3.
+
+    Small-strain models use sym(grad u) minus the isotropic free strain.
+    linear_elastic (default) uses the isotropic moduli. orthotropic uses
+    constants=[E1,E2,E3,nu12,nu23,nu13,G12,G23,G13]. nu12 is the negative
+    ratio of strain 2 to strain 1 under uniaxial stress in direction 1.
+    anisotropic takes 36 constants forming the symmetric 6 by 6 stiffness
+    matrix. The order is xx,yy,zz,xy,yz,xz with engineering shear strains.
+    Material axes coincide with the global basis. Directional elastic
+    matrices must be positive definite.
+
+    Finite-strain models use F=I+grad u, Fe=F/(1+e) for total free linear
+    extension e, C=transpose(Fe)*Fe and J=det(Fe). Both 1+e and J must be
+    positive. I1=trace(C), I2=(I1^2-trace(C*C))/2, I1bar=I1*J^(-2/3),
+    I2bar=I2*J^(-4/3). The Saint Venant-Kirchhoff model
+    saint_venant_kirchhoff uses elastic strain A=(C-I)/2 and energy
+    mu*trace(A*A)+(lambda/2)*trace(A)^2.
+
+    For the following four laws let X=I1bar-3 and Y=I2bar-3. Add
+    K*(J-1)^2/2 to each isochoric energy for a displacement formulation.
+      neo_hookean     mu*X/2
+      mooney_rivlin   C10*X+C01*Y, constants=[C10,C01]
+      yeoh            C10*X+C20*X^2+C30*X^3, constants=[C10,C20,C30]
+      ogden           sum over pairs of (2*mu_i/alpha_i^2) times
+                      (sum of the three isochoric principal stretches
+                      raised to alpha_i, minus 3). Supply up to 32 pairs
+                      constants=[mu1,alpha1,...] with nonzero exponents.
+    For the last three laws the constants give the initial shear modulus
+    2*(C10+C01), 2*C10 and sum(mu_i), respectively. Supply bulk_modulus
+    in addition. Other supplied moduli must agree. Omitting constants
+    gives [mu/2,0], [mu/2,0,0] and [mu,2], respectively.
+
+    The mixed potential replaces the volumetric term by -p*v-p^2/(2*K),
+    where v is the trace of small elastic strain or J-1 at finite strain.
+    Positive p means compression. For zero compliance the pressure residual
+    enforces zero v weakly. Undetermined constant pressure modes receive
+    a zero-mean gauge on the affected connected bodies. pressure_gauges
+    gives the count. The stored volumetric energy uses p^2/(2*K).
+
+mpenergy(m,u,text)
+    Supply one total energy density in J/m^3 after declaring u. The custom
+    formula replaces the default material model. Explicit per-region model
+    names still apply. Use material_model="custom" to select this formula
+    explicitly. Available symbols are I1,I2,J,I1bar,I2bar,mu,K,lambda.
+    The compiled scalar expression rules apply. First and second derivatives
+    give the first Piola stress and consistent tangent by the chain rule.
+    The supplied energy must include its volumetric response. No mixed
+    pressure, strain history or stability guarantee for a custom formula.
+
+mpboundary(m,u,selection,type[,options])
+    fixed sets all components to zero. roller sets one axis to zero or
+    constrains the normal on a single planar orientation if axis is absent.
+    displacement takes value and unit of length. Supply a full vector, or a
+    scalar and axis="x", "y" or "z" as applicable. Vertex selections support
+    fixed, displacement and axis rollers. Constrain all rigid motions per
+    connected body. Shared constraints must be compatible.
+    traction takes a vector value and pressure a scalar value, both with
+    unit of stress. Pressure acts opposite to the outward reference normal.
+    These loads use reference surface area, with no rotation or area update.
+    An unassigned exterior surface is traction free.
+
+mpcoupling(m,type,source,u,options)
+    Declare u first. thermal_expansion requires alpha (1/K) and
+    reference_temperature (K). chemical_swelling requires beta (m^3/mol)
+    and reference_concentration (mol/m^3). Give one coefficient or a vector
+    in material declaration order. Add each coefficient times the local
+    difference from reference to free_strain at each integration point.
+    Supply a matching scalar volume solution via solution, or include its
+    field in the study with u. A supplied field may use its own finite
+    element order but must share the full reference domain, component,
+    geometry and mesh. The driver block solves before equilibrium. No
+    displacement feedback to the drivers.
+
+mpstudy(m,fields[,options]) and mpsolve(study)
+    For one solid field, use a stationary fixed mesh. Optional driver fields
+    precede the solid solve. mpresult selects individual fields. order is 1
+    or 2 (default 2). quadrature accepts degree 2 through 12. The automatic
+    volume degree is 5 on straight cells and 7 on curved cells. load_steps
+    gives 1 to 1000 equal load increments, default 1. Apply the same factor
+    to loads, prescribed motion and the total free extension. The increments
+    have no physical duration. Tolerance is relative to the initial weighted
+    residual of the increment with a finite-strain roundoff floor. tolerance
+    lies strictly between 0 and 1, default 1e-8. max_iterations limits Newton
+    corrections per increment to 1 through 1000, default 30.
+
+    solver is auto, direct, minres or gmres. Auto uses sparse LU on small
+    systems within budget and MINRES otherwise. GMRES restarts at up to 48.
+    The symmetric scaling combines a displacement diagonal and a pressure
+    mass approximation of the Schur complement. The Krylov methods also
+    try a shifted Cholesky factor for moderate displacement blocks. The
+    shift applies only to the preconditioner. A linear correction is checked
+    against the unshifted system, followed by the equilibrium residual.
+    max_linear_iterations defaults to 5000 with a maximum of 100000 per
+    iterative solve. max_elements and max_dofs default to 100000 each,
+    max_bytes to 536870912. These are upper limits on requested budgets.
+    Memory estimates bound work, not process memory. No solid mpconvergence
+    or restart. A rejected trial can be retried at a smaller Newton step.
+    Invalid geometry, incompatible constraints or failed convergence raise
+    an error instead of returning a partial equilibrium.
+
+    The solid result reports points and values in metres, displacement
+    magnitudes, nodal reactions in N, reaction_force, applied_force and a
+    three-component reaction_moment about the origin in N m. pressure is
+    present for the mixed formulation, on corner rows only. dofs counts
+    prescribed and free displacement components plus pressure_dofs.
+    history holds relative residuals, load_history their load fractions,
+    iterations Newton updates and linear_iterations linear solver work.
+
+    stress (Pa) and strain are reference-volume averages per cell. Columns
+    xx,yy,zz,xy,yz,xz contain true tensor components. In finite strain use
+    Cauchy stress and total Green-Lagrange strain. principal_stress and
+    principal_strain are descending. principal_directions has three triples
+    of principal stress directions. von_mises, max_shear and the compressive
+    hydrostatic_pressure follow from the averaged stress. volumetric_strain
+    is the trace of the averaged strain. volume_ratio averages det(F) at
+    finite strain, or 1+trace(strain) at small strain. strain_energy_density
+    is in J/m^3 and strain_energy in J.
+
+mpforce(solution,boundary) and mpprobe(solution,points)
+    Sum the nodal support reactions on a named boundary once per selected
+    node, including edge nodes. Separate selections may overlap. mpprobe
+    takes reference positions in m, one row per point, and returns the
+    interpolated displacement vector in m for each row.
+
+mpplot(solution[,options]) and mpslice(solution,options)
+    A solid defaults to displacement magnitude. Select displacement_x,
+    displacement_y or displacement_z in 3D, pressure for a mixed study,
+    stress_xx or strain_xx (also yy,zz,xy,yz,xz), principal_stress_1 or
+    principal_strain_1 (also 2,3), regions, von_mises, hydrostatic_pressure,
+    max_shear, volumetric_strain, volume_ratio or strain_energy_density.
+    deformation_scale defaults to 0. Set it to 1 for physical displacements.
+    show_original overlays the reference shape. vectors accepts displacement
+    or a principal stress direction, e.g. principal_stress_1. Use flux on a
+    scalar volume field. max_arrows defaults to 80, maximum 1000.
+    Choose a section with mpslice and plane="xy" (default), "xz" or "yz".
+    Supply position in reference metres. For mpplot use clip="below" or
+    "above" with the same plane and position. A slice and clip cannot be
+    combined. Sections use a display tessellation and require a 3D volume.
+    Use show_mesh to display the edges. The Studio view budget is one
+    million points including line endpoints.
+
+The portable C++ API uses zero-based connectivity. See src/multiphysics,
+docs/multiphysics-modelling.md and examples/multiphysics.
+
+Fixed-mesh incompressible flow
+------------------------------
+
+    Use one fluid component containing triangles or tetrahedra. Its length
+    unit and planar thickness determine SI geometry. Select regions and
+    exterior boundaries by name. Give coefficients, time, positions and
+    boundary values in SI. Cover the entire volume with fluid materials.
+    Build external electric fields and solid response as separate studies.
+
+    mpmaterial(model,name,region,options(density=...,dynamic_viscosity=...))
+    requires positive density in kg/m^3 and dynamic viscosity in Pa s.
+    The latter can be an expression in x,y,z,t. rheology defaults to
+    newtonian. Specify power_law with index, carreau with index,
+    time_constant and infinite_viscosity, or bingham with yield_stress.
+    The power and Bingham laws replace shear rate by the square root of
+    (shear rate squared + regularization squared). The default
+    regularization is 1e-6 per second. The power-law coefficient sets the
+    viscosity scale at a regularized shear rate of 1 per second.
+
+    Declare mpphysics(model,"creeping_flow","flow"[,options]) to omit
+    convective inertia, or use laminar_flow for Navier-Stokes. Both use
+    quadratic velocity and linear pressure. One field names the pair.
+    body_force is a vector in N/m^3. force_x, force_y and force_z supply
+    additional scalar loads in x,y,z,t. Give a uniform initial_velocity
+    vector for a transient study. Omit z in two dimensions.
+
+    mpboundary(model,"flow",boundary,kind[,options]) accepts
+      no_slip           stationary wall, also the default
+      slip              zero normal velocity on flat facets
+      velocity          value vector or component laws x,y,z in m/s
+      flow_rate         inward value in m^3/s on a planar section
+      pressure          traction -value*n, outward unit normal n
+      normal_pressure   normal pressure load and zero tangential velocity
+      traction          value vector or component laws x,y,z in Pa
+      periodic          paired names the translated matching boundary
+    Fixed no-slip nodes take precedence at shared corners. If a pressure
+    datum is missing, solve with a gauge and report mean-zero pressure.
+    Choose a pressure reference before interpreting absolute wall loads.
+    Velocity, pressure, normal_pressure and traction may also specify
+    switch_times and factors. There must be one more factor than strictly
+    increasing times. The factor multiplies the base value or profile.
+    An implicit step ending on a switch uses the old load. The next step
+    uses the new load. Switches outside the study interval still select
+    the correct factor for a restart. Explicit events and switches inside
+    the interval are merged. A switch does not add an output frame.
+
+    mpstudy(model,"flow"[,options]) is stationary by default. Options
+    include method (newton or picard), solver (auto, direct or gmres),
+    tolerance, max_iterations, max_linear_iterations, grad_div,
+    quadrature, continuation, max_dofs, max_elements and max_bytes.
+    Positive grad_div adds a divergence penalty in viscosity units.
+    continuation ramps convection in stages. Fixed order=2 denotes
+    Taylor-Hood P2/P1. The automatic solver uses sparse direct solves on
+    eligible small systems and block-preconditioned GMRES otherwise.
+    Check residuals, the signed volume balance and divergence_l2 separately.
+
+    For type="transient" give 2 to 120 increasing times including the
+    initial frame. step is the maximum internal step in seconds. scheme
+    accepts be, backward_euler or bdf2 (default). Use adaptive=true for
+    step doubling with relative_tolerance and absolute_tolerance.
+    max_steps counts trials, including rejected steps. Interior events
+    are required stops. Start with backward Euler and reset the order
+    after events or an excessive step ratio. Frame 1 is the prescribed
+    initial state with essential velocity constraints, before evolution.
+    mpframe(solution,i) selects a one-based frame. Inspect times,
+    step_times, timesteps, errors and rejected_steps. Only requested
+    frames are retained, subject to memory and array limits.
+    Save a primary velocity result with mpsave, load with mpload and use
+    mpresume(solution,options(end_time=...)) or supply times beginning
+    at the saved time. A restart retains scalar, velocity and pressure
+    values and uses backward Euler for the first new step. New explicit
+    event times must be supplied on restart.
+
+    Declare the fluid before transported fields. Include them in the
+    comma-separated field list and add one connection per field using
+    mpcoupling(model,"fluid_transport","flow",target). Transport uses
+    linear corner fields and a conservative advective flux. Optional
+    streamline stabilization is enabled by default (stabilize=true).
+    For heat_transfer provide conductivity and volumetric capacity.
+    For transport_diluted_species give diffusivity, with optional drift
+    or mobility and a matching scalar potential solution in volts.
+    The drift contribution from the electric field is -mobility*grad(V).
+    For algebra_transport supply diffusivity, algebra, width and optional
+    unit. Keep the supplied coordinate order. Each coordinate obeys the
+    same transport operator, with independent source, decay, initial and
+    boundary data. No algebra multiplication is implied. The combined
+    limit is 16 transported real coordinates. Specify fixed, inlet, flux
+    or robin with value, and coefficient for robin. outlet allows
+    advective outflow. Unspecified faces and insulated have zero total
+    flux. A stationary scalar needs an anchor on every connected region.
+
+    mpcoupling(model,"buoyancy","T","flow",options(beta=...,
+      reference_temperature=...,gravity=...)) adds thermal feedback.
+    Study coupling is monolithic by default (Newton with continuation=1)
+    or segregated with optional relaxation on the coupling. Without feedback the solve is sequential.
+    electric_force from a potential to flow takes solution and
+    charge_density. Use the same component name and mesh. It adds
+    -charge_density*grad(V) using corner potentials. fluid_load from
+    the flow to a solid takes solution, from_boundary and to_boundary.
+    The boundaries must coincide. Integrated forces are transferred once.
+    A displacement does not update the fluid domain.
+
+    Query mpresult for individual fields. mpflowrate and mpflux on flow
+    return outward m^3/s through a named boundary. mpforce integrates
+    force on the wall in newtons. Inspect pressure on pressure_points and
+    velocity on points. Stress, vorticity, viscosity and divergence are
+    cell means. wall_shear is a vector on each original boundary facet.
+    Its display interpolates area-weighted magnitudes at boundary nodes
+    and assigns zero to interior nodes. Use the facet data for analysis.
+    mpbalance on flow is total outward minus inward rate. Transported
+    fields expose balances per coordinate, with balance equal to the
+    signed scalar defect or largest absolute defect for multiple columns.
+
+    mpprobe defaults to all velocity components. mpplot defaults to speed.
+    Choose quantity or a one-based coordinate. mpslice accepts a plane
+    and position in metres. planar=true maps a section to its two axes.
+    Add vectors="velocity" or use seeds for streamlines on a full view.
+    tube_radius>0 draws 3D tubes coloured by speed. mpstreamline takes a
+    matrix of seed points and a step in metres. mppathline takes a step
+    in seconds and interpolates velocity between saved snapshots. Use
+    max_steps and direction (forward or backward). points, speed and
+    times share one-based offsets including a final end sentinel.
+    See examples/multiphysics/fluid-flow/plane-poiseuille-flow and the flow lessons
+    in Help under Multiphysics Modelling.
+
+L192. Moving domains, structural dynamics and fluid-structure interaction
+
+    The operations return MPSolution-1 records. Use the current component
+    of one MPModel-1 per domain. For a transient solve give strictly
+    increasing times in seconds including the initial instant. Output
+    times are integration points. A segment is limited to 120 frames
+    and the mesh, frame size, work and storage limits also apply.
+    Physical lengths and displacements use metres after conversion
+    from the component length_unit. Frame indices start at 1.
+
+    mpmotion(model,options(times=...,x="...",y="...",z="..."))
+    Specify at least one component of total boundary displacement as a
+    function of reference x,y,z and time t. Other components are zero.
+    Use boundary for a named selection. The default is the exterior.
+    Unselected exterior nodes stay fixed. Begin at zero time. Choose
+    smoothing="laplace" (default) or "elastic" with poisson. A relative
+    element Jacobian below the min_jacobian bound rejects the motion.
+    Frame data include displacement, mesh_velocity, quality, jacobian,
+    min_quality, min_jacobian, gcl_error, measure and swept_volume.
+    quality_history columns are minimum relative Jacobian, minimum
+    element quality, geometric conservation defect and domain measure.
+
+    A positive remesh_quality requests conforming local refinement
+    between accepted frames for mpmotion and mpmovingtransport only.
+    max_remeshes defaults to 1 and is at most 4. Transfer P1 fields
+    on the accepted configuration and refine the reference with it.
+    remeshes counts completed changes. An already inverted element
+    cannot be repaired by this operation. Flow keeps fixed connectivity.
+
+    mpmovingtransport(model,options(...)) uses the motion arguments
+    above. initial and surface_initial activate volume and surface,
+    respectively. Supply a scalar, an initial expression in x,y,z or
+    a vector of uniform real coordinates. Coupled fields require equal
+    width (1 to 64). algebra labels R, C, H, P and O require widths 1,
+    2, 4, 5 and 8. Other basis labels retain caller coordinate order.
+    Each coordinate satisfies the same linear transport law. There is
+    no implicit product or mixing of algebra coordinates.
+    Choose surface and location="boundary" or "interface". Coefficients
+    are diffusion, relative_velocity, source and decay. Use the prefix
+    surface_ for the surface law. Velocities are relative to mesh motion
+    and projected tangentially on the surface. Backward Euler uses P1
+    fields and closed external relative fluxes. stabilize defaults to
+    true. Exchange into the surface is adsorption times bulk trace
+    minus desorption times surface density. Inventory matrices have
+    one row per frame and one column per coordinate. Check bulk_inventory,
+    surface_inventory, exchange and balance_history. mpbalance returns
+    the maximum absolute coordinate defect on the selected frame.
+
+    mpdynamics(model,options(...)) uses solid_mechanics, density and
+    fixed supports. Use order=1 or 2 (default 2). Positive tension in
+    N/m selects a transverse membrane on a plane, with density in kg/m^2
+    and body_force component 1 in Pa. For type="transient" give times.
+    spectral_radius=1 selects average-acceleration Newmark. Smaller
+    values down to 0 select generalized-alpha damping. initial_x,
+    initial_y, initial_z and velocity_x, velocity_y, velocity_z set the
+    starting displacement and velocity. load is a scalar expression in t
+    multiplying the body force, pressure and traction. Set mass_damping
+    in 1/s and stiffness_damping in s for Rayleigh damping. A linear
+    solid can have one relaxing branch with relaxation_fraction in [0,1)
+    and relaxation_time in seconds. energy_history holds kinetic and
+    strain energies in joules. Use max_iterations and tolerance for
+    nonlinear correction.
+    type="modal" takes count (default 3, maximum 64) for mass-normalised
+    undamped modes. The dense eigensolve allows up to 1536 free DOFs.
+    type="harmonic" takes frequencies in Hz. The complex convention is
+    exp(+i*2*pi*f*t). Read displacement and imaginary per frame and
+    frequency and amplitude across frames. Spectral studies use linear
+    mechanics. amplitude is the largest nodal magnitude per frame.
+
+    mpale(fluid,options(...)) uses creeping_flow or laminar_flow with
+    moving_wall on the prescribed boundary. Specify motion and smoothing
+    as for mpmotion. Use scheme="be" or "bdf2" with a backward Euler
+    startup. Velocity is quadratic and pressure linear. Mesh-relative
+    velocity transports momentum. velocity, mesh_velocity, pressure,
+    speed, flow_rate and divergence_l2 are available on fluid frames.
+
+    mpfsi(fluid,solid,options(fluid_boundary=...,solid_boundary=...))
+    requires separate models and physically coincident exterior patches
+    with opposite normals. Interior interface nodes may differ. Use
+    matching planar thicknesses. Leave the fluid interface free of
+    additional flow conditions. The velocity transfer and transposed
+    integrated load transfer preserve interface work. Omit times for a
+    stationary solve. With times the liquid uses backward Euler and the
+    solid uses average-acceleration Newmark. probe gives the reference
+    point in the solid for tip and tip_history.
+    method="aitken" relaxes interface displacement. method="newton"
+    uses a finite-difference condensed residual tangent for up to 128
+    free interface coordinates. method="newton_krylov" uses directional
+    differences of the same residual and a restarted GMRES solve, without
+    constructing the dense tangent. Use relaxation, max_iterations,
+    absolute_tolerance in metres and relative tolerance. solver selects
+    the fluid linear solver. Check history, residual, velocity_mismatch,
+    force_error and work_error on each frame. work_history contains
+    fluid and transferred work. energy_history covers the structure.
+
+    mpfsibenchmark("FSI1",options(level=0)) solves the stationary beam.
+    "FSI2" starts the transient ramp. Levels 0, 1 and 2 are supported.
+    The default FSI2 times cover 0 to 0.006 s. Give times to change the
+    grid. drag and lift are integrated on cylinder and beam together.
+    force and transferred_force refer only to the coupling interface.
+
+    Pass a full transient result to mpresume with times beginning at
+    the final saved time, or end_time for one step. The returned segment
+    repeats the accepted state at its first time. BDF2 uses the preceding
+    fluid frame. Relaxation history and FSI velocity and acceleration
+    are preserved. A material remesh uses the original deterministic
+    motion law and saved schedule to reconstruct geometry. Save the full
+    result with mpsave and use mpload to restore it (64 MiB file limit).
+    Use mpframe for single frames, mpplot for deformed views and histories,
+    mpslice for sections, mpprobe for point samples and mppathline on
+    moving fluid histories for particle positions. Diagnostic mpplot
+    quantities include energy, work, quality_history and convergence on
+    applicable transient results. Use overlay=false to hide the structural
+    outline in a full fluid view. For movies capture consecutive frames
+    with the same axis and colour limits.
+    See docs/multiphysics-modelling.md and src/multiphysics/README.md.
+
+L193. Weak equations, material laws, nonmatching transfer and verification
+
+    Each command returns a new model. Start with mpmodel, then mpcomponent.
+    Named selections use mpselect. Declare parameters with mpparameter.
+    Keep weak declarations separate from the mpstudy physics commands.
+    Use straight planar triangles or volume tetrahedra and continuous P1
+    coordinates in coherent SI. A script has at most 128 model steps.
+
+    mpunknown(m,"u",options(initial=0,unit="1",location="region"))
+    defines a real coordinate on a region, boundary, interface or global
+    support. Use selection to restrict spatial supports. A global variable
+    has one degree of freedom. Initial values accept numbers or expressions
+    in x,y,z,t and parameters. Use unique field names across components.
+    Each field reserves five of 128 symbols within the component, in
+    addition to four independent variables, parameters and property names.
+
+    mpweak(m,"u",options(value="u_t-f",dx="u_x",dy="u_y",dz="u_z"))
+    adds the integral of test*value + grad(test) dot (dx,dy,dz).
+    Omitted coefficients are zero. Omit dz on a planar mesh. Use the
+    same location and selection convention to choose the integration
+    domain. Traces on facets use tangential derivatives. Matching local
+    fields, material names and scalar parameters may occur in expressions.
+    Global equations use test=1. Terms accumulate on a row.
+    mpessential(m,"u","rim",expr) replaces the chosen rows with u-expr.
+    The optional location defaults to boundary. Prescribed data may
+    depend on position, time and parameters. Conflicting data are errors.
+
+    mpweakproduct(m,"r0,r1","a0,a1","b0,b1",A,options(scale=-1))
+    adds the scaled product of a and b to the residual of r. A is a
+    built-in or imported algebra definition. Each list has one name per
+    basis coordinate in the table's order. location and selection apply
+    to the product. The algebra option of mpunknown labels a coordinate.
+    The supplied definition determines products. Use intermediate field
+    equations for nested products. Expression and symbol limits apply.
+
+    mplaw(m,"k",options(...)) registers a property. Choose values, formula
+    or temperatures with samples. Constants and each table row hold one
+    scalar or a symmetric positive definite tensor in row-major order
+    with 4 or 9 entries. k_11, k_12, etc. expose the tensor. Scalar
+    formulas use x,y,z and temperature T. Name the temperature field with
+    input. Without input a scalar formula uses 300 K. Tables require
+    input in K and at least two strictly increasing temperature knots.
+    temperature_unit defaults to K. Set interpolation to linear or pchip
+    and extrapolation to error or constant. unit declares property data,
+    expected_unit checks against coherent SI. Verify dimensions of the
+    complete expression independently.
+
+    mplink(m,"from","to",options(rate=1,mode="exchange")) connects
+    spatial fields with compatible units. Provide source_boundary or
+    target_boundary to use named boundary traces of region fields.
+    P maps source values onto target nodes. W contains the target lumped
+    measures. The receiving residual has load rate*W*(to-P*from). For
+    exchange the source receives the negative transpose transfer.
+    Matching supports use direct permutation. Nonmatching links integrate
+    P1 products on intersections and require the same physical coverage.
+    mode="one_way" omits the return. mode="mean" instead uses the source
+    spatial average as the target drive and can span separated regions.
+
+    mpweaksolve(m,options(...)) solves all component rows together.
+    method="newton" uses sparse direct corrections. "segregated" updates
+    fields in sequence. "newton_krylov" uses direct tangent actions with
+    restarted GMRES. Preconditioner auto or none uses no matrix here.
+    block or amg requires entries. AMG requires suitable symmetric free
+    diffusion blocks. "petsc" needs the optional module and supports
+    auto, ilu, jacobi and none. Options include preconditioner,
+    max_iterations, absolute_tolerance, tolerance, max_linear_iterations,
+    linear_tolerance and degree (quadrature 1 through 12, default 4).
+    Nonlinear convergence uses the residual infinity norm relative to the
+    initial residual plus absolute tolerance. check_tangent=true also
+    assembles the tangent and compares two directional perturbations.
+
+    The default study is stationary. Supply times with 2 to 1001
+    increasing outputs for backward Euler, including the initial state.
+    Provide consistent algebraic initial data. Set adaptive=true to use
+    step doubling and accept two half steps with the atol and rtol
+    error test. max_steps counts attempted intervals. Use mpsave and
+    mpload for checkpoints. mpresume(full_result,options(times=...))
+    starts at the last accepted time. Alternatively give end_time.
+    For a stationary continuation set continuation and parameters,
+    up to 1000 values, in place of times. A separate named parameter
+    sensitivity and positive increment request two centred re-solves.
+
+    The first field is primary. mpresult(s,"u") retrieves any named row
+    group. values and residuals refer to the last state. weights, measure,
+    integral and integrals report lumped measures and field inventories.
+    balance is the sum of final equation residuals, including constraints.
+    It alone cannot establish physical conservation. samples has one
+    column per output for time or continuation. link_rates and
+    link_defects have a column per link. Diagnostics include time, steps,
+    rejected_steps, iterations, linear_iterations, residual, history
+    (last correction sequence), iterations_per_step, and on request
+    tangent_error and the final-state sensitivity column.
+
+    mpverify(s,"expression",options(field="u",time=...)) evaluates a
+    spatial reference using x,y,z,t. Defaults are the primary field and
+    final time. Returns l2_error, max_error (nodal), nodal_error,
+    reference_norm, measure and a JSON report using degree-six quadrature.
+    mporder(h,errors) fits log errors against log sizes by least squares.
+    Supply two or more positive pairs with at least two distinct sizes.
+    See docs/multiphysics-modelling.md and src/multiphysics/README.md.
+
+L194. Interactive Model Builder and result inspection
+
+    The native builder format uses UTF-8, an optional leading
+    % Pentarnion Model Builder 1 marker, comments and source-ordered
+    statements. Declarations are real, string, matrix, record or algebra.
+    Calls are allowlisted in src/multiphysics/builder.cpp. Nested options,
+    matrix expressions, order and parentheses survive authoring. Generated
+    text normalises formatting. Parsing rejects unsupported versions,
+    malformed steps and procedural constructs. Validation includes a
+    structural round trip before submission. This is a model authoring
+    subset. The usual language and numerical validations still apply.
+
+    Build Mesh executes through the last top-level cadmesh. Mesh picking
+    uses unscaled CAD coordinates. Domain and boundary selections preserve
+    physical tags. Vertex and edge selections use axis-aligned boxes,
+    which can include coincident or enclosed entities. Picking replaces
+    the local refine_box when requested. Check tags again after geometry
+    edits. The tree groups statements and displays execution indices.
+    Editing invalidates all results. Undo and Redo retain up to 40 edits.
+
+    Solve targets the last top-level mpsolve, mpweaksolve or mpsweep.
+    Run Checks includes trailing probe, assertion and presentation code.
+    Both run on a fresh worker environment without changing the console
+    session. Relative paths follow the project root for a project source,
+    the imported file folder for a loose script or the current folder. Run File presents the full plotting sequence.
+
+    The viewer displays compatible volume fields on the primary linear
+    triangle or tetrahedron mesh. P2 results display corner samples.
+    Velocity magnitude and pressure, displacement magnitude and ordered
+    scalar components are separate views. Saved scalar frames and flow
+    frames use their reported times. The viewer shows the final sweep
+    point. Other meshes and unsupported study families use script plots.
+    The integral and mean apply to the full linear mesh. View cuts and
+    deformation do not change the underlying data. PNG, HTML reports
+    and offline HTML animations are explicit file operations. Animation
+    exports contain 2 to 500 saved frames, with uniform display intervals.
+
+L195. Live Geometry, Mesh and Results
+
+    A Geometry preview consumes an immutable model snapshot. Draft
+    settings are included after a short typing pause. Apply commits them.
+    Revert discards them. Changing the committed model invalidates its
+    numerical mesh and results. A cancelled or outdated preview cannot
+    replace a later one. On failure, any previous drawing is marked as
+    the last valid geometry and picking is disabled.
+
+    The native preview planner resolves real dimension expressions,
+    literal point arrays, CAD file names and prior or nested shapes.
+    It follows the construction order, including shapes supplied
+    directly to cadmesh. Through selected step stops at the selected
+    geometry operation. Consumed operands are hidden. Refresh rereads
+    imported files. General script statements, physical solves, file
+    writes and mesh generation are never executed by a preview.
+
+    The Studio adapter uses OpenCASCADE surface triangles and CAD edges.
+    A body pick identifies a source step. Isolate limits the view to
+    the selected body. Material colours indicate an unambiguous whole
+    region or enclosing box. Check mesh tags and partial assignments
+    in Mesh. Display part numbers are local to the preview and must
+    never be used as physical tags. The display limits are 256 CAD
+    operations, 30000 numbers per point table, 64 MiB of BRep data
+    and 500000 each of points, triangles and edge segments.
+
+    Build Mesh populates Mesh for element and boundary inspection.
+    Solve populates Results for field plots, probes and comparisons.
+    Activate the desired view before PNG export. See builder-sphere,
+    builder-window and builder-assembly in examples/multiphysics/model-builder.
+
+L196. Interactive transforms and deletion
+
+    The host projects a world-space gizmo in an orthographic view. A drag
+    uses the view and bounding-box centre at press time. Each update
+    transforms the original drawing. Release commits a single model edit.
+    Escape cancels a gesture. Undo restores the entire pre-drag model.
+    Replacing or disabling the scene cancels a pending gesture. Selecting
+    a partition part transforms the entire owning CAD step. Use Through
+    selected step to transform an operand before a later operation.
+
+    Move supports world axes, coordinate planes and free movement in the
+    screen plane. A grid step rounds free pivot coordinates in model units.
+    Vertex, Edge and Surface snap to another visible display object. The
+    target is constrained to the active axes. Curved geometry uses display
+    samples. Rotate uses axis rings with optional 15 degree increments.
+    Scale applies a positive uniform factor with optional increments of
+    0.1. Planar drawing uses X, Y and rotation around Z. Camera operations
+    do not modify the model. PNG export excludes editing handles.
+
+    The native editor adjusts numeric primitive positions or translation
+    offsets when possible. For a formula it preserves the operand and
+    creates a translated result with the expected output name. A rotation
+    uses cadrotate and radians. Scaling at a nonzero pivot records a
+    translation to the origin, cadscale and a translation back. Inline
+    shapes in cadmesh can be lifted to a named declaration. The generated
+    source must round-trip through the model parser before acceptance.
+
+    The Delete action on a tree step or a body removes the corresponding
+    source step. Category headings cannot be removed. Dependent inputs,
+    selection boxes and probes may need updating. Undo and Redo use the
+    existing model history. An edit invalidates numerical snapshots.
+
+L197. Pentarnion multiphysics model document (.pmp), version 1
+
+    A document holds model source, language version, algebra context,
+    gamma and optional snapshots of the numerical mesh and result fields.
+    The result mesh is separate from the CAD grid. Saved fields include
+    available scalar values, vector samples, times, names and units. The
+    viewer can reopen them without solving. Camera settings, console and
+    solver state, undo history and external CAD files are not embedded.
+    Keep relative references in the same layout beside the document.
+    Rebuild the model if a CAD file changes.
+
+    The Qt-free penta::mp_model_file codec writes PENTAPMP, version and
+    section flags, a length-prefixed UTF-8 context and model, optional
+    numerical sections and a CRC-32 for accidental corruption. Numbers use
+    little-endian unsigned 32-bit integers or IEEE binary64. The file limit
+    is 256 MiB. Source is limited to 1 MiB. Each mesh can store up to one
+    million points, cells and faces each. Results have up to 256 fields,
+    10000 frames per field and 100000 frames in total. See model_file.cpp
+    for the layout, checks and supported context. Decoding reads no external
+    files and executes no model statements.
+
+    The desktop refreshes CAD on opening a model. Open or Revert to Saved
+    verifies the file before replacing the model. Save uses a temporary
+    file and checks the previous file contents before replacement. Save As
+    can preserve edits if the previous file changed externally. Compact
+    saving omits both numerical sections. File operations do not replace
+    the separate Send to Editor workflow for ordinary .p scripts.
+
+L198. Compact geometry tree and editable placement
+
+    Geometry presents one expandable item for a CAD definition and its
+    adjacent generated transformations. The group refers to the original
+    definition and the public result. Hidden intermediates have generated
+    source, centred or scaled names with optional numeric suffixes. They
+    must have one definition and one use in the next operation. Shared
+    or separately named steps remain accessible. A comment, expression
+    or other change to a generated operation can split the group.
+
+    Dimensions edits the original arguments and expressions. Position is
+    the current location of a reference point in model units. A primitive
+    with literal coordinates uses its centre, base centre or lower corner.
+    Otherwise the reference point is the origin mapped by the generated
+    operations. An explicitly authored transform keeps its arguments under
+    Dimensions and starts with identity placement relative to its output.
+    A planar sketch moves in XY and rotates around Z.
+
+    Rotation is the combined orientation expressed as a world axis and
+    an angle in degrees. Equivalent axis-angle pairs can be displayed as
+    the shortest turn. Scale gives the total positive uniform factor.
+    The two numeric edits keep the reference point fixed. A handle drag
+    still uses the bounding-box centre (L196). The generated script uses
+    the original operation order and cadrotate angles in radians.
+    Editing a setting previews the change. Apply records one undo step
+    for a changed model. Revert discards the pending edits.
+
+    Show Transformation History switches to individual numbered source
+    steps. The switch leaves the source, mesh, fields and undo stacks
+    unchanged. This view describes the current construction sequence.
+    Earlier, Later and Remove operate on the selected body as a whole
+    in the compact tree, or one step in the history view. To delete,
+    select the body or a source step, not a property. Verify downstream
+    references after editing or deleting a step. Model files from L197
+    reopen in either view without migration.
+
+L199. Electrochemistry and cellular models
+
+Call mpions(mesh,mode), mpmembrane(mesh,mode) or mpcell(mesh,mode).
+An optional third argument is options(...) with finite numeric values.
+Study modes are strings. Reject nonmatching dimensions, curved meshes,
+unsupported keys, invalid rates, nonfinite input and invalid count values.
+The computational API is penta::mp::cell::simulate in penta/cellular.hpp.
+See docs/multiphysics-modelling.md for worked examples.
+
+Common result
+  The primary MPSolution-1 carries mesh, mode, cell_kind, field, unit,
+  width, times, values, samples, solutions, metrics and traces. Field
+  times are seconds. A steady result has one frame. The solutions record
+  provides each named field for mpresult. A samples row holds all frames
+  at a vertex. Components vary fastest within each frame. values holds
+  the final frame. Metrics are real scalars. Traces are column vectors
+  with mode-specific axes, including profiles and time histories.
+  mpplot selects field, frame and coordinate, all indices one-based.
+  For mpcell use mpslice with position in mesh units and plane xy, xz
+  or yz. The default plane is xy. planar=true maps to two axes. An
+  empty section fails. A deformation_scale on displacement applies the
+  entire vector, even if the plotted scalar uses only one coordinate.
+  For balances and membrane jumps use metrics and traces. These studies
+  do not implement generic FEM flux, integral or restart operations.
+
+Profiles, mpions
+  Straight triangular mesh for display. Profile length in m, temperature
+  in K, voltage in V, concentration in mol/m^3 and diffusivity in m^2/s.
+  Use intervals for spatial resolution. All modes take length, intervals
+  and temperature. All except nernst take d_plus and d_minus.
+  nernst          left, right, valence, diffusivity, voltage. Omit voltage
+                  to impose RT log(left/right)/(zF) at zero flux.
+  diffusion       left, right. Supply permeability_plus and
+                  permeability_minus (m/s) together to insert a membrane
+                  in the electroneutral binary profile.
+  electrode       oxidized, reduced, overpotential, exchange (A/m^2),
+                  alpha. One-electron Butler-Volmer kinetics.
+  double_layer    bulk, permittivity (F/m), zeta, bias.
+  pnp             bulk, permittivity, z_plus, z_minus, voltage,
+                  duration (s), steps. Coupled implicit ion and potential
+                  updates with exponentially fitted transport fluxes.
+  electroosmosis  bulk, permittivity, zeta, field (V/m), viscosity
+                  (Pa s), pressure_gradient (Pa/m). Fully developed
+                  axial flow with a resolved transverse charge profile.
+
+Membrane patches, mpmembrane
+  A triangular display mesh holds independent patches. Positive applied
+  current enters, positive ionic current leaves. Shared keys are duration,
+  dt, onset and offset (ms), v0 and e_leak (mV), cm (uF/cm^2), cm_gradient
+  and g_leak (mS/cm^2). Current in uA/cm^2 is available as current except
+  under voltage clamp. Non-passive modes take density and density_gradient.
+  passive          Capacitive leak model.
+  hodgkin_huxley   g_na, e_na, g_k, e_k. Conductances in mS/cm^2,
+                   reversal potentials in mV.
+  voltage_clamp    Same ionic parameters with command (mV). The step
+                   charge is accounted for separately from ionic current.
+  markov           g_max, e_rev, open0, alpha, beta, alpha_slope,
+                   beta_slope, inactivate, recover. Rates are per ms
+                   and voltage slopes per mV. A native patch can use a
+                   general finite-state graph or custom callback.
+
+Tetrahedral volumes, mpcell
+  Shared keys are length_scale (m per mesh unit), duration (s), steps,
+  frames (including the initial state) and diffusion (m^2/s). A mesh unit
+  defaults to 1e-6 m except for resolved, which defaults to 1e-9 m.
+  resolved         Binary monovalent PNP. Set voltage (V), bulk (mol/m^3),
+                   fixed_charge (C/m^3), temperature (K), permittivity
+                   (F/m) and counter_diffusion (m^2/s). The x-extreme
+                   planes are voltage electrodes. All walls block both
+                   ions. Uses a linear tetrahedral Poisson solve and
+                   positive edge transport with internal substeps.
+  The other modes take initial (mol/m^3) and gradient. Finite volumes
+  exchange equal and opposite amounts over faces. Transmissibilities
+  use area divided by centroid distance. Check time and space refinement
+  separately as skew cells can bias the flux and transport is split.
+  calcium          Sealed single-domain tracer diffusion.
+  nucleus          Two conforming regions. Set nuclear_initial (mol/m^3)
+                   and envelope permeability (m/s).
+  branched         Active membrane facing a finite well-mixed bath.
+                   bath_ratio sets initial bath to cell volume ratio.
+  coupled          Active membrane between two meshed regions. The
+                   enclosed region is the cell. The mesh sets bath
+                   volume. The bath mean fixes the voltage reference.
+  swelling         Finite mixed bath with bath_ratio and osmotic water
+                   exchange. Use hydraulic (m/(Pa s)), osmolyte_in and
+                   osmolyte_out (mol/m^3), modulus (Pa), stiffness_gain,
+                   viscosity (Pa s) and stretch_gain. Uniform dilation
+                   about the volume centroid includes radial drag.
+                   Displacement uses mesh units. Charge follows C A V.
+  All three active modes take capacitance (F/m^2), conductance (S/m^2),
+  voltage_initial (V), applied (A/m^2), heterogeneity, temperature (K),
+  bath_initial (mol/m^3) and counter_diffusion (m^2/s). A common voltage
+  reference requires a connected electrical graph. Capacitive membrane
+  faces are included in that graph. The bulk is electroneutral.
+  C++ hosts can supply a PatchKinetics factory via penta/cell_host.hpp
+  at each reference face centre (m). The advance callback has time and
+  dt in ms, voltage in mV and dimensionless strain. The driving force is
+  computed by the volume model using the returned open_probability.

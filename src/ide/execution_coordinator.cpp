@@ -1,4 +1,5 @@
 #include "execution_coordinator.hpp"
+#include "runtime/model_workspace.hpp"
 #include "worksheet_format.hpp"
 #include "plotting/native_export.hpp"
 
@@ -150,6 +151,13 @@ quint64 ExecutionCoordinator::submit(WorkKind kind, QVector<SourceSnapshot> sour
     Request request;
     request.kind = kind;
     request.sources = std::move(sources);
+    return enqueue(std::move(request));
+}
+
+quint64 ExecutionCoordinator::previewGeometry(GeometryTask build) {
+    Request request;
+    request.kind=WorkKind::RunModel;
+    request.geometry=std::move(build);
     return enqueue(std::move(request));
 }
 
@@ -402,6 +410,9 @@ void ExecutionCoordinator::workerLoop(std::stop_token stop) {
                 bool failed = false;
             };
             std::map<QString, CheckedWorksheet> checkedWorksheets;
+            // Geometry preview has no source snapshots. It never enters the
+            // interpreter and cannot execute user statements or alter a session.
+            if (request.geometry && !request.cancellation->load()) request.geometry(*request.cancellation);
             SourceSnapshot invokedWorksheetDependencies;
             for (auto& source : request.sources) {
                 if (request.cancellation->load() || stop.stop_requested()) { result.cancelled = true; break; }
@@ -460,7 +471,17 @@ void ExecutionCoordinator::workerLoop(std::stop_token stop) {
                 options.sourceDirectory = nativePath(sourceDirectory);
                 const std::string_view text(file.snapshot.source.constData(),
                                             static_cast<std::size_t>(file.snapshot.source.size()));
-                if (request.kind == WorkKind::RunFile || request.kind == WorkKind::RunCommand || worksheetRun) {
+                if (request.kind == WorkKind::RunModel) {
+                    runtime::ExecutionOptions run;
+                    run.cancellation=request.cancellation;
+                    run.dataDirectory=file.snapshot.projectPath.isEmpty()?options.sourceDirectory:
+                        nativePath(QFileInfo(file.snapshot.projectPath).absolutePath());
+                    const auto inspect=std::move(file.snapshot.inspectModel);
+                    file.execution=runtime::executeModel(text,options,run,inspect);
+                    file.analysis=file.execution->analysis;
+                    result.cancelled=request.cancellation->load() ||
+                        file.execution->status==runtime::ExecutionStatus::Cancelled;
+                } else if (request.kind == WorkKind::RunFile || request.kind == WorkKind::RunCommand || worksheetRun) {
                     runtime::ExecutionOptions execution;
                     execution.cancellation = request.cancellation;
                     execution.backgroundJobs = m_backgroundJobs;

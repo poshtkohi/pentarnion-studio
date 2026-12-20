@@ -1,4 +1,5 @@
 #include "main_window.hpp"
+#include "model_builder.hpp"
 #include "penta_studio_product_version.hpp"
 #include "worksheet_editor.hpp"
 #include "interactive_panel_widget.hpp"
@@ -512,7 +513,8 @@ void MainWindow::buildUi() {
             return;
         }
         const auto kind=ProjectService::documentKind(relative);
-        const bool studioDocument=kind==ProjectDocumentKind::Script||kind==ProjectDocumentKind::NativeCpp||
+        const bool studioDocument=QFileInfo(relative).suffix().compare("pmp",Qt::CaseInsensitive)==0||
+            kind==ProjectDocumentKind::Script||kind==ProjectDocumentKind::NativeCpp||
             (penta::worksheet::enabled&&kind==ProjectDocumentKind::Worksheet);
         const bool workbookDocument=workbook::WorkbookDocument::supportsPath(relative);
         static const QStringList viewerSuffixes{
@@ -1121,6 +1123,18 @@ bool MainWindow::openProjectPath(const QString& manifest, QString* error, bool r
 }
 
 bool MainWindow::openSourcePath(const QString& path, QString* error) {
+    if(QFileInfo(path).suffix().compare("pmp",Qt::CaseInsensitive)==0){
+        if(m_workPending || m_cppCompiler)return fail(error,tr("Let the current calculation finish before opening Model Builder."));
+        ide::ModelBuilder builder(*m_execution,QFileInfo(path).absolutePath(),this);
+        if(!builder.openModel(path))return fail(error,builder.statusMessage());
+        if(builder.exec()==QDialog::Accepted){
+            auto* draft=new Document;
+            draft->setProperty("modelDraft",true);
+            draft->initializeNew(builder.script());
+            attachDocument(draft);
+        }
+        return true;
+    }
     if (QFileInfo(path).suffix().compare(QStringLiteral("pw"), Qt::CaseInsensitive) == 0) {
         const bool opened=openWorksheet(path,error);
         if(opened&&!m_project)setCurrentFolder(QFileInfo(path).absolutePath());
@@ -1759,6 +1773,7 @@ void MainWindow::appendExecutionOutput(const std::vector<std::string>& lines,
 }
 
 void MainWindow::applyWorkResult(const WorkResult& result) {
+    if(result.kind==WorkKind::RunModel)return; // Handled by the modal Model Builder.
     if(result.kind==WorkKind::RestoreWorksheetJobResult){applyArchivedJobRestore(result);return;}
     const bool worksheet = result.kind == WorkKind::RunWorksheetAll || result.kind == WorkKind::RunWorksheetCell;
     const bool ran = worksheet || result.kind == WorkKind::RunFile || result.kind == WorkKind::RunCommand;
@@ -1993,10 +2008,12 @@ void MainWindow::updateUi() {
     if(m_assistant)m_assistant->setScienceBusy(m_workPending);
     for (int i = 0; i < m_documents.size(); ++i) {
         const auto& tab = m_documents[i];
-        QString name = tab.document->path().isEmpty() ? tr("Recovered source") : QFileInfo(tab.document->path()).fileName();
+        const bool modelDraft=tab.document->property("modelDraft").toBool();
+        QString name = tab.document->path().isEmpty() ? (modelDraft?tr("Untitled model"):tr("Recovered source"))
+                                                      : QFileInfo(tab.document->path()).fileName();
         if (tab.document->isModified()) name += QStringLiteral(" *");
         m_tabs->setTabText(i, name);
-        m_tabs->setTabToolTip(i, tab.document->path().isEmpty() ? tr("Unsaved recovery buffer") : QDir::toNativeSeparators(tab.document->path()));
+        m_tabs->setTabToolTip(i, tab.document->path().isEmpty() ? (modelDraft?tr("Unsaved model source"):tr("Unsaved recovery buffer")) : QDir::toNativeSeparators(tab.document->path()));
     }
     const bool hasDocument = currentDocument();
     const bool canPrint = hasDocument || currentWorksheet();
@@ -2736,9 +2753,9 @@ void MainWindow::requestNewProjectDocument(ProjectDocumentKind kind, const QStri
 }
 
 void MainWindow::requestOpenSource() {
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open source file"),
-        currentFolder(), worksheet::enabled ? tr("Source and worksheets (*.p *.pw *.cpp *.cc *.cxx *.h *.hpp *.hxx)")
-        : tr("Source files (*.p *.cpp *.cc *.cxx *.h *.hpp *.hxx)"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open source or model"),
+        currentFolder(), worksheet::enabled ? tr("Source, worksheets and models (*.p *.pw *.pmp *.cpp *.cc *.cxx *.h *.hpp *.hxx)")
+        : tr("Source and models (*.p *.pmp *.cpp *.cc *.cxx *.h *.hpp *.hxx)"));
     if (path.isEmpty()) return;
     QString error;
     if (!openSourcePath(path, &error)) showError(tr("Open source"), error);

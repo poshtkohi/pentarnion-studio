@@ -4,7 +4,7 @@ Certify sector connections between polynomial exponential modes and recover an e
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`certify-polynomial-sector-connection.p`](certify-polynomial-sector-connection.p) and choose **Run File** (F5).
 
 For the worksheet, open [`certify-polynomial-sector-connection.pw`](certify-polynomial-sector-connection.pw) and choose **Run All**.

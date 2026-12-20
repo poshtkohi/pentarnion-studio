@@ -356,3 +356,4 @@ class _PortableMovie:
                                codec='H.264' if format_name == 'mp4' else 'MJPEG',
                                format=format_name, status='exported')
 )WAVE_PY"
+

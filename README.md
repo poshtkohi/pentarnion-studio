@@ -1,37 +1,51 @@
-# Pentarnion Studio
+# Pentarnion Studio 1.1
 
-Pentarnion Studio — Open-source scientific computing with symbolic mathematics and native numerical solvers, where quaternions, pentarnions, octonions, Clifford algebras and user-defined algebras are first-class objects.
+**A unified open-source environment for scientific computing with symbolic mathematics, native numerical solvers, 3D geometry, meshing and multiphysics modelling.**
 
-It combines a typed language, a command window, a script
-editor, native numerical modules and dockable scientific figures.
+Studio treats quaternions, pentarnions, octonions, Clifford algebras and user-defined algebras as first-class objects. You can also calculate with real and complex numbers in the same language. Studio preserves the order and grouping of products from symbolic expressions to numerical models.
 
-[![Pentarnion Studio showing its script editor, component time series, trajectory plots and optional Copilot](docs/images/pentarnion-studio-preview.png)](docs/images/pentarnion-studio-preview.png)
+[Download for Windows x64](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-1.1.0-Windows-x64.exe) · [Source ZIP](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-1.1.0-Source.zip) · [Checksums](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/SHA256SUMS.txt) · [Release notes](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0) · [Website](https://pentarnion.com)
 
-Project website: [pentarnion.com](https://pentarnion.com)
+[![Studio 1.1 showing a pentarnion reaction–diffusion script, two coefficient surfaces and their heat maps](docs/images/pentarnion-studio-1.1.png)](docs/images/pentarnion-studio-1.1.png)
 
-Copyright © 2026 Alireza Poshtkohi and Susanne Pumplün.
+[Run the pictured simulation](docs/demos/pentarnion_coefficient_fields.p) · The solver advances all five pentarnion coefficients on a 64 × 64 grid. The surfaces and heat maps show the final *i* and *j* components.
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23857836.svg)](https://doi.org/10.5281/zenodo.23857836)
+## Start with a model
 
-Cite the software version you used. The [project DOI](https://doi.org/10.5281/zenodo.23857836)
-covers all archived versions, including the [v0.2.0-preview.2 archive](https://doi.org/10.5281/zenodo.23857837).
-Please also cite the relevant [research papers](#research-papers).
+Open an example’s `.pprj` file, select a script and choose **Run File**. For Model Builder projects, choose **Modelling → Open from Editor** to explore the geometry, mesh, equations and results together. Save a model as a `.pmp` file or send its generated script back to the editor.
 
-Studio 1.0 supports symbolic equations and Jacobians, native C++ compilation of
-supported numerical callbacks, and ODE and PDE tools. The language specifications
-and examples describe the supported mathematical and numerical cases.
+### Geometry and Meshing
 
-## Start here
+[![Tetrahedral mesh of a conducting plate with a square opening in the Model Builder Mesh view](docs/images/studio-1.1-mesh.png)](docs/images/studio-1.1-mesh.png)
 
-- [Build Studio on Windows or Linux](docs/BUILDING.md) — prerequisites, pinned
-  dependency recipes, command-line scripts and Code::Blocks.
-- [Programming guide](documentation/source/fundamentals.md) and
-  [quick start](documentation/source/quick-start.md).
-- [Examples](examples/) and [language specifications](specs).
-- [Tested platforms and limitations](docs/TESTED_PLATFORMS.md).
-- [Third-party licences](THIRD_PARTY_NOTICES.md) and
-  [binary redistribution](docs/REDISTRIBUTION.md).
-- [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
+**[A conducting plate with a square opening](examples/multiphysics/model-builder/builder-window/)** · Cut a window in a solid using Open CASCADE, then generate a tetrahedral mesh with Gmsh. Increase the opening from 1 m to 1.5 m. With a fixed voltage across the thickness, the expected current falls from 20 A to 18 A.
+
+### Multiphysics Modelling
+
+[![Calculated temperature in kelvin around the cooled bore of a perforated plate in Model Builder](docs/images/studio-1.1-temperature.png)](docs/images/studio-1.1-temperature.png)
+
+**[Cooling a perforated plate](examples/multiphysics/model-builder/builder-perforated-plate/)** · Inspect the steady temperature field and change the bore radius. Compare the heat leaving the boundaries with the heat generated in the plate. For a coupled study, try [Joule heating](examples/multiphysics/model-builder/builder-joule-heating/), which uses electrical losses as the heat source.
+
+The [multiphysics examples](examples/multiphysics/) cover 138 projects in 15 groups, including stationary and transient studies, surface–volume coupling, solid mechanics and fluid flow. Try [quaternion diffusion](examples/multiphysics/algebra-valued-fields/adaptive-quaternion-diffusion/) to follow all four components of an algebra-valued field.
+
+## Studio 1.1 guides
+
+| Read online | What you can try | Offline copy |
+| --- | --- | --- |
+| [Quick Start](https://github.com/poshtkohi/pentarnion-studio/blob/v1.1.0/docs/guides/Pentarnion-Studio-Quick-Start.pdf) | Run a calculation and inspect a first solution. | [Download PDF](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-Quick-Start.pdf) |
+| [Programming Fundamentals](https://github.com/poshtkohi/pentarnion-studio/blob/v1.1.0/docs/guides/Pentarnion-Studio-Programming-Fundamentals.pdf) | Write scripts, work with algebras and solve differential equations. | [Download PDF](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-Programming-Fundamentals.pdf) |
+| [Geometry and Meshing](https://github.com/poshtkohi/pentarnion-studio/blob/v1.1.0/docs/guides/Pentarnion-Studio-Geometry-and-Meshing.pdf) | Construct a solid and check the quality of a mesh. | [Download PDF](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-Geometry-and-Meshing.pdf) |
+| [Multiphysics Modelling](https://github.com/poshtkohi/pentarnion-studio/blob/v1.1.0/docs/guides/Pentarnion-Studio-Multiphysics-Modelling.pdf) | Set up a coupled model, run a study and verify the result. | [Download PDF](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-Multiphysics-Modelling.pdf) |
+
+## Explore the workspace
+
+- **Native algebra and solvers** · [Evaluate a function on algebra elements](examples/special-functions/algebra-valued/), differentiate symbolic expressions or run a differential equation with a native callback.
+- **Scientific toolboxes** · Explore [special functions](docs/special-functions.md), [interpolation and approximation](docs/interpolation.md), [statistics](docs/statistics.md) and [signal processing](docs/signal-processing.md).
+- **Model Builder** · Follow the [geometry and meshing](docs/geometry-and-meshing.md) and [multiphysics](docs/multiphysics-modelling.md) examples from a sketch to a solved field.
+- **Pentarnion Copilot** · Ask about selected code, investigate diagnostics or request a check for a model. Configure a provider and review the context you share. Verify generated code and scientific results independently.
+- **Exports** · Export supported scripts to MATLAB or Python and read the generated compatibility report. The Windows installer includes neither Python nor its wheels. Install the dependencies listed in the export in your own Python environment. Machine Learning and Lean use separate, optional downloads.
+
+[Browse all examples](examples/) · [Language specifications](specs/) · [Build on Windows or Linux](docs/BUILDING.md) · [Tested platforms](docs/TESTED_PLATFORMS.md) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
 ## What is included
 
@@ -69,6 +83,12 @@ These scripts configure and build with CMake/Ninja. They do not silently downloa
 or install system packages. The documented bootstrap step prepares dependencies
 separately. The same CMake graph is used by the Code::Blocks project.
 
+## Citation
+
+Cite [Pentarnion Studio 1.1.0](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0) by Alireza Poshtkohi and Susanne Pumplün, together with the exact revision and settings you used. The [citation file](CITATION.cff) lists the authors and related work. The [Zenodo record for 1.0.0](https://doi.org/10.5281/zenodo.25111515) identifies the earlier release.
+
+The [Studio methods paper](https://arxiv.org/abs/2612.23481) describes native algebra and symbolic and numerical computation. The [reproduction projects](publications/studio/) accompany that paper. The geometry, meshing and multiphysics tools presented here came later.
+
 ## Research papers
 
 Research by Alireza Poshtkohi and Susanne Pumplün provides the mathematical
@@ -84,16 +104,15 @@ papers when using their scientific results, alongside the exact software version
 The preprints are separate research works; their manuscripts are not distributed
 under the software licence merely by being cited here.
 
-## Downloads
+## Installation and verification
 
-Installers, executable files and corresponding-source companion archives belong
-in [GitHub Releases](https://github.com/poshtkohi/pentarnion-studio/releases).
-They are not committed to source control. Only download a release whose release
-notes identify its source revision, checksums and tested platforms.
+The Windows x64 installer is unsigned. Download [SHA256SUMS.txt](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/SHA256SUMS.txt) and compare the installer digest before running it.
 
-Signing is not currently approved by SignPath Foundation. Open-source signing
-tools alone do not provide a publicly trusted Windows signing identity. See
-[signing preparation](docs/SIGNING.md).
+```powershell
+Get-FileHash -Algorithm SHA256 .\Pentarnion-Studio-1.1.0-Windows-x64.exe
+```
+
+For source builds, follow the [build guide](docs/BUILDING.md) and [CAD prerequisites](docs/cad-build.md). See the [Windows component notices](packaging/LICENSE-NOTICES.txt), [CAD sources and notices](https://github.com/poshtkohi/pentarnion-studio/releases/download/v1.1.0/Pentarnion-Studio-1.1.0-CAD-Sources.zip) and [redistribution notes](docs/REDISTRIBUTION.md).
 
 ## Licence
 
@@ -106,3 +125,5 @@ Third-party code, libraries, fonts and tools retain their own licences and
 notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
 [redistribution guidance](docs/REDISTRIBUTION.md). Users' independently authored
 models, scripts, data and results do not automatically acquire Studio's licence.
+
+Copyright © 2026 Alireza Poshtkohi and Susanne Pumplün.

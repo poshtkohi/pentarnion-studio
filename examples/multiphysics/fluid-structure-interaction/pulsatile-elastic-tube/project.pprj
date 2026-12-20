@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "A pressure pulse in a tube with an elastic roof",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "pulsatile-elastic-tube.p"
+  ]
+}

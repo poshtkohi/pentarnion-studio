@@ -20,6 +20,7 @@ struct RasterPrimitive {
     double width = 1, depth = 0;
     int kind = 0; // 0: round-capped polyline; 1: filled polygon; 2: point disks.
     std::vector<double> vertexDepths;
+    QRgb edgeInk=0; // Optional opaque stroke on the inside of a triangular facet.
 };
 
 // A host may tighten these limits; requests above the production maxima are

@@ -1,0 +1,71 @@
+PENTARNION STUDIO 1.1
+Windows distribution notices
+
+Copyright 2026 Alireza Poshtkohi and Susanne Pumplün.
+
+STUDIO AND EXPORTED PROGRAMS
+
+The accompanying NOTICE identifies the first-party Studio implementation,
+documentation, examples and reusable runtime helpers as licensed under the
+Apache License, Version 2.0. See LICENSE and NOTICE in the application
+folder and licenses\Pentarnion for the licence, attribution and third-party
+notices. The project repository is
+https://github.com/poshtkohi/pentarnion-studio
+
+Users retain their own terms for independently authored models, scripts,
+inputs, data and results. Keep PENTARNION-RUNTIME-LICENSE.txt,
+PENTARNION-RUNTIME-NOTICE.txt and PENTARNION-RUNTIME-README.txt with the
+reusable Studio helpers in Python and MATLAB exports. Python exports also
+include requirements.txt and PYTHON-DEPENDENCY-NOTICES.txt.
+
+For older exports missing those notices, the penta-export-with-notices.cmd
+helper uses an independently installed Python 3.11 or later. The installer
+contains no Python interpreter, Python wheels or MATLAB installation.
+
+THIRD-PARTY COMPONENTS
+
+Third-party libraries, tools and fonts retain their own copyrights and
+licences. Consult the relevant component files under licenses and the
+dependency records under provenance. GCC and binutils are GPL tools.
+Selected GCC runtime files carry the GCC Runtime Library Exception. Studio
+links Qt dynamically. The compiler and Qt source materials, selected library
+sources and the pagmo source and object files for relinking are under
+
+  licenses\compiler-and-qt-sources
+  licenses\shipped-lgpl-sources
+  licenses\corresponding-sources-closure-supplement-v3
+  licenses\pagmo-relink-kit
+
+The TIFF 4.7.2 build disables the JBIG codec. Source, configuration, patches
+and build notes for this variant are under licenses\libtiff-no-jbig.
+
+GEOMETRY AND MESHING
+
+Open CASCADE Technology (OCCT) 7.9.3, MSYS2 UCRT64 package 7.9.3-1, is
+used by bin\penta-cad.exe. The dependency lock identifies LGPL version 2.1
+or later with the OCCT exception. Read both files under
+bin\licenses\opencascade
+
+  LICENSE_LGPL_21.txt
+  OCCT_LGPL_EXCEPTION.txt
+
+Studio runs Gmsh 5.0.0 as a separate executable. The dependency lock
+identifies GPL version 2 or later with the Gmsh exception. Read
+bin\tools\gmsh\LICENSE.txt, CREDITS.txt and README.txt, together with the
+component notices in bin\tools\gmsh\licenses.
+
+The CAD runtime notices for libgcc, libstdc++, libwinpthread and oneTBB
+are in bin\licenses\cad-runtime. See provenance\cad.lock.json and
+provenance\cad-runtime.json for package versions, origins and file hashes.
+
+Machine Learning and Lean are separate downloads. Consult the notices
+distributed with each optional toolbox.
+
+YOUR WORKSPACE
+
+Setup installs Studio for the current user. Keep projects in your Documents
+workspace or another folder outside the application directory. Updates add
+missing examples without replacing your edits. Close Studio and command-line
+tools before updating or removing the application. Uninstall removes the
+application folder, including its settings and caches, and leaves the
+separate workspace and installer recovery files in place.

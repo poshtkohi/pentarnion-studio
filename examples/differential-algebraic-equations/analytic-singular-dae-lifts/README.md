@@ -4,7 +4,7 @@ Find an exact removable-pivot branch, verify an implicit higher-jet chart, and r
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`certify-analytic-branches.p`](certify-analytic-branches.p) and choose **Run File** (F5).
 
 For the worksheet, open [`certify-analytic-branches.pw`](certify-analytic-branches.pw) and choose **Run All**.

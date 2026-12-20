@@ -1,4 +1,5 @@
 #include "interpreter.hpp"
+#include "model_workspace.hpp"
 #include "filesystem_operations.hpp"
 #include "serialization_io.hpp"
 #include "regex_operations.hpp"
@@ -6,6 +7,8 @@
 #include "symbolic_data.hpp"
 #include "trajectory_word_fit.hpp"
 #include "algebra/elementary_capabilities.hpp"
+#include "algebra/special_functions.hpp"
+#include "algebra/special_algebras.hpp"
 #include "matrix_value.hpp"
 #include "task_scheduler.hpp"
 #include "task_synchronization.hpp"
@@ -21,6 +24,9 @@
 #include "research_capture.hpp"
 #include "research/research_archive.hpp"
 #include "science/extended_science.hpp"
+#include "science/interpolation.hpp"
+#include "science/signal_filters.hpp"
+#include "science/signal_transforms.hpp"
 #include "dae/linear_dae.hpp"
 #include "ode/linear_delay.hpp"
 #include "ode/linear_ito.hpp"
@@ -84,6 +90,25 @@
 #include "graph/network_solver.hpp"
 #include "geometry/geometry_module.hpp"
 #include "geometry/extra_geometry.hpp"
+#include "science/cad_backend.hpp"
+#include "language/cad_names.hpp"
+#include "language/multiphysics_names.hpp"
+#include <penta/advanced.hpp>
+#include <penta/adaptation.hpp>
+#include <penta/mechanics.hpp>
+#include <penta/expression.hpp>
+#include <penta/flow_time.hpp>
+#include "motion_runtime.hpp"
+#include "weak_runtime.hpp"
+#include <penta/cellular.hpp>
+#include "mp_petsc.hpp"
+#include <penta/fluid_structure.hpp>
+#include <penta/streamlines.hpp>
+#include <penta/deformation.hpp>
+#include <penta/checkpoint.hpp>
+#include <penta/studies.hpp>
+#include <bit>
+#include <penta/physics.hpp>
 #include "fem/fem_solver.hpp"
 #include "fem/volume_cell_conversion.hpp"
 #include "orbits/bifurcation.hpp"
@@ -341,6 +366,20 @@ std::string valueText(const Value& value) {
             return type.name+" object";
         }
         const auto& fields=(*x)->fields;
+        if(const auto it=fields.find("format");it!=fields.end()) {
+            if (const auto* id=std::get_if<std::string>(&it->second)) {
+                auto count=[&](const char* key) {
+                    auto field=fields.find(key);
+                    if (field!=fields.end())
+                        if (auto n=std::get_if<I>(&field->second)) return integerText(*n);
+                    return std::string("?");
+                };
+                if (*id=="PentarnionCAD-v1")
+                    return "CAD shape ("+count("faces")+" faces, "+count("solids")+" solids)";
+                if (*id=="PentarnionCADMesh-v1")
+                    return "CAD mesh ("+count("node_count")+" nodes, "+count("cell_count")+" cells)";
+            }
+        }
         const auto format=structureFormat(fields);
         if(format=="PentaCore/sequence"||format=="PentaCore/keyed"){
             const auto kind=fields.find("kind"),size=fields.find("size");
@@ -802,7 +841,10 @@ private:
 #include "numeric_helpers.inc"
 #include "universal_helpers.inc"
 #include "universal_array_helpers.inc"
+#include "special_functions_runtime.inc"
+#include "interpolation_helpers.inc"
 #include "tensor_helpers.inc"
+#include "signal_processing_helpers.inc"
 #include "ml_runtime.inc"
 #include "ml_algebra.inc"
 #include "ml_model_core.inc"
@@ -846,6 +888,8 @@ private:
 #include "pde_ensemble_helpers.inc"
 #include "geometry_helpers.inc"
 #include "extra_geometry_helpers.inc"
+#include "cad_helpers.inc"
+#include "multiphysics_helpers.inc"
 #include "fem_helpers.inc"
 #include "bifurcation_helpers.inc"
 #include "experiment_bundle_helpers.inc"
@@ -1313,7 +1357,7 @@ private:
             if(topic.empty())emitLine("Pentarnion Studio language: types integer/real/pentarnion/complex/string/matrix/vector/callback/options/tuple; indexing A(:,2), A(1:end); ranges a:b or a:step:b; if/else, for, while, functions; help(\"foundations\") lists the new scientific APIs.",span);
             else if(topic=="foundations"){
                 emitLine("Foundations: callback f=@square or @(real x)=>x*x (snapshot captures); typed multiple outputs [real a,real b]=f(x); options defaults, named arguments and import \"helpers.p\" as science; native function real f(real x){return x*x;} compiles and caches the supported pure scalar subset.",span);
-                emitLine("Arrays: reshape, diag, logical masks, find, meshgrid/ndgrid, dot and norm. Calculus: interp1, deval, trapz/cumtrapz, diff, gradient, divergence, laplacian and integral(callback,a,b[,options]). CPU: threads(0) selects automatic, threads(n) accepts 1..256 as an upper bound, and parallel_info() reports capacity and native grants. See examples/README.txt for language foundations, array shapes, numerical calculus and parallel vectors.",span);
+                emitLine("Arrays: reshape, diag, logical masks, find, meshgrid/ndgrid, dot and norm. Interpolation: interp1, interp2, interp3, interpnd and scatteredinterp. Calculus: deval, trapz/cumtrapz, diff, gradient, divergence, laplacian and integral(callback,a,b[,options]). CPU: threads(0) selects automatic, threads(n) accepts 1..256 as an upper bound, and parallel_info() reports capacity and native grants. See examples/README.txt for language foundations, array shapes, numerical calculus and parallel vectors.",span);
             }
             else if(topic=="for")emitLine("for(n=1:10){ ... } iterates a real range/vector; break and continue are supported. The iterator and body declarations have local scope.",span);
             else if(topic=="while")emitLine("while(condition){ ... } repeats while a real scalar is nonzero; break and continue are supported.",span);
@@ -1671,7 +1715,7 @@ private:
         static constexpr std::string_view fileOperations[]={
             "save","load","saveanalysis","loadanalysis","savearchive","loadarchive",
             "saveexperiment","loadexperiment","experimentbundle","exportexperiment","exportgraphics",
-            "exportframes","readmatrix","writematrix","meshread","meshwrite","import_algebra",
+            "exportframes","readmatrix","writematrix","meshread","meshwrite","cadread","cadwrite","cadmeshwrite","import_algebra",
             "savegraphlayout","loadgraphlayout","saveplottemplate","loadplottemplate","newcandidaterun","exportodecandidate"
         };
         return std::find(std::begin(fileOperations),std::end(fileOperations),name)!=std::end(fileOperations);
@@ -1688,6 +1732,7 @@ private:
         std::vector<Value> arguments=supplied;
         for(auto& argument:arguments)if(std::holds_alternative<IntegerRange>(argument)||std::holds_alternative<RealRange>(argument))argument=rangeMatrix(argument,span);
         if(auto tensor=tensorCall(expression,arguments))return *tensor;
+        if(auto value=specialFunctionCall(expression,arguments))return *value;
         if(auto value=universalArrayCall(expression,arguments))return *value;
         if(auto value=universalCall(expression,arguments))return *value;
         if(auto value=developerToolsCall(expression,arguments))return *value;
@@ -1716,6 +1761,8 @@ private:
         if(auto value=femCall(expression,arguments))return *value;
         if(auto value=bifurcationCall(expression,arguments))return *value;
         if(auto value=experimentBundleCall(expression,arguments))return *value;
+        if(auto value=cadCall(expression,arguments))return *value;
+        if(auto value=multiphysicsCall(expression,arguments))return *value;
         if(auto value=extraGeometryCall(expression,arguments))return *value;
         if(auto value=geometryCall(expression,arguments))return *value;
         if(auto value=chaosCall(expression,arguments))return *value;
@@ -1746,6 +1793,7 @@ private:
         if(auto value=specialStructureCall(expression,arguments))return *value;
         if(auto value=networkCall(expression,arguments))return *value;
         if(auto value=graphCall(expression,arguments))return *value;
+        if(auto value=signalProcessingCall(expression,arguments))return *value;
         if(auto value=scienceDataCall(expression,arguments))return *value;
         if(auto value=evolutionCall(expression,arguments))return *value;
         if(auto value=derivativeModelCall(expression,arguments))return *value;
@@ -1756,6 +1804,7 @@ private:
         if(auto value=rootsCall(expression,arguments))return *value;
         if(auto value=foundationCall(expression,arguments))return *value;
         if(auto value=parallelCall(expression,arguments))return *value;
+        if(auto value=interpolationCall(expression,arguments))return *value;
         if(auto value=foundationNumericCall(expression,arguments))return *value;
         if(auto value=utilityCall(expression,arguments))return *value;
         if(auto value=dataFileCall(expression,arguments))return *value;
@@ -2558,6 +2607,66 @@ std::optional<ode::ProjectLibraryOptions> documentNativeLibraryForSource(
     auto physical=std::filesystem::weakly_canonical(source,error);
     if(error)return std::nullopt;
     return ode::ProjectLibraryOptions{std::move(physical)};
+}
+
+ExecutionResult executeModel(std::string_view source,const language::AnalysisOptions& options,
+                             const ExecutionOptions& execution,const std::function<void(const ModelWorkspace&)>& inspect) {
+    Environment variables;
+    Timer timer;
+    double compilation=0;
+    Random random;
+    detail::ParallelState parallel;
+    detail::ResearchCapture capture;
+    StagedBackgroundJobs jobs;
+    auto result=executeEnvironment(source,options,execution,variables,timer,compilation,random,parallel,capture,
+                                   false,false,detail::ResearchInvocationMode::File,&jobs);
+    if (!result.ok() || !inspect) return result;
+    auto lookup=[&](std::string_view path)->const Value* {
+        const auto* map=&variables;
+        for (;;) {
+            const auto end=path.find('.');
+            const auto it=map->find(std::string(path.substr(0,end)));
+            if (it==map->end()) return nullptr;
+            if (end==std::string_view::npos) return &it->second;
+            const auto* record=std::get_if<RecordValue>(&it->second);
+            if (!record || !*record) return nullptr;
+            map=&(*record)->fields;
+            path.remove_prefix(end+1);
+        }
+    };
+    ModelWorkspace view;
+    view.table=[&](std::string_view path) {
+        ModelWorkspace::Table out;
+        const auto* value=lookup(path);
+        if (!value) return out;
+        if (const auto* matrix=std::get_if<MatrixValue>(value); matrix && *matrix && !(*matrix)->pentarnion) {
+            const auto& data=**matrix;
+            out.rows=data.rows;
+            out.columns=data.columns;
+            out.data.reserve(data.values.size());
+            for (const auto& element:data.values) {
+                if (out.data.size()%4096==0 && execution.cancellation && execution.cancellation->load())
+                    throw std::runtime_error("Model inspection cancelled.");
+                out.data.push_back(element.coefficients()[0]);
+            }
+        } else if (const auto* x=std::get_if<double>(value)) out={1,1,{*x}};
+        else if (const auto* i=std::get_if<I>(value)) out={1,1,{static_cast<double>(*i)}};
+        return out;
+    };
+    view.text=[&](std::string_view path) {
+        const auto* v=lookup(path);
+        const auto* s=v?std::get_if<std::string>(v):nullptr;
+        return s?*s:std::string{};
+    };
+    view.keys=[&](std::string_view path) {
+        std::vector<std::string> keys;
+        const auto* v=lookup(path);
+        const auto* record=v?std::get_if<RecordValue>(v):nullptr;
+        if (record && *record) for (const auto& item:(*record)->fields) keys.push_back(item.first);
+        return keys;
+    };
+    inspect(view);
+    return result;
 }
 
 ExecutionResult execute(std::string_view source, const language::AnalysisOptions& options,

@@ -82,11 +82,10 @@ Studio itself; .^ entrywise semantics are retained. Unsupported algebra division
 inside target ODE Jacobians fails export.
 
 EXPLICIT ODE ADAPTERS
-With the target ODE flag or --scientific-adapters, method="erk" maps to SciPy RK45 or MATLAB ode45 for
+With --scientific-adapters, method="erk" maps to SciPy RK45 or MATLAB ode45 for
 real, Pentarnion and supported immutable-table scalar states and parameters. This
 values-only adapter supports explicit output_times, t0/t1, sample_step,
-rtol/atol, initial_step and max_step. Supported real-valued root callbacks may
-set direction and terminal flags. Mass, explicit Jacobian and sensitivity
+rtol/atol, initial_step and max_step. Event, mass, Jacobian and sensitivity
 options are unsupported in this adapter. Target adaptive stepping and
 interpolation differ from the Studio integrator. ODEs over immutable algebra tables require ERK.
 
@@ -152,19 +151,17 @@ With both scientific and target BDF opt-ins:
 Target solver dense storage/object overhead differs from Studio; max_bytes bounds
 the retained numeric hybrid result, not a promise of an identical process peak.
 
-Both targets bundle their editable runtime, Apache-2.0 licence and attribution.
-Python requirements.txt lists NumPy and the dependencies used by the export.
-Plots use Matplotlib, mapped ODE solvers use SciPy and symbolic work uses SymPy. MATLAB
+Python requires NumPy; plots use Matplotlib and explicit BDF uses SciPy. MATLAB
 requires script-local functions and ode15s/deval for its ODE adapter. Basic figures,
 subplots, arrows and labels map through plotting adapters. The portable figure
 subset also supports captions, axis limits, view angles, line styles, legends
-and compact PNG, SVG and PDF export with explicit dimensions and DPI. Layout, fonts and
+and compact PNG export with explicit dimensions and DPI. Layout, fonts and
 math typesetting follow the target renderer. Studio window docking/tiling
 remains outside this subset.
 
 A one-argument readmatrix("relative/path.csv") can bundle a numeric CSV from
 within the entry script's directory. The exported script reads the copied data
-from its own bundle and writes supported figures within that bundle. The generated
+from its own bundle and writes supported PNGs within that bundle. The generated
 files can be moved together or launched from a different working directory.
 
 The three numerical quaternion ODE benchmarks use the scientific adapter option.

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Digital filter design and streaming",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "filter-design.p",
+    "streaming-and-zero-phase.p"
+  ]
+}

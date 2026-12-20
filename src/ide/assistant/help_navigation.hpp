@@ -20,12 +20,57 @@ inline constexpr const char* coreProgramming[] = {
     "PENTA-core-oop-interfaces", "PENTA-native-functions", "PENTA-native-extensions",
     "PENTA-native-extension-sdk"
 };
-inline constexpr const char* toolboxes[] = {"PENTA-symbolic", "PENTA-ode", "PENTA-pde", "PENTA-optimisation", "PENTA-ml", "PENTA-ml-algebra", "PENTA-ml-tree", "PENTA-parallel", "PENTA-interactive-controls-animation", "PENTA-lean-proof"};
+inline constexpr const char* toolboxes[] = {"PENTA-symbolic", "PENTA-special-functions", "PENTA-ode", "PENTA-pde", "PENTA-geometry-and-meshing", "PENTA-multiphysics-modelling", "PENTA-optimisation", "PENTA-statistics", "PENTA-interpolation", "PENTA-signal-processing", "PENTA-ml", "PENTA-ml-algebra", "PENTA-ml-tree", "PENTA-parallel", "PENTA-interactive-controls-animation", "PENTA-lean-proof"};
 inline constexpr const char* research[] = {"PENTA-research", "PENTA-stage-a", "PENTA-stage-b", "PENTA-stage-c",
                                             "PENTA-stage-d", "PENTA-stage-e", "PENTA-stage-f"};
 inline constexpr const char* studioTools[] = {"PENTA-copilot"};
 inline constexpr const char* symbolicLessons[] = {"PENTA-symbolic-declarations", "PENTA-symbolic-odes",
                                                   "PENTA-symbolic-charts", "PENTA-symbolic-advanced"};
+inline constexpr const char* specialFunctionTopics[] = {
+    "PENTA-special-functions-scalar", "PENTA-special-functions-algebra",
+    "PENTA-special-functions-certified"};
+inline constexpr const char* statisticsTopics[] = {
+    "PENTA-statistics-descriptive", "PENTA-statistics-distributions",
+    "PENTA-statistics-bootstrap", "PENTA-statistics-inference",
+    "PENTA-statistics-bayesian", "PENTA-statistics-sensitivity"};
+inline constexpr const char* interpolationTopics[] = {
+    "PENTA-interpolation-one-dimensional", "PENTA-interpolation-grids",
+    "PENTA-interpolation-scattered", "PENTA-interpolation-algebra"};
+inline constexpr const char* cadTopics[] = {
+    "PENTA-cad-primitives", "PENTA-cad-operations", "PENTA-cad-profiles",
+    "PENTA-cad-meshing", "PENTA-cad-fem", "PENTA-cad-exchange",
+    "PENTA-cad-cells", "PENTA-cad-design", "PENTA-cad-applications"};
+inline constexpr const char* multiphysicsTopics[] = {
+    "PENTA-mp-components", "PENTA-mp-materials", "PENTA-mp-heat",
+    "PENTA-mp-electric", "PENTA-mp-results", "PENTA-mp-slab",
+    "PENTA-mp-equations", "PENTA-mp-reactions", "PENTA-mp-joule", "PENTA-mp-feedback",
+    "PENTA-mp-transient-heat", "PENTA-mp-transient-reaction", "PENTA-mp-exchange", "PENTA-mp-surface",
+    "PENTA-mp-domains", "PENTA-mp-transfers", "PENTA-mp-internal",
+    "PENTA-mp-kinetics", "PENTA-mp-loads", "PENTA-mp-probes",
+    "PENTA-mp-physics", "PENTA-mp-capacitor", "PENTA-mp-contact-power", "PENTA-mp-species",
+    "PENTA-mp-chemistry", "PENTA-mp-gating", "PENTA-mp-forms", "PENTA-mp-algebra",
+    "PENTA-mp-adaptive", "PENTA-mp-initialisation", "PENTA-mp-events", "PENTA-mp-diagnostics",
+    "PENTA-mp-sequence", "PENTA-mp-sweep", "PENTA-mp-restart",
+    "PENTA-mp-spatial", "PENTA-mp-refinement", "PENTA-mp-indicators", "PENTA-mp-replay",
+    "PENTA-mp-orders", "PENTA-mp-curved", "PENTA-mp-mixed", "PENTA-mp-quadrature",
+    "PENTA-mp-remesh", "PENTA-mp-hp", "PENTA-mp-goal",
+    "PENTA-mp-solid", "PENTA-mp-solid-loads", "PENTA-mp-solid-materials",
+    "PENTA-mp-solid-mixed", "PENTA-mp-solid-thermal", "PENTA-mp-solid-swelling",
+    "PENTA-mp-hyperelastic", "PENTA-mp-energy", "PENTA-mp-solid-results",
+    "PENTA-mp-solid-movie",
+    "PENTA-mp-flow", "PENTA-mp-flow-bc", "PENTA-mp-flow-materials", "PENTA-mp-flow-laminar",
+    "PENTA-mp-flow-force", "PENTA-mp-flow-time", "PENTA-mp-flow-paths",
+    "PENTA-mp-flow-transport", "PENTA-mp-flow-heat", "PENTA-mp-flow-solid",
+    "PENTA-mp-moving-mesh", "PENTA-mp-moving-transport", "PENTA-mp-dynamics", "PENTA-mp-vibration", "PENTA-mp-ale", "PENTA-mp-fsi", "PENTA-mp-benchmark", "PENTA-mp-motion-results",
+    "PENTA-mp-weak", "PENTA-mp-global", "PENTA-mp-weak-surface", "PENTA-mp-weak-dae", "PENTA-mp-weak-links",
+    "PENTA-mp-weak-materials", "PENTA-mp-weak-solvers", "PENTA-mp-weak-continuation", "PENTA-mp-weak-product", "PENTA-mp-weak-verify",
+    "PENTA-mp-builder", "PENTA-mp-builder-geometry", "PENTA-mp-builder-gizmo", "PENTA-mp-builder-file",
+    "PENTA-mp-builder-mesh", "PENTA-mp-builder-physics",
+    "PENTA-mp-builder-source", "PENTA-mp-builder-results",
+    "PENTA-mp-ions", "PENTA-mp-pnp", "PENTA-mp-patches", "PENTA-mp-channels", "PENTA-mp-compartments", "PENTA-mp-cell-electric", "PENTA-mp-cell-swelling", "PENTA-mp-cell-host" };
+inline constexpr const char* signalTopics[] = {
+    "PENTA-signal-fourier", "PENTA-signal-filtering", "PENTA-signal-resampling",
+    "PENTA-signal-wavelets", "PENTA-signal-algebra"};
 inline constexpr const char* odeTopics[] = {"PENTA-ode-first-solve", "PENTA-ode-methods", "PENTA-ode-events",
                                            "PENTA-ode-output", "PENTA-ode-models"};
 inline constexpr const char* pdeTopics[] = {"PENTA-pde-diffusion", "PENTA-pde-flux", "PENTA-pde-finite-elements"};
@@ -41,6 +86,12 @@ struct HelpSubtopics {
 };
 inline constexpr HelpSubtopics helpSubtopics[] = {
     {"PENTA-symbolic", "Lessons", symbolicLessons},
+    {"PENTA-special-functions", "Topics", specialFunctionTopics},
+    {"PENTA-statistics", "Topics", statisticsTopics},
+    {"PENTA-interpolation", "Topics", interpolationTopics},
+    {"PENTA-geometry-and-meshing", "Topics", cadTopics},
+    {"PENTA-multiphysics-modelling", "Topics", multiphysicsTopics},
+    {"PENTA-signal-processing", "Topics", signalTopics},
     {"PENTA-ode", "Topics", odeTopics},
     {"PENTA-pde", "Topics", pdeTopics},
     {"PENTA-optimisation", "Topics", optimisationTopics},
@@ -56,7 +107,7 @@ inline const HelpSubtopics* helpChildren(QStringView parent) {
 inline constexpr HelpGroup helpGroups[] = {
     {"Getting Started", "Language basics, scripts, and how Studio represents algebra.", gettingStarted},
     {"Core Programming", "Typed values, control flow, functions, figures, errors, files, data structures, and classes.", coreProgramming},
-    {"Toolboxes", "Symbolic computing, differential equations, optimisation, machine learning, parallel work, and more.", toolboxes},
+    {"Toolboxes", "Symbolic computing, special functions, differential equations, geometry and meshing, Multiphysics Modelling, optimisation, statistics, machine learning, parallel work, and more.", toolboxes},
     {"Advanced Research", "Exact arithmetic, algebraic classification, differential structure, and validated solvers.", research},
     {"Studio Tools", "Context sharing and reviewed changes with Copilot.", studioTools}
 };
@@ -65,6 +116,17 @@ struct HelpCommandGroup {
     const char* title;
     const char* primaryNames;
 };
+inline constexpr char cadCommands[] =
+    "cadrectangle|caddisk|cadellipse|cadpolygon|cadbox|cadsphere|cadcylinder|cadcone|cadtorus|"
+    "cadunion|cadintersect|caddifference|cadfragment|cadtranslate|cadrotate|cadscale|cadmirror|"
+    "cadextrude|cadrevolve|cadloft|cadsweep|cadsew|"
+    "cadread|cadwrite|cadmesh|cadplot|cadmeshwrite|cadgroups|cadfillet|cadchamfer";
+inline constexpr char multiphysicsCommands[] =
+    "mpions|mpmembrane|mpcell|mpunknown|mpweak|mpessential|mplaw|mplink|mpweakproduct|mpweaksolve|mpverify|mporder|"
+    "mpmodel|mpcomponent|mpselect|mpindices|mpmaterial|mpproperty|mpconvert|"
+    "mpphysics|mpreaction|mpfield|mpboundary|mpinterface|mpequation|mpcouple|mpexchange|mpstudy|mpsolve|mpconvergence|mpresult|mpplot|"
+    "mpevent|mpsweep|mpsave|mpload|mpresume|mpparameter|mptransfer|mpkinetics|mpintegrate|mpaverage|mpflux|mptrace|mpjump|mpprobe|mpbalance|"
+    "mpenergy|mpcoupling|mpforce|mpslice|mpflowrate|mpframe|mpstreamline|mppathline|mpmotion|mpmovingtransport|mpdynamics|mpale|mpfsi|mpfsibenchmark";
 inline constexpr HelpCommandGroup helpCommandGroups[] = {
 #include "help_command_groups.inc"
 };

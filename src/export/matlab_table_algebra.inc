@@ -131,3 +131,4 @@ solution=densesolve(penta_table_operator(a,rightEquation),b.c.');
 out=penta_table_coordinates(a.table,solution);
 end
 )PENTA_TABLE_M"
+

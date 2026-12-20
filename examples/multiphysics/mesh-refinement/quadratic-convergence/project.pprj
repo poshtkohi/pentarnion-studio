@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Linear and quadratic convergence for a smooth source",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "quadratic-convergence.p"
+  ]
+}

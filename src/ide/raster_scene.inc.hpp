@@ -46,7 +46,7 @@ RasterPlotTask rasterSnapshot(QSize pixels,double dpr,const std::array<QImage,5>
     target.titleLatex=state.titleLatex;target.xLabelLatex=state.xLabelLatex;target.yLabelLatex=state.yLabelLatex;target.zLabelLatex=state.zLabelLatex;target.captionLatex=state.captionLatex;
     target.vectors=state.vectors;
     for(const auto& curve:state.curves){target.curves.emplace_back();target.curves.back().label=curve.label;}
-    if(state.mesh){target.mesh.emplace();if(!state.mesh->scalars.empty()){const auto [low,high]=std::minmax_element(state.mesh->scalars.begin(),state.mesh->scalars.end());target.mesh->scalars={*low,*high};}}
+    if(state.mesh){target.mesh.emplace();target.mesh->elementEdges=state.mesh->elementEdges;if(!state.mesh->scalars.empty()){const auto [low,high]=std::minmax_element(state.mesh->scalars.begin(),state.mesh->scalars.end());target.mesh->scalars={*low,*high};}}
     snapshot->labelImages=publicationLabels?*publicationLabels:rasterLabelImages;snapshot->colorScale=colorScale;
     snapshot->legendLayout=legendLayout;
     snapshot->window=vtkSmartPointer<vtkGenericOpenGLRenderWindow>::New();snapshot->window->SetReadyForRendering(false);

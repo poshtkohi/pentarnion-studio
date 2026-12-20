@@ -27,6 +27,7 @@ bool closeColor(QColor actual,QColor expected,int tolerance=1) {
 class RasterDepthTests final:public QObject {
     Q_OBJECT
 private slots:
+    void meshEdgesFollowFaceDepth();
     void intersectingTrianglesUseDepthAtEachPixel();
     void translucentLayersAreSortedAtEachPixel();
     void opaqueGeometryOccludesTransparentLayers();
@@ -36,6 +37,16 @@ private slots:
     void cancellationAndQuotaFailuresAreExplicitAndCheap();
     void malformedGeometryDoesNotProduceAnImage();
 };
+
+void RasterDepthTests::meshEdgesFollowFaceDepth() {
+    auto face=triangle(Qt::cyan,{.1,.7,.7});
+    face.width=3;
+    face.edgeInk=qRgb(22,57,79);
+    const auto result=draw({face,rectangle(Qt::yellow,.5)});
+    QCOMPARE(result.pixelColor(4,2),QColor(22,57,79));
+    QCOMPARE(result.pixelColor(6,6),QColor(Qt::cyan));
+    QCOMPARE(result.pixelColor(25,2),QColor(Qt::yellow));
+}
 
 void RasterDepthTests::intersectingTrianglesUseDepthAtEachPixel() {
     std::vector<RasterPrimitive> values{triangle(Qt::red,{.1,.9,.1}),triangle(Qt::blue,{.5,.5,.5})};

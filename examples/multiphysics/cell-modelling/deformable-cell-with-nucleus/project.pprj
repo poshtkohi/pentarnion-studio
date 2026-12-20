@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Deformation of a branched cell with a nucleus",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "deformable-cell-with-nucleus.p"
+  ]
+}

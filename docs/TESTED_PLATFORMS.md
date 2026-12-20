@@ -1,5 +1,15 @@
 # Tested platforms
 
+## Studio 1.1.0 for Windows x64
+
+The unsigned installer was checked on Windows 11 x64 under a non-administrator account. The staged scientific runtime passed 377 checks. These included 182 static checks and 182 runs across 172 projects, plus 13 package checks. The installed application passed 50 checks and the installer passed 43 lifecycle checks. The inventory matched 31,264 files. Python 3.12 and MATLAB R2020a were tested separately for exports.
+
+A catalogue limitation remains for the animation toolbox. Use `module_info("interactive_controls_animation")` to check availability. Accessing the same field on an assigned catalogue record can raise E1204.
+
+The lifecycle checks covered a fresh installation, reinstallation of the same build, recovery, preservation of an edited example and uninstall. Directory junctions were tested. The account lacked permission for the file symlink fixture. Migration from a different version, Windows 10, a full Linux desktop build and online provider downloads were outside this run. At 200% scaling on a very small screen, parts of About can be clipped.
+
+## Earlier builds
+
 Keep preparation checks, historical development checks and new release validation
 separate. A successful configure is not a successful build; a headless numerical
 test is not a desktop interaction test.

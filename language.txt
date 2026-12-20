@@ -3470,3 +3470,239 @@ The caller supplies the characteristic-speed bound and output times. First-order
 Euler and second-order limited SSPRK2 are available. Results retain per-field
 sampled coefficients, integration and conservation diagnostics.
 See specs/pde_flux_v0_2.txt and examples/pdes-and-finite-elements/1D-clifford-wave-pde.
+
+L178. SPECIAL FUNCTIONS
+The Special Functions toolbox supports direct real/complex and algebra-valued
+calls with fixed real parameters, entrywise numeric arrays, native callback
+evaluation, selected analytic first derivatives and separate certified enclosures.
+The algebra definition governs one-element functional calculus and exact
+identity evidence. Invalid domains and unsupported cases produce diagnostics.
+See specs/special_functions_v0_2.txt and docs/special-functions.md.
+
+L179. INTERPOLATION AND APPROXIMATION
+interp1 extends piecewise-linear sampled-vector interpolation with cubic
+not-a-knot, natural and periodic splines, nearest neighbours, PCHIP, Akima and
+modified Akima. interp2, interp3 and interpnd evaluate regular grids.
+scatteredinterp evaluates scattered samples and supports radial basis
+approximation. Real, complex and algebra-valued samples are interpolated
+coordinatewise, retaining their mathematical type and immutable definition.
+Existing deval solution interpolation remains available. See
+specs/interpolation_v0_2.txt, docs/interpolation.md and examples/interpolation.
+
+L180. SIGNAL PROCESSING
+Signal Processing extends the existing FFT and spectral methods with digital
+FIR/IIR design, Butterworth bands, Chebyshev I and II, elliptic, notch/peak,
+frequency and impulse responses, rational anti-aliased resampling and
+decimation, multidimensional Fourier transforms and Haar/Daubechies wavelets.
+Filtering, resampling, FFT and wavelets operate on real coordinates of
+built-in and immutable user-defined algebra values and retain the original
+algebra definition. See specs/signal_processing_v0_2.txt,
+docs/signal-processing.md and examples/signal-processing.
+
+L181. GEOMETRY AND MESHING
+Geometry and Meshing provides OpenCASCADE profile and solid construction,
+Boolean operations, conforming partitions, geometric transformations,
+measurements and CAD exchange. cadmesh generates planar triangles, embedded
+surface triangles or volume tetrahedra. Group queries, local size controls,
+quality measures and tagged exterior facets support the existing finite
+element solvers. cadplot displays the mesh and cadmeshwrite exports VTK.
+module_info() reports opencascade and gmsh as external tools. Inspect
+their status and path without launching them. Each runs on demand.
+See specs/geometry_and_meshing_v0_2.txt, docs/geometry-and-meshing.md and
+examples/geometry-and-meshing.
+
+L182. Multiphysics Modelling
+Language 0.2 model records hold components, named mesh selections, material
+properties with physical units, fields and boundary or interface conditions.
+A study takes a snapshot and solves stationary heat or electrical conduction
+on a planar or volume mesh. mpplot uses the solution connectivity. See
+specs/multiphysics_v0_2.txt, docs/multiphysics-modelling.md and
+examples/multiphysics.
+
+L183. Coupled stationary studies
+mpequation defines diffusion, generation and additive physical fluxes.
+mpcouple adds local Joule heating or checks conductivity feedback. Pass a
+comma-separated field list to mpstudy and select one_way, segregated or
+fully_coupled. mpresult reads another field from the same solution.
+mpproperty accepts a scalar formula or a pure native real return expression
+for a conductivity or source. The solver differentiates values and gradients
+with every field in declaration order within the study. See
+specs/multiphysics_v0_2.txt and examples/multiphysics/electricity/electrothermal-feedback.
+
+L184. Transient studies and surface-volume coupling
+Use mpstudy with type="transient", end_time and step in seconds. Set
+initial, capacity and capacity_unit with mpfield. The default method is
+backward_euler. Select bdf2 for a second-order scheme after startup.
+List volume fields first. Define scalar boundary fields on named exterior
+selections, use mpequation for tangential diffusion and local reactions
+and mpexchange for equal and opposite transfer. Use mpresult to inspect
+times, samples, stored, exchange and balance_history for each field.
+Select a saved frame in mpplot. See specs/multiphysics_v0_2.txt and
+examples/multiphysics/transport/membrane-exchange.
+
+L185. Subdomains, interfaces and local states
+Use mpfield with selection for a volume and location="interface" for a
+shared face. Name constants in SI-compatible units with mpparameter.
+Define a signed rate once with mptransfer, from one field to another.
+Use mpkinetics for local differential states or algebraic constraints.
+A fixed value can vary with position and time. Flux and Robin conditions
+can also respond to the current fields. Use type="domains" or a transient
+study with domains=1 for up to 16 real coordinates on one conforming mesh.
+Use mpintegrate, mpaverage, mptrace, mpjump, mpflux, mpbalance and mpprobe
+to check the result. Batched probes take one row per point and return one
+column per point, with a row for each saved time. See
+specs/multiphysics_v0_2.txt and examples/multiphysics/transport/selective-membrane.
+
+L186. Physics interfaces and coupled assembly
+Use mpphysics(model,kind,field,options(...)) for heat transfer, electric
+currents, electrostatics, diluted species, chemical reaction, membrane
+transport or a general or coefficient form PDE. Use mpreaction for a
+shared rate with signed stoichiometry. Volume fluxes and sources can use
+gradients such as T_x. Couple both electrical sides of a resistive contact
+to heat. Read joule_bulk, joule_contact and joule_power in watts.
+For an algebra field give each real coordinate an explicit equation.
+Specify options(coordinate=...) for each transfer between blocks.
+See specs/multiphysics_v0_2.txt and docs/multiphysics-modelling.md.
+
+L187. Adaptive studies, events, parameter sweeps and restart
+Use mpstudy with type="transient", method="bdf", end_time, rtol, atol
+and output_times to control a fixed-mesh adaptive domain study. Use
+mpevent to change a parameter on a schedule or a field-mean crossing.
+Use initial_solution for a compatible prior state. Use mpsweep for
+paired or Cartesian studies, optionally with stationary continuation.
+Use mpsave, mpload and mpresume to restart at the final saved time.
+The integrator starts with fresh history. Inspect step_times, timesteps,
+errors, orders, iterations_per_step, event_times and event_indices.
+See specs/multiphysics_v0_2.txt and examples/multiphysics/cell-modelling/multiscale-cell.
+
+L188. Spatial convergence and adaptive refinement
+Use mpconvergence(study,options(levels=3,quantity="mean")) for a
+uniform mesh study. Use mpsolve(study,options(spatial_adaptive=true,
+max_refinements=2)) for local refinement. Plain mpsolve(study) keeps
+the original mesh. Both spatial modes compare the selected quantity
+and every final field on nested piecewise linear elements. Read
+spatial_status, spatial_converged, spatial_history, field_rms and
+field_changes. Plot convergence or spatial_error with mpplot. The
+indicators guide marking. They do not certify a bound. Transient
+studies replay the full interval with a fresh solver on each mesh.
+See specs/multiphysics_v0_2.txt and docs/multiphysics-modelling.md.
+
+L189. Quadratic elements, curved geometry and adaptive studies
+Use cadmesh with geometry_order=2 for curved elements. Set order=2
+in mpstudy for quadratic fields or orders=[2,1] for mixed polynomial
+degrees in declared field order. Quadrature is automatic, or choose a
+degree from 4 through 12. For transient studies adapt_times=[0.25,0.5]
+requests local subdivision during the solve. See adapt_history for
+time, cell counts, DOFs and marking. In a separate mpconvergence study,
+refinement="hp" chooses subdivision or promotion to quadratic elements.
+Set indicator="goal" for a stationary mean or integral. Inspect hp_history
+and goal_indicators. The signed adjoint estimate is approximate.
+See specs/multiphysics_v0_2.txt and examples/multiphysics/mesh-refinement/quadratic-convergence.
+
+L190. Solid mechanics and expansion
+Declare mpphysics(model,"solid_mechanics","u",options(...)) after
+assigning materials in SI. Use plane_stress or plane_strain in 2D.
+Apply fixed, roller, displacement, positive inward pressure or traction
+conditions on named boundaries. A stationary solid study defaults to
+quadratic displacement. Use formulation="mixed" for P2 displacement and
+P1 pressure in plane strain or 3D. Supply a finite-strain material law
+or an invariant energy with mpenergy. load_steps are load increments.
+Use mpcoupling with thermal_expansion or chemical_swelling and either a
+driver solution or a field included in the study. The mechanical field
+is returned directly. Select the driving fields with mpresult.
+Use mpprobe for reference-point displacements, mpforce for support
+reactions, mpplot for deformed views and mpslice for planar sections.
+See specs/multiphysics_v0_2.txt and examples/multiphysics/solid-mechanics/cantilever-beam.
+
+L191. Incompressible flow and transport
+Declare creeping_flow or laminar_flow with mpphysics and assign SI
+density and dynamic_viscosity with mpmaterial. Flow solves P2 velocity
+and P1 pressure on fixed triangles or tetrahedra. A flow study accepts
+transient output times, backward Euler or BDF2, step doubling and
+scheduled changes of boundary loads. Attach heat_transfer,
+transport_diluted_species or algebra_transport with fluid_transport.
+Use buoyancy for thermal feedback, electric_force for a prescribed
+potential and fluid_load for one-way loading of a solid.
+mpflowrate integrates outward flow. mpforce integrates wall force.
+mpframe selects a saved frame. mpstreamline follows a velocity
+snapshot and mppathline interpolates between saved snapshots.
+Use mpprobe, mpplot and mpslice for pressure, velocity and derived
+fields. See specs/multiphysics_v0_2.txt and examples/multiphysics/fluid-flow/plane-poiseuille-flow.
+
+L192. Moving domains, structural dynamics and fluid-structure interaction
+
+Use mpmotion(model,options(...)) for prescribed displacement and
+mpmovingtransport for bulk or surface fields on the moving mesh.
+Use mpdynamics for time integration, natural frequencies or forced
+harmonic response. Specify motion for mpale, or couple fluid traction
+and wall motion with mpfsi(fluid,solid,options(...)). Reference studies
+use mpfsibenchmark("FSI1") and mpfsibenchmark("FSI2"). mpframe selects
+a saved frame. Inspect it with mpplot, mpslice or mpprobe. mppathline
+follows moving fluid frames. Use mpsave and mpload on the full result
+and continue transient studies with mpresume. See L192 in
+specs/multiphysics_v0_2.txt and examples/multiphysics/moving-meshes/moving-piston.
+
+L193. Weak equations and coupled studies
+Use mpunknown for real field coordinates or global variables in an
+mpcomponent. Add integrated test coefficients with mpweak, prescribe
+values with mpessential and add ordered algebra products with
+mpweakproduct. Use mplaw for spatial or temperature-dependent properties
+and mplink for mesh transfer and nonlocal feedback. mpweaksolve(model)
+finds equilibrium. Its options accept a time or continuation grid.
+Use mpresult to select a coordinate, mpverify to measure spatial error
+and mporder to estimate convergence order. See L193 in
+specs/multiphysics_v0_2.txt and examples/multiphysics/equations-and-solvers/weak-poisson.
+
+L194. Model Builder
+Modelling > Model Builder opens a model tree. Open from Editor reads
+a supported .p tab without executing it. The optional first comment
+% Pentarnion Model Builder 1
+identifies the declarative format. Its ordered statements use the same
+language 0.2 declarations and calls as ordinary scripts. Send to Editor
+creates a new source buffer. Save the copy to run it outside the builder.
+Build Mesh runs through the final cadmesh, Solve through the last mpsolve,
+mpweaksolve or mpsweep, and Run Checks includes the statements after it.
+See specs/multiphysics_v0_2.txt L194 and examples/multiphysics/model-builder/builder-heated-plate.
+
+L195. Live Geometry in Model Builder
+Geometry shows supported CAD operations as you edit dimensions and
+shapes. Apply keeps an edit and clears the previous mesh and results.
+Revert restores the committed geometry. Build Mesh and Solve remain
+explicit actions with separate Mesh and Results views. Opening a model
+can read referenced CAD files for display. The preview evaluates only
+the geometry inputs and material hints described in the model format.
+It does not execute the script or introduce new language syntax.
+See specs/multiphysics_v0_2.txt L195 and examples/multiphysics/model-builder/builder-window.
+
+L196. Geometry transformations and deletion
+In Model Builder, select a visible body and choose Move, Rotate or Scale.
+Drag a handle to preview the change and release to commit it. Esc cancels.
+The generated source uses existing geometry calls. An ordinary move can
+edit literal coordinates. Formula inputs stay editable. Right-click a
+step or its body and choose Delete to perform the toolbar Remove action.
+Each change is a single Undo step. Rebuild and check dependent selections.
+See specs/multiphysics_v0_2.txt L196 and examples/multiphysics/model-builder/builder-move.
+
+L197. Pentarnion multiphysics model files (.pmp)
+Model Builder has File > Open, Save, Save As and Revert to Saved. Include
+mesh and results controls whether existing numerical data travel with the
+model. Use Modelling > Open Model in the main window. Send to Editor
+creates an independent .p script. A .pmp file is a model document and
+cannot be executed as a script. See specs/multiphysics_v0_2.txt L197.
+
+L198. Compact geometry tree and placement
+Expand a body in Model Builder to edit Dimensions, Position, Rotation
+or Scale. Placement edits use model coordinates, degrees and a positive
+uniform factor. Generated cadrotate calls use radians as before. Show
+Transformation History exposes individual statements. Switching views
+does not edit the model or affect Undo and Redo. No new syntax or file
+format is required. See specs/multiphysics_v0_2.txt L198.
+
+L199. Ionic transport, membrane patches and cellular models
+mpions(mesh,mode[,options(...)]) computes ionic profiles on a planar
+display mesh. mpmembrane uses ms and mV for independent membrane
+patches. mpcell uses tetrahedra, seconds and volts for compartment
+transport, uniform swelling or resolved space charge. Each returns a
+solution with times in seconds, solutions, metrics and traces. Select
+a field with mpresult, draw it with mpplot or inspect a volume with
+mpslice. See specs/multiphysics_v0_2.txt L199 for modes and units.

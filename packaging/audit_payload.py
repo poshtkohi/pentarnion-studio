@@ -16,7 +16,7 @@ PORTABLE_EXPORT_SOURCES = {
 }
 EXPORT_HOSTS = {'bin/pentarnion-studio.exe', 'bin/penta-export.exe'}
 TARGET_TEMPLATE = re.compile(r'R"([A-Za-z0-9_]{0,16})\((.*?)\)\1"',re.S)
-SYSTEM.update({'authz.dll','d3d9.dll','imagehlp.dll','mscms.dll','shcore.dll','xmllite.dll'})
+SYSTEM.update({'gdiplus.dll','authz.dll','d3d9.dll','imagehlp.dll','mscms.dll','shcore.dll','xmllite.dll'})
 def digest(file):
     h=hashlib.sha256()
     with file.open('rb') as stream:
@@ -111,6 +111,14 @@ def main():
                     # as source by the two export entry points.
                     if relative in EXPORT_HOSTS and (source in PORTABLE_EXPORT_SOURCES or
                             (source,snippet) in public_export_templates):continue
+                    # The native special-function callback reports this checked
+                    # diagnostic in generated code. Keep the exception bound to
+                    # its exact text, reviewed source file and two native hosts.
+                    if (source=='special_callback_support.hpp' and
+                            relative in {'bin/penta-run.exe','bin/pentarnion-studio.exe'} and
+                            snippet==b'throw std::domain_error("Special-function parameter derivatives require a supported explicit symbolic derivative.");' and
+                            digest(a.source/'src/native_functions'/source)=='aeae4b9d328770a794a5677fea3c98d93783e4f771be416dfe1f8ff5a92ce2c4'):
+                        continue
                     if snippet in data:failures.append({'file':relative,'reason':'embedded readable first-party support implementation','source':source});break
             if item.suffix.lower() in ('.exe','.dll','.pyd','.mexw64'):
                 for dependency in pe_imports(item):

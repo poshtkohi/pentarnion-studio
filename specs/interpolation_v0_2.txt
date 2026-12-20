@@ -1,0 +1,66 @@
+INTERPOLATION AND APPROXIMATION (L179)
+
+Public commands
+
+  interp1(x, values, xq [, method [, boundary]])
+  interp2(x, y, values, xq, yq [, method [, boundary]])
+  interp3(x, y, z, values, xq, yq, zq [, method [, boundary]])
+  interpnd(axes, values, queries [, method [, boundary]])
+  scatteredinterp(points, values, queries [, method [, boundary] [, options]])
+
+interp1 accepts finite, strictly monotone real sample coordinates and a matching
+sample vector. The supported 1D methods are linear, nearest, spline (cubic
+not-a-knot), natural (cubic with zero endpoint second derivatives), periodic
+(cyclic cubic spline), pchip, akima, and makima. Query shape is preserved, including
+scalar queries. The existing real and Pentarnion piecewise-linear path, including
+its options and extrapolation syntax, remains available. deval continues to use
+the solution-specific interpolation implementation.
+
+Boundary policies are error (the default), extrap (explicit extrapolation),
+clamp (evaluate at the nearest domain boundary), and periodic (coordinate wrap).
+The periodic boundary policy requires the periodic cubic method. It uses wrap
+by default and at least four knots, including matching first and last samples
+in every coordinate (matching endpoint faces for a periodic grid).
+
+For rectangular grids, x, y, and z are vectors of coordinate values; Nx is the
+number of x points and similarly for the other axes. A 2D matrix of samples has
+Ny rows and Nx columns. Flattened samples are ordered with the first axis
+varying fastest. Tensor samples have shape [Nx,Ny,Nz,...]. Grid axes may ascend
+or descend individually. interp2 and interp3 evaluate corresponding query
+coordinates with equal array shapes, allowing scalar-coordinate expansion;
+the result retains that common shape. interpnd takes a tuple of real axis
+vectors and a Q-by-D real matrix of query locations, one location per row, and
+returns a Q-by-1 column. Nearest, multilinear and all separable cubic methods
+are available on regular grids with at most 16 axes. Cubic reduction follows
+the axis tuple order.
+
+scatteredinterp takes an N-by-D finite real location matrix, a vector of N
+sample values, and a Q-by-D real query matrix. Its result is a Q-by-1 column.
+The default scattered method is nearest. Nearest-neighbour, inverse-distance
+weighted interpolation (idw), and Gaussian radial basis interpolation (rbf)
+support up to 16 dimensions and evaluate globally without a boundary policy.
+Delaunay linear interpolation covers the convex hull in 2D or 3D and rejects
+rank-deficient sample sets. Outside the hull it fails by default; an explicit
+"nearest" boundary policy returns the nearest measured value. The scattered
+triangulation is limited to 4096 points, and the RBF system to 512 points,
+subject to the numeric work budget. Distinct points are required.
+The options record supports positive IDW power (default 2), positive Gaussian
+shape radius (default 1, normalized to the largest coordinate span) and
+nonnegative diagonal smoothing (default 0). Positive RBF smoothing allows
+approximation at the sample locations; zero smoothing interpolates them.
+
+Algebra semantics
+
+The sampled values may contain real numbers, complex numbers or elements of a
+single built-in or immutable user-defined finite-dimensional real algebra.
+The result retains the input algebra definition and element type, including
+basis order and immutable family parameters. Interpolation takes place in the
+real coefficient vector space of that algebra. It does not require a
+multiplicative unit or associative multiplication. Shape preservation of PCHIP
+is a coordinatewise property. No algebra norm, intrinsic manifold, conjugacy,
+unit-length or product constraint is inferred automatically.
+
+Invalid shapes, nonfinite data, inappropriate methods or boundary policies,
+ill-posed sample sets, and excessive work produce diagnostics. See
+docs/interpolation.md and examples/interpolation for supported method-specific
+limits, options and numerical examples.

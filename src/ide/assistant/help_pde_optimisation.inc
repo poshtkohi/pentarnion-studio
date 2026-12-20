@@ -188,6 +188,8 @@ The \(L^2\) error drops from about \(0.098\) to \(0.027\). This measures approxi
 
 ## Match the mesh and boundary data
 
+To start from a CAD domain, use [Geometry and Meshing](penta-help://topic/PENTA-geometry-and-meshing). The [group and field example](penta-help://topic/PENTA-cad-fem) shows how to pass generated cells and boundary groups to the solvers. For stationary heat, electrical conduction or [coupled reaction and diffusion](penta-help://topic/PENTA-mp-reactions), [Multiphysics Modelling](penta-help://topic/PENTA-multiphysics-modelling) connects the mesh to named regions, materials and boundary conditions.
+
 - `femsolve` handles scalar elliptic problems on triangular meshes. `femsolve3` handles tetrahedral volume meshes. Boundary tags identify where to apply conditions on each mesh.
 - Use `femsystem` for coupled elliptic fields and `femtime` for time-dependent high-order problems on a fixed mesh. These have their own callback signatures and boundary defaults.
 - For pure Neumann elliptic problems, check that the source and boundary flux satisfy the compatibility condition. Use the solver's mean or gauge setting where the solution is determined up to a constant.

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Starting a transient from a stationary temperature field",
+  "language_version": "0.2",
+  "algebra": {
+    "id": "A_gamma_v1",
+    "gamma": 1
+  },
+  "sources": [
+    "stationary-to-transient.p"
+  ]
+}

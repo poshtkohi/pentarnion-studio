@@ -4,7 +4,7 @@ Propagate correlated dimensional scale factors, checking exact cancellations and
 
 ## Run in Studio
 
-1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.0.0).
+1. Keep the project folder together and open [`project.pprj`](project.pprj) in [Pentarnion Studio](https://github.com/poshtkohi/pentarnion-studio/releases/tag/v1.1.0).
 2. Open [`propagate-correlated-rational-anchor-maps.p`](propagate-correlated-rational-anchor-maps.p) and choose **Run File** (F5).
 
 For the worksheet, open [`propagate-correlated-rational-anchor-maps.pw`](propagate-correlated-rational-anchor-maps.pw) and choose **Run All**.
